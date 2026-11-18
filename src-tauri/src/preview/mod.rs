@@ -3,6 +3,7 @@
 
 pub mod commands;
 pub mod scheme;
+pub mod sequence;
 
 use std::path::{Path, PathBuf};
 

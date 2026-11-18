@@ -566,6 +566,12 @@ export type MonthView = {
  */
 label: string, total: string, rows: Array<YearRow>, };
 
+export type Neighbours = { previous: Target | null, next: Target | null, 
+/**
+ * `3 of 12`; empty when the PDF isn't listed.
+ */
+position: string, };
+
 export type NewAccount = { name: string, bank: string, iban: string, own: boolean, statementName: string | null, };
 
 /**

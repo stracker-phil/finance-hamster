@@ -51,6 +51,22 @@ pub fn hide(app: &AppHandle) -> AppResult<()> {
     change(app, Change::Hide)
 }
 
+/// The PDFs before and after `source` in its tab's list; `year` is the tax year a document was opened from.
+#[tauri::command]
+pub async fn pdf_neighbours(
+    state: State<'_, AppState>,
+    source: PdfSource,
+    year: Option<i32>,
+) -> AppResult<super::sequence::Neighbours> {
+    super::sequence::neighbours(
+        &state.db(),
+        &source,
+        year,
+        state.settings.get().number_format,
+        crate::date::DateOrder::system(),
+    )
+}
+
 /// What the page draws above the preview: a sheet hides it, menus, toasts and tooltips cut holes (ADR 0057).
 #[tauri::command]
 pub fn pdf_view_cover(app: AppHandle, covers: Covers) -> AppResult<()> {

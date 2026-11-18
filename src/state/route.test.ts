@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { HOME, parentOf, sameRoute, SIDEBAR_PAGES, sidebarKey, type Route } from "./route";
+import type { PdfSource } from "../api";
+import { HOME, parentOf, pdfSourceOf, sameRoute, SIDEBAR_PAGES, sidebarKey, type Route } from "./route";
+
+describe("pdfSourceOf", () => {
+  it.each<[string, Route, PdfSource | null]>([
+    ["a document", { page: "document", documentId: "doc-1", year: 2026 }, { kind: "document", id: "doc-1" }],
+    ["a statement", { page: "statement", statementId: "st-1" }, { kind: "statement", id: "st-1" }],
+    ["a payslip", { page: "payslip", payslipId: "ps-1", year: 2026 }, { kind: "payslip", id: "ps-1" }],
+    ["an other document", { page: "other", otherId: "other-1" }, { kind: "other", id: "other-1" }],
+    ["today", { page: "today" }, null],
+    ["the documents list", { page: "documents", tab: "payslips" }, null],
+    ["a year", { page: "year", year: 2026 }, null],
+    ["an account", { page: "account", accountId: "acc-1" }, null],
+  ])("is the kept PDF of %s", (_name, route, source) => {
+    expect(pdfSourceOf(route)).toEqual(source);
+  });
+});
 
 describe("parentOf", () => {
   it.each<[string, Route, Route | null]>([

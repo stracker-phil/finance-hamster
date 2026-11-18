@@ -119,6 +119,7 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     settingsShow: vi.fn().mockResolvedValue(undefined),
     pdfViewShow: vi.fn().mockResolvedValue(undefined),
     pdfViewMove: vi.fn().mockResolvedValue(undefined),
+    pdfNeighbours: vi.fn().mockResolvedValue({ previous: null, next: null, position: "" }),
     pdfViewHide: vi.fn().mockResolvedValue(undefined),
     pdfViewCover: vi.fn().mockResolvedValue(undefined),
     pdfPageUrl: (source, page, width) => `pdf-page://localhost/${source.kind}/${source.id}/${page}.png?w=${Math.round(width)}`,

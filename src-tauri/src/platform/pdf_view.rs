@@ -261,8 +261,13 @@ impl Preview {
 }
 
 /// A pinch zooms without turning auto scale off, so the next frame change, even to the same size, would snap the
-/// page back to fit; once zoomed, the view keeps its scale until the next document.
+/// page back to fit; once zoomed, the view keeps its scale until the next document. Before its first frame the view
+/// has no fit to compare with, so its scale only looks zoomed.
 fn keep_zoom(view: &PDFView) {
+    let size = view.frame().size;
+    if size.width < 1.0 || size.height < 1.0 {
+        return;
+    }
     // SAFETY: getters and a setter, called on the main thread.
     unsafe {
         if view.autoScales() && (view.scaleFactor() - view.scaleFactorForSizeToFit()).abs() > 0.001

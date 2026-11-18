@@ -22,8 +22,9 @@ import { FilesBanner } from "./FilesBanner";
 import { Header } from "./Header";
 import { YearSidebarToggle } from "../year/YearSidebarToggle";
 import { DocumentsTabs } from "../documents/DocumentsTabs";
+import { DocumentStepper } from "../documents/DocumentStepper";
 import { StatementsYear } from "../statements/StatementsYear";
-import type { Route } from "../state/route";
+import { pdfSourceOf, type Route } from "../state/route";
 import { Sidebar } from "./Sidebar";
 import { usePageScroll } from "./usePageScroll";
 import { useWindowKeys } from "./useWindowKeys";
@@ -36,6 +37,13 @@ function headerControls(route: Route) {
   if (route.page === "documents") return <DocumentsTabs tab={route.tab} />;
   if (route.page === "statements") return <StatementsYear year={route.year} />;
   return undefined;
+}
+
+/** At the header's end, where it never moves with the title: the panel toggle, or the steps between documents. */
+function headerTrailing(route: Route) {
+  if (route.page === "year") return <YearSidebarToggle />;
+  const source = pdfSourceOf(route);
+  return source ? <DocumentStepper source={source} year={route.page === "document" ? route.year : null} /> : undefined;
 }
 
 export function Window() {
@@ -82,7 +90,7 @@ export function Window() {
       <Sidebar years={years.map((y) => ({ year: y.year, closed: y.state === "closed" }))} />
       <main className="main">
         <div className="panel">
-          <Header route={route} title={title} controls={headerControls(route)} trailing={route.page === "year" ? <YearSidebarToggle /> : undefined} />
+          <Header route={route} title={title} controls={headerControls(route)} trailing={headerTrailing(route)} />
           <FilesBanner />
           <section ref={page} className="page" aria-label={title.title}>
             <PageBody route={route} />

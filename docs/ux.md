@@ -175,7 +175,12 @@ Window keys, fixed like page keys and never in text fields:
 - **⌥1–⌥9** pick that option of the page's main switch (`Segmented` with `optionKeys`: Documents' tabs, the tax
   year's views), through the same `onChange` as a click. Their tooltips name the key.
 - **↓/J** and **↑/K** walk the rows of the page's list (buttons marked `data-row`); Return opens the focused row.
-- **←/H/P** and **→/L/N** step to the previous or next year: on Accounts (the year stepper) and on a tax year page.
+- **←/H/P** and **→/L/N** step to the previous or next item of the page's stepper (`components/Stepper`): the year on
+  Accounts and on a tax year page, the document on a document's page (invoice, statement, payslip, other).
+
+A document's page has `‹ 3 of 12 ›` at the header's end: it steps through the list of its Documents tab in that
+list's order (a document opened from a tax year: that year's documents), in place, so Esc and the crumb still return
+to the list it came from. The stepper shows from the start, its arrows disabled until the neighbours are known.
 
 ## Palette checks
 `src/styles/colors.test.ts` keeps literals inside `src/styles/palettes/` and the two palettes' token sets

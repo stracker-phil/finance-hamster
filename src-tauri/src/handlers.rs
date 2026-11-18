@@ -54,6 +54,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         crate::preview::commands::pdf_view_hide,
         crate::preview::commands::pdf_view_cover,
         crate::preview::commands::pdf_view_visible,
+        crate::preview::commands::pdf_neighbours,
         crate::statements::commands::statement_import_choose,
         crate::statements::commands::statement_import_commit,
         crate::statements::commands::statement_import_cancel,

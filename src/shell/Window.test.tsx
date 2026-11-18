@@ -367,6 +367,38 @@ describe("document page", () => {
   });
 });
 
+describe("document stepper", () => {
+  const stepper = () => screen.queryByRole("group", { name: "Documents" });
+
+  it.each<[string, Route]>([
+    ["a document", { page: "document", documentId: "doc-1", year: 2026 }],
+    ["a statement", { page: "statement", statementId: "st-10" }],
+    ["a payslip", { page: "payslip", payslipId: "ps-7", year: 2026 }],
+    ["an other document", { page: "other", otherId: "other-1" }],
+  ])("sits in the header on the page of %s with its position", async (_name, route) => {
+    useStore.setState({ route });
+    mocked.pdfNeighbours.mockResolvedValue({ previous: null, next: null, position: "2 of 5" });
+
+    render(<Window />);
+
+    const group = within(screen.getByRole("banner")).getByRole("group", { name: "Documents" });
+    expect(await within(group).findByText("2 of 5")).toBeTruthy();
+  });
+
+  it.each<[string, Route]>([
+    ["Today", { page: "today" }],
+    ["the Documents list", { page: "documents" }],
+    ["the tax year", { page: "year", year: 2026 }],
+  ])("is not in the header on %s", async (_name, route) => {
+    useStore.setState({ route });
+
+    render(<Window />);
+
+    await screen.findByRole("complementary", { name: "Sidebar" });
+    expect(stepper()).toBeNull();
+  });
+});
+
 describe("Documents tabs", () => {
   const tabs = () => screen.queryByRole("group", { name: "Kind of document" });
 

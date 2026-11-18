@@ -1,4 +1,4 @@
-import type { AttentionKind, DocumentsTab } from "../api";
+import type { AttentionKind, DocumentsTab, PdfSource } from "../api";
 
 /** Every page of the main window and what it needs to show. */
 export type Route =
@@ -23,6 +23,22 @@ export type Route =
   | { page: "archive"; year: number };
 
 export type PageId = Route["page"];
+
+/** The kept PDF a document's page shows; null for other pages. */
+export function pdfSourceOf(route: Route): PdfSource | null {
+  switch (route.page) {
+    case "document":
+      return { kind: "document", id: route.documentId };
+    case "statement":
+      return { kind: "statement", id: route.statementId };
+    case "payslip":
+      return { kind: "payslip", id: route.payslipId };
+    case "other":
+      return { kind: "other", id: route.otherId };
+    default:
+      return null;
+  }
+}
 
 export const HOME: Route = { page: "today" };
 

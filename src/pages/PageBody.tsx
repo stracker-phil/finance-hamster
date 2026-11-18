@@ -13,7 +13,7 @@ import { SubscriptionsPage } from "./SubscriptionsPage";
 import { TodayPage } from "./TodayPage";
 import { YearPage } from "./YearPage";
 
-/** The body of the current page. */
+/** The body of the current page; a document's page starts fresh for each document. */
 export function PageBody({ route }: { route: Route }) {
   switch (route.page) {
     case "today":
@@ -31,13 +31,13 @@ export function PageBody({ route }: { route: Route }) {
     case "year":
       return <YearPage year={route.year} attention={route.attention} />;
     case "document":
-      return <DocumentPage documentId={route.documentId} />;
+      return <DocumentPage key={route.documentId} documentId={route.documentId} />;
     case "statement":
-      return <StatementPage statementId={route.statementId} />;
+      return <StatementPage key={route.statementId} statementId={route.statementId} />;
     case "other":
-      return <OtherPage otherId={route.otherId} />;
+      return <OtherPage key={route.otherId} otherId={route.otherId} />;
     case "payslip":
-      return <PayslipPage payslipId={route.payslipId} />;
+      return <PayslipPage key={route.payslipId} payslipId={route.payslipId} />;
     case "log":
       return <LogPage year={route.year} />;
     case "archive":
