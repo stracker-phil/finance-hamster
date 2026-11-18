@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOME, parentOf, sameRoute, sidebarKey, type Route } from "./route";
+import { HOME, parentOf, sameRoute, SIDEBAR_PAGES, sidebarKey, type Route } from "./route";
 
 describe("parentOf", () => {
   it.each<[string, Route, Route | null]>([
@@ -64,6 +64,13 @@ describe("sameRoute", () => {
 
     expect(sameRoute(extra, plain)).toBe(false);
     expect(sameRoute(plain, extra)).toBe(false);
+  });
+});
+
+describe("SIDEBAR_PAGES", () => {
+  it.each(Object.entries(SIDEBAR_PAGES))("opens %s as the page its own sidebar row is selected for", (key, route) => {
+    expect(sidebarKey(route)).toBe(key);
+    expect(parentOf(route)).toBeNull();
   });
 });
 

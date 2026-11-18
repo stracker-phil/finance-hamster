@@ -35,7 +35,6 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         crate::payslips::commands::payslips_list,
         crate::others::commands::others_list,
         crate::others::commands::other_view,
-        crate::others::commands::other_add_pdf,
         crate::others::commands::other_add_waiting,
         crate::others::commands::other_edit,
         crate::others::commands::other_delete,

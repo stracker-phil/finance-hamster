@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useStore } from "../state/store";
 
 /** Typing in a field never triggers a page key. */
 export function isTypingTarget(target: EventTarget | null): target is HTMLElement {
@@ -6,23 +7,54 @@ export function isTypingTarget(target: EventTarget | null): target is HTMLElemen
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-/** Single keys a page answers to while it shows (Review's A, S, I, J): `keys` maps a key to its action. Keys with
- *  ⌘, ⌃ or ⌥ belong to the menu bar; a sheet over the page (`.overlay`) takes the keys first. */
-export function usePageKeys(keys: Record<string, () => void>) {
-  const current = useRef(keys);
+/** A sheet, a menu or the palette over the page takes the keys first. */
+export function keysCovered() {
+  const { menu, paletteOpen } = useStore.getState();
+  return menu !== null || paletteOpen || document.querySelector(".overlay") !== null;
+}
+
+/** Return and Space on a focused control press that control, never a page key. */
+const pressesControl = (e: KeyboardEvent) =>
+  (e.key === "Enter" || e.key === " ") && e.target instanceof Element && e.target.closest("button, a, [role=menuitem], [role=option]") !== null;
+
+/** Calls the latest `handle` for each key press the page may answer: none while typing, while something covers the
+ *  page or once another listener took it. `handle` returns whether it used the key. */
+function usePageKeydown(handle: (e: KeyboardEvent) => boolean, active: boolean) {
+  const current = useRef(handle);
   useEffect(() => {
-    current.current = keys;
+    current.current = handle;
   });
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || isTypingTarget(e.target)) return;
-      if (document.querySelector(".overlay")) return;
-      const action = current.current[e.key.toLowerCase()] ?? current.current[e.key];
-      if (!action) return;
-      e.preventDefault();
-      action();
+      if (e.defaultPrevented || isTypingTarget(e.target) || keysCovered()) return;
+      if (current.current(e)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [active]);
+}
+
+/** Single keys a page answers to while it shows (Review's A, S, I, J): `keys` maps a key to its action. Keys with
+ *  ⌘, ⌃ or ⌥ belong to the menu bar. */
+export function usePageKeys(keys: Record<string, () => void>) {
+  usePageKeydown((e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || pressesControl(e)) return false;
+    const action = keys[e.key.toLowerCase()] ?? keys[e.key];
+    action?.();
+    return !!action;
+  }, true);
+}
+
+/** ⌥1 to ⌥9 pick an option of the page's main choice by its position, through the same `choose` a click runs. */
+export function useOptionDigits(count: number, choose: (index: number) => void, active = true) {
+  usePageKeydown((e) => {
+    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return false;
+    const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+    if (!digit) return false;
+    const index = Number(digit) - 1;
+    if (index >= count) return false;
+    choose(index);
+    return true;
+  }, active);
 }

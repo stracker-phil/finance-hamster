@@ -4,7 +4,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::edit::PayslipAmount;
-use super::{PAYSLIPS, PayslipRow, payslip, payslips, telework_days};
+use super::{PAYSLIPS, PayslipRow, home_office_days, home_office_days_through, payslip, payslips};
 use crate::date::month_name;
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
@@ -44,8 +44,8 @@ pub struct PayslipsYear {
     /// January to December, always twelve.
     pub months: Vec<PayslipMonth>,
     pub totals: Vec<PayslipTotal>,
-    /// `122 days · as of July`; None while no payslip prints them.
-    pub telework: Option<String>,
+    /// `122 days · as of July`; None while no payslip has them.
+    pub home_office_days: Option<String>,
     /// `10 of 12 payslips`.
     pub count: String,
 }
@@ -75,21 +75,23 @@ pub struct PayslipView {
     /// `Payslip July 2026`.
     pub title: String,
     pub open: bool,
-    pub has_pdf: bool,
+    /// The PDF's hash, None without one; a replaced PDF changes it.
+    pub pdf: Option<String>,
     pub amounts: Vec<PayslipField>,
-    pub telework_days: String,
+    pub home_office_days: String,
+    /// Where the month's days are printed, and the year so far.
+    pub home_office_hint: String,
     pub note: String,
     /// January to December, for the month picker.
     pub month_names: Vec<String>,
 }
 
-const AMOUNTS: [PayslipAmount; 6] = [
+const AMOUNTS: [PayslipAmount; 5] = [
     PayslipAmount::Gross,
     PayslipAmount::Social,
     PayslipAmount::Tax,
     PayslipAmount::Net,
     PayslipAmount::Payout,
-    PayslipAmount::HomeOfficePay,
 ];
 
 fn value(row: &PayslipRow, name: PayslipAmount) -> Option<i64> {
@@ -99,7 +101,6 @@ fn value(row: &PayslipRow, name: PayslipAmount) -> Option<i64> {
         PayslipAmount::Tax => row.tax,
         PayslipAmount::Net => row.net,
         PayslipAmount::Payout => row.payout,
-        PayslipAmount::HomeOfficePay => row.home_office_pay,
     }
 }
 
@@ -119,10 +120,6 @@ pub(super) fn label(name: PayslipAmount) -> String {
         PayslipAmount::Tax => crate::tr!("Income tax", "Lohnsteuer"),
         PayslipAmount::Net => crate::tr!("Net", "Netto"),
         PayslipAmount::Payout => crate::tr!("Payout", "Auszahlung"),
-        PayslipAmount::HomeOfficePay => crate::tr!(
-            "Home office allowance from the employer",
-            "Homeoffice-Pauschale vom Arbeitgeber"
-        ),
     }
 }
 
@@ -130,18 +127,34 @@ pub(super) fn label(name: PayslipAmount) -> String {
 fn hint(name: PayslipAmount) -> String {
     match name {
         PayslipAmount::Gross => crate::tr!("“Brutto”", ""),
-        PayslipAmount::Social => crate::tr!("“SV Beitrag lfd”", "„SV Beitrag lfd“"),
-        PayslipAmount::Tax => crate::tr!("“LSt Beitrag lfd”", "„LSt Beitrag lfd“"),
+        PayslipAmount::Social => crate::tr!(
+            "“SV Beitrag lfd” plus “SV Beitrag SZ”",
+            "„SV Beitrag lfd“ plus „SV Beitrag SZ“"
+        ),
+        PayslipAmount::Tax => crate::tr!(
+            "“LSt Beitrag lfd” plus “LSt Beitrag SZ”",
+            "„LSt Beitrag lfd“ plus „LSt Beitrag SZ“"
+        ),
         PayslipAmount::Net => crate::tr!("“Netto”", ""),
         PayslipAmount::Payout => crate::tr!(
             "“Auszahlung”, the amount on your bank statement",
             "Der Betrag auf dem Kontoauszug"
         ),
-        PayslipAmount::HomeOfficePay => crate::tr!(
-            "Tax-free, only when the employer pays it",
-            "Steuerfrei, nur wenn der Arbeitgeber sie zahlt"
-        ),
     }
+}
+
+fn home_office_hint(db: &Db, row: &PayslipRow) -> AppResult<String> {
+    let so_far = db.read(|c| home_office_days_through(c, row.year, row.month))?;
+    Ok(match so_far {
+        Some(days) => crate::tr!(
+            "“Homeoffice-Tage” among the pay; {days} in the year so far",
+            "„Homeoffice-Tage“ bei den Bezügen; {days} im Jahr bis hier"
+        ),
+        None => crate::tr!(
+            "“Homeoffice-Tage” among the pay, this month only",
+            "„Homeoffice-Tage“ bei den Bezügen, nur dieser Monat"
+        ),
+    })
 }
 
 fn is_open(db: &Db, year: i32) -> AppResult<bool> {
@@ -177,20 +190,22 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
             ),
         })
         .collect();
-    let telework = db.read(|c| telework_days(c, year))?.map(|(month, days)| {
-        crate::tr!(
-            "{days} days · as of {}",
-            "{days} Tage · Stand {}",
-            month_name(month)
-        )
-    });
+    let home_office_days = db
+        .read(|c| home_office_days(c, year))?
+        .map(|(month, days)| {
+            crate::tr!(
+                "{days} days · as of {}",
+                "{days} Tage · Stand {}",
+                month_name(month)
+            )
+        });
     let filled = rows.len();
     Ok(PayslipsYear {
         year,
         open: is_open(db, year)?,
         months,
         totals,
-        telework,
+        home_office_days,
         count: crate::tr!("{filled} of 12 payslips", "{filled} von 12 Lohnzetteln"),
     })
 }
@@ -261,9 +276,13 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
             row.year
         ),
         open: is_open(db, row.year)?,
-        has_pdf: row.file.is_some(),
+        pdf: row.file_hash.clone(),
         amounts,
-        telework_days: row.telework_days.map(|d| d.to_string()).unwrap_or_default(),
+        home_office_days: row
+            .home_office_days
+            .map(|d| d.to_string())
+            .unwrap_or_default(),
+        home_office_hint: home_office_hint(db, &row)?,
         note: row.note,
         month_names: (1..=12).map(|m| month_name(m).to_string()).collect(),
     })

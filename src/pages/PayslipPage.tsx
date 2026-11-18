@@ -15,7 +15,7 @@ function remove(id: string) {
     .payslipDelete(id)
     .then((label) => {
       undoToast(label);
-      useStore.getState().navigate({ page: "documents", tab: "payslips" });
+      useStore.getState().leave({ forget: true });
     })
     .catch(showError);
 }
@@ -60,7 +60,8 @@ export function PayslipPage({ payslipId }: { payslipId: string }) {
   );
   return (
     <DetailLayout
-      source={payslip.hasPdf ? { kind: "payslip", id: payslip.id } : null}
+      source={payslip.pdf ? { kind: "payslip", id: payslip.id } : null}
+      version={payslip.pdf ?? undefined}
       banners={banners}
       label={payslip.title}
       empty={
@@ -79,7 +80,7 @@ export function PayslipPage({ payslipId }: { payslipId: string }) {
       <PayslipForm payslip={payslip} />
       {payslip.open && (
         <div className="detail__actions">
-          {payslip.hasPdf && (
+          {payslip.pdf && (
             <button type="button" className="link-btn" onClick={attach}>
               {text.replacePdf}
             </button>

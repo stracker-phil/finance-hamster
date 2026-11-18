@@ -24,7 +24,6 @@ pub enum PayslipAmount {
     Tax,
     Net,
     Payout,
-    HomeOfficePay,
 }
 
 impl PayslipAmount {
@@ -35,7 +34,6 @@ impl PayslipAmount {
             Self::Tax => &mut row.tax,
             Self::Net => &mut row.net,
             Self::Payout => &mut row.payout,
-            Self::HomeOfficePay => &mut row.home_office_pay,
         }
     }
 
@@ -46,7 +44,6 @@ impl PayslipAmount {
             Self::Tax => "payslip.tax",
             Self::Net => "payslip.net",
             Self::Payout => "payslip.payout",
-            Self::HomeOfficePay => "payslip.homeOfficePay",
         }
     }
 }
@@ -60,7 +57,7 @@ pub enum PayslipEdit {
         name: PayslipAmount,
         value: String,
     },
-    TeleworkDays {
+    HomeOfficeDays {
         value: String,
     },
     Note {
@@ -145,8 +142,7 @@ pub fn add(
         tax: None,
         net: None,
         payout: None,
-        home_office_pay: None,
-        telework_days: None,
+        home_office_days: None,
         note: String::new(),
         created_at: now,
     };
@@ -206,10 +202,10 @@ fn days(text: &str) -> AppResult<Option<i64>> {
     text.trim()
         .parse::<i64>()
         .ok()
-        .filter(|n| (0..=366).contains(n))
+        .filter(|n| (0..=31).contains(n))
         .map(Some)
         .ok_or_else(|| AppError::InvalidField {
-            field: "payslip.teleworkDays".into(),
+            field: "payslip.homeOfficeDays".into(),
             message: crate::tr!("A whole number of days", "Eine ganze Zahl von Tagen"),
         })
 }
@@ -228,8 +224,8 @@ pub fn edit(db: &Db, id: &str, change: &PayslipEdit) -> AppResult<Option<Written
                 super::view::label(*name)
             )
         }
-        PayslipEdit::TeleworkDays { value } => {
-            after.telework_days = days(value)?;
+        PayslipEdit::HomeOfficeDays { value } => {
+            after.home_office_days = days(value)?;
             crate::tr!(
                 "Change Home Office Days of Payslip {title}",
                 "Homeoffice-Tage im Lohnzettel {title} ändern"

@@ -1,10 +1,10 @@
 import { TriangleAlert } from "lucide-react";
-import { api, toAppError } from "../api";
+import { api } from "../api";
 import { useT } from "../i18n";
 import { useLastFileCheck } from "../queries/integrity";
-import { useStore } from "../state/store";
+import { showError } from "../lib/undoToast";
 
-const showVerify = () => api.settingsShow("verify-files").catch((e: unknown) => useStore.getState().showToast("error", toAppError(e).message));
+const showVerify = () => api.settingsShow("verify-files").catch(showError);
 
 /** A red line over the page while stored PDFs are missing or changed. */
 export function FilesBanner() {

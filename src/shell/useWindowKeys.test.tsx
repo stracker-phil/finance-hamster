@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DocumentsTabs } from "../documents/DocumentsTabs";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { useWindowKeys } from "./useWindowKeys";
@@ -17,13 +16,13 @@ function Harness({ children }: { children?: ReactNode }) {
   );
 }
 
-function Rows({ rows }: { rows: { className: string; name: string; disabled?: boolean }[] }) {
+function Rows({ rows }: { rows: { name: string; disabled?: boolean; row?: boolean }[] }) {
   useWindowKeys();
   return (
     <div className="panel">
       <section className="page" aria-label="Page">
         {rows.map((r) => (
-          <button key={r.name} className={r.className} disabled={r.disabled}>
+          <button key={r.name} data-row={r.row === false ? undefined : ""} disabled={r.disabled}>
             {r.name}
           </button>
         ))}
@@ -37,7 +36,8 @@ const route = () => useStore.getState().route;
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
-  useStore.setState({ route: HOME, back: [], forward: [], documentsTab: "invoices", paletteOpen: false, menu: null });
+  useStore.getState().noteScroll(0);
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, documentsTab: "invoices", paletteOpen: false, menu: null });
 });
 
 describe("Esc", () => {
@@ -49,6 +49,18 @@ describe("Esc", () => {
     await userEvent.keyboard("{Escape}");
 
     expect(route()).toEqual({ page: "year", year: 2026 });
+  });
+
+  it("restores the filter and scroll of the page it was opened from", async () => {
+    useStore.getState().navigate({ page: "documents" });
+    useStore.getState().setFilter("jan");
+    useStore.getState().noteScroll(420);
+    useStore.getState().navigate(payslip);
+    render(<Harness />);
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(useStore.getState()).toMatchObject({ route: { page: "documents" }, filter: "jan", scroll: 420 });
   });
 
   it("goes to the parent page when there is no history", async () => {
@@ -104,68 +116,12 @@ describe("Esc", () => {
   });
 });
 
-describe("⌥1 to ⌥9", () => {
-  it("opens the segment of the first segmented control that the digit names", async () => {
-    render(
-      <Harness>
-        <DocumentsTabs />
-      </Harness>,
-    );
-
-    await userEvent.keyboard("{Alt>}3{/Alt}");
-
-    expect(route()).toEqual({ page: "documents", tab: "payslips" });
-  });
-
-  it("does nothing for a digit beyond the last segment", async () => {
-    render(
-      <Harness>
-        <DocumentsTabs />
-      </Harness>,
-    );
-
-    await userEvent.keyboard("{Alt>}9{/Alt}");
-
-    expect(route()).toEqual(HOME);
-  });
-
-  it("picks from a year switch as well", async () => {
-    const picked: string[] = [];
-    render(
-      <Harness>
-        <div className="year-switch">
-          <button className="seg-btn" onClick={() => picked.push("first")} />
-          <button className="seg-btn" onClick={() => picked.push("second")} />
-        </div>
-      </Harness>,
-    );
-
-    await userEvent.keyboard("{Alt>}2{/Alt}");
-
-    expect(picked).toEqual(["second"]);
-  });
-
-  it("does nothing while typing in a field", async () => {
-    render(
-      <Harness>
-        <DocumentsTabs />
-        <input aria-label="Note" />
-      </Harness>,
-    );
-    screen.getByRole("textbox", { name: "Note" }).focus();
-
-    await userEvent.keyboard("{Alt>}3{/Alt}");
-
-    expect(route()).toEqual(HOME);
-  });
-});
-
 describe("row keys", () => {
   const rows = [
-    { className: "docs-row", name: "First" },
-    { className: "sub-row", name: "Second" },
-    { className: "year-row", name: "Third", disabled: true },
-    { className: "today-row", name: "Fourth" },
+    { name: "First" },
+    { name: "Second" },
+    { name: "Third", disabled: true },
+    { name: "Fourth" },
   ];
   const focused = () => document.activeElement?.textContent;
 
@@ -207,17 +163,17 @@ describe("row keys", () => {
     expect(focused()).toBe("Fourth");
   });
 
-  it("walks the rows of the coverage and year lists too", async () => {
+  it("skips buttons of the page that are not marked as rows", async () => {
     render(
       <Rows
         rows={[
-          { className: "cov-row__open", name: "Month" },
-          { className: "year-row", name: "Entry" },
+          { name: "Toolbar", row: false },
+          { name: "Entry" },
         ]}
       />,
     );
 
-    await userEvent.keyboard("jj");
+    await userEvent.keyboard("j");
 
     expect(focused()).toBe("Entry");
   });

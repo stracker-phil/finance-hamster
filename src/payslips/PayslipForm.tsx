@@ -46,7 +46,7 @@ function NoteField({ value, label, onSave }: { value: string; label: string; onS
   return <textarea className="field note-field" rows={2} aria-label={label} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
 }
 
-const FIELD_PATHS: Record<string, string> = { gross: "payslip.gross", social: "payslip.social", tax: "payslip.tax", net: "payslip.net", payout: "payslip.payout", homeOfficePay: "payslip.homeOfficePay" };
+const FIELD_PATHS: Record<string, string> = { gross: "payslip.gross", social: "payslip.social", tax: "payslip.tax", net: "payslip.net", payout: "payslip.payout" };
 
 /** A payslip's numbers as printed on it; each field saves on its own as one undoable change. */
 export function PayslipForm({ payslip }: { payslip: PayslipView }) {
@@ -62,11 +62,8 @@ export function PayslipForm({ payslip }: { payslip: PayslipView }) {
             <SavedInput id={`${id}-${field.name}`} value={field.value} placeholder={field.placeholder} inputMode="decimal" className="doc-form__money" onSave={(value) => save({ field: "amount", name: field.name, value })} />
           </Field>
         ))}
-      </div>
-      <h3 className="doc-form__heading">{text.yearToDate}</h3>
-      <div className="payslip-form__grid">
-        <Field id={`${id}-days`} label={text.teleworkDays} hint={text.teleworkHint} error={errors["payslip.teleworkDays"]}>
-          <SavedInput id={`${id}-days`} value={payslip.teleworkDays} inputMode="numeric" className="doc-form__money" onSave={(value) => save({ field: "teleworkDays", value })} />
+        <Field id={`${id}-days`} label={text.homeOfficeDays} hint={payslip.homeOfficeHint} error={errors["payslip.homeOfficeDays"]}>
+          <SavedInput id={`${id}-days`} value={payslip.homeOfficeDays} inputMode="numeric" className="doc-form__money" onSave={(value) => save({ field: "homeOfficeDays", value })} />
         </Field>
       </div>
       <h3 className="doc-form__heading">{text.note}</h3>

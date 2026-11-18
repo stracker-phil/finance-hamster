@@ -41,6 +41,7 @@ export function AccountPage({ accountId, statementId }: { accountId: string; sta
             <button
               key={line.id}
               type="button"
+              data-row
               className={MUTED.includes(line.status) ? "line-row line-row--muted" : "line-row"}
               disabled={line.status === "transfer"}
               aria-label={text.change(line.title)}

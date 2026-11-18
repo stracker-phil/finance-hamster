@@ -1,12 +1,11 @@
 import { Search } from "lucide-react";
 import type { DocumentsTab } from "../api";
 import { useDocumentsTab } from "../documents/DocumentsTabs";
-import { startAddDocument } from "../documents/addFlow";
+import { startAddDocument, startAddOther } from "../documents/addFlow";
 import { InvoiceList } from "../documents/lists/InvoiceList";
 import { OtherList } from "../documents/lists/OtherList";
 import { PayslipList } from "../documents/lists/PayslipList";
 import { StatementList } from "../documents/lists/StatementList";
-import { addOtherPdf } from "../payslips/flow";
 import { startImport } from "../statements/importFlow";
 import { useStore } from "../state/store";
 import { EmptyPage } from "./EmptyPage";
@@ -40,7 +39,7 @@ export function DocumentsPage({ tab: asked }: { tab?: DocumentsTab }) {
         {tab === "invoices" && <InvoiceList query={query} empty={empty(text.emptyTitle, text.emptyText, text.chooseFile, startAddDocument)} />}
         {tab === "statements" && <StatementList query={query} empty={empty(text.statements, text.emptyStatements, text.importStatement, startImport)} />}
         {tab === "payslips" && <PayslipList query={query} noMatch={noMatch} />}
-        {tab === "other" && <OtherList query={query} empty={empty(text.other, text.emptyOther, text.addOther, addOtherPdf)} />}
+        {tab === "other" && <OtherList query={query} empty={empty(text.other, text.emptyOther, text.addOther, startAddOther)} />}
       </div>
     </div>
   );

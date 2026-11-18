@@ -288,6 +288,40 @@ describe("ReviewPage", () => {
       await waitFor(() => expect(useStore.getState().toasts.at(-1)?.message).toBe("Undid ANV: Example Bookshop"));
     });
 
+    it("says there was nothing to undo when Undo finds no change", async () => {
+      mocked.undo.mockResolvedValue(null);
+      render();
+      await waitForLine();
+      await choose("Ignore (I)");
+      await confirm("Ignore Line");
+      const toast = await waitFor(() => {
+        const t = useStore.getState().toasts.at(-1);
+        expect(t?.action?.label).toBe("Undo");
+        return t!;
+      });
+
+      await act(async () => toast.action!.run());
+
+      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "info", message: "Nothing to undo" }));
+    });
+
+    it("shows an error toast when Undo fails", async () => {
+      mocked.undo.mockRejectedValue({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null });
+      render();
+      await waitForLine();
+      await choose("Ignore (I)");
+      await confirm("Ignore Line");
+      const toast = await waitFor(() => {
+        const t = useStore.getState().toasts.at(-1);
+        expect(t?.action?.label).toBe("Undo");
+        return t!;
+      });
+
+      await act(async () => toast.action!.run());
+
+      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Tax year 2026 is closed" }));
+    });
+
     it("shows the field message and focuses the item when Rust refuses the item", async () => {
       mocked.reviewDecide.mockRejectedValue({ kind: "invalid_input", message: "Invalid input", code: null, field: { path: "review.item", message: "Choose an item for ANV." } });
       mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [reviewLine({ suggestion: "anv", itemKey: "kz-720" })] }));

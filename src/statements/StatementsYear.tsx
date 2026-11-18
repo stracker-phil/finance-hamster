@@ -15,10 +15,6 @@ export function StatementsYear({ year: asked }: { year?: number }) {
   const { data } = useCoverage(filter, useStatementsYear(asked));
   const text = useT().pages.statements;
   if (!data) return null;
-  const choose = (year: number) => {
-    const { setStatementsYear, navigate } = useStore.getState();
-    setStatementsYear(year);
-    navigate({ page: "statements", year });
-  };
+  const choose = (year: number) => useStore.getState().navigate({ page: "statements", year });
   return <YearStepper year={data.year} years={data.years} label={text.year} previousLabel={text.previousYear} nextLabel={text.nextYear} onChange={choose} />;
 }

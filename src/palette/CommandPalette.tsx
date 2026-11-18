@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { Search } from "lucide-react";
-import { api, toAppError, type CommandInfo } from "../api";
+import { api, type CommandInfo } from "../api";
 import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
 import { ranked } from "../lib/rank";
@@ -8,6 +8,7 @@ import { routeOf } from "../lib/targets";
 import { useCommands } from "../queries/commands";
 import { useElsewhere } from "../queries/year";
 import { useStore } from "../state/store";
+import { showError } from "../lib/undoToast";
 
 const withoutPalette = (commands: CommandInfo[]) => commands.filter((c) => c.id !== "palette:open");
 
@@ -15,7 +16,7 @@ const close = () => useStore.getState().setPaletteOpen(false);
 
 function run(id: string) {
   close();
-  api.runCommand(id).catch((e: unknown) => useStore.getState().showToast("error", toAppError(e).message));
+  api.runCommand(id).catch(showError);
 }
 
 interface Option {

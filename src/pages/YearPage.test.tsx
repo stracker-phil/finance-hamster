@@ -76,6 +76,24 @@ describe("YearPage", () => {
       expect(screen.queryByText("Work costs 2026")).toBeNull();
     });
 
+    it("names the key of each view in its tooltip", async () => {
+      await show();
+
+      expect((["Categories", "Months", "FinanzOnline"] as const).map((name) => screen.getByRole("button", { name }).title)).toEqual(["Categories (⌥1)", "Months (⌥2)", "FinanzOnline (⌥3)"]);
+    });
+
+    it.each([
+      ["{Alt>}2{/Alt}", "Work costs 2026", "Months"],
+      ["{Alt>}3{/Alt}", "Total to enter in FinanzOnline for 2026 · rules 2026 v1", "FinanzOnline"],
+    ] as const)("switches the view like a click on its segment when %s is pressed", async (keys, heading, view) => {
+      await show();
+
+      await userEvent.keyboard(keys);
+
+      expect(screen.getByText(heading)).toBeTruthy();
+      expect(screen.getByRole("button", { name: view }).getAttribute("aria-pressed")).toBe("true");
+    });
+
     it("says there is no tax year when its page cannot be read", async () => {
       mocked.yearPage.mockRejectedValue({ kind: "not_found", message: "No tax year", code: null });
       renderWithQuery(<YearPage year={2026} />);

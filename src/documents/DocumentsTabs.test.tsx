@@ -47,6 +47,18 @@ describe("DocumentsTabs", () => {
     expect(useStore.getState().documentsTab).toBe(tab);
     expect(useStore.getState().route).toEqual({ page: "documents", tab });
   });
+
+  it.each([
+    ["{Alt>}2{/Alt}", "statements"],
+    ["{Alt>}4{/Alt}", "other"],
+  ] as const)("picks the tab like a click on its segment does when %s is pressed", async (keys, tab) => {
+    render(<DocumentsTabs />);
+
+    await userEvent.keyboard(keys);
+
+    expect(useStore.getState().route).toEqual({ page: "documents", tab });
+    expect(useStore.getState().documentsTab).toBe(tab);
+  });
 });
 
 describe("useDocumentsTab", () => {

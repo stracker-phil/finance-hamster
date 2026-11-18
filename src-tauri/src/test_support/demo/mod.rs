@@ -225,7 +225,7 @@ mod tests {
             [1, 2, 3, 4, 5, 6]
         );
         assert_eq!(
-            db.read(|c| crate::payslips::telework_days(c, 2026))
+            db.read(|c| crate::payslips::home_office_days(c, 2026))
                 .unwrap(),
             Some((6, 50))
         );

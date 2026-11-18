@@ -26,6 +26,14 @@ export type PageId = Route["page"];
 
 export const HOME: Route = { page: "today" };
 
+/** The sidebar's pages, as Go → ⌘1 to ⌘4 and their rows open them. */
+export const SIDEBAR_PAGES = {
+  today: HOME,
+  subscriptions: { page: "subscriptions" },
+  statements: { page: "statements" },
+  documents: { page: "documents" },
+} satisfies Record<string, Route>;
+
 /** The sidebar row a page belongs to: a nested page keeps its parent's row selected. */
 export function sidebarKey(route: Route): string {
   switch (route.page) {
@@ -56,7 +64,7 @@ export const sameRoute = (a: Route, b: Route) => {
   return ea.length === fields.size && ea.every(([k, v]) => fields.get(k) === v);
 };
 
-/** The page a page one level down belongs to, where Esc goes without history; null for the sidebar's pages. */
+/** The page a nested page belongs to, where leaving it goes without history; null for the sidebar's pages. */
 export function parentOf(route: Route): Route | null {
   switch (route.page) {
     case "document":

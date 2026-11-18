@@ -441,7 +441,7 @@ describe("useEvents", () => {
       const { data: page } = useYearPage(2026, "");
       return (
         <>
-          <p>Panel: {panel?.telework}</p>
+          <p>Panel: {panel?.homeOfficeDays}</p>
           <p>Payslip: {payslip?.title}</p>
           <p>Year: {page?.total}</p>
         </>
@@ -455,7 +455,7 @@ describe("useEvents", () => {
     } as const;
 
     beforeEach(() => {
-      mocked.payslipsYear.mockResolvedValue(payslipsYear({ telework: "Old days" }));
+      mocked.payslipsYear.mockResolvedValue(payslipsYear({ homeOfficeDays: "Old days" }));
       mocked.payslipView.mockResolvedValue(payslipView({ title: "Old title" }));
       mocked.yearPage.mockResolvedValue(yearPage({ total: "€100.00" }));
     });
@@ -467,7 +467,7 @@ describe("useEvents", () => {
     ] as const)("when data_changed names the %s table, refetches %j and keeps the rest", async (table, refreshed) => {
       renderWithQuery(<PayslipsProbe />);
       for (const [old] of Object.values(shown)) await screen.findByText(old);
-      mocked.payslipsYear.mockResolvedValue(payslipsYear({ telework: "New days" }));
+      mocked.payslipsYear.mockResolvedValue(payslipsYear({ homeOfficeDays: "New days" }));
       mocked.payslipView.mockResolvedValue(payslipView({ title: "New title" }));
       mocked.yearPage.mockResolvedValue(yearPage({ total: "€200.00" }));
 
@@ -720,12 +720,12 @@ describe("useEvents", () => {
       function Everything() {
         useEvents();
         const { data: payslips } = usePayslipsYear(2026);
-        return <p>Panel: {payslips?.telework}</p>;
+        return <p>Panel: {payslips?.homeOfficeDays}</p>;
       }
-      mocked.payslipsYear.mockResolvedValue(payslipsYear({ telework: "Old days" }));
+      mocked.payslipsYear.mockResolvedValue(payslipsYear({ homeOfficeDays: "Old days" }));
       renderWithQuery(<Everything />);
       await screen.findByText("Panel: Old days");
-      mocked.payslipsYear.mockResolvedValue(payslipsYear({ telework: "New days" }));
+      mocked.payslipsYear.mockResolvedValue(payslipsYear({ homeOfficeDays: "New days" }));
       await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "profile_switched")).toBe(true));
       const handler = mocked.listen.mock.calls.find(([name]) => name === "profile_switched")![1] as (payload: null) => void;
 

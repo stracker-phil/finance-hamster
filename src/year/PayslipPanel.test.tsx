@@ -35,7 +35,7 @@ describe("PayslipPanel", () => {
   });
 
   it("lists each total with its label and the home office days of the year", async () => {
-    await show(payslipsYear({ totals: [{ label: "Gross", value: "€30,000.00" }, { label: "Income tax", value: "€6,000.00" }], telework: "122 days · as of July" }));
+    await show(payslipsYear({ totals: [{ label: "Gross", value: "€30,000.00" }, { label: "Income tax", value: "€6,000.00" }], homeOfficeDays: "122 days · as of July" }));
 
     expect(screen.getByText("Gross").nextElementSibling?.textContent).toBe("€30,000.00");
     expect(screen.getByText("Income tax").nextElementSibling?.textContent).toBe("€6,000.00");
@@ -43,7 +43,7 @@ describe("PayslipPanel", () => {
   });
 
   it("shows a dash for the home office days while no payslip prints them", async () => {
-    await show(payslipsYear({ telework: null }));
+    await show(payslipsYear({ homeOfficeDays: null }));
 
     expect(screen.getByText("Home office days").nextElementSibling?.textContent).toBe("–");
   });

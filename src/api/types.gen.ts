@@ -612,12 +612,12 @@ export type PayslipAdded = { id: string, label: string, };
 /**
  * The amounts a payslip records.
  */
-export type PayslipAmount = "gross" | "social" | "tax" | "net" | "payout" | "homeOfficePay";
+export type PayslipAmount = "gross" | "social" | "tax" | "net" | "payout";
 
 /**
  * One change to a payslip; blank text clears a value.
  */
-export type PayslipEdit = { "field": "amount", name: PayslipAmount, value: string, } | { "field": "teleworkDays", value: string, } | { "field": "note", text: string, } | { "field": "period", year: number, month: number, };
+export type PayslipEdit = { "field": "amount", name: PayslipAmount, value: string, } | { "field": "homeOfficeDays", value: string, } | { "field": "note", text: string, } | { "field": "period", year: number, month: number, };
 
 /**
  * One amount field of the payslip form.
@@ -654,7 +654,15 @@ export type PayslipView = { id: string, year: number, month: number,
 /**
  * `Payslip July 2026`.
  */
-title: string, open: boolean, hasPdf: boolean, amounts: Array<PayslipField>, teleworkDays: string, note: string, 
+title: string, open: boolean, 
+/**
+ * The PDF's hash, None without one; a replaced PDF changes it.
+ */
+pdf: string | null, amounts: Array<PayslipField>, homeOfficeDays: string, 
+/**
+ * Where the month's days are printed, and the year so far.
+ */
+homeOfficeHint: string, note: string, 
 /**
  * January to December, for the month picker.
  */
@@ -666,9 +674,9 @@ export type PayslipsYear = { year: number, open: boolean,
  */
 months: Array<PayslipMonth>, totals: Array<PayslipTotal>, 
 /**
- * `122 days · as of July`; None while no payslip prints them.
+ * `122 days · as of July`; None while no payslip has them.
  */
-telework: string | null, 
+homeOfficeDays: string | null, 
 /**
  * `10 of 12 payslips`.
  */

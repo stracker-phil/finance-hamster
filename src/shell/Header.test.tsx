@@ -31,10 +31,71 @@ function renderHeader(route: Route = YEAR) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", paletteOpen: false, paletteQuery: "", toasts: [], pdfCovers: [], menu: null, subscriptionSheet: null });
+  useStore.getState().noteScroll(0);
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, paletteOpen: false, paletteQuery: "", toasts: [], pdfCovers: [], menu: null, subscriptionSheet: null });
   mocked.searchElsewhere.mockResolvedValue([]);
   mocked.listCommands.mockResolvedValue([]);
   useStore.setState({ addPreview: null, addKind: "invoice" });
+});
+
+describe("Header crumb", () => {
+  const payslip: Route = { page: "payslip", payslipId: "ps-1", year: 2026 };
+  const invoice: Route = { page: "document", documentId: "doc-1", year: 2026 };
+
+  it.each<[string, Route]>([
+    ["Today", HOME],
+    ["Documents", { page: "documents" }],
+    ["Tax year 2026", YEAR],
+  ])("is not shown on the sidebar page or year page %s", (_name, route) => {
+    useStore.setState({ route });
+    renderHeader(route);
+
+    expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
+  });
+
+  it("names Documents on a payslip opened from Documents", () => {
+    useStore.getState().navigate({ page: "documents" });
+    useStore.getState().navigate(payslip);
+    renderHeader(payslip);
+
+    expect(screen.getByRole("button", { name: "Back to Documents" })).toBeTruthy();
+  });
+
+  it("names the tax year on a document opened from it", () => {
+    useStore.setState({ route: YEAR });
+    useStore.getState().navigate(invoice);
+    renderHeader(invoice);
+
+    expect(screen.getByRole("button", { name: "Back to Tax year 2026" })).toBeTruthy();
+  });
+
+  it("names the parent page on a nested page without history", () => {
+    useStore.setState({ route: payslip });
+    renderHeader(payslip);
+
+    expect(screen.getByRole("button", { name: "Back to Documents" })).toBeTruthy();
+  });
+
+  it("restores the filter and scroll of the page it was opened from when clicked, as Esc does", async () => {
+    useStore.getState().navigate({ page: "documents" });
+    useStore.getState().setFilter("jan");
+    useStore.getState().noteScroll(420);
+    useStore.getState().navigate(payslip);
+    renderHeader(payslip);
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to Documents" }));
+
+    expect(useStore.getState()).toMatchObject({ route: { page: "documents" }, filter: "jan", scroll: 420 });
+  });
+
+  it("leads to the parent page when clicked without history", async () => {
+    useStore.setState({ route: payslip });
+    renderHeader(payslip);
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to Documents" }));
+
+    expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" });
+  });
 });
 
 describe("Header New menu", () => {

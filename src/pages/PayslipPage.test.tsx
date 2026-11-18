@@ -1,10 +1,12 @@
-import { screen, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { createQueryClient } from "../queries/queryClient";
 import { useStore } from "../state/store";
 import { payslipField, payslipView } from "../test/payslips";
 import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
@@ -108,7 +110,7 @@ describe("PayslipPage", () => {
     });
 
     it("shows the home office days and the note", async () => {
-      await show({ teleworkDays: "12", note: "Bonus included" });
+      await show({ homeOfficeDays: "12", note: "Bonus included" });
 
       expect(screen.getByLabelText<HTMLInputElement>(/^Home office days/).value).toBe("12");
       expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note" }).value).toBe("Bonus included");
@@ -137,7 +139,7 @@ describe("PayslipPage", () => {
       await userEvent.type(screen.getByLabelText(/^Home office days/), "12");
       await userEvent.tab();
 
-      expect(mocked.payslipEdit).toHaveBeenCalledWith("ps-7", { field: "teleworkDays", value: "12" });
+      expect(mocked.payslipEdit).toHaveBeenCalledWith("ps-7", { field: "homeOfficeDays", value: "12" });
     });
 
     it("saves the note on blur", async () => {
@@ -220,7 +222,7 @@ describe("PayslipPage", () => {
     });
 
     it("offers no Attach PDF… for a payslip without a PDF", async () => {
-      await show({ open: false, hasPdf: false });
+      await show({ open: false, pdf: null });
 
       expect(screen.getByText("No PDF yet. The numbers count without it.")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Attach PDF…" })).toBeNull();
@@ -236,7 +238,7 @@ describe("PayslipPage", () => {
 
   describe("the PDF", () => {
     it("shows the PDF preview and offers Replace PDF… when there is one", async () => {
-      await show({ hasPdf: true });
+      await show({ pdf: "hash-1" });
 
       await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "payslip", id: "ps-7" }, expect.anything()));
       expect(screen.getByRole("button", { name: "Replace PDF…" })).toBeTruthy();
@@ -244,7 +246,7 @@ describe("PayslipPage", () => {
     });
 
     it("says there is no PDF yet and offers Attach PDF… when there is none", async () => {
-      await show({ hasPdf: false });
+      await show({ pdf: null });
 
       expect(screen.getByText("No PDF yet. The numbers count without it.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Attach PDF…" })).toBeTruthy();
@@ -253,7 +255,7 @@ describe("PayslipPage", () => {
 
     it("attaches a PDF and says so with Undo", async () => {
       mocked.payslipAttach.mockResolvedValue("Attach PDF to Payslip July 2026");
-      await show({ hasPdf: false });
+      await show({ pdf: null });
 
       await userEvent.click(screen.getByRole("button", { name: "Attach PDF…" }));
 
@@ -263,7 +265,7 @@ describe("PayslipPage", () => {
     });
 
     it("says nothing when the file dialog is cancelled", async () => {
-      await show({ hasPdf: false });
+      await show({ pdf: null });
 
       await userEvent.click(screen.getByRole("button", { name: "Attach PDF…" }));
 
@@ -273,11 +275,46 @@ describe("PayslipPage", () => {
 
     it("reports a PDF that cannot be attached as an error toast", async () => {
       mocked.payslipAttach.mockRejectedValue({ kind: "io", message: "Not a PDF", code: null });
-      await show({ hasPdf: false });
+      await show({ pdf: null });
 
       await userEvent.click(screen.getByRole("button", { name: "Attach PDF…" }));
 
       await vi.waitFor(() => expect(toastMessages()).toEqual(["Not a PDF"]));
+    });
+
+    describe("when the payslip is read again", () => {
+      const showWithClient = async () => {
+        mocked.payslipView.mockResolvedValue(payslipView({ pdf: "hash-1" }));
+        const client = createQueryClient();
+        render(
+          <QueryClientProvider client={client}>
+            <PayslipPage payslipId="ps-7" />
+          </QueryClientProvider>,
+        );
+        await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalled());
+        mocked.pdfViewShow.mockClear();
+        return client;
+      };
+
+      it("shows the preview again with the same source when the PDF was replaced", async () => {
+        const client = await showWithClient();
+        mocked.payslipView.mockResolvedValue(payslipView({ pdf: "hash-2" }));
+
+        await client.invalidateQueries({ queryKey: ["payslip", "ps-7"] });
+
+        await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenLastCalledWith({ kind: "payslip", id: "ps-7" }, expect.anything()));
+      });
+
+      it("keeps the preview in place when the PDF is unchanged", async () => {
+        const client = await showWithClient();
+        mocked.payslipView.mockResolvedValue(payslipView({ pdf: "hash-1", title: "Payslip July 2026 (revised)" }));
+
+        await client.invalidateQueries({ queryKey: ["payslip", "ps-7"] });
+
+        await screen.findByRole("heading", { name: "Payslip July 2026 (revised)" });
+        expect(mocked.pdfViewHide).not.toHaveBeenCalled();
+        expect(mocked.pdfViewShow).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -291,6 +328,26 @@ describe("PayslipPage", () => {
       await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" }));
       expect(toastMessages()).toEqual(["Delete Payslip July 2026"]);
       expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+    });
+
+    it("leaves no trace of the deleted payslip in the history when it was opened from nowhere", async () => {
+      await show();
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete Payslip" }));
+
+      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" }));
+      expect(useStore.getState().back.map((v) => v.route)).not.toContainEqual({ page: "payslip", payslipId: "ps-7", year: 2026 });
+    });
+
+    it("returns to the page it was opened from with its filter, forgetting the deleted payslip", async () => {
+      useStore.setState({ back: [{ route: { page: "documents", tab: "payslips" }, filter: "x", scroll: 0 }], filter: "" });
+      await show();
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete Payslip" }));
+
+      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" }));
+      expect(useStore.getState().filter).toBe("x");
+      expect(useStore.getState().forward).toEqual([]);
     });
 
     it("stays on the payslip and reports an error toast when the delete is refused", async () => {

@@ -15,9 +15,6 @@ export function useDocumentsTab(asked?: DocumentsTab): DocumentsTab {
 export function DocumentsTabs({ tab: asked }: { tab?: DocumentsTab }) {
   const tab = useDocumentsTab(asked);
   const text = useT().pages.documents;
-  const choose = (next: DocumentsTab) => {
-    useStore.getState().setDocumentsTab(next);
-    useStore.getState().navigate({ page: "documents", tab: next });
-  };
-  return <Segmented label={text.tabs} options={DOCUMENTS_TABS.map((t) => ({ value: t, label: text[t] }))} value={tab} onChange={choose} keyHints />;
+  const choose = (next: DocumentsTab) => useStore.getState().navigate({ page: "documents", tab: next });
+  return <Segmented label={text.tabs} options={DOCUMENTS_TABS.map((t) => ({ value: t, label: text[t] }))} value={tab} onChange={choose} optionKeys />;
 }

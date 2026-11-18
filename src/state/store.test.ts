@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { HOME, sidebarKey, type Route } from "./route";
-import { useStore } from "./store";
+import { leaveTarget, useStore } from "./store";
 
 const subscriptions: Route = { page: "subscriptions" };
 const statements: Route = { page: "statements" };
@@ -124,6 +124,142 @@ describe("navigation", () => {
     useStore.getState().navigate(statements);
     useStore.getState().goBack();
     expect(useStore.getState().scroll).toBe(0);
+  });
+});
+
+describe("leave", () => {
+  const payslip: Route = { page: "payslip", payslipId: "ps-1", year: 2026 };
+  const documents: Route = { page: "documents" };
+  const payslipsTab: Route = { page: "documents", tab: "payslips" };
+
+  it("goes back to the previous visit with its filter and scroll", () => {
+    useStore.getState().navigate(documents);
+    useStore.getState().setFilter("jan");
+    useStore.getState().noteScroll(420);
+    useStore.getState().navigate(payslip);
+
+    const left = useStore.getState().leave();
+
+    expect(left).toBe(true);
+    expect(useStore.getState()).toMatchObject({ route: documents, filter: "jan", scroll: 420 });
+    expect(useStore.getState().forward.map((v) => v.route)).toEqual([payslip]);
+  });
+
+  it("goes to the parent page when there is no history", () => {
+    useStore.setState({ route: payslip });
+
+    const left = useStore.getState().leave();
+
+    expect(left).toBe(true);
+    expect(useStore.getState().route).toEqual(payslipsTab);
+  });
+
+  it("returns false and changes nothing on a sidebar page", () => {
+    useStore.getState().navigate(subscriptions);
+    useStore.getState().setFilter("rent");
+    const before = useStore.getState();
+
+    const left = useStore.getState().leave();
+
+    expect(left).toBe(false);
+    expect(useStore.getState()).toMatchObject({ route: subscriptions, filter: "rent", back: before.back, forward: before.forward });
+  });
+
+  it("with forget leaves the same way but keeps the left page out of forward", () => {
+    useStore.getState().navigate(documents);
+    useStore.getState().setFilter("jan");
+    useStore.getState().noteScroll(420);
+    useStore.getState().navigate(payslip);
+
+    useStore.getState().leave({ forget: true });
+
+    expect(useStore.getState()).toMatchObject({ route: documents, filter: "jan", scroll: 420, forward: [] });
+  });
+
+  it("with forget and no history keeps the left page out of back", () => {
+    useStore.setState({ route: payslip });
+
+    useStore.getState().leave({ forget: true });
+
+    expect(useStore.getState()).toMatchObject({ route: payslipsTab, back: [] });
+  });
+
+  describe("leaveTarget", () => {
+    it("is the previous visit's route when there is one", () => {
+      expect(leaveTarget({ route: payslip, back: [{ route: { page: "year", year: 2026 }, filter: "", scroll: 0 }] })).toEqual({ page: "year", year: 2026 });
+    });
+
+    it("is the parent page without history", () => {
+      expect(leaveTarget({ route: payslip, back: [] })).toEqual(payslipsTab);
+    });
+
+    it("is null on a sidebar page, whatever the history", () => {
+      expect(leaveTarget({ route: subscriptions, back: [{ route: HOME, filter: "", scroll: 0 }] })).toBeNull();
+    });
+  });
+});
+
+describe("replaceRoute", () => {
+  it("changes the route and keeps history and filter", () => {
+    useStore.getState().navigate(subscriptions);
+    useStore.getState().navigate({ page: "documents", tab: "invoices" });
+    useStore.getState().goBack();
+    useStore.getState().setFilter("rent");
+    const { back, forward } = useStore.getState();
+
+    useStore.getState().replaceRoute({ page: "subscriptions", subscriptionId: "sub-1" });
+
+    expect(useStore.getState()).toMatchObject({ route: { page: "subscriptions", subscriptionId: "sub-1" }, filter: "rent", back, forward });
+  });
+});
+
+describe("remembered tab and year", () => {
+  const payslips: Route = { page: "documents", tab: "payslips" };
+  const year2024: Route = { page: "statements", year: 2024 };
+
+  const ways: [string, (route: Route) => void][] = [
+    ["navigate", (route) => useStore.getState().navigate(route)],
+    ["replaceRoute", (route) => useStore.getState().replaceRoute(route)],
+    [
+      "goBack",
+      (route) => {
+        useStore.setState({ back: [{ route, filter: "", scroll: 0 }] });
+        useStore.getState().goBack();
+      },
+    ],
+    [
+      "goForward",
+      (route) => {
+        useStore.setState({ forward: [{ route, filter: "", scroll: 0 }] });
+        useStore.getState().goForward();
+      },
+    ],
+  ];
+
+  beforeEach(() => {
+    useStore.setState({ documentsTab: "invoices", statementsYear: null });
+  });
+
+  it.each(ways)("remembers the Documents tab shown through %s", (_name, show) => {
+    show(payslips);
+
+    expect(useStore.getState().documentsTab).toBe("payslips");
+  });
+
+  it.each(ways)("remembers the Accounts year shown through %s", (_name, show) => {
+    show(year2024);
+
+    expect(useStore.getState().statementsYear).toBe(2024);
+  });
+
+  it("keeps what was remembered when a page is shown without a tab or year", () => {
+    useStore.getState().navigate(payslips);
+    useStore.getState().navigate(year2024);
+
+    useStore.getState().navigate({ page: "documents" });
+    useStore.getState().navigate({ page: "statements" });
+
+    expect(useStore.getState()).toMatchObject({ documentsTab: "payslips", statementsYear: 2024 });
   });
 });
 

@@ -19,7 +19,7 @@ export function PageBody({ route }: { route: Route }) {
     case "today":
       return <TodayPage />;
     case "subscriptions":
-      return <SubscriptionsPage key={route.subscriptionId ?? ""} open={route.subscriptionId} />;
+      return <SubscriptionsPage selected={route.subscriptionId} />;
     case "statements":
       return <StatementsPage year={route.year} />;
     case "documents":

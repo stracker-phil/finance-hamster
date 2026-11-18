@@ -1,8 +1,7 @@
 import { useEffect } from "react";
-import { api, toAppError } from "../api";
+import { api } from "../api";
 import { useStore, type AddKind } from "../state/store";
-
-const showError = (e: unknown) => useStore.getState().showToast("error", toAppError(e).message);
+import { showError } from "../lib/undoToast";
 
 /** Asks for a PDF; a new one opens the Add sheet on `kind`. */
 function startAdd(kind: AddKind) {

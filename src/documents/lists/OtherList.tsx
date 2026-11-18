@@ -15,7 +15,7 @@ export function OtherList({ query, empty }: { query: string; empty: React.ReactN
             <span className="docs-group__title">{group.title}</span>
           </div>
           {group.documents.map((doc) => (
-            <button key={doc.id} className="docs-row" onClick={() => navigate({ page: "other", otherId: doc.id })}>
+            <button key={doc.id} data-row className="docs-row" onClick={() => navigate({ page: "other", otherId: doc.id })}>
               <FileText size={17} strokeWidth={1.8} className="docs-row__icon" />
               <span className="docs-row__text">
                 <span className="docs-row__title">{doc.title}</span>

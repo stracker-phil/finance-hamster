@@ -24,12 +24,5 @@ export const FILTER_PLACEHOLDER: Partial<Record<PageId, string>> = {
   },
 };
 
-/** Where the header's back arrow leads, and the crumb it shows, for a nested page. */
-export const PARENT_LABEL: Partial<Record<PageId, string>> = {
-  get account() {
-    return t().pages.parent.statements;
-  },
-  get review() {
-    return t().pages.parent.statements;
-  },
-};
+/** The filter field's id, so ⌘F (`filter:focus`) can reach it. */
+export const FILTER_FIELD_ID = "page-filter";

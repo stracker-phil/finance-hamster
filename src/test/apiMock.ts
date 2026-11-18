@@ -47,7 +47,6 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     statementView: vi.fn().mockRejectedValue({ kind: "not_found", message: "No such statement", code: null }),
     othersList: vi.fn().mockResolvedValue([]),
     otherView: vi.fn().mockRejectedValue({ kind: "not_found", message: "No such document", code: null }),
-    otherAddPdf: vi.fn().mockResolvedValue(null),
     otherAddWaiting: vi.fn().mockResolvedValue({ id: "other-1", label: "Add Lease" }),
     otherEdit: vi.fn().mockResolvedValue(null),
     otherDelete: vi.fn().mockResolvedValue("Delete Lease"),

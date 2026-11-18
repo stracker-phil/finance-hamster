@@ -55,7 +55,6 @@ export const api = {
   statementView: (id: string) => invoke<StatementView>("statement_view", { id }),
   othersList: (query: string) => invoke<OtherGroup[]>("others_list", { query }),
   otherView: (id: string) => invoke<OtherView>("other_view", { id }),
-  otherAddPdf: () => invoke<PayslipAdded | null>("other_add_pdf"),
   otherAddWaiting: (token: string) => invoke<PayslipAdded>("other_add_waiting", { token }),
   otherEdit: (id: string, change: OtherEdit) => invoke<string | null>("other_edit", { id, change }),
   otherDelete: (id: string) => invoke<string>("other_delete", { id }),

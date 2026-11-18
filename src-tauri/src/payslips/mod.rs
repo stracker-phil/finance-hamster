@@ -1,6 +1,6 @@
-//! Monthly payslips (ADR 0055): what the salary line on the bank statement doesn't show, typed from the PDF.
-//! One per year and month; the year's home office days come from the latest one, since payslips print them as
-//! a year-to-date sum.
+//! Monthly payslips (ADR 0055, ADR 0062): what the salary line on the bank statement doesn't show, typed from
+//! the PDF. One per year and month; every value is the month's own, and the year's home office days are their
+//! sum.
 
 pub mod commands;
 pub mod edit;
@@ -33,10 +33,7 @@ pub struct PayslipRow {
     pub tax: Option<i64>,
     pub net: Option<i64>,
     pub payout: Option<i64>,
-    /// The employer's tax-free Homeoffice-Pauschale.
-    pub home_office_pay: Option<i64>,
-    /// Year to date, as the payslip's annual sums print it.
-    pub telework_days: Option<i64>,
+    pub home_office_days: Option<i64>,
     pub note: String,
     pub created_at: i64,
 }
@@ -54,8 +51,8 @@ impl PayslipRow {
     }
 }
 
-const COLUMNS: &str = "id, year, month, file, file_hash, gross, social, tax, net, payout, home_office_pay, \
-                       telework_days, note, created_at";
+const COLUMNS: &str = "id, year, month, file, file_hash, gross, social, tax, net, payout, home_office_days, \
+                       note, created_at";
 
 fn read_row(r: &rusqlite::Row) -> rusqlite::Result<PayslipRow> {
     Ok(PayslipRow {
@@ -69,10 +66,9 @@ fn read_row(r: &rusqlite::Row) -> rusqlite::Result<PayslipRow> {
         tax: r.get(7)?,
         net: r.get(8)?,
         payout: r.get(9)?,
-        home_office_pay: r.get(10)?,
-        telework_days: r.get(11)?,
-        note: r.get(12)?,
-        created_at: r.get(13)?,
+        home_office_days: r.get(10)?,
+        note: r.get(11)?,
+        created_at: r.get(12)?,
     })
 }
 
@@ -95,10 +91,27 @@ pub fn payslip(conn: &Connection, id: &str) -> AppResult<Option<PayslipRow>> {
         .optional()?)
 }
 
-/// The home office days of `year` from its latest payslip that prints them, with that payslip's month.
-pub fn telework_days(conn: &Connection, year: i32) -> AppResult<Option<(u32, i64)>> {
-    Ok(payslips(conn, year)?
-        .into_iter()
-        .rev()
-        .find_map(|p| Some((p.month, p.telework_days?))))
+/// The home office days of `year` through `month`, summed over its payslips; None while none has them.
+pub fn home_office_days_through(
+    conn: &Connection,
+    year: i32,
+    month: u32,
+) -> AppResult<Option<i64>> {
+    Ok(sum_home_office_days(
+        payslips(conn, year)?.iter().filter(|p| p.month <= month),
+    ))
+}
+
+/// None while no payslip has home office days.
+fn sum_home_office_days<'a>(rows: impl Iterator<Item = &'a PayslipRow>) -> Option<i64> {
+    rows.filter_map(|p| p.home_office_days).reduce(|a, b| a + b)
+}
+
+/// The home office days of `year`, summed over its payslips, with the latest month that has them.
+pub fn home_office_days(conn: &Connection, year: i32) -> AppResult<Option<(u32, i64)>> {
+    let rows = payslips(conn, year)?;
+    let latest = rows.iter().rev().find(|p| p.home_office_days.is_some());
+    Ok(latest
+        .zip(sum_home_office_days(rows.iter()))
+        .map(|(p, days)| (p.month, days)))
 }

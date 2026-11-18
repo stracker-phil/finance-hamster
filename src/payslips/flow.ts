@@ -33,18 +33,6 @@ export const addWaitingOther = (token: string) =>
     useStore.getState().navigate({ page: "other", otherId: added.id });
   });
 
-/** Asks for a PDF, keeps it as an other document and opens it. */
-export const addOtherPdf = () => {
-  api
-    .otherAddPdf()
-    .then((added) => {
-      if (!added) return;
-      undoToast(added.label);
-      useStore.getState().navigate({ page: "other", otherId: added.id });
-    })
-    .catch(showError);
-};
-
 /** Shows or hides the payslip panel beside the tax year page. */
 export const togglePayslipPanel = () => {
   api

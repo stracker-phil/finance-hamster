@@ -5,10 +5,9 @@ import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
 import { useProfiles } from "../queries/profiles";
 import { useStore } from "../state/store";
+import { showError } from "../lib/undoToast";
 
 type NameSheet = { kind: "new" } | { kind: "rename"; profile: Profile };
-
-const showError = (e: unknown) => useStore.getState().showToast("error", toAppError(e).message);
 
 /** The name of a new profile, or a new name for `profile`. */
 function ProfileNameSheet({ sheet, onClose }: { sheet: NameSheet; onClose: () => void }) {

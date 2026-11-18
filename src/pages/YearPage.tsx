@@ -12,6 +12,7 @@ import { useStore } from "../state/store";
 import { AddButton, AddEntry } from "../year/AddEntry";
 import { PayslipPanel } from "../year/PayslipPanel";
 import { YearMenu } from "../year/YearMenu";
+import { Segmented } from "../settings/controls";
 import { attachEvidence, deleteEntry, openEvidence } from "../year/entryActions";
 import { EmptyPage } from "./EmptyPage";
 import { t, useT } from "../i18n";
@@ -72,7 +73,7 @@ function Row({ row, year, withAmount, open }: { row: YearRow; year: number; with
   const text = useT().pages.year;
   return (
     <div className="year-row-wrap">
-      <button className="year-row" onClick={onOpen} disabled={!onOpen}>
+      <button data-row className="year-row" onClick={onOpen} disabled={!onOpen}>
         <Icon size={15} strokeWidth={1.8} className="docs-row__icon" />
         <span className="year-row__title">{row.title}</span>
         {row.draft && <span className="pill pill--dashed">{text.draft}</span>}
@@ -331,13 +332,7 @@ export function YearPage({ year, attention }: { year: number; attention?: Attent
 
         <AttentionList key={attention ?? "all"} year={data.year} items={data.attention} focus={attention} />
 
-        <div className="year-switch" role="group" aria-label={text.show}>
-          {views.map((v, i) => (
-            <button key={v.value} className="seg-btn" aria-pressed={view === v.value} title={`${v.label} (⌥${i + 1})`} onClick={() => setChosen(v.value)}>
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <Segmented label={text.show} options={views} value={view} onChange={setChosen} optionKeys className="year-switch" />
 
         {view === "categories" && <Categories year={data.year} items={data.kennzahlen} open={open} />}
         {view === "months" && <MonthList year={data.year} months={data.months} open={open} />}

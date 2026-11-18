@@ -1,16 +1,15 @@
-//! The demo payslips: January to June of the demo year, typed without PDFs, with home office days counted up
-//! the way payslips print them (year to date).
+//! The demo payslips: January to June of the demo year, typed without PDFs.
 
 use crate::db::{Change, Db, Op, Source};
 use crate::error::AppResult;
 use crate::payslips::{PAYSLIPS, PayslipRow};
 
-/// Home office days so far at the end of each month.
-const DAYS_SO_FAR: [i64; 6] = [8, 16, 25, 33, 41, 50];
+/// Home office days of each month.
+const HOME_OFFICE_DAYS: [i64; 6] = [8, 8, 9, 8, 8, 9];
 
 /// Adds the demo payslips to `year`; returns how many ops it wrote.
 pub fn seed(db: &Db, year: i32, now: i64) -> AppResult<usize> {
-    let changes = DAYS_SO_FAR
+    let changes = HOME_OFFICE_DAYS
         .iter()
         .zip(1..)
         .map(|(days, month)| {
@@ -27,8 +26,7 @@ pub fn seed(db: &Db, year: i32, now: i64) -> AppResult<usize> {
                     tax: Some(45_530),
                     net: Some(237_460),
                     payout: Some(237_460),
-                    home_office_pay: None,
-                    telework_days: Some(*days),
+                    home_office_days: Some(*days),
                     note: String::new(),
                     created_at: now,
                 },

@@ -5,7 +5,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { setLanguage } from "../i18n";
 import { useStore } from "../state/store";
-import { showError, undoToast } from "./undoToast";
+import { showError, undoChange, undoToast } from "./undoToast";
 
 const mocked = vi.mocked(api, true);
 
@@ -36,6 +36,29 @@ describe("showError", () => {
   });
 });
 
+describe("undoChange", () => {
+  it.each([
+    ["undo", "Deleted Sample Books", "Undid Deleted Sample Books", "Nothing to undo"],
+    ["redo", "Deleted Sample Books", "Redid Deleted Sample Books", "Nothing to redo"],
+  ] as const)("%s says what it did, or that there is nothing to %s", async (which, label, done, none) => {
+    mocked[which].mockResolvedValueOnce(label);
+    undoChange(which);
+    await vi.waitFor(() => expect(toasts()).toEqual([["success", done]]));
+
+    mocked[which].mockResolvedValueOnce(null);
+    undoChange(which);
+    await vi.waitFor(() => expect(toasts()).toContainEqual(["info", none]));
+  });
+
+  it("shows an error toast when it fails", async () => {
+    mocked.redo.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+
+    undoChange("redo");
+
+    await vi.waitFor(() => expect(toasts()).toEqual([["error", "Disk full"]]));
+  });
+});
+
 describe("undoToast", () => {
   it("says what changed in a success toast with an Undo action", () => {
     undoToast("Deleted Sample Books");
@@ -54,15 +77,13 @@ describe("undoToast", () => {
     expect(mocked.undo).toHaveBeenCalled();
   });
 
-  it("adds no toast when there was nothing to undo", async () => {
+  it("says there was nothing to undo in an info toast when no change is left", async () => {
     mocked.undo.mockResolvedValue(null);
     undoToast("Deleted Sample Books");
 
     useStore.getState().toasts[0].action!.run();
 
-    await vi.waitFor(() => expect(mocked.undo).toHaveBeenCalled());
-    await Promise.resolve();
-    expect(toasts()).toEqual([["success", "Deleted Sample Books"]]);
+    await vi.waitFor(() => expect(toasts()).toContainEqual(["info", "Nothing to undo"]));
   });
 
   it("shows an error toast when undoing fails", async () => {

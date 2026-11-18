@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { usePageKeys } from "../commands/pageKeys";
 import { accountTone } from "../lib/accountTone";
 import { useSubscriptions } from "../queries/subscriptions";
 import { useStore } from "../state/store";
@@ -8,21 +9,16 @@ import { SubscriptionPanel } from "../subscriptions/SubscriptionPanel";
 import { EmptyPage } from "./EmptyPage";
 import { useT } from "../i18n";
 
-/** Every subscription by next charge, the ended ones folded away at the bottom, and the selected one's panel. */
-export function SubscriptionsPage({ open = null }: { open?: string | null }) {
+/** Shows a subscription's panel, or none; a choice within the page, so history, filter and scroll stay. */
+const select = (subscriptionId: string | null) => useStore.getState().replaceRoute(subscriptionId ? { page: "subscriptions", subscriptionId } : { page: "subscriptions" });
+
+/** Subscriptions by next charge, the ended ones folded at the bottom, and the panel of the one the route names. */
+export function SubscriptionsPage({ selected = null }: { selected?: string | null }) {
   const filter = useStore((s) => s.filter);
   const { data } = useSubscriptions(filter);
-  const [selected, setSelected] = useState<string | null>(open);
   const [endedOpen, setEndedOpen] = useState(false);
   const text = useT().pages.subscriptions;
-  useEffect(() => {
-    if (!selected) return;
-    const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector(".overlay")) setSelected(null);
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [selected]);
+  usePageKeys(selected ? { escape: () => select(null) } : {});
   if (!data) return null;
   if (data.empty)
     return (
@@ -45,7 +41,7 @@ export function SubscriptionsPage({ open = null }: { open?: string | null }) {
               <span className="line-head__count">{group.total}</span>
             </div>
             {group.rows.map((row) => (
-              <button key={row.id} className={selected === row.id ? "sub-row sub-row--selected" : "sub-row"} aria-pressed={selected === row.id} onClick={() => setSelected(row.id)}>
+              <button key={row.id} data-row className={selected === row.id ? "sub-row sub-row--selected" : "sub-row"} aria-pressed={selected === row.id} onClick={() => select(row.id)}>
                 <span className={`tile ${accountTone(row.tone)}`}>{row.letter}</span>
                 <span className="sub-row__name">
                   {row.name}
@@ -71,7 +67,7 @@ export function SubscriptionsPage({ open = null }: { open?: string | null }) {
             {endedOpen &&
               data.ended.map((row) => (
                 <div key={row.id} className={selected === row.id ? "sub-row sub-row--ended sub-row--selected" : "sub-row sub-row--ended"}>
-                  <button className="sub-row__open" aria-label={row.name} onClick={() => setSelected(row.id)} />
+                  <button data-row className="sub-row__open" aria-label={row.name} onClick={() => select(row.id)} />
                   <span className={`tile ${accountTone(row.tone)}`}>{row.letter}</span>
                   <span className="sub-row__name">{row.name}</span>
                   <span className="add-doc__hint">{row.interval}</span>
@@ -84,7 +80,7 @@ export function SubscriptionsPage({ open = null }: { open?: string | null }) {
           </section>
         )}
       </div>
-      {selected && <SubscriptionPanel id={selected} onClose={() => setSelected(null)} />}
+      {selected && <SubscriptionPanel id={selected} onClose={() => select(null)} />}
     </div>
   );
 }

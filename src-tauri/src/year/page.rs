@@ -172,8 +172,8 @@ pub fn page(
     })?;
     let ruleset: Ruleset = serde_json::from_str(&row.rules)?;
     let mut given = answers::answers(db, year)?;
-    let telework = db.read(|c| payslips::telework_days(c, year))?;
-    if let Some((_, days)) = telework {
+    let home_office = db.read(|c| payslips::home_office_days(c, year))?;
+    if let Some((_, days)) = home_office {
         given.insert(payslips::TELEWORK_QUESTION.to_string(), days);
     }
     let facts = facts::gather(db, year, &ruleset, format, order)?;
@@ -196,14 +196,14 @@ pub fn page(
         .filter(|p| ruleset.items.iter().any(|i| i.key == p.item && shown(p, i)))
         .collect();
     let mut questions = summary::question_views(&ruleset, &given, format);
-    if let Some((month, _)) = telework {
+    if let Some((month, _)) = home_office {
         for q in questions
             .iter_mut()
             .filter(|q| q.id == payslips::TELEWORK_QUESTION)
         {
             q.source = Some(crate::tr!(
-                "From the {} payslip, year to date",
-                "Aus dem Lohnzettel {}, Jahressumme",
+                "Sum of the payslips through {}",
+                "Summe der Lohnzettel bis {}",
                 crate::date::month_name(month)
             ));
         }

@@ -1,8 +1,10 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
+import { api } from "../api";
 import { useStore } from "../state/store";
 import { payslipField, payslipView } from "../test/payslips";
 import { PayslipForm } from "./PayslipForm";
@@ -26,6 +28,31 @@ describe("PayslipForm", () => {
     const label = screen.getByText("Net pay (netto)");
     expect(label.tagName).toBe("LABEL");
     expect(label.childElementCount).toBe(0);
+  });
+
+  describe("home office days", () => {
+    it("shows the hint from the view next to the field's label", () => {
+      render(<PayslipForm payslip={payslipView({ homeOfficeDays: "12", homeOfficeHint: "Printed in the footer" })} />);
+
+      expect(screen.getByText("Printed in the footer")).toBeTruthy();
+      expect(screen.getByLabelText<HTMLInputElement>(/^Home office days/).value).toBe("12");
+    });
+
+    it("sits under the This month heading, with no Year to date heading", () => {
+      render(<PayslipForm payslip={payslipView()} />);
+
+      expect(screen.getByRole("heading", { name: "This month" })).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Year to date" })).toBeNull();
+    });
+
+    it("sends the typed days as a homeOfficeDays edit on blur", async () => {
+      render(<PayslipForm payslip={payslipView()} />);
+
+      await userEvent.type(screen.getByLabelText(/^Home office days/), "8");
+      await userEvent.tab();
+
+      expect(vi.mocked(api, true).payslipEdit).toHaveBeenCalledWith("ps-7", { field: "homeOfficeDays", value: "8" });
+    });
   });
 
   describe("placeholder", () => {

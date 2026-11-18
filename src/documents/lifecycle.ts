@@ -1,6 +1,7 @@
-import { api, toAppError, type DocumentStep } from "../api";
+import { api, type DocumentStep } from "../api";
 import { useStore } from "../state/store";
 import { t } from "../i18n";
+import { showError } from "../lib/undoToast";
 
 /** Runs one lifecycle step and says how it went. */
 export function runStep(id: string, step: DocumentStep) {
@@ -8,7 +9,7 @@ export function runStep(id: string, step: DocumentStep) {
   return api
     .documentStep(id, step)
     .then((label) => showToast("success", label))
-    .catch((e: unknown) => showToast("error", toAppError(e).message));
+    .catch(showError);
 }
 
 /** Unlocks a finished document after asking. */

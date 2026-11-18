@@ -17,7 +17,7 @@ export function payslipsYear(patch: Partial<PayslipsYear> & { filled?: Record<nu
   const { filled = {}, ...rest } = patch;
   const months = Array.from({ length: 12 }, (_, i) => (filled[i + 1] ? payslipMonthWith(i + 1, filled[i + 1]) : payslipMonth(i + 1)));
   const count = `${Object.keys(filled).length} of 12 payslips`;
-  return { year: 2026, open: true, months, totals: [{ label: "Gross", value: "€30,000.00" }, { label: "Tax", value: "€6,000.00" }], telework: null, count, ...rest };
+  return { year: 2026, open: true, months, totals: [{ label: "Gross", value: "€30,000.00" }, { label: "Tax", value: "€6,000.00" }], homeOfficeDays: null, count, ...rest };
 }
 
 /** A demo amount field of the payslip form, with `patch` applied. */
@@ -33,9 +33,10 @@ export function payslipView(patch: Partial<PayslipView> = {}): PayslipView {
     month: 7,
     title: "Payslip July 2026",
     open: true,
-    hasPdf: true,
+    pdf: "hash-1",
     amounts: [payslipField(), payslipField({ name: "tax", label: "Income tax", hint: "Line 260", value: "480,00" })],
-    teleworkDays: "",
+    homeOfficeDays: "",
+    homeOfficeHint: "",
     note: "",
     monthNames: MONTH_NAMES,
     ...patch,

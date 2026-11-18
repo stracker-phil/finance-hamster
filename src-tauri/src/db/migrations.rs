@@ -281,6 +281,17 @@ pub const MIGRATIONS: &[&str] = &[
         file_hash TEXT NOT NULL UNIQUE,
         created_at INTEGER NOT NULL
     );",
+    // 20: home office days per month, from the year-to-date counts the payslips print (ADR 0062);
+    // telework_days and home_office_pay stay for the journal's older ops.
+    "ALTER TABLE payslips ADD COLUMN home_office_days INTEGER;
+    UPDATE payslips SET home_office_days = CASE
+        WHEN telework_days IS NULL THEN NULL
+        ELSE MAX(0, telework_days - COALESCE(
+            (SELECT p.telework_days FROM payslips p
+             WHERE p.year = payslips.year AND p.month < payslips.month AND p.telework_days IS NOT NULL
+             ORDER BY p.month DESC LIMIT 1),
+            0))
+    END;",
 ];
 
 pub fn version(conn: &Connection) -> AppResult<usize> {
@@ -386,6 +397,59 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM others", [], |r| r.get(0))
             .unwrap();
         assert_eq!((payslips, others), (1, 0));
+    }
+
+    #[test]
+    fn a_file_at_version_nineteen_turns_year_to_date_telework_days_into_monthly_home_office_days() {
+        let dir = temp_config_dir();
+        let mut conn = Connection::open(dir.path().join("v19.sqlite")).unwrap();
+        for sql in &MIGRATIONS[..19] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 19i64).unwrap();
+        let rows: [(i32, u32, Option<i64>); 9] = [
+            (2026, 1, Some(8)),
+            (2026, 2, Some(16)),
+            (2026, 3, None),
+            (2026, 4, Some(25)),
+            (2026, 5, Some(20)),
+            (2026, 6, None),
+            (2025, 3, Some(5)),
+            (2025, 4, Some(5)),
+            (2025, 5, None),
+        ];
+        for (year, month, days) in rows {
+            conn.execute(
+                "INSERT INTO payslips (id, year, month, telework_days, created_at) VALUES (?1, ?2, ?3, ?4, 1)",
+                rusqlite::params![format!("payslip-{year}-{month}"), year, month, days],
+            )
+            .unwrap();
+        }
+
+        migrate(&mut conn).unwrap();
+
+        let mut query = conn
+            .prepare("SELECT year, month, home_office_days FROM payslips ORDER BY year, month")
+            .unwrap();
+        let converted: Vec<(i32, u32, Option<i64>)> = query
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(
+            converted,
+            vec![
+                (2025, 3, Some(5)),
+                (2025, 4, Some(0)),
+                (2025, 5, None),
+                (2026, 1, Some(8)),
+                (2026, 2, Some(8)),
+                (2026, 3, None),
+                (2026, 4, Some(9)),
+                (2026, 5, Some(0)),
+                (2026, 6, None),
+            ]
+        );
     }
 
     #[test]

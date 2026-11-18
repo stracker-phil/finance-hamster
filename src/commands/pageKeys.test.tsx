@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { isTypingTarget, usePageKeys } from "./pageKeys";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useStore } from "../state/store";
+import { isTypingTarget, keysCovered, useOptionDigits, usePageKeys } from "./pageKeys";
 
 function Page({ keys }: { keys: Record<string, () => void> }) {
   usePageKeys(keys);
@@ -88,6 +89,166 @@ describe("usePageKeys", () => {
     await userEvent.keyboard("a");
 
     expect(approve).not.toHaveBeenCalled();
+  });
+});
+
+describe("usePageKeys on Enter and Space", () => {
+  function ConfirmPage({ keys, onPress }: { keys: Record<string, () => void>; onPress: () => void }) {
+    usePageKeys(keys);
+    return <button onClick={onPress}>Approve</button>;
+  }
+
+  it.each([
+    ["Enter", "{Enter}", "Enter"],
+    ["Space", " ", " "],
+  ])("leaves %s on a focused button to the button's own click", async (_name, keys, mapped) => {
+    const action = vi.fn();
+    const press = vi.fn();
+    render(<ConfirmPage keys={{ [mapped]: action }} onPress={press} />);
+    screen.getByRole("button", { name: "Approve" }).focus();
+
+    await userEvent.keyboard(keys);
+
+    expect(press).toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Enter", "{Enter}", "Enter"],
+    ["Space", " ", " "],
+  ])("runs the action of %s when no control is focused", async (_name, keys, mapped) => {
+    const action = vi.fn();
+    render(<ConfirmPage keys={{ [mapped]: action }} onPress={() => {}} />);
+
+    await userEvent.keyboard(keys);
+
+    expect(action).toHaveBeenCalled();
+  });
+});
+
+describe("keysCovered", () => {
+  beforeEach(() => {
+    useStore.setState({ menu: null, paletteOpen: false });
+  });
+
+  it("is false with nothing over the page", () => {
+    expect(keysCovered()).toBe(false);
+  });
+
+  it("is true with a sheet open", () => {
+    const overlay = document.body.appendChild(document.createElement("div"));
+    overlay.className = "overlay";
+
+    expect(keysCovered()).toBe(true);
+
+    overlay.remove();
+  });
+
+  it("is true with a menu open", () => {
+    useStore.setState({ menu: { id: 1, entries: [], at: { x: 0, y: 0 }, label: "Menu", opener: null } });
+
+    expect(keysCovered()).toBe(true);
+  });
+
+  it("is true with the palette open", () => {
+    useStore.setState({ paletteOpen: true });
+
+    expect(keysCovered()).toBe(true);
+  });
+});
+
+describe("useOptionDigits", () => {
+  function Digits({ count = 3, choose, active }: { count?: number; choose: (index: number) => void; active?: boolean }) {
+    useOptionDigits(count, choose, active);
+    return <input aria-label="Note" />;
+  }
+
+  beforeEach(() => {
+    useStore.setState({ menu: null, paletteOpen: false });
+  });
+
+  it.each([
+    ["{Alt>}1{/Alt}", 0],
+    ["{Alt>}3{/Alt}", 2],
+  ])("chooses the option at the position %s names", async (keys, index) => {
+    const choose = vi.fn();
+    render(<Digits choose={choose} />);
+
+    await userEvent.keyboard(keys);
+
+    expect(choose).toHaveBeenCalledWith(index);
+  });
+
+  it("ignores a digit beyond the last option", async () => {
+    const choose = vi.fn();
+    render(<Digits count={2} choose={choose} />);
+
+    await userEvent.keyboard("{Alt>}3{/Alt}{Alt>}9{/Alt}");
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("ignores a digit without ⌥", async () => {
+    const choose = vi.fn();
+    render(<Digits choose={choose} />);
+
+    await userEvent.keyboard("1");
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("ignores ⌥0", async () => {
+    const choose = vi.fn();
+    render(<Digits choose={choose} />);
+
+    await userEvent.keyboard("{Alt>}0{/Alt}");
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("ignores digits typed into a field", async () => {
+    const choose = vi.fn();
+    render(<Digits choose={choose} />);
+    screen.getByRole("textbox", { name: "Note" }).focus();
+
+    await userEvent.keyboard("{Alt>}1{/Alt}");
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("ignores digits while a sheet is open", async () => {
+    const choose = vi.fn();
+    render(
+      <>
+        <Digits choose={choose} />
+        <div className="overlay" />
+      </>,
+    );
+
+    await userEvent.keyboard("{Alt>}1{/Alt}");
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("ignores digits while inactive", async () => {
+    const choose = vi.fn();
+    render(<Digits choose={choose} active={false} />);
+
+    await userEvent.keyboard("{Alt>}1{/Alt}");
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("uses the choose of the latest render", async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = render(<Digits choose={first} />);
+    rerender(<Digits choose={second} />);
+
+    await userEvent.keyboard("{Alt>}2{/Alt}");
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith(1);
   });
 });
 

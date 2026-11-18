@@ -39,7 +39,7 @@ export function OtherPage({ otherId }: { otherId: string }) {
       .otherDelete(otherId)
       .then((label) => {
         undoToast(label);
-        useStore.getState().navigate({ page: "documents", tab: "other" });
+        useStore.getState().leave({ forget: true });
       })
       .catch(showError);
   };

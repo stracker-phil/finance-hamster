@@ -1,8 +1,7 @@
 import { useEffect } from "react";
-import { api, toAppError } from "../api";
+import { api } from "../api";
 import { useStore } from "../state/store";
-
-const showError = (e: unknown) => useStore.getState().showToast("error", toAppError(e).message);
+import { showError } from "../lib/undoToast";
 
 /** Asks for a statement PDF; a readable one opens the Import sheet. */
 export function startImport() {

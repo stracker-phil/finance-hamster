@@ -10,10 +10,6 @@ export const pages = both(
       statements: "Filter accounts",
       year: "Filter this tax year",
     },
-    parent: {
-      statements: "Accounts",
-      documents: "Documents",
-    },
     log: {
       emptyTitle: "Nothing logged yet",
       emptyText: (year: number) => `Changes to documents paid in ${year} show here.`,
@@ -132,8 +128,6 @@ export const pages = both(
       alsoOpen: "Also open",
     },
     review: {
-      undid: (label: string) => `Undid ${label}`,
-      undo: "Undo",
       noneWaiting: "No line is waiting for a decision.",
       decided: (decided: number, rules: number) => `${decided} decided · ${rules} new ${rules === 1 ? "rule" : "rules"}`,
       allReviewed: "All reviewed",
@@ -191,10 +185,6 @@ export const pages = both(
       log: "Protokoll filtern",
       statements: "Konten filtern",
       year: "Jahr filtern",
-    },
-    parent: {
-      statements: "Konten",
-      documents: "Dokumente",
     },
     log: {
       emptyTitle: "Noch nichts protokolliert",
@@ -314,8 +304,6 @@ export const pages = both(
       alsoOpen: "Auch offen",
     },
     review: {
-      undid: (label: string) => `Widerrufen: ${label}`,
-      undo: "Widerrufen",
       noneWaiting: "Keine Buchung wartet auf eine Entscheidung.",
       decided: (decided: number, rules: number) => `${decided} entschieden · ${rules} ${rules === 1 ? "neue Regel" : "neue Regeln"}`,
       allReviewed: "Alles geprüft",

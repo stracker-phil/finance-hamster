@@ -6,18 +6,11 @@ import { useReviewQueue } from "../queries/review";
 import { lineChoices, planChoices, type Choice } from "../review/choices";
 import { NEW_SUBSCRIPTION, ReviewCard } from "../review/ReviewCard";
 import { useStore } from "../state/store";
-import { t, useT } from "../i18n";
+import { useT } from "../i18n";
 import { changePlan, newSubscriptionFrom } from "../subscriptions/flow";
+import { undoToast } from "../lib/undoToast";
 
 const SKIP_KEY = "J";
-
-const undo = () => {
-  const { showToast } = useStore.getState();
-  api
-    .undo()
-    .then((label) => label && showToast("success", t().pages.review.undid(label)))
-    .catch((e: unknown) => showToast("error", toAppError(e).message));
-};
 
 function AllReviewed({ decided, rules }: { decided: number; rules: number }) {
   const navigate = useStore((s) => s.navigate);
@@ -80,7 +73,7 @@ export function ReviewPage() {
       .reviewDecide(current.id, action, itemOf(current) || null, subscriptionId, rule, chosenTerm)
       .then((label) => {
         setSession((s) => ({ decided: s.decided + 1, rules: s.rules + (rule ? 1 : 0) }));
-        useStore.getState().showToast("success", label, { label: t().pages.review.undo, run: undo });
+        undoToast(label);
       })
       .catch((e: unknown) => {
         const failure = toAppError(e);

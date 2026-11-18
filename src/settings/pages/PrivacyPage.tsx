@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, toAppError } from "../../api";
+import { api } from "../../api";
 import { Icon } from "../../components/icons";
 import { useLanguage, useT } from "../../i18n";
 import { useDeletions } from "../../queries/documents";
 import { useLastFileCheck } from "../../queries/integrity";
 import { useDataFolder, useSettings, useUpdateSettings } from "../../queries/settings";
-import { useStore } from "../../state/store";
 import { Group, Row } from "../controls";
+import { showError } from "../../lib/undoToast";
 
 const showDataFolder = () => {
-  api.showDataFolder().catch((e: unknown) => useStore.getState().showToast("error", toAppError(e).message));
+  api.showDataFolder().catch(showError);
 };
 
 const day = (ms: number) => new Date(ms).toLocaleDateString(useLanguage.getState().language === "de" ? "de-DE" : undefined, { day: "numeric", month: "short" });
@@ -24,7 +24,7 @@ function VerifyFiles() {
     setBusy(true);
     api
       .filesVerify()
-      .catch((e: unknown) => useStore.getState().showToast("error", toAppError(e).message))
+      .catch(showError)
       .finally(() => setBusy(false));
   };
   const last = !check

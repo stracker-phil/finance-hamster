@@ -22,7 +22,7 @@ export function PayslipPanel({ year }: { year: number }) {
             ))}
             <div className="payslip-total">
               <dt>{text.homeOfficeDays}</dt>
-              <dd>{data.telework ?? "–"}</dd>
+              <dd>{data.homeOfficeDays ?? "–"}</dd>
             </div>
           </dl>
           <p className="add-doc__hint">{data.count}</p>

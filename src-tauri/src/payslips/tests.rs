@@ -5,7 +5,9 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::edit::{self, PayslipAmount, PayslipEdit};
-use super::{PayslipRow, guess, payslip, payslips, telework_days, view};
+use super::{
+    PayslipRow, guess, home_office_days, home_office_days_through, payslip, payslips, view,
+};
 use crate::db::{Change, Db, Op, Source};
 use crate::error::AppError;
 use crate::i18n::with_lang;
@@ -48,7 +50,7 @@ fn amount(name: PayslipAmount, value: &str) -> PayslipEdit {
 }
 
 fn days(value: &str) -> PayslipEdit {
-    PayslipEdit::TeleworkDays {
+    PayslipEdit::HomeOfficeDays {
         value: value.into(),
     }
 }
@@ -112,8 +114,7 @@ mod adding {
                 tax: None,
                 net: None,
                 payout: None,
-                home_office_pay: None,
-                telework_days: None,
+                home_office_days: None,
                 note: String::new(),
                 created_at: NOW,
             }
@@ -353,13 +354,12 @@ mod editing {
     fn each_amount_goes_to_its_own_column() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        let slots: [(PayslipAmount, fn(&PayslipRow) -> Option<i64>); 6] = [
+        let slots: [(PayslipAmount, fn(&PayslipRow) -> Option<i64>); 5] = [
             (PayslipAmount::Gross, |r| r.gross),
             (PayslipAmount::Social, |r| r.social),
             (PayslipAmount::Tax, |r| r.tax),
             (PayslipAmount::Net, |r| r.net),
             (PayslipAmount::Payout, |r| r.payout),
-            (PayslipAmount::HomeOfficePay, |r| r.home_office_pay),
         ];
 
         for (i, (name, _)) in slots.iter().enumerate() {
@@ -368,10 +368,7 @@ mod editing {
 
         let row = stored(&db, &id);
         let values: Vec<Option<i64>> = slots.iter().map(|(_, get)| get(&row)).collect();
-        assert_eq!(
-            values,
-            [10_000, 20_000, 30_000, 40_000, 50_000, 60_000].map(Some)
-        );
+        assert_eq!(values, [10_000, 20_000, 30_000, 40_000, 50_000].map(Some));
     }
 
     #[test]
@@ -397,7 +394,6 @@ mod editing {
             (PayslipAmount::Tax, "payslip.tax"),
             (PayslipAmount::Net, "payslip.net"),
             (PayslipAmount::Payout, "payslip.payout"),
-            (PayslipAmount::HomeOfficePay, "payslip.homeOfficePay"),
         ];
         let before = stored(&db, &id);
 
@@ -413,11 +409,11 @@ mod editing {
     }
 
     #[test]
-    fn telework_days_accept_zero_to_366_and_blank_clears() {
+    fn home_office_days_accept_zero_to_31_and_blank_clears() {
         for (text, expected) in [
             ("0", Some(0)),
-            ("122", Some(122)),
-            (" 366 ", Some(366)),
+            ("22", Some(22)),
+            (" 31 ", Some(31)),
             ("", None),
             ("  ", None),
         ] {
@@ -427,21 +423,21 @@ mod editing {
 
             change(&db, &id, days(text));
 
-            assert_eq!(stored(&db, &id).telework_days, expected, "{text:?}");
+            assert_eq!(stored(&db, &id).home_office_days, expected, "{text:?}");
         }
     }
 
     #[test]
-    fn telework_days_outside_the_range_or_not_whole_are_refused() {
+    fn home_office_days_outside_the_range_or_not_whole_are_refused() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
 
-        for text in ["367", "-1", "12.5", "abc", "12 days", "1,5"] {
+        for text in ["32", "367", "-1", "12.5", "abc", "12 days", "1,5"] {
             let err = edit::edit(&db, &id, &days(text)).unwrap_err();
 
-            assert_eq!(invalid_field(err), "payslip.teleworkDays", "{text}");
+            assert_eq!(invalid_field(err), "payslip.homeOfficeDays", "{text}");
         }
-        assert_eq!(stored(&db, &id).telework_days, None);
+        assert_eq!(stored(&db, &id).home_office_days, None);
     }
 
     #[test]
@@ -509,10 +505,6 @@ mod editing {
             (
                 amount(PayslipAmount::Gross, "1"),
                 "Change Gross of Payslip July 2026",
-            ),
-            (
-                amount(PayslipAmount::HomeOfficePay, "1"),
-                "Change Home office allowance from the employer of Payslip July 2026",
             ),
             (days("3"), "Change Home Office Days of Payslip July 2026"),
             (
@@ -721,14 +713,13 @@ mod editing {
     fn edits_arrive_from_the_page_as_tagged_camel_case_objects() {
         for (value, expected) in [
             (
-                json!({ "field": "amount", "name": "homeOfficePay", "value": "5" }),
-                amount(PayslipAmount::HomeOfficePay, "5"),
-            ),
-            (
                 json!({ "field": "amount", "name": "gross", "value": "5" }),
                 amount(PayslipAmount::Gross, "5"),
             ),
-            (json!({ "field": "teleworkDays", "value": "3" }), days("3")),
+            (
+                json!({ "field": "homeOfficeDays", "value": "3" }),
+                days("3"),
+            ),
             (
                 json!({ "field": "note", "text": "x" }),
                 PayslipEdit::Note { text: "x".into() },
@@ -836,12 +827,12 @@ mod reading {
     }
 
     #[test]
-    fn the_telework_days_come_from_the_latest_month_that_prints_them() {
+    fn the_home_office_days_are_the_sum_of_all_months_with_the_latest_month_that_has_them() {
         let (dir, db) = open();
         for (month, value) in [
-            (3, Some("20")),
+            (3, Some("8")),
             (5, None),
-            (7, Some("30")),
+            (7, Some("9")),
             (9, None),
             (11, None),
         ] {
@@ -851,18 +842,24 @@ mod reading {
             }
         }
 
-        assert_eq!(db.read(|c| telework_days(c, 2026)).unwrap(), Some((7, 30)));
+        assert_eq!(
+            db.read(|c| home_office_days(c, 2026)).unwrap(),
+            Some((7, 17))
+        );
     }
 
     #[test]
-    fn zero_days_still_count_as_printed() {
+    fn zero_days_still_count_as_entered() {
         let (dir, db) = open();
         let march = add(&db, &dir, 3);
-        change(&db, &march, days("20"));
+        change(&db, &march, days("8"));
         let april = add(&db, &dir, 4);
         change(&db, &april, days("0"));
 
-        assert_eq!(db.read(|c| telework_days(c, 2026)).unwrap(), Some((4, 0)));
+        assert_eq!(
+            db.read(|c| home_office_days(c, 2026)).unwrap(),
+            Some((4, 8))
+        );
     }
 
     #[test]
@@ -870,24 +867,61 @@ mod reading {
         let (dir, db) = open();
         add(&db, &dir, 3);
         let other_year = edit::add(&db, dir.path(), 2025, 12, None, NOW).unwrap().1;
-        change(&db, &other_year, days("50"));
+        change(&db, &other_year, days("20"));
 
-        assert_eq!(db.read(|c| telework_days(c, 2026)).unwrap(), None);
-        assert_eq!(db.read(|c| telework_days(c, 2025)).unwrap(), Some((12, 50)));
-        assert_eq!(db.read(|c| telework_days(c, 2024)).unwrap(), None);
+        assert_eq!(db.read(|c| home_office_days(c, 2026)).unwrap(), None);
+        assert_eq!(
+            db.read(|c| home_office_days(c, 2025)).unwrap(),
+            Some((12, 20))
+        );
+        assert_eq!(db.read(|c| home_office_days(c, 2024)).unwrap(), None);
     }
 
     #[test]
-    fn deleting_the_latest_payslip_hands_the_days_to_the_one_before() {
+    fn deleting_the_latest_payslip_takes_its_days_out_of_the_sum() {
         let (dir, db) = open();
         let june = add(&db, &dir, 6);
-        change(&db, &june, days("25"));
+        change(&db, &june, days("8"));
         let july = add(&db, &dir, 7);
-        change(&db, &july, days("30"));
+        change(&db, &july, days("9"));
 
         edit::delete(&db, &july).unwrap();
 
-        assert_eq!(db.read(|c| telework_days(c, 2026)).unwrap(), Some((6, 25)));
+        assert_eq!(
+            db.read(|c| home_office_days(c, 2026)).unwrap(),
+            Some((6, 8))
+        );
+    }
+
+    #[test]
+    fn the_days_through_a_month_sum_the_months_up_to_and_including_it() {
+        let (dir, db) = open();
+        for (month, value) in [(2, "8"), (3, ""), (4, "9"), (6, "7")] {
+            let id = add(&db, &dir, month);
+            if !value.is_empty() {
+                change(&db, &id, days(value));
+            }
+        }
+        let other_year = edit::add(&db, dir.path(), 2025, 1, None, NOW).unwrap().1;
+        change(&db, &other_year, days("5"));
+
+        let through = |month| {
+            db.read(|c| home_office_days_through(c, 2026, month))
+                .unwrap()
+        };
+
+        assert_eq!(
+            [1, 2, 3, 4, 5, 6, 12].map(through),
+            [
+                None,
+                Some(8),
+                Some(8),
+                Some(17),
+                Some(17),
+                Some(24),
+                Some(24)
+            ]
+        );
     }
 }
 
@@ -972,14 +1006,13 @@ mod guessing {
 mod views {
     use super::*;
 
-    fn fill(db: &Db, id: &str, values: [&str; 6]) {
+    fn fill(db: &Db, id: &str, values: [&str; 5]) {
         for (name, value) in [
             PayslipAmount::Gross,
             PayslipAmount::Social,
             PayslipAmount::Tax,
             PayslipAmount::Net,
             PayslipAmount::Payout,
-            PayslipAmount::HomeOfficePay,
         ]
         .into_iter()
         .zip(values)
@@ -1030,7 +1063,7 @@ mod views {
         let (dir, db) = open();
         let (_, march) = edit::add(&db, dir.path(), 2026, 3, Some(b"%PDF demo"), NOW).unwrap();
         let july = add(&db, &dir, 7);
-        fill(&db, &march, ["3000", "500", "400", "2100", "2345.60", "0"]);
+        fill(&db, &march, ["3000", "500", "400", "2100", "2345.60"]);
         let august = add(&db, &dir, 8);
 
         let year = view::year_view(&db, 2026, DOT).unwrap();
@@ -1059,8 +1092,8 @@ mod views {
         let march = add(&db, &dir, 3);
         let july = add(&db, &dir, 7);
         add(&db, &dir, 9);
-        fill(&db, &march, ["3000", "500", "400", "2100", "2100", "20"]);
-        fill(&db, &july, ["3200.50", "", "450", "2300", "2300", "20"]);
+        fill(&db, &march, ["3000", "500", "400", "2100", "2100"]);
+        fill(&db, &july, ["3200.50", "", "450", "2300", "2300"]);
 
         let year = view::year_view(&db, 2026, DOT).unwrap();
 
@@ -1076,7 +1109,6 @@ mod views {
                 ("Social insurance", "€500.00"),
                 ("Income tax", "€850.00"),
                 ("Net", "€4,400.00"),
-                ("Home office allowance from the employer", "€40.00"),
             ]
         );
     }
@@ -1087,18 +1119,18 @@ mod views {
 
         let year = view::year_view(&db, 2026, COMMA).unwrap();
 
-        assert_eq!(year.totals.len(), 5);
+        assert_eq!(year.totals.len(), 4);
         assert!(year.totals.iter().all(|t| t.value == "€0,00"));
-        assert_eq!(year.telework, None);
+        assert_eq!(year.home_office_days, None);
     }
 
     #[test]
     fn totals_of_a_year_ignore_the_payslips_of_other_years() {
         let (dir, db) = open();
         let id = add(&db, &dir, 3);
-        fill(&db, &id, ["1000", "", "", "", "", ""]);
+        fill(&db, &id, ["1000", "", "", "", ""]);
         let other = edit::add(&db, dir.path(), 2025, 3, None, NOW).unwrap().1;
-        fill(&db, &other, ["9999", "", "", "", "", ""]);
+        fill(&db, &other, ["9999", "", "", "", ""]);
 
         let year = view::year_view(&db, 2026, DOT).unwrap();
 
@@ -1106,17 +1138,27 @@ mod views {
     }
 
     #[test]
-    fn the_telework_text_names_the_days_and_the_month_they_stand_at() {
+    fn the_home_office_text_names_the_summed_days_and_the_latest_month_with_days() {
         let (dir, db) = open();
-        let id = add(&db, &dir, 7);
-        change(&db, &id, days("122"));
+        for (month, value) in [(5, "20"), (6, "30"), (7, "")] {
+            let id = add(&db, &dir, month);
+            if !value.is_empty() {
+                change(&db, &id, days(value));
+            }
+        }
         add(&db, &dir, 8);
 
         let english = view::year_view(&db, 2026, DOT).unwrap();
         let german = with_lang(Language::De, || view::year_view(&db, 2026, DOT)).unwrap();
 
-        assert_eq!(english.telework.as_deref(), Some("122 days · as of July"));
-        assert_eq!(german.telework.as_deref(), Some("122 Tage · Stand Juli"));
+        assert_eq!(
+            english.home_office_days.as_deref(),
+            Some("50 days · as of June")
+        );
+        assert_eq!(
+            german.home_office_days.as_deref(),
+            Some("50 Tage · Stand Juni")
+        );
     }
 
     #[test]
@@ -1166,7 +1208,7 @@ mod views {
     fn each_year_in_the_list_is_the_full_year_view() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        fill(&db, &id, ["1000", "", "", "", "800", ""]);
+        fill(&db, &id, ["1000", "", "", "", "800"]);
         year_2026(&db, YearState::Open);
 
         let years = view::list(&db, "", COMMA).unwrap();
@@ -1185,7 +1227,7 @@ mod views {
     fn searchable_years() -> (TempDir, Db) {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        fill(&db, &id, ["", "", "", "", "1234", ""]);
+        fill(&db, &id, ["", "", "", "", "1234"]);
         year_state(&db, 2025, YearState::Open);
         year_state(&db, 2026, YearState::Open);
         (dir, db)
@@ -1339,7 +1381,14 @@ mod views {
         };
         assert_eq!(
             keys(&value),
-            ["count", "months", "open", "telework", "totals", "year"]
+            [
+                "count",
+                "homeOfficeDays",
+                "months",
+                "open",
+                "totals",
+                "year"
+            ]
         );
         assert_eq!(value["count"], json!("1 of 12 payslips"));
         assert_eq!(
@@ -1354,7 +1403,7 @@ mod views {
     fn the_form_shows_every_amount_in_the_number_format() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        fill(&db, &id, ["1234.56", "200", "300", "700,5", "1000", "12"]);
+        fill(&db, &id, ["1234.56", "200", "300", "700,5", "1000"]);
 
         let dot = view::payslip_view(&db, &id, DOT).unwrap();
         let comma = view::payslip_view(&db, &id, COMMA).unwrap();
@@ -1373,7 +1422,6 @@ mod views {
                 (PayslipAmount::Tax, "300.00".to_string()),
                 (PayslipAmount::Net, "700.50".to_string()),
                 (PayslipAmount::Payout, "1,000.00".to_string()),
-                (PayslipAmount::HomeOfficePay, "12.00".to_string()),
             ]
         );
         assert_eq!(comma.amounts[0].value, "1.234,56");
@@ -1388,8 +1436,26 @@ mod views {
         let form = view::payslip_view(&db, &id, DOT).unwrap();
 
         assert!(form.amounts.iter().all(|a| a.value.is_empty()));
-        assert_eq!((form.telework_days.as_str(), form.note.as_str()), ("", ""));
-        assert!(!form.has_pdf);
+        assert_eq!(
+            (form.home_office_days.as_str(), form.note.as_str()),
+            ("", "")
+        );
+        assert_eq!(form.pdf, None);
+    }
+
+    #[test]
+    fn attaching_a_pdf_gives_the_form_its_hash_and_replacing_it_changes_the_hash() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+
+        edit::attach(&db, dir.path(), &id, b"%PDF first").unwrap();
+        let first = view::payslip_view(&db, &id, DOT).unwrap().pdf;
+        edit::attach(&db, dir.path(), &id, b"%PDF second").unwrap();
+        let second = view::payslip_view(&db, &id, DOT).unwrap().pdf;
+
+        assert_eq!(first, Some(file_hash(b"%PDF first")));
+        assert_eq!(second, Some(file_hash(b"%PDF second")));
+        assert_ne!(first, second);
     }
 
     #[test]
@@ -1410,7 +1476,7 @@ mod views {
     fn the_form_carries_title_days_note_pdf_and_state() {
         let (dir, db) = open();
         let (_, id) = edit::add(&db, dir.path(), 2026, 7, Some(b"%PDF demo"), NOW).unwrap();
-        change(&db, &id, days("122"));
+        change(&db, &id, days("22"));
         change(
             &db,
             &id,
@@ -1429,8 +1495,8 @@ mod views {
                 form.month,
                 form.title.as_str(),
                 form.open,
-                form.has_pdf,
-                form.telework_days.as_str(),
+                form.pdf.is_some(),
+                form.home_office_days.as_str(),
                 form.note.as_str(),
             ),
             (
@@ -1440,7 +1506,7 @@ mod views {
                 "Payslip July 2026",
                 true,
                 true,
-                "122",
+                "22",
                 "Bonus"
             )
         );
@@ -1462,8 +1528,7 @@ mod views {
                 "Sozialversicherung",
                 "Lohnsteuer",
                 "Netto",
-                "Auszahlung",
-                "Homeoffice-Pauschale vom Arbeitgeber"
+                "Auszahlung"
             ]
         );
         let hints: Vec<&str> = form.amounts.iter().map(|a| a.hint.as_str()).collect();
@@ -1471,11 +1536,10 @@ mod views {
             hints,
             [
                 "",
-                "„SV Beitrag lfd“",
-                "„LSt Beitrag lfd“",
+                "„SV Beitrag lfd“ plus „SV Beitrag SZ“",
+                "„LSt Beitrag lfd“ plus „LSt Beitrag SZ“",
                 "",
-                "Der Betrag auf dem Kontoauszug",
-                "Steuerfrei, nur wenn der Arbeitgeber sie zahlt"
+                "Der Betrag auf dem Kontoauszug"
             ]
         );
     }
@@ -1496,15 +1560,66 @@ mod views {
             fields,
             [
                 ("Gross", "“Brutto”"),
-                ("Social insurance", "“SV Beitrag lfd”"),
-                ("Income tax", "“LSt Beitrag lfd”"),
+                ("Social insurance", "“SV Beitrag lfd” plus “SV Beitrag SZ”"),
+                ("Income tax", "“LSt Beitrag lfd” plus “LSt Beitrag SZ”"),
                 ("Net", "“Netto”"),
                 ("Payout", "“Auszahlung”, the amount on your bank statement"),
-                (
-                    "Home office allowance from the employer",
-                    "Tax-free, only when the employer pays it"
-                ),
             ]
+        );
+    }
+
+    #[test]
+    fn the_home_office_hint_counts_the_year_so_far_including_the_month() {
+        let (dir, db) = open();
+        let mut ids = Vec::new();
+        for (month, value) in [(3, "8"), (4, ""), (5, "9"), (6, "")] {
+            let id = add(&db, &dir, month);
+            if !value.is_empty() {
+                change(&db, &id, days(value));
+            }
+            ids.push(id);
+        }
+
+        let hints: Vec<String> = ids
+            .iter()
+            .map(|id| view::payslip_view(&db, id, DOT).unwrap().home_office_hint)
+            .collect();
+        let german = with_lang(Language::De, || view::payslip_view(&db, &ids[2], DOT))
+            .unwrap()
+            .home_office_hint;
+
+        assert_eq!(
+            hints,
+            [
+                "“Homeoffice-Tage” among the pay; 8 in the year so far",
+                "“Homeoffice-Tage” among the pay; 8 in the year so far",
+                "“Homeoffice-Tage” among the pay; 17 in the year so far",
+                "“Homeoffice-Tage” among the pay; 17 in the year so far",
+            ]
+        );
+        assert_eq!(
+            german,
+            "„Homeoffice-Tage“ bei den Bezügen; 17 im Jahr bis hier"
+        );
+    }
+
+    #[test]
+    fn the_home_office_hint_without_days_up_to_the_month_says_it_is_not_the_payslips_sum() {
+        let (dir, db) = open();
+        let early = add(&db, &dir, 2);
+        let later = add(&db, &dir, 6);
+        change(&db, &later, days("9"));
+
+        let english = view::payslip_view(&db, &early, DOT).unwrap();
+        let german = with_lang(Language::De, || view::payslip_view(&db, &early, DOT)).unwrap();
+
+        assert_eq!(
+            english.home_office_hint,
+            "“Homeoffice-Tage” among the pay, this month only"
+        );
+        assert_eq!(
+            german.home_office_hint,
+            "„Homeoffice-Tage“ bei den Bezügen, nur dieser Monat"
         );
     }
 
@@ -1539,13 +1654,13 @@ mod views {
     #[test]
     fn an_empty_net_field_suggests_gross_minus_social_insurance_and_tax() {
         for (values, expected) in [
-            (["3000", "500", "400", "", "", ""], "2,100.00"),
-            (["3000", "", "400", "", "", ""], "2,600.00"),
-            (["3000", "500", "", "", "", ""], "2,500.00"),
-            (["3000", "", "", "", "", ""], "3,000.00"),
-            (["0", "", "", "", "", ""], "0.00"),
-            (["", "500", "400", "", "", ""], ""),
-            (["", "", "", "", "", ""], ""),
+            (["3000", "500", "400", "", ""], "2,100.00"),
+            (["3000", "", "400", "", ""], "2,600.00"),
+            (["3000", "500", "", "", ""], "2,500.00"),
+            (["3000", "", "", "", ""], "3,000.00"),
+            (["0", "", "", "", ""], "0.00"),
+            (["", "500", "400", "", ""], ""),
+            (["", "", "", "", ""], ""),
         ] {
             let (dir, db) = open();
             let id = add(&db, &dir, 7);
@@ -1563,7 +1678,7 @@ mod views {
     fn the_net_suggestion_follows_the_number_format() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        fill(&db, &id, ["3000", "500", "400", "", "", ""]);
+        fill(&db, &id, ["3000", "500", "400", "", ""]);
 
         let form = view::payslip_view(&db, &id, COMMA).unwrap();
 
@@ -1573,11 +1688,11 @@ mod views {
     #[test]
     fn an_empty_payout_field_suggests_the_typed_net_else_the_computed_net() {
         for (values, expected) in [
-            (["3000", "500", "400", "1900", "", ""], "1,900.00"),
-            (["3000", "500", "400", "", "", ""], "2,100.00"),
-            (["", "", "", "1900", "", ""], "1,900.00"),
-            (["", "500", "400", "", "", ""], ""),
-            (["", "", "", "", "", ""], ""),
+            (["3000", "500", "400", "1900", ""], "1,900.00"),
+            (["3000", "500", "400", "", ""], "2,100.00"),
+            (["", "", "", "1900", ""], "1,900.00"),
+            (["", "500", "400", "", ""], ""),
+            (["", "", "", "", ""], ""),
         ] {
             let (dir, db) = open();
             let id = add(&db, &dir, 7);
@@ -1595,7 +1710,7 @@ mod views {
     fn a_typed_net_or_payout_has_no_placeholder() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        fill(&db, &id, ["3000", "500", "400", "2000", "1900", ""]);
+        fill(&db, &id, ["3000", "500", "400", "2000", "1900"]);
 
         assert_eq!(placeholder_of(&db, &id, PayslipAmount::Net), "");
         assert_eq!(placeholder_of(&db, &id, PayslipAmount::Payout), "");
@@ -1605,24 +1720,23 @@ mod views {
     fn a_typed_zero_net_has_no_placeholder() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        fill(&db, &id, ["3000", "500", "400", "0", "", ""]);
+        fill(&db, &id, ["3000", "500", "400", "0", ""]);
 
         assert_eq!(placeholder_of(&db, &id, PayslipAmount::Net), "");
         assert_eq!(placeholder_of(&db, &id, PayslipAmount::Payout), "0.00");
     }
 
     #[test]
-    fn gross_social_tax_and_home_office_pay_never_have_a_placeholder() {
+    fn gross_social_and_tax_never_have_a_placeholder() {
         let (dir, db) = open();
         let empty = add(&db, &dir, 6);
         let filled = add(&db, &dir, 7);
-        fill(&db, &filled, ["3000", "500", "400", "", "", "20"]);
+        fill(&db, &filled, ["3000", "500", "400", "", ""]);
 
         for id in [&empty, &filled] {
             let all = placeholders(&db, id);
 
             assert_eq!(all[..3], ["", "", ""], "{id}");
-            assert_eq!(all[5], "", "{id}");
         }
         assert_eq!(placeholders(&db, &filled)[3..5], ["2,100.00", "2,100.00"]);
     }
@@ -1631,13 +1745,13 @@ mod views {
     fn a_month_without_a_typed_payout_shows_the_default_payout() {
         let (dir, db) = open();
         let from_net = add(&db, &dir, 3);
-        fill(&db, &from_net, ["3000", "500", "400", "2000", "", ""]);
+        fill(&db, &from_net, ["3000", "500", "400", "2000", ""]);
         let from_gross = add(&db, &dir, 4);
-        fill(&db, &from_gross, ["3000", "500", "400", "", "", ""]);
+        fill(&db, &from_gross, ["3000", "500", "400", "", ""]);
         let typed = add(&db, &dir, 5);
-        fill(&db, &typed, ["3000", "500", "400", "2000", "1900", ""]);
+        fill(&db, &typed, ["3000", "500", "400", "2000", "1900"]);
         let nothing = add(&db, &dir, 6);
-        fill(&db, &nothing, ["", "500", "400", "", "", ""]);
+        fill(&db, &nothing, ["", "500", "400", "", ""]);
 
         let year = view::year_view(&db, 2026, DOT).unwrap();
 
@@ -1660,11 +1774,11 @@ mod views {
     fn the_net_total_counts_the_default_net_of_months_without_a_typed_net() {
         let (dir, db) = open();
         let typed = add(&db, &dir, 3);
-        fill(&db, &typed, ["3000", "500", "400", "1000", "", ""]);
+        fill(&db, &typed, ["3000", "500", "400", "1000", ""]);
         let computed = add(&db, &dir, 4);
-        fill(&db, &computed, ["3000", "500", "400", "", "", ""]);
+        fill(&db, &computed, ["3000", "500", "400", "", ""]);
         let unknown = add(&db, &dir, 5);
-        fill(&db, &unknown, ["", "500", "400", "", "", ""]);
+        fill(&db, &unknown, ["", "500", "400", "", ""]);
 
         let year = view::year_view(&db, 2026, DOT).unwrap();
 
@@ -1680,7 +1794,6 @@ mod views {
                 ("Social insurance", "€1,500.00"),
                 ("Income tax", "€1,200.00"),
                 ("Net", "€3,100.00"),
-                ("Home office allowance from the employer", "€0.00"),
             ]
         );
     }
@@ -1689,7 +1802,7 @@ mod views {
     fn the_list_search_matches_the_default_payout_text() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        fill(&db, &id, ["3000", "500", "400", "", "", ""]);
+        fill(&db, &id, ["3000", "500", "400", "", ""]);
         year_state(&db, 2026, YearState::Open);
 
         assert_eq!(found(&db, "2,100"), [(2026, vec![7])]);
@@ -1700,7 +1813,7 @@ mod views {
     fn each_amount_field_travels_with_a_placeholder() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
-        fill(&db, &id, ["3000", "500", "400", "", "", ""]);
+        fill(&db, &id, ["3000", "500", "400", "", ""]);
 
         let value = serde_json::to_value(view::payslip_view(&db, &id, DOT).unwrap()).unwrap();
 
@@ -1734,13 +1847,14 @@ mod views {
             keys,
             [
                 "amounts",
-                "hasPdf",
+                "homeOfficeDays",
+                "homeOfficeHint",
                 "id",
                 "month",
                 "monthNames",
                 "note",
                 "open",
-                "teleworkDays",
+                "pdf",
                 "title",
                 "year"
             ]
@@ -1758,8 +1872,7 @@ mod views {
                 json!("social"),
                 json!("tax"),
                 json!("net"),
-                json!("payout"),
-                json!("homeOfficePay")
+                json!("payout")
             ]
         );
     }

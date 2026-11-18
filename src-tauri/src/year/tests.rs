@@ -921,7 +921,7 @@ fn payslip_with_days(db: &Db, dir: &std::path::Path, month: u32, days: &str) {
     use crate::payslips::edit::{self as payslip_edit, PayslipEdit};
 
     let (_, id) = payslip_edit::add(db, dir, 2026, month, None, NOW).unwrap();
-    let change = PayslipEdit::TeleworkDays { value: days.into() };
+    let change = PayslipEdit::HomeOfficeDays { value: days.into() };
     payslip_edit::edit(db, &id, &change).unwrap();
 }
 
@@ -933,7 +933,7 @@ fn telework_question(page: &YearPage) -> &super::page::QuestionView {
 }
 
 #[test]
-fn the_latest_payslips_days_answer_the_telework_question_over_a_typed_answer() {
+fn the_sum_of_the_payslips_days_answers_the_telework_question_over_a_typed_answer() {
     let (dir, db) = open_year();
     answer_with(&db, "telearbeitstage", "12");
     payslip_with_days(&db, dir.path(), 3, "20");
@@ -948,7 +948,7 @@ fn the_latest_payslips_days_answer_the_telework_question_over_a_typed_answer() {
             question.answered,
             question.source.as_deref()
         ),
-        ("30", true, Some("From the July payslip, year to date"))
+        ("50", true, Some("Sum of the payslips through July"))
     );
 }
 
@@ -961,7 +961,7 @@ fn the_payslip_source_reads_in_german() {
 
     assert_eq!(
         telework_question(&page).source.as_deref(),
-        Some("Aus dem Lohnzettel Juli, Jahressumme")
+        Some("Summe der Lohnzettel bis Juli")
     );
 }
 

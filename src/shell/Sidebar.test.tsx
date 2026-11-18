@@ -6,6 +6,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { setLanguage } from "../i18n";
+import { runPageCommand } from "../commands/pageCommands";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { renderWithQuery as render } from "../test/renderWithQuery";
@@ -47,6 +48,40 @@ describe("Sidebar", () => {
 
     await screen.findByRole("button", { name: "Accounts" });
     expect(screen.queryByLabelText(/to review/)).toBeNull();
+  });
+
+  it.each([
+    ["Today", { page: "today" }],
+    ["Subscriptions", { page: "subscriptions" }],
+    ["Accounts", { page: "statements" }],
+    ["Documents", { page: "documents" }],
+  ])("opens the %s page when its row is clicked, as its Go command does", async (name, route) => {
+    useStore.setState({ route: { page: "review" } });
+    render(<Sidebar years={[]} />);
+
+    await userEvent.click(await screen.findByRole("button", { name }));
+
+    const clicked = useStore.getState().route;
+    useStore.setState({ route: { page: "review" } });
+    runPageCommand(`go:${route.page}`);
+    expect(clicked).toEqual(route);
+    expect(useStore.getState().route).toEqual(clicked);
+  });
+
+  it("opens a tax year when its row is clicked", async () => {
+    render(<Sidebar years={[{ year: 2026, closed: false }]} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /Tax year 2026/ }));
+
+    expect(useStore.getState().route).toEqual({ page: "year", year: 2026 });
+  });
+
+  it("marks the row of the page the nested page belongs to as current", async () => {
+    useStore.setState({ route: { page: "payslip", payslipId: "ps-1", year: 2026 } });
+    render(<Sidebar years={[]} />);
+
+    expect((await screen.findByRole("button", { name: "Documents" })).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Today" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("starts adding an invoice when Choose File… in the drop zone is clicked", async () => {

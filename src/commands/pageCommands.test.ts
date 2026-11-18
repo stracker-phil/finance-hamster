@@ -25,6 +25,45 @@ describe("runPageCommand", () => {
     expect(useStore.getState().route).toEqual({ page: "review" });
   });
 
+  it.each([
+    ["go:today", { page: "today" }],
+    ["go:subscriptions", { page: "subscriptions" }],
+    ["go:statements", { page: "statements" }],
+    ["go:documents", { page: "documents" }],
+  ] as const)("lands on the sidebar page for %s", (id, route) => {
+    useStore.setState({ route: { page: "review" } });
+
+    runPageCommand(id);
+
+    expect(useStore.getState().route).toEqual(route);
+  });
+
+  describe("edit:undo outside a text field", () => {
+    it("says what was undone in a success toast", async () => {
+      mocked.undo.mockResolvedValue("Added invoice");
+
+      runPageCommand("edit:undo");
+
+      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "success", message: "Undid Added invoice" }]));
+    });
+
+    it("tells in an info toast when there is nothing to undo", async () => {
+      mocked.undo.mockResolvedValue(null);
+
+      runPageCommand("edit:undo");
+
+      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "info", message: "Nothing to undo" }]));
+    });
+
+    it("reports a failing undo as an error toast", async () => {
+      mocked.undo.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+
+      runPageCommand("edit:undo");
+
+      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Disk full" }]));
+    });
+  });
+
   describe("go:year:*", () => {
     const taxYears = [2027, 2026, 2025].map((year) => ({ year, state: "open" as const, ruleset: `${year} v1` }));
 

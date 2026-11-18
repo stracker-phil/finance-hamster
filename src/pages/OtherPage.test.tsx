@@ -169,6 +169,26 @@ describe("OtherPage", () => {
       expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
     });
 
+    it("leaves no trace of the deleted document in the history when it was opened from nowhere", async () => {
+      await show();
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete Document" }));
+
+      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "documents", tab: "other" }));
+      expect(useStore.getState().back.map((v) => v.route)).not.toContainEqual({ page: "other", otherId: "other-1" });
+    });
+
+    it("returns to the page it was opened from with its filter, forgetting the deleted document", async () => {
+      useStore.setState({ back: [{ route: { page: "documents", tab: "other" }, filter: "x", scroll: 0 }], filter: "" });
+      await show();
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete Document" }));
+
+      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "documents", tab: "other" }));
+      expect(useStore.getState().filter).toBe("x");
+      expect(useStore.getState().forward).toEqual([]);
+    });
+
     it("stays on the document and reports an error toast when the delete is refused", async () => {
       mocked.otherDelete.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       await show();

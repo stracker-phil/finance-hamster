@@ -64,10 +64,11 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0052](0052-record-in-plain-words-file-in-finanzonline-terms.md) | Record in plain words, file in FinanzOnline terms; no year check | Accepted (2026-11-15) |
 | [0053](0053-hide-unused-categories-per-year.md) | Hide unused categories per year; FinanzOnline lists every Kennzahl | Accepted (2026-11-15) |
 | [0054](0054-import-a-rules-file-for-any-year.md) | Import a rules file for any year | Accepted (2026-11-15) |
-| [0055](0055-payslips-as-their-own-record.md) | Payslips as their own record; home office days from the latest one | Accepted (2026-11-15); where payslips show changed by 0056 |
+| [0055](0055-payslips-as-their-own-record.md) | Payslips as their own record; home office days from the latest one | Accepted (2026-11-15); where payslips show changed by 0056; home office days superseded by 0062 |
 | [0056](0056-dokumente-holds-every-pdf.md) | Dokumente holds every PDF; one detail layout; a real tax-year sidebar | Accepted (2026-11-15) |
 | [0057](0057-overlays-cut-holes-in-the-pdf-preview.md) | Overlays cut holes in the PDF preview instead of hiding it | Accepted (2026-11-16) |
 | [0058](0058-commands-run-off-the-main-thread.md) | Data commands run off the main thread | Accepted (2026-11-16) |
 | [0059](0059-accounts-show-one-calendar-year.md) | Accounts show one calendar year, stepped in the toolbar | Accepted (2026-11-16) |
 | [0060](0060-one-folder-per-profile.md) | One folder per profile; switching starts the app anew | Accepted (2026-11-16); restart superseded by 0061 |
 | [0061](0061-switch-profiles-in-place.md) | Switch profiles in place | Accepted (2026-11-16) |
+| [0062](0062-payslip-values-per-month.md) | Every payslip value is the month's own | Accepted (2026-11-18) |

@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, toAppError } from "../../api";
+import { api } from "../../api";
 import { useT } from "../../i18n";
-import { useStore } from "../../state/store";
 import { Group, Row } from "../controls";
+import { showError } from "../../lib/undoToast";
 
-const run = (id: string) => () => void api.runCommand(id).catch((e: unknown) => useStore.getState().showToast("error", toAppError(e).message));
+const run = (id: string) => () => void api.runCommand(id).catch(showError);
 
 /** The official name; the same in both languages. */
 const FULL_NAME = "Finance Hamster";

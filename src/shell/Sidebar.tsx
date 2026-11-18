@@ -1,24 +1,26 @@
 import { useState, type DragEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { api, toAppError } from "../api";
+import { api } from "../api";
 import { Icon, type IconName } from "../components/icons";
 import { useT } from "../i18n";
-import { sidebarKey, type Route } from "../state/route";
+import { SIDEBAR_PAGES, sidebarKey, type Route } from "../state/route";
+import { runPageCommand } from "../commands/pageCommands";
 import { startAddDocument } from "../documents/addFlow";
 import { useCoverage } from "../queries/statements";
 import { useStore } from "../state/store";
 import { ProfileSwitcher } from "./ProfileSwitcher";
+import { showError } from "../lib/undoToast";
 
 export interface SidebarYear {
   year: number;
   closed: boolean;
 }
 
-const NAV: { route: Route; label: "today" | "subscriptions" | "statements" | "documents"; icon: IconName }[] = [
-  { route: { page: "today" }, label: "today", icon: "home" },
-  { route: { page: "subscriptions" }, label: "subscriptions", icon: "repeat" },
-  { route: { page: "statements" }, label: "statements", icon: "stack" },
-  { route: { page: "documents" }, label: "documents", icon: "docs" },
+const NAV: { label: keyof typeof SIDEBAR_PAGES; icon: IconName }[] = [
+  { label: "today", icon: "home" },
+  { label: "subscriptions", icon: "repeat" },
+  { label: "statements", icon: "stack" },
+  { label: "documents", icon: "docs" },
 ];
 
 function NavArrows() {
@@ -40,7 +42,7 @@ function NavArrows() {
 }
 
 const openSettings = () => {
-  api.runCommand("app:settings").catch((e: unknown) => useStore.getState().showToast("error", toAppError(e).message));
+  api.runCommand("app:settings").catch(showError);
 };
 
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
@@ -88,10 +90,10 @@ export function Sidebar({ years }: { years: SidebarYear[] }) {
       <NavArrows />
       <nav className="sidebar__nav">
         {NAV.map((row) => (
-          <button key={row.label} className="nav-row" aria-current={isCurrent(row.route) ? "page" : undefined} onClick={() => navigate(row.route)}>
+          <button key={row.label} className="nav-row" aria-current={isCurrent(SIDEBAR_PAGES[row.label]) ? "page" : undefined} onClick={() => runPageCommand(`go:${row.label}`)}>
             <Icon name={row.icon} />
             <span className="nav-row__label">{titles[row.label]}</span>
-            {row.route.page === "statements" && toReview > 0 && (
+            {row.label === "statements" && toReview > 0 && (
               <span className="nav-badge" aria-label={text.toReview(toReview)}>
                 {toReview}
               </span>

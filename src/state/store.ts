@@ -2,7 +2,7 @@ import type { AddPreview, DocumentsTab, ImportPreview, PlanForm, ReviewLine, Sub
 import { create } from "zustand";
 import type { MenuAt, MenuEntry, OpenMenu } from "../components/menu/types";
 import { t } from "../i18n";
-import { HOME, sameRoute, type Route } from "./route";
+import { HOME, parentOf, sameRoute, type Route } from "./route";
 
 export type ToastKind = "success" | "info" | "error";
 
@@ -52,6 +52,11 @@ export interface AppStore {
   navigate: (route: Route) => void;
   goBack: () => void;
   goForward: () => void;
+  /** Shows `route` in place of the current one, keeping history, filter and scroll: a choice within the page. */
+  replaceRoute: (route: Route) => void;
+  /** Leaves a nested page for the page it was opened from, else its parent; false on the sidebar's pages. `forget`
+   *  drops the left page from the history, for one that is gone. */
+  leave: (options?: { forget: boolean }) => boolean;
 
   paletteOpen: boolean;
   /** The text the palette opens with: what the filter field held when ⌘↩ searched everywhere. */
@@ -75,12 +80,10 @@ export interface AppStore {
   /** The kind the open Add sheet starts on. */
   addKind: AddKind;
   setAddPreview: (preview: AddPreview | null, onAdded?: (label: string) => void, kind?: AddKind) => void;
-  /** The tab Dokumente opened last in this session. */
+  /** The tab Dokumente showed last in this session, however it was reached. */
   documentsTab: DocumentsTab;
-  setDocumentsTab: (tab: DocumentsTab) => void;
   /** The year Accounts showed last in this session; null for this year. */
   statementsYear: number | null;
-  setStatementsYear: (year: number) => void;
   /** The open New, Edit or Change Plan sheet of a subscription. */
   subscriptionSheet: SubscriptionSheet | null;
   setSubscriptionSheet: (sheet: SubscriptionSheet | null) => void;
@@ -115,14 +118,33 @@ export interface Visit {
 
 let scrolledTo = 0;
 
+/** Where `leave` goes: the page a nested page was opened from, else its parent; null on the sidebar's pages. */
+export function leaveTarget({ route, back }: Pick<AppStore, "route" | "back">): Route | null {
+  const parent = parentOf(route);
+  return parent && (back.at(-1)?.route ?? parent);
+}
+
 const leaving = (): Visit => {
   const { route, filter } = useStore.getState();
   return { route, filter, scroll: scrolledTo };
 };
 
+/** What showing `route` leaves remembered for a later visit to the same page without a tab or year. */
+const remembered = (route: Route): Partial<AppStore> => {
+  if (route.page === "documents" && route.tab) return { documentsTab: route.tab };
+  if (route.page === "statements" && route.year !== undefined) return { statementsYear: route.year };
+  return {};
+};
+
+/** A new visit to `route`: no filter, at the top. */
+const arrive = (route: Route) => {
+  scrolledTo = 0;
+  return { route, filter: "", scroll: 0, ...remembered(route) };
+};
+
 const returnTo = ({ route, filter, scroll }: Visit) => {
   scrolledTo = scroll;
-  return { route, filter, scroll };
+  return { route, filter, scroll, ...remembered(route) };
 };
 
 let nextToastId = 1;
@@ -156,8 +178,8 @@ export const useStore = create<AppStore>((set, get) => ({
   navigate: (route) => {
     const { route: current, back } = get();
     if (sameRoute(route, current)) return;
-    set({ route, back: [...back, leaving()], forward: [], filter: "", scroll: 0 });
-    scrolledTo = 0;
+    const left = leaving();
+    set({ ...arrive(route), back: [...back, left], forward: [] });
   },
   goBack: () => {
     const { back, forward } = get();
@@ -172,6 +194,17 @@ export const useStore = create<AppStore>((set, get) => ({
     if (!next) return;
     const left = leaving();
     set({ ...returnTo(next), back: [...back, left], forward: rest });
+  },
+  replaceRoute: (route) => set({ route, scroll: scrolledTo, ...remembered(route) }),
+  leave: (options) => {
+    const { route, back, forward } = get();
+    const target = leaveTarget({ route, back });
+    if (!target) return false;
+    const left = options?.forget ? [] : [leaving()];
+    const previous = back.at(-1);
+    if (previous) set({ ...returnTo(previous), back: back.slice(0, -1), forward: [...left, ...forward] });
+    else set({ ...arrive(target), back: left, forward: [] });
+    return true;
   },
   noteScroll: (top) => {
     scrolledTo = top;
@@ -195,8 +228,6 @@ export const useStore = create<AppStore>((set, get) => ({
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 
   setAddPreview: (addPreview, onAdded, kind = "invoice") => set({ addPreview, addOnAdded: addPreview ? (onAdded ?? null) : null, addKind: kind }),
-  setDocumentsTab: (documentsTab) => set({ documentsTab }),
-  setStatementsYear: (statementsYear) => set({ statementsYear }),
   setSubscriptionSheet: (subscriptionSheet) => set({ subscriptionSheet }),
   setImportPreview: (importPreview) => set({ importPreview }),
 

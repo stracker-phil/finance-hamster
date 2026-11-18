@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { endedRow, subscriptionDetail, subscriptionGroup, subscriptionRow, subscriptionsView } from "../test/subscriptions";
@@ -14,9 +15,17 @@ const mocked = vi.mocked(api, true);
 
 const rowButton = (name: RegExp) => screen.findByRole("button", { name });
 
+const visit = { route: HOME, filter: "", scroll: 0 };
+
+/** The page as the shell shows it: its selection is the route's. */
+function Routed() {
+  const route = useStore((s) => s.route);
+  return <SubscriptionsPage selected={route.page === "subscriptions" ? (route.subscriptionId ?? null) : null} />;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ filter: "", toasts: [], subscriptionSheet: null, confirmation: null });
+  useStore.setState({ route: { page: "subscriptions" }, back: [visit], forward: [], filter: "", toasts: [], subscriptionSheet: null, confirmation: null });
   mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail());
   mocked.subscriptionSetEnded.mockResolvedValue("Resume Old Streaming");
@@ -98,7 +107,7 @@ describe("SubscriptionsPage", () => {
 
   describe("selecting a row", () => {
     it("marks the row pressed and shows its panel", async () => {
-      renderWithQuery(<SubscriptionsPage />);
+      renderWithQuery(<Routed />);
       const row = await rowButton(/Lumen AI/);
       expect(row.getAttribute("aria-pressed")).toBe("false");
 
@@ -110,8 +119,20 @@ describe("SubscriptionsPage", () => {
       expect(mocked.subscriptionDetail).toHaveBeenCalledWith("sub-1");
     });
 
-    it("shows the panel of the subscription it is opened on, with its row pressed", async () => {
-      renderWithQuery(<SubscriptionsPage open="sub-1" />);
+    it("keeps the history and the filter when a row is clicked, as a choice within the page", async () => {
+      useStore.setState({ filter: "lumen" });
+      renderWithQuery(<Routed />);
+
+      await userEvent.click(await rowButton(/Lumen AI/));
+
+      await screen.findByRole("complementary", { name: "Subscription" });
+      expect(useStore.getState().route).toEqual({ page: "subscriptions", subscriptionId: "sub-1" });
+      expect(useStore.getState().back).toEqual([visit]);
+      expect(useStore.getState().filter).toBe("lumen");
+    });
+
+    it("shows the panel of the subscription the route names, with its row pressed", async () => {
+      renderWithQuery(<SubscriptionsPage selected="sub-1" />);
 
       const panel = within(await screen.findByRole("complementary", { name: "Subscription" }));
       expect(await panel.findByText("Next charge 15 Dec")).toBeTruthy();
@@ -119,8 +140,8 @@ describe("SubscriptionsPage", () => {
       expect((await rowButton(/Lumen AI/)).getAttribute("aria-pressed")).toBe("true");
     });
 
-    it("closes the panel on Escape", async () => {
-      renderWithQuery(<SubscriptionsPage />);
+    it("closes the panel on Escape, back on the plain page with the history kept", async () => {
+      renderWithQuery(<Routed />);
       await userEvent.click(await rowButton(/Lumen AI/));
       await screen.findByRole("complementary", { name: "Subscription" });
 
@@ -128,15 +149,27 @@ describe("SubscriptionsPage", () => {
 
       expect(screen.queryByRole("complementary", { name: "Subscription" })).toBeNull();
       expect(screen.getByRole("button", { name: /Lumen AI/ }).getAttribute("aria-pressed")).toBe("false");
+      expect(useStore.getState().route).toEqual({ page: "subscriptions" });
+      expect(useStore.getState().back).toEqual([visit]);
     });
 
-    it("closes the panel with its Close button", async () => {
-      renderWithQuery(<SubscriptionsPage />);
+    it("closes the panel with its Close button, back on the plain page", async () => {
+      renderWithQuery(<Routed />);
       await userEvent.click(await rowButton(/Lumen AI/));
 
       await userEvent.click(await screen.findByRole("button", { name: "Close (Esc)" }));
 
       expect(screen.queryByRole("complementary", { name: "Subscription" })).toBeNull();
+      expect(useStore.getState().route).toEqual({ page: "subscriptions" });
+    });
+
+    it("leaves the route alone when Escape is pressed with no panel open", async () => {
+      renderWithQuery(<Routed />);
+      await rowButton(/Lumen AI/);
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(useStore.getState().route).toEqual({ page: "subscriptions" });
     });
   });
 
@@ -179,7 +212,7 @@ describe("SubscriptionsPage", () => {
 
     it("shows the panel of an ended subscription when its row is opened", async () => {
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ id: "sub-9", name: "Old Streaming", next: null, ended: "Ended 31 Mar" }));
-      renderWithQuery(<SubscriptionsPage />);
+      renderWithQuery(<Routed />);
       await userEvent.click(await screen.findByRole("button", { name: "Ended · 1" }));
 
       await userEvent.click(screen.getByRole("button", { name: "Old Streaming" }));
@@ -187,6 +220,8 @@ describe("SubscriptionsPage", () => {
       const panel = within(await screen.findByRole("complementary", { name: "Subscription" }));
       expect(await panel.findByText("Old Streaming")).toBeTruthy();
       expect(mocked.subscriptionDetail).toHaveBeenCalledWith("sub-9");
+      expect(useStore.getState().route).toEqual({ page: "subscriptions", subscriptionId: "sub-9" });
+      expect(useStore.getState().back).toEqual([visit]);
     });
   });
 

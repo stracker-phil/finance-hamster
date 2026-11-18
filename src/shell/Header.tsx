@@ -2,26 +2,16 @@ import { useRef, useState, type ReactNode } from "react";
 import { openMenu, useMenuOpenOn } from "../components/menu";
 import { useCommands } from "../queries/commands";
 import { ChevronDown, ChevronLeft, Plus, Search, X } from "lucide-react";
-import { startAddDocument, startAddOther, startAddPayslip } from "../documents/addFlow";
-import { FILTER_PLACEHOLDER } from "../pages/pages";
+import { FILTER_FIELD_ID, FILTER_PLACEHOLDER } from "../pages/pages";
 import { useT } from "../i18n";
 import type { Route } from "../state/route";
-import { useStore } from "../state/store";
+import { leaveTarget, useStore } from "../state/store";
+import { runPageCommand } from "../commands/pageCommands";
+import { titleFor, type HeaderTitle } from "./titles";
 import { useCoversPdf } from "../lib/pdfCover";
 import { routeOf } from "../lib/targets";
 import { useElsewhere } from "../queries/year";
-import { newSubscription } from "../subscriptions/flow";
-import { startImport } from "../statements/importFlow";
 
-/** The title and, for a nested page, the crumb back to its parent. */
-export interface HeaderTitle {
-  title: string;
-  sub?: string;
-  crumb?: { label: string; to: Route };
-}
-
-/** The filter field's id, so ⌘F (`filter:focus`) can reach it. */
-export const FILTER_FIELD_ID = "page-filter";
 
 /** Where else the filter text turns up, under the field; ⌘↩ searches everywhere in the palette. */
 function ElsewhereMenu({ query }: { query: string }) {
@@ -90,13 +80,13 @@ function FilterField({ page }: { page: Route["page"] }) {
   );
 }
 
-/** The + New menu's commands, with the shortcut each has now. */
-const NEW_ITEMS: { label: "importStatement" | "addInvoice" | "addPayslip" | "addOther" | "newSubscription"; command: string; run: () => void }[] = [
-  { label: "importStatement", command: "statement:import", run: startImport },
-  { label: "addInvoice", command: "document:add", run: startAddDocument },
-  { label: "addPayslip", command: "payslip:add", run: startAddPayslip },
-  { label: "addOther", command: "other:add", run: startAddOther },
-  { label: "newSubscription", command: "subscription:new", run: newSubscription },
+/** The + New menu's commands, run by id as the menu bar runs them. */
+const NEW_ITEMS: { label: "importStatement" | "addInvoice" | "addPayslip" | "addOther" | "newSubscription"; command: string }[] = [
+  { label: "importStatement", command: "statement:import" },
+  { label: "addInvoice", command: "document:add" },
+  { label: "addPayslip", command: "payslip:add" },
+  { label: "addOther", command: "other:add" },
+  { label: "newSubscription", command: "subscription:new" },
 ];
 
 function NewMenu() {
@@ -109,7 +99,7 @@ function NewMenu() {
     const entries = NEW_ITEMS.map((item) => ({
       text: text[item.label],
       hint: commands.find((c) => c.id === item.command)?.shortcut ?? undefined,
-      run: item.run,
+      run: () => runPageCommand(item.command),
     }));
     openMenu(entries, button, text.newMenu);
   };
@@ -122,12 +112,18 @@ function NewMenu() {
   );
 }
 
-function Crumb({ label, to }: { label: string; to: Route }) {
-  const navigate = useStore((s) => s.navigate);
+/** On a nested page, the way out it shares with Esc (`leave`), named after the page it leads to. */
+function Crumb() {
+  const label = useStore((s) => {
+    const target = leaveTarget(s);
+    return target && titleFor(target).title;
+  });
+  const leave = useStore((s) => s.leave);
   const text = useT().shell.header;
+  if (!label) return null;
   return (
     <>
-      <button className="icon-btn" onClick={() => navigate(to)} aria-label={text.backTo(label)}>
+      <button className="icon-btn" onClick={() => leave()} aria-label={text.backTo(label)}>
         <ChevronLeft size={16} />
       </button>
       <span className="header__crumb">{label} /</span>
@@ -139,7 +135,7 @@ function Crumb({ label, to }: { label: string; to: Route }) {
 export function Header({ route, title, controls, trailing }: { route: Route; title: HeaderTitle; controls?: ReactNode; trailing?: ReactNode }) {
   return (
     <header className="header" data-tauri-drag-region>
-      {title.crumb && <Crumb {...title.crumb} />}
+      <Crumb />
       <h1 className="header__title">{title.title}</h1>
       {title.sub && <span className="header__sub">{title.sub}</span>}
       {controls && <div className="header__slot">{controls}</div>}

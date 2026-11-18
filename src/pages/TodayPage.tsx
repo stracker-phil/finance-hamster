@@ -23,7 +23,7 @@ function go(target: StepTarget) {
 
 function QuietRow({ step }: { step: Step }) {
   return (
-    <button className="today-row" onClick={() => go(step.target)}>
+    <button data-row className="today-row" onClick={() => go(step.target)}>
       <span className={`year-dot today-dot--${step.key}`} />
       <span className="today-row__title">{step.title}</span>
       <span className="add-doc__hint">{step.detail}</span>
@@ -67,7 +67,7 @@ function UpcomingCharges({ charges }: { charges: UpcomingCharge[] }) {
       </h3>
       {charges.length === 0 && <p className="add-doc__hint">{text.noCharges}</p>}
       {charges.map((charge) => (
-        <button key={charge.id} className="sub-line today__charge" onClick={() => useStore.getState().navigate({ page: "subscriptions", subscriptionId: charge.id })}>
+        <button key={charge.id} data-row className="sub-line today__charge" onClick={() => useStore.getState().navigate({ page: "subscriptions", subscriptionId: charge.id })}>
           <span className={`tile tile--small ${accountTone(charge.tone)}`}>{charge.letter}</span>
           <span className="sub-line__main today__name">
             {charge.name}
