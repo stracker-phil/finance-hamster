@@ -32,7 +32,7 @@ export function kennzahlView(patch: Partial<KennzahlView> = {}): KennzahlView {
     add: null,
     rate: null,
     reported: false,
-    shown: true,
+    hidden: false,
     ...patch,
   };
 }
@@ -70,7 +70,9 @@ export function yearPage(patch: Partial<YearPage> = {}): YearPage {
     questions: [],
     attention: [],
     kennzahlen: [kennzahlView()],
+    filingOrder: (patch.kennzahlen ?? [kennzahlView()]).map((item) => item.key),
     months: [monthView()],
+    entryDate: "2026-11-05",
     archived: 0,
     ...patch,
   };

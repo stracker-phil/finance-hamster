@@ -105,13 +105,13 @@ export function ReviewCard(props: Props) {
     const text = selectedIn(e.currentTarget);
     if (text) onTerm(text);
   };
-  const createsRule = choice?.action === "anv" || choice?.action === "ignore";
+  const createsRule = choice?.makesRule ?? false;
   const newSubscription = choice?.action === "subscription" && subscription === NEW_SUBSCRIPTION;
 
   return (
     <article className="review-card" aria-label={line.title}>
       <div className="review-card__account">
-        <span className={`tile tile--small ${accountTone(line.accountIndex)}`}>{line.accountName.slice(0, 1).toUpperCase()}</span>
+        <span className={`tile tile--small ${accountTone(line.accountTone)}`}>{line.accountLetter}</span>
         {line.accountName} · {line.date}
       </div>
       <div className="review-card__text" onMouseUp={pick}>

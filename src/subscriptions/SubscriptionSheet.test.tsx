@@ -1,24 +1,20 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type SubscriptionForm } from "../api";
-import { createQueryClient } from "../queries/queryClient";
-import { SETTINGS_KEY } from "../queries/settings";
 import { useStore } from "../state/store";
 import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { reviewLine } from "../test/review";
-import { settings } from "../test/settings";
-import { subscriptionForm, subscriptionsView } from "../test/subscriptions";
+import { matchCount, subscriptionForm, subscriptionsView } from "../test/subscriptions";
 import { SubscriptionSheet, SubscriptionSheetHost } from "./SubscriptionSheet";
 
 const mocked = vi.mocked(api, true);
 
-/** The empty form's first charge is the real today, read when the module loads; only its shape is pinned. */
+/** The empty form as Rust starts a new subscription: its defaults, today as the first charge. */
 const EMPTY_FORM: SubscriptionForm = {
   name: "",
   tone: 0,
@@ -28,14 +24,14 @@ const EMPTY_FORM: SubscriptionForm = {
   amount: "",
   currency: "EUR",
   interval: "monthly",
-  start: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+  start: "2026-11-13",
   reminder: "three_days",
   itemKey: null,
   matchText: "",
   exactOnly: false,
 };
 
-function renderSheet({ id = null, initial = null, onClose = vi.fn() }: { id?: string | null; initial?: SubscriptionForm | null; onClose?: () => void } = {}) {
+function renderSheet({ id = null, initial = EMPTY_FORM, onClose = vi.fn() }: { id?: string | null; initial?: SubscriptionForm; onClose?: () => void } = {}) {
   return renderWithQuery(withMenus(<SubscriptionSheet id={id} initial={initial} onClose={onClose} />));
 }
 
@@ -45,16 +41,10 @@ const submit = () => userEvent.click(screen.getByRole("button", { name: "Add Sub
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 10, 13, 12));
   useStore.setState({ toasts: [], subscriptionSheet: null, confirmation: null });
   mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   mocked.subscriptionSave.mockResolvedValue("Add Lumen AI");
-  mocked.subscriptionMatchCount.mockResolvedValue({ text: "", count: 0 });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
+  mocked.subscriptionMatchCount.mockResolvedValue(matchCount());
 });
 
 describe("SubscriptionSheet", () => {
@@ -67,7 +57,7 @@ describe("SubscriptionSheet", () => {
       expect(screen.queryByRole("button", { name: "Delete Subscription…" })).toBeNull();
     });
 
-    it("sends the typed form with today as the first charge, then closes with an Undo toast", async () => {
+    it("sends the typed form on top of the form Rust started it with, then closes with an Undo toast", async () => {
       const onClose = vi.fn();
       renderSheet({ onClose });
       await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
@@ -96,7 +86,7 @@ describe("SubscriptionSheet", () => {
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "5", interval: "yearly", reminder: "one_week", category: "Media", currency: "USD", matchText: "LUMEN" });
     });
 
-    it("shows the standard reminder and keeps it when chosen again", async () => {
+    it("shows the reminder the form starts with and keeps it when chosen again", async () => {
       renderSheet();
       await waitFor(() => expect(popUpValue("Reminder")).toBe("3 days before"));
       await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
@@ -108,21 +98,10 @@ describe("SubscriptionSheet", () => {
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "20.00" });
     });
 
-    it("starts with the default reminder from Settings", async () => {
-      const client = createQueryClient();
-      client.setQueryData(SETTINGS_KEY, settings({ defaultReminder: "one_week" }));
-      render(
-        <QueryClientProvider client={client}>
-          {withMenus(<SubscriptionSheet id={null} initial={null} onClose={vi.fn()} />)}
-        </QueryClientProvider>,
-      );
+    it("starts with the reminder Rust put in the form", async () => {
+      renderSheet({ initial: { ...EMPTY_FORM, reminder: "one_week" } });
+
       await waitFor(() => expect(popUpValue("Reminder")).toBe("1 week before"));
-      await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
-      await userEvent.type(screen.getByLabelText("Amount"), "20.00");
-
-      await submit();
-
-      expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "20.00", reminder: "one_week" });
     });
 
     it("marks the chosen repeat interval pressed", async () => {
@@ -173,8 +152,21 @@ describe("SubscriptionSheet", () => {
       expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("34.90");
     });
 
-    it("cycles the tile colour with Change color and sends it", async () => {
-      renderSheet({ initial: subscriptionForm({ tone: 5, name: "Lumen AI" }) });
+    it("cycles the tile colour through the tones Rust says exist and sends it", async () => {
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ tones: 4 }));
+      renderSheet({ initial: subscriptionForm({ tone: 1, name: "Lumen AI" }) });
+      await screen.findByRole("button", { name: "Monthly" });
+
+      await userEvent.click(screen.getByRole("button", { name: "Change color" }));
+      await submit();
+
+      expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, expect.objectContaining({ tone: 2 }));
+    });
+
+    it("goes back to the first tone after the last one", async () => {
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ tones: 4 }));
+      renderSheet({ initial: subscriptionForm({ tone: 3, name: "Lumen AI" }) });
+      await screen.findByRole("button", { name: "Monthly" });
 
       await userEvent.click(screen.getByRole("button", { name: "Change color" }));
       await submit();
@@ -182,35 +174,40 @@ describe("SubscriptionSheet", () => {
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, expect.objectContaining({ tone: 0 }));
     });
 
-    it("shows the first letter of the name on the tile", async () => {
+    it("shows the letter Rust gives for the name as typed on the tile", async () => {
+      mocked.subscriptionMatchCount.mockImplementation((form) => Promise.resolve(matchCount({ letter: form.name.charAt(0).toUpperCase() || "?" })));
       renderSheet();
-      expect(screen.getByRole("button", { name: "Change color" }).textContent).toBe("?");
+      await waitFor(() => expect(screen.getByRole("button", { name: "Change color" }).textContent).toBe("?"));
 
       await userEvent.type(screen.getByLabelText("Name"), "pixel Cloud");
 
-      expect(screen.getByRole("button", { name: "Change color" }).textContent).toBe("P");
+      await waitFor(() => expect(screen.getByRole("button", { name: "Change color" }).textContent).toBe("P"));
     });
   });
 
   describe("the charge date", () => {
-    it("is labelled Next charge for today or later", () => {
-      renderSheet({ initial: subscriptionForm({ start: "2026-11-13" }) });
+    it.each(["First charge", "Next charge"])("is labelled %s when Rust says so", async (startLabel) => {
+      mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ startLabel }));
+      renderSheet();
 
-      expect(screen.getByLabelText("Next charge")).toBeTruthy();
-      expect(screen.queryByLabelText("First charge")).toBeNull();
+      expect(await screen.findByLabelText(startLabel)).toBeTruthy();
+      expect(screen.queryByLabelText(startLabel === "First charge" ? "Next charge" : "First charge")).toBeNull();
     });
 
-    it("is labelled First charge for a date in the past", () => {
+    it("follows the label Rust gives for the date as typed", async () => {
+      mocked.subscriptionMatchCount.mockImplementation((form) => Promise.resolve(matchCount({ startLabel: form.start >= "2026-11-13" ? "Next charge" : "First charge" })));
       renderSheet({ initial: subscriptionForm({ start: "2026-01-15" }) });
+      await screen.findByLabelText("First charge");
 
-      expect(screen.getByLabelText("First charge")).toBeTruthy();
-      expect(screen.queryByLabelText("Next charge")).toBeNull();
+      fireEvent.change(screen.getByLabelText("First charge"), { target: { value: "2026-12-01" } });
+
+      expect(await screen.findByLabelText("Next charge")).toBeTruthy();
     });
 
     it("sends the date picked", async () => {
       renderSheet({ initial: subscriptionForm() });
 
-      fireEvent.change(screen.getByLabelText("First charge"), { target: { value: "2026-12-01" } });
+      fireEvent.change(await screen.findByLabelText("First charge"), { target: { value: "2026-12-01" } });
       await submit();
 
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, expect.objectContaining({ start: "2026-12-01" }));
@@ -366,7 +363,7 @@ describe("SubscriptionSheet", () => {
 
   describe("the live match text", () => {
     it("shows how many lines the bank text finds", async () => {
-      mocked.subscriptionMatchCount.mockResolvedValue({ text: "Finds 3 lines in your statements", count: 3 });
+      mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ text: "Finds 3 lines in your statements", count: 3 }));
 
       renderSheet({ initial: subscriptionForm() });
 
@@ -522,7 +519,7 @@ describe("SubscriptionSheetHost", () => {
   });
 
   it("shows an empty New sheet for a new subscription", () => {
-    useStore.setState({ subscriptionSheet: { kind: "new", form: null } });
+    useStore.setState({ subscriptionSheet: { kind: "new", form: EMPTY_FORM } });
 
     renderWithQuery(<SubscriptionSheetHost />);
 
@@ -563,7 +560,7 @@ describe("SubscriptionSheetHost", () => {
   });
 
   it("clears the sheet from the store when it is cancelled", async () => {
-    useStore.setState({ subscriptionSheet: { kind: "new", form: null } });
+    useStore.setState({ subscriptionSheet: { kind: "new", form: EMPTY_FORM } });
     renderWithQuery(<SubscriptionSheetHost />);
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));

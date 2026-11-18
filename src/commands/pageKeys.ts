@@ -49,6 +49,9 @@ export function usePageKeys(keys: Record<string, () => void>) {
   }, true);
 }
 
+/** How Settings → Shortcuts shows the option keys. */
+export const OPTION_KEYS_LABEL = "⌥1–⌥9";
+
 /** ⌥1 to ⌥9 pick an option of the page's main choice by its position, through the same `choose` a click runs. */
 export function useOptionDigits(count: number, choose: (index: number) => void, active = true) {
   usePageKeydown((e) => {

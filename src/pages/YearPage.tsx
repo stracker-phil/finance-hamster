@@ -76,7 +76,8 @@ function Category({ item, year, open }: { item: KennzahlView; year: number; open
           {item.examples && <span className="add-doc__hint category__examples">{item.examples}</span>}
         </span>
         {open && <AddButton item={item} adding={adding} onToggle={() => setAdding((a) => !a)} />}
-        {!empty && <span className="year-row__amount">{item.total}</span>}
+        {/* Always there and of one width, so "+ Add" stays put when the first entry brings a total. */}
+        <span className="year-row__amount category__total">{empty ? "" : item.total}</span>
       </div>
       {item.rows.map((row) => (
         <Row key={row.id} row={row} year={year} withAmount={item.rows.length > 1} open={open} />
@@ -202,11 +203,43 @@ function MonthList({ year, months, open }: { year: number; months: MonthView[]; 
   );
 }
 
+/** Which categories count as hidden while this view is open, per year and search: an entry added or deleted never
+ *  moves a category between the lists (ADR 0028), but a changed choice of shown categories (the flag flips while the
+ *  category stays empty) applies at once. */
+function useHiddenAtStart(year: number, items: KennzahlView[]): Set<string> {
+  const filter = useStore((s) => s.filter);
+  // The previous search's view shows until this one loads; it decides nothing.
+  const { isPlaceholderData } = useYearPage(year, filter);
+  const scope = `${year}\n${filter}`;
+  const [seen, setSeen] = useState({ scope, last: new Map<string, { hidden: boolean; empty: boolean }>(), hidden: new Set<string>() });
+  if (isPlaceholderData) return new Set(items.filter((i) => i.hidden).map((i) => i.key));
+  const base = seen.scope === scope ? seen : { scope, last: new Map<string, { hidden: boolean; empty: boolean }>(), hidden: new Set<string>() };
+  const changed = items.filter((i) => {
+    const last = base.last.get(i.key);
+    return !last || last.hidden !== i.hidden || last.empty !== (i.rows.length === 0);
+  });
+  if (changed.length === 0) return base.hidden;
+  const next = { scope, last: new Map(base.last), hidden: new Set(base.hidden) };
+  for (const item of changed) {
+    const last = base.last.get(item.key);
+    const empty = item.rows.length === 0;
+    const chosen = last !== undefined && last.empty && empty && last.hidden !== item.hidden;
+    if (!last || chosen) {
+      if (item.hidden) next.hidden.add(item.key);
+      else next.hidden.delete(item.key);
+    }
+    next.last.set(item.key, { hidden: item.hidden, empty });
+  }
+  setSeen(next);
+  return next.hidden;
+}
+
 /** The categories the owner records; hidden ones without entries wait behind "Show". */
 function Categories({ year, items, open }: { year: number; items: KennzahlView[]; open: boolean }) {
   const [revealed, setRevealed] = useState(false);
   const text = useT().pages.year;
-  const isHidden = (i: KennzahlView) => !i.shown && i.rows.length === 0;
+  const hiddenAtStart = useHiddenAtStart(year, items);
+  const isHidden = (i: KennzahlView) => hiddenAtStart.has(i.key);
   const hidden = items.filter(isHidden);
   return (
     <>
@@ -235,15 +268,16 @@ function Categories({ year, items, open }: { year: number; items: KennzahlView[]
   );
 }
 
-/** Every Kennzahl in number order, as the form lists them, with 0,00 where nothing counts. */
-function FinanzOnline({ year, items, pauschaleNote }: { year: number; items: KennzahlView[]; pauschaleNote: string | null }) {
-  const sorted = [...items].sort((a, b) => parseInt(a.kz, 10) - parseInt(b.kz, 10));
+/** Every Kennzahl in Rust's filing order, as the form lists them, with 0,00 where nothing counts. */
+function FinanzOnline({ year, items, order, pauschaleNote }: { year: number; items: KennzahlView[]; order: string[]; pauschaleNote: string | null }) {
+  const byKey = new Map(items.map((item) => [item.key, item]));
   return (
     <>
       {pauschaleNote && <p className="add-doc__hint year-pauschale">{pauschaleNote}</p>}
-      {sorted.map((item) => (
-        <Kennzahl key={item.key} item={item} year={year} />
-      ))}
+      {order.map((key) => {
+        const item = byKey.get(key);
+        return item && <Kennzahl key={key} item={item} year={year} />;
+      })}
     </>
   );
 }
@@ -307,7 +341,7 @@ export function YearPage({ year, attention, view: chosen }: { year: number; atte
 
         {view === "categories" && <Categories year={data.year} items={data.kennzahlen} open={open} />}
         {view === "months" && <MonthList year={data.year} months={data.months} open={open} />}
-        {view === "finanzonline" && <FinanzOnline year={data.year} items={data.kennzahlen} pauschaleNote={data.pauschaleNote} />}
+        {view === "finanzonline" && <FinanzOnline year={data.year} items={data.kennzahlen} order={data.filingOrder} pauschaleNote={data.pauschaleNote} />}
       </div>
       </div>
       {panelOpen && <PayslipPanel year={data.year} />}

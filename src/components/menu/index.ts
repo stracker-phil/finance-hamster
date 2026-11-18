@@ -1,5 +1,4 @@
-/** The app's one menu (ADR 0030): context menus at the mouse, and the menus of buttons and pop-up buttons. */
-import type { MouseEvent } from "react";
+/** The app's one menu (ADR 0030): the menus of buttons and pop-up buttons, or at a point. */
 import { useStore } from "../../state/store";
 import type { MenuAt, MenuEntry } from "./types";
 
@@ -10,13 +9,6 @@ export { PopUpButton, type PopUpOption } from "./PopUpButton";
 /** Opens a menu at a point or under an element; opening it again on the same element closes it. */
 export function openMenu(entries: MenuEntry[], at: MenuAt, label?: string) {
   useStore.getState().openMenu(entries, at, label);
-}
-
-/** A right-click's menu, at the mouse; the WebView's own menu stays shut. */
-export function openContextMenu(e: MouseEvent, entries: MenuEntry[], label?: string) {
-  e.preventDefault();
-  e.stopPropagation();
-  openMenu(entries, { x: e.clientX, y: e.clientY }, label);
 }
 
 /** True while `element`'s menu is open, for its `aria-expanded`. */

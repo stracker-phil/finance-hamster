@@ -60,7 +60,9 @@ const HANDLERS: Record<string, Handler> = {
 /** Runs a page command; Go commands wait while a sheet is open, which would vanish or stay over another page. */
 export function runPageCommand(id: string) {
   if (id.startsWith("go:") && sheetOpen()) return;
-  HANDLERS[id]?.();
+  const handler: Handler | undefined = HANDLERS[id];
+  if (handler) handler();
+  else void api.logFrontendError(`No page handler for command ${id}`).catch(() => {});
 }
 
 /** Carries out the page commands Rust sends (menus, shortcuts, the palette, the CLI). */

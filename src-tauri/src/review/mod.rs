@@ -1,6 +1,7 @@
 //! Review: the lines neither a rule nor the owner decided, one at a time. A hand decision can also become a
 //! rule for the line's merchant token, which then decides the other lines it matches.
 
+mod actions;
 pub mod commands;
 
 #[cfg(test)]
@@ -26,6 +27,9 @@ use crate::subscriptions::{
     matcher::{self, Assignment, Matchers, charged_in},
 };
 use crate::tr;
+use actions::{
+    ActionOption, action_options, checked_item_key, checked_subscription, label, makes_rule,
+};
 
 /// A line waiting for a decision, as the Review card shows it.
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -34,8 +38,9 @@ use crate::tr;
 pub struct ReviewLine {
     pub id: String,
     pub account_name: String,
-    /// The account's place in the account list, for its color.
-    pub account_index: u32,
+    /// The account tile's letter and color, by the account's place in the account list.
+    pub account_letter: String,
+    pub account_tone: i64,
     /// `Tue, 10 Nov`.
     pub date: String,
     pub title: String,
@@ -89,6 +94,8 @@ pub struct ReviewQueue {
     pub lines: Vec<ReviewLine>,
     pub items: Vec<ItemOption>,
     pub subscriptions: Vec<SubscriptionOption>,
+    /// ANV, Subscription and Ignore.
+    pub actions: Vec<ActionOption>,
 }
 
 /// The merchant, the counterparty or the booking text.
@@ -169,16 +176,17 @@ pub fn queue(db: &Db, format: NumberFormat, order: DateOrder) -> AppResult<Revie
             let title = title_of(t);
             let key = key_of(&title);
             let before = earlier.get(&key);
-            let (account_index, account_name) = accounts
+            let (account_tone, account_name) = accounts
                 .iter()
                 .enumerate()
                 .find(|(_, a)| a.id == t.account_id)
-                .map(|(i, a)| (i as u32, a.name.clone()))
+                .map(|(i, a)| (crate::tile::tone(i), a.name.clone()))
                 .unwrap_or_default();
             ReviewLine {
                 id: t.id.clone(),
+                account_letter: crate::tile::letter(&account_name),
                 account_name,
-                account_index,
+                account_tone,
                 date: date::parse(&t.value_date)
                     .map(|d| date::weekday_short(d, order))
                     .unwrap_or_default(),
@@ -201,6 +209,7 @@ pub fn queue(db: &Db, format: NumberFormat, order: DateOrder) -> AppResult<Revie
         lines: waiting,
         items: rules::items(db)?,
         subscriptions: subscription_options(db)?,
+        actions: action_options(),
     })
 }
 
@@ -251,68 +260,12 @@ fn subscription_options(db: &Db) -> AppResult<Vec<SubscriptionOption>> {
         .into_iter()
         .filter(|s| s.ended_on.is_none())
         .map(|s| SubscriptionOption {
-            letter: subscriptions::view::letter(&s.name),
+            letter: crate::tile::letter(&s.name),
             id: s.id,
             name: s.name,
             tone: s.tone,
         })
         .collect())
-}
-
-fn verb(action: Action) -> String {
-    match action {
-        Action::Anv => "ANV".into(),
-        Action::Subscription => tr!("Subscription", "Abo"),
-        Action::Ignore => tr!("Ignore", "Ignorieren"),
-    }
-}
-
-/// The subscription a Subscription decision links, which must exist; other actions link none.
-fn checked_subscription(
-    db: &Db,
-    action: Action,
-    subscription_id: Option<String>,
-) -> AppResult<Option<String>> {
-    if action != Action::Subscription {
-        return Ok(None);
-    }
-    let id = subscription_id.unwrap_or_default();
-    if !db
-        .read(subscriptions::store::subscriptions)?
-        .iter()
-        .any(|s| s.id == id)
-    {
-        return Err(AppError::InvalidField {
-            field: "review.subscription".into(),
-            message: tr!(
-                "Choose the subscription it belongs to",
-                "Wähle das Abo, zu dem sie gehört"
-            ),
-        });
-    }
-    Ok(Some(id))
-}
-
-/// The item an ANV decision assigns, which must be one of the year's; other actions assign none.
-fn checked_item_key(
-    db: &Db,
-    action: Action,
-    item_key: Option<String>,
-) -> AppResult<Option<String>> {
-    if action != Action::Anv {
-        return Ok(None);
-    }
-    let key = item_key.unwrap_or_default();
-    if !rules::items(db)?.iter().any(|i| i.key == key) {
-        return Err(AppError::InvalidField {
-            field: "review.item".into(),
-            message: tr!(
-                "Choose the item it counts as",
-                "Wähle den Posten, für den sie zählt"
-            ),
-        });
-    }
-    Ok(Some(key))
 }
 
 /// Decides a line by hand; with `always`, also adds a rule for its key and applies it to the other lines.
@@ -389,7 +342,7 @@ pub fn decide_as(
         .ok_or_else(|| AppError::NotFound(tr!("No line {line_id}", "Keine Buchung {line_id}")))?;
     let item_key = checked_item_key(db, action, item_key)?;
     let subscription_id = checked_subscription(db, action, subscription_id)?;
-    let always = always && action != Action::Subscription;
+    let always = always && makes_rule(action);
     let term = if always {
         Some(rule_term(&line, term)?)
     } else {
@@ -411,7 +364,7 @@ pub fn decide_as(
         Some(before) => Change::update(rules_store::DECISIONS, before, &decision)?,
         None => Change::insert(rules_store::DECISIONS, &decision)?,
     }];
-    let mut label = format!("{}: {title}", verb(action));
+    let mut label = format!("{}: {title}", label(action));
     if let Some(term) = term {
         let mut all = db.read(rules_store::rules)?;
         let rule = rules::appended(&all, &term, action, item_key, now);

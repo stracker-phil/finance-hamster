@@ -112,6 +112,18 @@ describe("FirstRun statement step", () => {
     expect(await screen.findByText("Tax year 2026 is ready, with its tax rules built in.")).toBeTruthy();
   });
 
+  it("names the newest of several open tax years", async () => {
+    mocked.listTaxYears.mockResolvedValue([
+      { year: 2027, state: "open", ruleset: "2027 v1" },
+      { year: 2026, state: "open", ruleset: "2026 v1" },
+    ]);
+    renderFirstRun();
+
+    await addAccount();
+
+    expect(await screen.findByText("Tax year 2027 is ready, with its tax rules built in.")).toBeTruthy();
+  });
+
   it("mentions no tax year when none is open", async () => {
     mocked.listTaxYears.mockResolvedValue([{ year: 2025, state: "closed", ruleset: "2025 v2" }]);
     renderFirstRun();

@@ -13,6 +13,10 @@ ibanMasked: string, own: boolean, statementName: string | null, };
 
 export type AccountCoverage = { id: string, name: string, 
 /**
+ * The tile's letter and color, by the account's place in the whole list.
+ */
+letter: string, tone: number, 
+/**
  * `Nr. 003 · until 10 Nov`.
  */
 last: string, state: AccountState, 
@@ -47,6 +51,19 @@ export type AccountStatements = { accountId: string, name: string, statements: A
  * What a rule or a hand decision does with a line.
  */
 export type Action = "ignore" | "anv" | "subscription";
+
+/**
+ * One answer to "What is this line?", as Review and the Account page's Change sheet offer it.
+ */
+export type ActionOption = { action: Action, label: string, hint: string, 
+/**
+ * "Always" adds a rule with it (`makes_rule`).
+ */
+makesRule: boolean, 
+/**
+ * What deciding says while its pick is missing: the item of ANV, the subscription of a charge.
+ */
+missing: string | null, };
 
 /**
  * What the owner confirmed in the sheet.
@@ -179,7 +196,11 @@ year: number,
 /**
  * Every year the page can show, oldest first (`years::shown`).
  */
-years: Array<number>, months: Array<MonthHead>, accounts: Array<AccountCoverage>, };
+years: Array<number>, months: Array<MonthHead>, accounts: Array<AccountCoverage>, 
+/**
+ * Lines waiting in Review across every account, whatever the filter keeps.
+ */
+toReview: number, };
 
 /**
  * What the page draws above the preview right now.
@@ -364,6 +385,11 @@ formula: string,
  */
 gwg: string | null, };
 
+/**
+ * A chosen evidence PDF as the page shows it.
+ */
+export type EvidenceChoice = { token: string, fileName: string, };
+
 export type FieldKind = "amount" | "count" | "percent";
 
 export type FileCheck = { checked: number, problems: Array<FileProblem>, 
@@ -491,9 +517,9 @@ rate: string | null,
  */
 reported: boolean, 
 /**
- * Shown in the Categories view; the owner hides categories they never use (ADR 0053).
+ * Waits behind "Show" in the Categories view: the owner hid it (ADR 0053) and it has no rows.
  */
-shown: boolean, };
+hidden: boolean, };
 
 /**
  * A shortcut another command already holds.
@@ -512,6 +538,15 @@ holder: string, };
  * The language of the window, the menu and the notifications (ADR 0050).
  */
 export type Language = "en" | "de";
+
+/**
+ * The last check with the day it ran (`13 Nov`), as Settings → Privacy says it.
+ */
+export type LastFileCheck = { day: string, checked: number, problems: Array<FileProblem>, 
+/**
+ * When it ran, in milliseconds.
+ */
+at: number, };
 
 /**
  * Something the page acts on once it listens: from the launch that started the app or a later one.
@@ -551,15 +586,24 @@ amount: string, credit: boolean, transfer: boolean, status: LineStatus,
  */
 note: string | null, 
 /**
- * What the line was decided as, for changing it: the item of an ANV line, the subscription of a charge.
+ * What the line was decided as, for changing it: the action (Ignore while undecided), the item of an ANV
+ * line, the subscription of a charge.
  */
-itemKey: string | null, subscriptionId: string | null, };
+action: Action, itemKey: string | null, subscriptionId: string | null, };
 
 export type MatchCount = { 
 /**
  * `Matches 7 charges, the last on 9 Nov`.
  */
-text: string, count: number, };
+text: string, count: number, 
+/**
+ * The tile's letter for the name as typed.
+ */
+letter: string, 
+/**
+ * The start date's label: `First charge` before today, else `Next charge`.
+ */
+startLabel: string, };
 
 export type MonthCover = { cover: Cover, tip: string, };
 
@@ -582,7 +626,8 @@ export type NewAccount = { name: string, bank: string, iban: string, own: boolea
  */
 export type NewEntry = { "kind": "amount", itemKey: string, date: string, amount: string, text: string, 
 /**
- * The chosen evidence PDF's full path, copied in on add.
+ * The chosen evidence PDF, copied in on add: over IPC the token `year_evidence_choose` gave, which
+ * the command swaps for the file's path.
  */
 evidence: string | null, } | { "kind": "trip", itemKey: string, date: string, km: string, text: string, };
 
@@ -786,9 +831,9 @@ export type ReminderOption = { value: Reminder, label: string, };
  */
 export type ReviewLine = { id: string, accountName: string, 
 /**
- * The account's place in the account list, for its color.
+ * The account tile's letter and color, by the account's place in the account list.
  */
-accountIndex: number, 
+accountLetter: string, accountTone: number, 
 /**
  * `Tue, 10 Nov`.
  */
@@ -822,7 +867,11 @@ export type ReviewQueue = {
 /**
  * Newest first.
  */
-lines: Array<ReviewLine>, items: Array<ItemOption>, subscriptions: Array<SubscriptionOption>, };
+lines: Array<ReviewLine>, items: Array<ItemOption>, subscriptions: Array<SubscriptionOption>, 
+/**
+ * ANV, Subscription and Ignore.
+ */
+actions: Array<ActionOption>, };
 
 export type RowKind = "document" | "line" | "amount" | "trip";
 
@@ -1162,12 +1211,16 @@ items: Array<ItemOption>,
 /**
  * The sheets' choices with their labels; Settings → Reminders uses the reminders too.
  */
-intervals: Array<IntervalOption>, reminders: Array<ReminderOption>, };
+intervals: Array<IntervalOption>, reminders: Array<ReminderOption>, 
+/**
+ * How many tile colors the sheet's tile cycles through.
+ */
+tones: number, };
 
 /**
  * Where a match leads.
  */
-export type Target = { "page": "documents", tab: DocumentsTab, } | { "page": "document", documentId: string, year: number | null, } | { "page": "account", accountId: string, } | { "page": "statement", statementId: string, } | { "page": "payslip", payslipId: string, year: number, } | { "page": "other", otherId: string, };
+export type Target = { "page": "documents", tab: DocumentsTab, } | { "page": "document", documentId: string, year: number | null, } | { "page": "account", accountId: string, } | { "page": "statement", statementId: string, } | { "page": "payslip", payslipId: string, } | { "page": "other", otherId: string, };
 
 /**
  * What the sidebar lists.
@@ -1259,7 +1312,15 @@ progressPercent: number,
 /**
  * Shown when the total is below the Werbungskostenpauschale.
  */
-pauschaleNote: string | null, questions: Array<QuestionView>, attention: Array<AttentionView>, kennzahlen: Array<KennzahlView>, months: Array<MonthView>, archived: number, };
+pauschaleNote: string | null, questions: Array<QuestionView>, attention: Array<AttentionView>, kennzahlen: Array<KennzahlView>, 
+/**
+ * The Kennzahlen's keys in number order, as FinanzOnline lists them.
+ */
+filingOrder: Array<string>, months: Array<MonthView>, 
+/**
+ * The date a new amount or trip starts with: today while it is this year, else the year's last day.
+ */
+entryDate: string, archived: number, };
 
 export type YearRow = { id: string, kind: RowKind, title: string, 
 /**

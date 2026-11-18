@@ -3,12 +3,13 @@ import { api } from "../api";
 import { useStore, type AddKind } from "../state/store";
 import { showError } from "../lib/undoToast";
 
-/** Asks for a PDF; a new one opens the Add sheet on `kind`. */
-function startAdd(kind: AddKind) {
+/** Asks for a PDF and opens the Add sheet on `kind`; `lineId` or `itemKey` is what it was opened for, which the
+ *  sheet starts on. */
+function startAdd(kind: AddKind, preset: { lineId?: string; itemKey?: string } = {}) {
   api
-    .documentAddChoose()
+    .documentAddChoose(preset.lineId ?? null, preset.itemKey ?? null)
     .then((preview) => {
-      if (preview) useStore.getState().setAddPreview(preview, undefined, kind);
+      if (preview) useStore.getState().setAddPreview(preview, kind);
     })
     .catch(showError);
 }
@@ -18,17 +19,10 @@ export const startAddPayslip = () => startAdd("payslip");
 export const startAddOther = () => startAdd("other");
 
 /** Asks for the invoice of one bank line; the sheet starts on that line instead of its own best guess. */
-export async function attachInvoiceTo(lineId: string) {
-  try {
-    const preview = await api.documentAddChoose();
-    if (!preview) return;
-    const line = await api.documentLineChoice(lineId);
-    const lines = line ? [line, ...preview.lines.filter((l) => l.id !== line.id)] : preview.lines;
-    useStore.getState().setAddPreview({ ...preview, lines });
-  } catch (e) {
-    showError(e);
-  }
-}
+export const attachInvoiceTo = (lineId: string) => startAdd("invoice", { lineId });
+
+/** Asks for an invoice counted on one item; the sheet starts on that item. */
+export const addDocumentFor = (itemKey: string) => startAdd("invoice", { itemKey });
 
 /** Invoices dropped on the window arrive read by Rust: the sheet opens, or a toast says why not. */
 export function useDroppedDocuments() {

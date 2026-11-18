@@ -56,7 +56,7 @@ const dataChanged = async () => {
 describe("originOf", () => {
   it.each<[string, Route, Visit, { year: number | null; query: string; byMonth: boolean }]>([
     ["a document from Documents", { page: "document", documentId: "d", year: null }, visit({ page: "documents" }), { year: null, query: "jan", byMonth: false }],
-    ["a payslip from Documents", { page: "payslip", payslipId: "p", year: 2026 }, visit({ page: "documents", tab: "payslips" }), { year: null, query: "jan", byMonth: false }],
+    ["a payslip from Documents", { page: "payslip", payslipId: "p" }, visit({ page: "documents", tab: "payslips" }), { year: null, query: "jan", byMonth: false }],
     ["a statement from Documents", { page: "statement", statementId: "s" }, visit({ page: "documents", tab: "statements" }), { year: null, query: "jan", byMonth: false }],
     ["an other document from Documents", { page: "other", otherId: "o" }, visit({ page: "documents", tab: "other" }), { year: null, query: "jan", byMonth: false }],
     ["a document of a year from that year's page", { page: "document", documentId: "d", year: 2026 }, visit({ page: "year", year: 2026 }), { year: 2026, query: "jan", byMonth: false }],
@@ -68,7 +68,7 @@ describe("originOf", () => {
 
   it.each<[string, Route, Visit | undefined, { year: number | null }]>([
     ["there is no visit before", { page: "document", documentId: "d", year: 2026 }, undefined, { year: 2026 }],
-    ["the visit before is Today", { page: "payslip", payslipId: "p", year: 2026 }, visit({ page: "today" }), { year: null }],
+    ["the visit before is Today", { page: "payslip", payslipId: "p" }, visit({ page: "today" }), { year: null }],
     ["a document of a year follows another year's page", { page: "document", documentId: "d", year: 2026 }, visit({ page: "year", year: 2025, view: "months" }), { year: 2026 }],
     ["a document of a year follows Documents", { page: "document", documentId: "d", year: 2026 }, visit({ page: "documents" }), { year: 2026 }],
     ["a document without a year follows a year page", { page: "document", documentId: "d", year: null }, visit({ page: "year", year: 2026, view: "months" }), { year: null }],
@@ -87,7 +87,7 @@ describe("DocumentStepper", () => {
   });
 
   it("asks for an unfiltered sequence of a payslip opened from the Documents tab without a filter", async () => {
-    useStore.setState({ route: { page: "payslip", payslipId: "ps-1", year: 2026 }, back: [visit({ page: "documents", tab: "payslips" }, "")] });
+    useStore.setState({ route: { page: "payslip", payslipId: "ps-1" }, back: [visit({ page: "documents", tab: "payslips" }, "")] });
 
     show();
 
@@ -127,13 +127,13 @@ describe("DocumentStepper", () => {
   it.each<[string, Route, Target[], Route]>([
     ["a document, keeping its year", { page: "document", documentId: "doc-1", year: 2026 }, [doc("doc-1"), doc("doc-2")], { page: "document", documentId: "doc-2", year: 2026 }],
     [
-      "a payslip, with its year",
-      { page: "payslip", payslipId: "ps-1", year: 2025 },
+      "a payslip",
+      { page: "payslip", payslipId: "ps-1" },
       [
-        { page: "payslip", payslipId: "ps-1", year: 2025 },
-        { page: "payslip", payslipId: "ps-2", year: 2024 },
+        { page: "payslip", payslipId: "ps-1" },
+        { page: "payslip", payslipId: "ps-2" },
       ],
-      { page: "payslip", payslipId: "ps-2", year: 2024 },
+      { page: "payslip", payslipId: "ps-2" },
     ],
     [
       "a statement",

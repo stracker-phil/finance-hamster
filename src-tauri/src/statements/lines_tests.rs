@@ -341,6 +341,74 @@ fn a_query_keeps_only_the_lines_containing_it_ignoring_case() {
 }
 
 #[test]
+fn a_query_ignores_accents_in_the_line_text() {
+    let (dir, db) = open_with_accounts();
+    let mut statement = october();
+    statement.lines = vec![
+        StatementLine {
+            text: "Entgelt Café Zürich".into(),
+            extra: vec![],
+            value_date: day(2026, 10, 28),
+            cents: -250,
+        },
+        StatementLine {
+            text: "Entgelt Kontoführung".into(),
+            extra: vec![],
+            value_date: day(2026, 10, 29),
+            cents: -300,
+        },
+    ];
+    import_statement(&db, dir.path(), &statement);
+
+    for query in ["cafe zurich", "CAFÉ", "kontofuhrung"] {
+        let page = lines_matching(&db, "account-1", query);
+
+        assert_eq!(page.groups.len(), 1, "{query}");
+        assert_eq!(page.groups[0].lines.len(), 1, "{query}");
+    }
+    let page = lines_matching(&db, "account-1", "CAFE ZURICH");
+    assert_eq!(page.groups[0].lines[0].title, "Entgelt Café Zürich");
+}
+
+#[test]
+fn a_line_says_what_it_was_decided_as_and_an_undecided_one_reads_ignore() {
+    let (_dir, db) = decided_october();
+    let subscription_id = add_subscription(
+        &db,
+        &subscription_form("Streamflix", "NO SUCH TEXT", "12.99"),
+    );
+    let line_id = line_titled(&lines_of(&db, "account-1"), "STREAMFLIX WIEN 1010")
+        .id
+        .clone();
+    review::decide(
+        &db,
+        &line_id,
+        Action::Subscription,
+        None,
+        Some(subscription_id),
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+
+    let page = lines_of(&db, "account-1");
+
+    for (title, action) in [
+        ("BUCHHANDLUNG SEITENWEISE", Action::Anv),
+        ("STREAMFLIX WIEN 1010", Action::Subscription),
+        ("NORDWIND SOFTWARE GMBH", Action::Ignore),
+        ("LUMEN AI SAN FRANCISCO", Action::Ignore),
+    ] {
+        assert_eq!(line_titled(&page, title).action, action, "{title}");
+    }
+    assert_eq!(
+        serde_json::to_value(line_titled(&page, "BUCHHANDLUNG SEITENWEISE")).unwrap()["action"],
+        "anv"
+    );
+}
+
+#[test]
 fn a_query_matches_the_booking_text_of_a_line_shown_under_its_counterparty() {
     let (_dir, db) = decided_october();
 

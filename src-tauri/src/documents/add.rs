@@ -240,6 +240,24 @@ pub fn preview(
     })
 }
 
+/// The sheet opened for one bank line or one item: that line first, ahead of the sheet's own guesses, and that
+/// item without the reason it was last used.
+pub fn preset(
+    mut preview: AddPreview,
+    line: Option<payments::LineChoice>,
+    item_key: Option<String>,
+) -> AddPreview {
+    if let Some(line) = line {
+        preview.lines.retain(|l| l.id != line.id);
+        preview.lines.insert(0, line);
+    }
+    if item_key.is_some() {
+        preview.item_key = item_key;
+        preview.item_why = None;
+    }
+    preview
+}
+
 /// Copies the PDF to the inbox and stores the draft, a new vendor and the link as one op.
 pub fn commit(
     db: &Db,

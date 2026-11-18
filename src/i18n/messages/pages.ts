@@ -67,7 +67,6 @@ export const pages = both(
       importStatement: "Import Statement…",
       emptyOther: "Keep any PDF here: a contract, a policy, a tax assessment.",
       addOther: "Add Document…",
-      noDate: "No date",
     },
     subscriptions: {
       emptyTitle: "No subscriptions",
@@ -78,6 +77,8 @@ export const pages = both(
       endedToggle: (count: number) => `Ended · ${count}`,
       endedNote: "kept for history, never charged again",
       resume: "Resume",
+      resumed: "Resumed",
+      deleted: "Deleted",
     },
     account: {
       missingTitle: "No such account",
@@ -243,7 +244,6 @@ export const pages = both(
       importStatement: "Kontoauszug importieren …",
       emptyOther: "Leg hier jedes PDF ab: einen Vertrag, eine Polizze, einen Steuerbescheid.",
       addOther: "Dokument hinzufügen …",
-      noDate: "Kein Datum",
     },
     subscriptions: {
       emptyTitle: "Keine Abos",
@@ -254,6 +254,8 @@ export const pages = both(
       endedToggle: (count: number) => `Beendet · ${count}`,
       endedNote: "für den Verlauf behalten, nie wieder abgebucht",
       resume: "Fortsetzen",
+      resumed: "Fortgesetzt",
+      deleted: "Gelöscht",
     },
     account: {
       missingTitle: "Dieses Konto gibt es nicht",

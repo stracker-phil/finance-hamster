@@ -10,7 +10,7 @@ describe("routeOf", () => {
     [{ page: "documents", tab: "payslips" }, { page: "documents", tab: "payslips" }],
     [{ page: "documents", tab: "other" }, { page: "documents", tab: "other" }],
     [{ page: "statement", statementId: "st-10" }, { page: "statement", statementId: "st-10" }],
-    [{ page: "payslip", payslipId: "ps-7", year: 2026 }, { page: "payslip", payslipId: "ps-7", year: 2026 }],
+    [{ page: "payslip", payslipId: "ps-7" }, { page: "payslip", payslipId: "ps-7" }],
     [{ page: "other", otherId: "other-1" }, { page: "other", otherId: "other-1" }],
     [{ page: "document", documentId: "doc-9", year: 2026 }, { page: "document", documentId: "doc-9", year: 2026 }],
     [{ page: "document", documentId: "doc-9", year: null }, { page: "document", documentId: "doc-9", year: null }],

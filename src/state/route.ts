@@ -19,7 +19,7 @@ export type Route =
   | { page: "year"; year: number; attention?: AttentionKind; view?: YearView }
   /** `year` is the tax year it was opened from; null when opened from Documents. */
   | { page: "document"; documentId: string; year: number | null }
-  | { page: "payslip"; payslipId: string; year: number }
+  | { page: "payslip"; payslipId: string }
   | { page: "log"; year: number }
   | { page: "archive"; year: number };
 

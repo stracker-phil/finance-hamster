@@ -12,6 +12,7 @@ import { useStore } from "./state/store";
 import { settings } from "./test/settings";
 import { addPreview } from "./test/documents";
 import { importPreview } from "./test/statements";
+import { subscriptionForm } from "./test/subscriptions";
 
 const mocked = vi.mocked(api, true);
 
@@ -188,6 +189,7 @@ describe("App", () => {
     });
 
     it("opens the New Subscription sheet for subscription:new", async () => {
+      mocked.subscriptionNewForm.mockResolvedValue(subscriptionForm());
       renderApp();
 
       await emit("run_command", "subscription:new");

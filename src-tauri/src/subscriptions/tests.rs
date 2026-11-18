@@ -8,10 +8,10 @@ use super::detail::{ChargeView, PlanView, TimelineMonth, detail};
 use super::edit::{self, PlanForm, SubscriptionForm};
 use super::matcher::{Matchers, charged_in, plan_on};
 use super::schedule::Running;
+use super::sheet::{MatchCount, blank, interval_of, match_count, plan_ends, prefill};
 use super::store::{self, Interval, PlanRow, Reminder, SubscriptionRow};
 use super::view::{
-    EndedRowView, Format, MatchCount, SubscriptionGroup, SubscriptionRowView, interval_of, letter,
-    match_count, plan_ends, prefill, subscriptions as page,
+    EndedRowView, Format, SubscriptionGroup, SubscriptionRowView, subscriptions as page,
 };
 use crate::accounts;
 use crate::date::DateOrder;
@@ -26,6 +26,7 @@ use crate::test_support::statements::{Statement, demo_month};
 use crate::test_support::subscriptions::{
     NOW, add, day, form, imported, insert_rows, plan_row, subscription_row, today,
 };
+use crate::tile::letter;
 
 fn fmt() -> Format {
     Format {
@@ -1415,20 +1416,6 @@ fn deleting_an_unknown_subscription_is_not_found() {
 // view
 
 #[test]
-fn letters_are_the_first_letter_or_digit_in_upper_case() {
-    for (name, expected) in [
-        ("Streamflix", "S"),
-        ("lumen AI", "L"),
-        ("  7 Days", "7"),
-        ("- élan", "É"),
-        ("", ""),
-        ("--", ""),
-    ] {
-        assert_eq!(letter(name), expected, "{name:?}");
-    }
-}
-
-#[test]
 fn the_next_charge_reads_as_today_tomorrow_a_day_or_a_day_with_the_year_beyond_a_month() {
     let today = day(2026, 11, 13);
     for (days, expected) in [
@@ -1642,6 +1629,56 @@ fn without_any_subscription_the_page_is_empty() {
 }
 
 #[test]
+fn the_page_says_how_many_tile_colors_the_sheet_cycles_through() {
+    let (_dir, db) = imported(&[]);
+
+    let view = view(&db, "");
+
+    assert_eq!(view.tones, 6);
+    assert_eq!(serde_json::to_value(&view).unwrap()["tones"], json!(6));
+}
+
+#[test]
+fn the_match_count_travels_with_camel_case_names() {
+    let found = match_count(&[], &streamflix(), today(), &fmt());
+
+    assert_eq!(
+        serde_json::to_value(&found).unwrap(),
+        json!({
+            "text": "No charge in the statements matches yet",
+            "count": 0,
+            "letter": "S",
+            "startLabel": "First charge",
+        })
+    );
+}
+
+#[test]
+fn the_blank_form_starts_on_the_given_day_with_the_default_reminder() {
+    for reminder in Reminder::ALL {
+        assert_eq!(
+            blank("2026-11-13".into(), reminder),
+            SubscriptionForm {
+                name: String::new(),
+                tone: 0,
+                category: String::new(),
+                active: true,
+                ended_on: None,
+                amount: String::new(),
+                currency: "EUR".into(),
+                interval: Interval::Monthly,
+                start: "2026-11-13".into(),
+                reminder,
+                item_key: None,
+                match_text: String::new(),
+                exact_only: false,
+            },
+            "{reminder:?}"
+        );
+    }
+}
+
+#[test]
 fn the_page_passes_the_years_items_through() {
     let (_dir, db) = imported(&[]);
     let items = rules::items(&db).unwrap();
@@ -1708,26 +1745,40 @@ fn the_sheet_counts_the_charges_a_form_would_match() {
     let mut quarterly = streamflix();
     quarterly.interval = Interval::Quarterly;
 
-    for (draft, count, text) in [
-        (streamflix(), 3, "Matches 3 charges, the last on 7 Nov 2026"),
-        (lumen, 3, "Matches 3 charges, the last on 10 Nov 2026"),
-        (quarterly, 2, "Matches 2 charges, the last on 7 Nov 2026"),
+    for (draft, count, letter, text) in [
+        (
+            streamflix(),
+            3,
+            "S",
+            "Matches 3 charges, the last on 7 Nov 2026",
+        ),
+        (lumen, 3, "L", "Matches 3 charges, the last on 10 Nov 2026"),
+        (
+            quarterly,
+            2,
+            "S",
+            "Matches 2 charges, the last on 7 Nov 2026",
+        ),
         (
             form("Streamflix", "STREAMFLIX", "13.00"),
             0,
+            "S",
             "No charge in the statements matches yet",
         ),
         (
             form("Nothing", "NO SUCH TEXT", "1.00"),
             0,
+            "N",
             "No charge in the statements matches yet",
         ),
     ] {
         assert_eq!(
-            match_count(&lines, &draft, &fmt()),
+            match_count(&lines, &draft, today(), &fmt()),
             MatchCount {
                 text: text.into(),
-                count
+                count,
+                letter: letter.into(),
+                start_label: "First charge".into(),
             },
             "{}",
             draft.name
@@ -1736,16 +1787,47 @@ fn the_sheet_counts_the_charges_a_form_would_match() {
 }
 
 #[test]
+fn the_start_label_says_first_charge_before_today_and_next_charge_from_today_on() {
+    let lines: Vec<TransactionRow> = vec![];
+    for (start, expected) in [
+        ("2026-11-12", "First charge"),
+        ("2026-11-13", "Next charge"),
+        ("2026-12-01", "Next charge"),
+        ("soon", "Next charge"),
+        ("", "Next charge"),
+    ] {
+        let mut draft = streamflix();
+        draft.start = start.into();
+
+        let found = match_count(&lines, &draft, today(), &fmt());
+
+        assert_eq!(found.start_label, expected, "{start:?}");
+    }
+}
+
+#[test]
+fn the_sheet_letter_is_empty_for_a_name_without_letters_or_digits() {
+    let mut draft = streamflix();
+    draft.name = "--".into();
+
+    let found = match_count(&[], &draft, today(), &fmt());
+
+    assert_eq!(found.letter, "");
+}
+
+#[test]
 fn a_single_matching_charge_is_named_with_its_day() {
     let (_dir, db) = imported(&[month(10)]);
 
-    let found = match_count(&all_lines(&db), &streamflix(), &fmt());
+    let found = match_count(&all_lines(&db), &streamflix(), today(), &fmt());
 
     assert_eq!(
         found,
         MatchCount {
             text: "Matches 1 charge, on 7 Oct 2026".into(),
-            count: 1
+            count: 1,
+            letter: "S".into(),
+            start_label: "First charge".into(),
         }
     );
 }
@@ -2324,6 +2406,84 @@ fn plans_list_their_periods_and_the_timeline_follows_them() {
         (detail.form.amount.as_str(), detail.form.start.as_str()),
         ("15.99", "2026-10-01")
     );
+}
+
+fn plan_form_of(db: &Db, id: &str, from: Option<&TransactionRow>) -> AppResult<PlanForm> {
+    plan_form_from(&book(db), id, from)
+}
+
+fn plan_form_from(book: &Book, id: &str, from: Option<&TransactionRow>) -> AppResult<PlanForm> {
+    super::detail::plan_form(book, id, from, today(), &fmt())
+}
+
+#[test]
+fn a_plan_form_without_a_line_starts_today_with_the_current_plans_price() {
+    let (_dir, db) = imported(&[]);
+    let mut quarterly = streamflix();
+    quarterly.interval = Interval::Quarterly;
+    let id = add(&db, &quarterly);
+
+    let form = plan_form_of(&db, &id, None).unwrap();
+
+    assert_eq!(
+        form,
+        PlanForm {
+            name: String::new(),
+            amount: "12.99".into(),
+            currency: "EUR".into(),
+            interval: Interval::Quarterly,
+            start: "2026-11-13".into(),
+        }
+    );
+}
+
+#[test]
+fn a_plan_form_from_a_line_starts_on_its_date_with_its_charge_in_the_plans_currency() {
+    let (_dir, db) = imported(&[month(10)]);
+    let mut lumen = form("Lumen AI", "LUMEN AI", "20.00");
+    lumen.currency = "USD".into();
+    let id = add(&db, &lumen);
+    let charge = line_dated(&db, "2026-10-10", "LUMEN AI");
+
+    let from_line = plan_form_of(&db, &id, Some(&charge)).unwrap();
+
+    assert_eq!(
+        from_line,
+        PlanForm {
+            name: String::new(),
+            amount: "24.00".into(),
+            currency: "USD".into(),
+            interval: Interval::Monthly,
+            start: "2026-10-10".into(),
+        }
+    );
+}
+
+#[test]
+fn a_plan_form_from_a_line_in_another_currency_keeps_the_plans_price() {
+    let (_dir, db) = imported(&[month(10)]);
+    let id = add(&db, &streamflix());
+    let charge = foreign(line_dated(&db, "2026-10-10", "LUMEN AI"), 2_400, "USD");
+
+    let form = plan_form_of(&db, &id, Some(&charge)).unwrap();
+
+    assert_eq!(
+        (
+            form.amount.as_str(),
+            form.currency.as_str(),
+            form.start.as_str()
+        ),
+        ("12.99", "EUR", "2026-10-10")
+    );
+}
+
+#[test]
+fn a_plan_form_of_an_unknown_subscription_is_not_found() {
+    let (_dir, db) = imported(&[]);
+
+    let result = plan_form_of(&db, "no-such-subscription", None);
+
+    assert!(matches!(result, Err(AppError::NotFound(_))), "{result:?}");
 }
 
 #[test]

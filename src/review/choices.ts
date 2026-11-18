@@ -1,5 +1,6 @@
-import type { Action, PlanChanged, ReviewLine, SubscriptionOption } from "../api";
+import type { Action, ActionOption, PlanChanged, ReviewLine, SubscriptionOption } from "../api";
 import { t } from "../i18n";
+import { missingFor } from "./decide";
 
 /** One answer to "What is this line?": its key picks it, the confirm button runs it. */
 export interface Choice {
@@ -9,6 +10,8 @@ export interface Choice {
   /** Absent for a "Plan changed?" line's choices. */
   action?: Action;
   suggested?: boolean;
+  /** "Always" can add a rule with it. */
+  makesRule?: boolean;
   confirm: string;
   /** What confirming does, in one sentence. */
   outcome: string;
@@ -17,7 +20,10 @@ export interface Choice {
   run: () => void;
 }
 
-const KEYS: Record<Action, string> = { anv: "A", subscription: "S", ignore: "I" };
+/** The keys that pick a line's choices, a "Plan changed?" card's choices, and the one that skips a line. */
+export const KEYS: Record<Action, string> = { anv: "A", subscription: "S", ignore: "I" };
+export const PLAN_KEYS = { updatePlan: "U", once: "O", no: "N" } as const;
+export const SKIP_KEY = "J";
 
 /** What confirming runs; the page owns the writes. */
 export interface Runs {
@@ -33,7 +39,7 @@ export function planChoices(plan: PlanChanged, runs: Runs): Choice[] {
   const text = t().review.choices;
   return [
     {
-      key: "U",
+      key: PLAN_KEYS.updatePlan,
       label: text.newPrice,
       hint: text.newPriceHint,
       confirm: text.updatePlan,
@@ -41,7 +47,7 @@ export function planChoices(plan: PlanChanged, runs: Runs): Choice[] {
       run: runs.updatePlan,
     },
     {
-      key: "O",
+      key: PLAN_KEYS.once,
       label: text.once,
       hint: text.onceHint,
       confirm: text.oneOff,
@@ -49,7 +55,7 @@ export function planChoices(plan: PlanChanged, runs: Runs): Choice[] {
       run: () => runs.decide("subscription", plan.subscriptionId),
     },
     {
-      key: "N",
+      key: PLAN_KEYS.no,
       label: text.no,
       hint: text.notName(plan.name),
       confirm: text.notThis,
@@ -60,7 +66,8 @@ export function planChoices(plan: PlanChanged, runs: Runs): Choice[] {
 }
 
 interface Picks {
-  /** The label of the item an ANV decision counts for; absent until one is chosen. */
+  /** The item an ANV decision counts for, and its label; null until one is chosen. */
+  itemKey: string | null;
   itemLabel: string | undefined;
   /** The existing subscription picked for a Subscription decision; absent for a new one. */
   linked: SubscriptionOption | undefined;
@@ -68,15 +75,25 @@ interface Picks {
   ruleTerm: string | null;
 }
 
-export function lineChoices(line: ReviewLine, { itemLabel, linked, ruleTerm }: Picks, runs: Runs): Choice[] {
+/** A line's three choices, named and checked as Rust's `actions` say. */
+export function lineChoices(line: ReviewLine, actions: ActionOption[], { itemKey, itemLabel, linked, ruleTerm }: Picks, runs: Runs): Choice[] {
   const text = t().review.choices;
   const also = ruleTerm ? text.also(ruleTerm) : "";
-  const base = (action: Action) => ({ key: KEYS[action], ...text[action], action, suggested: action === line.suggestion });
+  const option = (action: Action) => actions.find((a) => a.action === action);
+  const base = (action: Action) => ({
+    key: KEYS[action],
+    label: option(action)?.label ?? "",
+    hint: option(action)?.hint ?? "",
+    action,
+    makesRule: option(action)?.makesRule ?? false,
+    suggested: action === line.suggestion,
+  });
+  const missingItem = missingFor(option("anv"), { itemKey, subscriptionId: null });
   return [
     {
       ...base("anv"),
       confirm: text.countAsAnv,
-      ...(itemLabel ? { outcome: text.anvOutcome(itemLabel, also) } : { outcome: "", blocked: text.chooseItem }),
+      ...(missingItem ? { outcome: "", blocked: missingItem } : { outcome: text.anvOutcome(itemLabel ?? "", also) }),
       run: () => runs.decide("anv", null),
     },
     linked

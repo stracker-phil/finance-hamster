@@ -7,7 +7,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { useStore } from "../state/store";
-import { ITEMS, reviewLine } from "../test/review";
+import { ACTIONS, ITEMS, reviewLine } from "../test/review";
 import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { planChanged } from "../test/subscriptions";
@@ -19,6 +19,8 @@ const mocked = vi.mocked(api, true);
 const LUMEN = { id: "sub-1", name: "Lumen AI", letter: "L", tone: 1 };
 const STREAM = { id: "sub-2", name: "Stream Plus", letter: "S", tone: 2 };
 
+const NO_PICKS: Parameters<typeof lineChoices>[2] = { itemKey: null, itemLabel: undefined, linked: undefined, ruleTerm: null };
+
 const noRuns = (): Runs => ({ decide: vi.fn(), setUp: vi.fn(), updatePlan: vi.fn(), notThis: vi.fn() });
 
 type Props = ComponentProps<typeof ReviewCard>;
@@ -27,7 +29,7 @@ function props(patch: Partial<Props> = {}): Props {
   const line = patch.line ?? reviewLine();
   return {
     line,
-    choices: lineChoices(line, { itemLabel: undefined, linked: undefined, ruleTerm: null }, noRuns()),
+    choices: lineChoices(line, ACTIONS, NO_PICKS, noRuns()),
     picked: null,
     items: ITEMS,
     subscriptions: [LUMEN, STREAM],
@@ -72,6 +74,14 @@ describe("ReviewCard line", () => {
     expect(within(card).getByText(/Booking text 4711/)).toBeTruthy();
   });
 
+  it("shows the account's tile with the letter and color Rust picked", () => {
+    renderCard({ line: reviewLine({ accountName: "Savings", accountLetter: "S", accountTone: 3 }) });
+
+    const account = screen.getByText(/Savings · /);
+    const tile = within(account).getByText("S");
+    expect(tile.className).toContain("acct-3");
+  });
+
   it("hands over text selected in the line as the term", () => {
     const p = renderCard();
     const raw = screen.getByText(/Booking text 4711/);
@@ -114,7 +124,7 @@ describe("ReviewCard choices", () => {
 
   it("says Suggested, as before on the suggested choice instead of its hint", () => {
     const line = reviewLine({ suggestion: "ignore" });
-    renderCard({ line, choices: lineChoices(line, { itemLabel: undefined, linked: undefined, ruleTerm: null }, noRuns()) });
+    renderCard({ line, choices: lineChoices(line, ACTIONS, NO_PICKS, noRuns()) });
 
     const ignore = screen.getByRole("radio", { name: "Ignore (I)" });
     expect(within(ignore).getByText("Suggested, as before")).toBeTruthy();
@@ -151,7 +161,7 @@ describe("ReviewCard confirm", () => {
   it("is disabled with the reason when the picked choice is blocked", () => {
     renderCard({ picked: "A" });
 
-    expect(screen.getByText("Choose the item it counts for.")).toBeTruthy();
+    expect(screen.getByText("Choose the item it counts as")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Count as ANV/ }).hasAttribute("disabled")).toBe(true);
   });
 

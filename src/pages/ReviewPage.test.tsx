@@ -10,8 +10,8 @@ import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { choose as choosePopUp, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
-import { reviewLine, reviewQueue } from "../test/review";
-import { planChanged, subscriptionDetail, subscriptionForm } from "../test/subscriptions";
+import { ACTIONS, reviewLine, reviewQueue } from "../test/review";
+import { planChanged, planForm, subscriptionDetail, subscriptionForm } from "../test/subscriptions";
 import { ReviewPage } from "./ReviewPage";
 
 const mocked = vi.mocked(api, true);
@@ -166,7 +166,50 @@ describe("ReviewPage", () => {
       await choose("ANV (A)");
 
       expect(confirmButton("Count as ANV").disabled).toBe(true);
-      expect(screen.getByText("Choose the item it counts for.")).toBeTruthy();
+      expect(screen.getByText("Choose the item it counts as")).toBeTruthy();
+    });
+
+    it("blocks ANV with the message Rust sends while no item is picked, and nothing else", async () => {
+      const actions = ACTIONS.map((a) => (a.action === "anv" ? { ...a, missing: "Pick an item first" } : a));
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ actions }));
+      render();
+      await waitForLine();
+
+      await choose("Subscription (S)");
+      expect(confirmButton("Set Up Subscription…").disabled).toBe(false);
+      await choose("Ignore (I)");
+      expect(confirmButton("Ignore Line").disabled).toBe(false);
+      await choose("ANV (A)");
+      expect(confirmButton("Count as ANV").disabled).toBe(true);
+      expect(screen.getByText("Pick an item first")).toBeTruthy();
+
+      await choosePopUp(userEvent, "Counts as", "KZ 169 · Digital work equipment");
+
+      expect(confirmButton("Count as ANV").disabled).toBe(false);
+      expect(screen.queryByText("Pick an item first")).toBeNull();
+    });
+
+    it("names and hints the choices as Rust's actions say", async () => {
+      const actions = ACTIONS.map((a) => (a.action === "ignore" ? { ...a, label: "Ignorieren", hint: "Nicht relevant" } : a));
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ actions }));
+      render();
+      await waitForLine();
+
+      expect(radio("Ignorieren (I)").textContent).toContain("Nicht relevant");
+      expect(screen.queryByRole("radio", { name: "Ignore (I)" })).toBeNull();
+    });
+
+    it("offers Always only for the actions Rust says make a rule", async () => {
+      const actions = ACTIONS.map((a) => (a.action === "ignore" ? { ...a, makesRule: false } : a));
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ actions }));
+      render();
+      await waitForLine();
+
+      await choose("Ignore (I)");
+      expect(screen.queryByRole("checkbox")).toBeNull();
+
+      await choose("ANV (A)");
+      expect(screen.getByRole("checkbox")).toBeTruthy();
     });
 
     it("sends the chosen item with ANV and names it in the outcome", async () => {
@@ -336,7 +379,7 @@ describe("ReviewPage", () => {
       expect(document.activeElement).toBe(itemPicker());
     });
 
-    it("shows the message of any other error and keeps the line", async () => {
+    it("shows the message of any other error inline, raises no toast and keeps the line", async () => {
       mocked.reviewDecide.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       render();
       await waitForLine();
@@ -346,6 +389,20 @@ describe("ReviewPage", () => {
 
       expect((await screen.findByRole("alert")).textContent).toBe("Disk full");
       expect(screen.getByRole("heading", { name: "Example Bookshop" })).toBeTruthy();
+      expect(useStore.getState().toasts).toEqual([]);
+    });
+
+    it("clears a refusal when another choice is picked", async () => {
+      mocked.reviewDecide.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      render();
+      await waitForLine();
+      await choose("Ignore (I)");
+      await confirm("Ignore Line");
+      await screen.findByRole("alert");
+
+      await choose("Subscription (S)");
+
+      expect(screen.queryByRole("alert")).toBeNull();
     });
   });
 
@@ -355,7 +412,7 @@ describe("ReviewPage", () => {
 
     beforeEach(() => {
       mocked.reviewQueue.mockResolvedValue(reviewQueue({ subscriptions: [lumen] }));
-      mocked.subscriptionPrefill.mockResolvedValue(subscriptionForm({ name: "Example Bookshop", matchText: "EXAMPLEBOOKS" }));
+      mocked.subscriptionNewForm.mockResolvedValue(subscriptionForm({ name: "Example Bookshop", matchText: "EXAMPLEBOOKS" }));
       mocked.reviewDecide.mockResolvedValue("Subscription: Lumen AI");
     });
 
@@ -387,7 +444,7 @@ describe("ReviewPage", () => {
       await confirm("Set Up Subscription…");
 
       await waitFor(() => expect(useStore.getState().subscriptionSheet).toEqual({ kind: "new", form: subscriptionForm({ name: "Example Bookshop", matchText: "EXAMPLEBOOKS" }), source: reviewLine() }));
-      expect(mocked.subscriptionPrefill).toHaveBeenCalledWith("line-1", null);
+      expect(mocked.subscriptionNewForm).toHaveBeenCalledWith("line-1", null);
       expect(mocked.reviewDecide).not.toHaveBeenCalled();
     });
 
@@ -396,14 +453,14 @@ describe("ReviewPage", () => {
       await waitForLine();
 
       await userEvent.keyboard("s");
-      expect(mocked.subscriptionPrefill).not.toHaveBeenCalled();
+      expect(mocked.subscriptionNewForm).not.toHaveBeenCalled();
       await userEvent.keyboard("{Enter}");
 
       await waitFor(() => expect(useStore.getState().subscriptionSheet?.kind).toBe("new"));
     });
 
     it("shows an error toast when the line cannot be prefilled", async () => {
-      mocked.subscriptionPrefill.mockRejectedValue({ kind: "not_found", message: "Line not found", code: null });
+      mocked.subscriptionNewForm.mockRejectedValue({ kind: "not_found", message: "Line not found", code: null });
       render();
       await waitForLine();
       await choose("Subscription (S)");
@@ -425,7 +482,7 @@ describe("ReviewPage", () => {
       await confirm("Link to Lumen AI");
 
       expect(mocked.reviewDecide).toHaveBeenCalledWith("line-1", "subscription", null, "sub-1", false, null);
-      expect(mocked.subscriptionPrefill).not.toHaveBeenCalled();
+      expect(mocked.subscriptionNewForm).not.toHaveBeenCalled();
     });
 
     it("links the chosen subscription on Return", async () => {
@@ -440,7 +497,7 @@ describe("ReviewPage", () => {
       expect(mocked.reviewDecide).toHaveBeenCalledWith("line-1", "subscription", null, "sub-1", false, null);
     });
 
-    it("sends always as false and counts no new rule, even when Always was checked for ANV", async () => {
+    it("counts no new rule for a Subscription decision, even when Always was checked for ANV", async () => {
       render();
       await waitForLine();
       await choose("ANV (A)");
@@ -449,7 +506,7 @@ describe("ReviewPage", () => {
       await pickSubscription("Lumen AI");
 
       await confirm("Link to Lumen AI");
-      await waitFor(() => expect(mocked.reviewDecide).toHaveBeenCalledWith("line-1", "subscription", null, "sub-1", false, null));
+      await waitFor(() => expect(mocked.reviewDecide).toHaveBeenCalledWith("line-1", "subscription", null, "sub-1", true, null));
       mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [] }));
       await emitDataChanged(["decisions"]);
 
@@ -497,7 +554,7 @@ describe("ReviewPage", () => {
     beforeEach(() => {
       window.getSelection()?.removeAllRanges();
       mocked.rulePreview.mockImplementation((form) => Promise.resolve({ count: 1, text: `Matches ${form.contains.join(" or ")}.`, examples: [] }));
-      mocked.subscriptionPrefill.mockResolvedValue(subscriptionForm());
+      mocked.subscriptionNewForm.mockResolvedValue(subscriptionForm());
     });
 
     it("matches the line's key by default and previews what it matches", async () => {
@@ -591,7 +648,7 @@ describe("ReviewPage", () => {
 
       await confirm("Set Up Subscription…");
 
-      await waitFor(() => expect(mocked.subscriptionPrefill).toHaveBeenCalledWith("line-1", "4711"));
+      await waitFor(() => expect(mocked.subscriptionNewForm).toHaveBeenCalledWith("line-1", "4711"));
     });
 
     it("keeps a term and a pick per line", async () => {
@@ -619,7 +676,8 @@ describe("ReviewPage", () => {
       mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [line()], subscriptions: [{ id: "sub-1", name: "Lumen AI", letter: "L", tone: 1 }] }));
       mocked.reviewDecide.mockResolvedValue("Subscription: Lumen AI");
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail());
-      mocked.subscriptionPrefill.mockResolvedValue(subscriptionForm());
+      mocked.subscriptionNewForm.mockResolvedValue(subscriptionForm());
+      mocked.subscriptionPlanForm.mockResolvedValue(planForm());
     });
 
     const waitForPlan = () => screen.findByText("Another amount.");
@@ -679,7 +737,9 @@ describe("ReviewPage", () => {
       expect(mocked.reviewDecide).toHaveBeenCalledWith("line-1", "subscription", null, "sub-1", false, null);
     });
 
-    it("opens Change Plan with the amount, currency and date of the charge, and the line as its source", async () => {
+    it("opens Change Plan with the form Rust made from the charge, and the line as its source", async () => {
+      const form = planForm({ amount: "25.00", currency: "EUR", start: "2026-11-10" });
+      mocked.subscriptionPlanForm.mockResolvedValue(form);
       render();
       await waitForPlan();
       await choose("Yes, new price (U)");
@@ -687,15 +747,20 @@ describe("ReviewPage", () => {
       await confirm("Update Plan…");
 
       await waitFor(() => expect(useStore.getState().subscriptionSheet).not.toBeNull());
-      expect(mocked.subscriptionDetail).toHaveBeenCalledWith("sub-1");
-      expect(useStore.getState().subscriptionSheet).toEqual({
-        kind: "plan",
-        id: "sub-1",
-        name: "Lumen AI",
-        currentPlan: "Plus · €20.00 monthly",
-        source: line(),
-        form: { name: "", amount: "25.00", currency: "EUR", interval: "monthly", start: "2026-11-10" },
-      });
+      expect(mocked.subscriptionPlanForm).toHaveBeenCalledWith("sub-1", "line-1");
+      expect(useStore.getState().subscriptionSheet).toEqual({ kind: "plan", id: "sub-1", name: "Lumen AI", currentPlan: "Plus · €20.00 monthly", source: line(), form });
+    });
+
+    it("shows a toast and opens no sheet when Rust cannot make the plan form", async () => {
+      mocked.subscriptionPlanForm.mockRejectedValue({ kind: "not_found", message: "Line not found", code: null });
+      render();
+      await waitForPlan();
+      await choose("Yes, new price (U)");
+
+      await confirm("Update Plan…");
+
+      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Line not found" }));
+      expect(useStore.getState().subscriptionSheet).toBeNull();
     });
 
     it("shows the error when the subscription cannot be loaded for Update Plan", async () => {
@@ -748,7 +813,7 @@ describe("ReviewPage", () => {
 
       for (const name of ["Yes, new price (U)", "Yes, this once (O)", "No (N)"]) expect(radio(name).getAttribute("aria-checked")).toBe("false");
       expect(mocked.reviewDecide).not.toHaveBeenCalled();
-      expect(mocked.subscriptionPrefill).not.toHaveBeenCalled();
+      expect(mocked.subscriptionNewForm).not.toHaveBeenCalled();
     });
 
     describe("answered No", () => {
@@ -769,7 +834,7 @@ describe("ReviewPage", () => {
         for (const name of ["ANV (A)", "Subscription (S)", "Ignore (I)"]) expect(radio(name)).toBeTruthy();
         expect(screen.queryByRole("radio", { name: "No (N)" })).toBeNull();
         expect(mocked.reviewDecide).not.toHaveBeenCalled();
-        expect(mocked.subscriptionPrefill).not.toHaveBeenCalled();
+        expect(mocked.subscriptionNewForm).not.toHaveBeenCalled();
       });
 
       it("picks nothing but the line's suggestion and shows the details of the ordinary line", async () => {
@@ -796,7 +861,7 @@ describe("ReviewPage", () => {
         await confirm("Set Up Subscription…");
 
         await waitFor(() => expect(useStore.getState().subscriptionSheet?.kind).toBe("new"));
-        expect(mocked.subscriptionPrefill).toHaveBeenCalledWith("line-1", null);
+        expect(mocked.subscriptionNewForm).toHaveBeenCalledWith("line-1", null);
       });
     });
   });

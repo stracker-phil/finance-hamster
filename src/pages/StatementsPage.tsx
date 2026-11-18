@@ -11,16 +11,16 @@ import { useT } from "../i18n";
 
 const STATE_CHIP: Record<AccountCoverage["state"], string> = { ok: "state-chip--ok", behind: "state-chip--warn", gap: "state-chip--warn", review: "state-chip--info" };
 
-function AccountRow({ account, index }: { account: AccountCoverage; index: number }) {
+function AccountRow({ account }: { account: AccountCoverage }) {
   const navigate = useStore((s) => s.navigate);
-  const tone = accountTone(index);
+  const tone = accountTone(account.tone);
   const text = useT().pages.statements;
   return (
     <div className="cov-row">
       <button data-row={account.id} className="cov-row__open" onClick={() => navigate({ page: "account", accountId: account.id })} aria-label={text.open(account.name)} />
       <div className="cov-row__main">
         <div className="cov-row__name">
-          <span className={`tile ${tone}`}>{account.name.slice(0, 1).toUpperCase()}</span>
+          <span className={`tile ${tone}`}>{account.letter}</span>
           <div>
             <div>{account.name}</div>
             <div className="cov-row__last">{account.last}</div>
@@ -60,7 +60,7 @@ export function StatementsPage({ year }: { year?: number }) {
         </button>
       </EmptyPage>
     );
-  const toReview = data?.accounts.reduce((sum, a) => sum + a.toReview, 0) ?? 0;
+  const toReview = data?.toReview ?? 0;
   return (
     <div className="page-scroll">
       <div className="statements">
@@ -88,7 +88,7 @@ export function StatementsPage({ year }: { year?: number }) {
           ))}
           <span className="cov-head__tail" />
         </div>
-        {data?.accounts.map((account, i) => <AccountRow key={account.id} account={account} index={i} />)}
+        {data?.accounts.map((account) => <AccountRow key={account.id} account={account} />)}
         <div className="cov-legend">
           <span>
             <span className="cov cov--full" />

@@ -79,10 +79,12 @@ before the filter field, so the field and + New keep their place on every page.
 ## Stable controls
 - A click never changes what is under the cursor; a toggle toggles back; only closing an overlay or
   navigating away may replace what was clicked.
-- Lists don't re-sort while in use; a decided or removed row keeps its place (grayed) until the page is left.
+- Lists don't re-sort while in use; a decided or removed row keeps its place (grayed) until the page is left:
+  a Review line, a subscription ended, resumed or deleted ("Ended", "Resumed", "Deleted"), a hidden tax year
+  category that gets an entry.
 - Controls keep their size: state shows by color and outline, never an added icon or text; buttons that only
   sometimes apply keep their slot, invisible.
-- Nothing jumps, things move: fade in, glide (`useGlide`, `useListGlide`).
+- Nothing jumps, things move: fade in (CSS), glide (`useListGlide`).
 - Folding into "…" follows the window width only.
 - Before finishing a UI change: click every new or changed control twice and run `scripts/dev/e2e.sh`.
 
@@ -134,8 +136,9 @@ One host per window; 450ms, instant within 600ms, on focus; below or above, ≤4
 binding.
 
 ## Overlays inside a window
-Toasts bottom right, self-dismissing (success 2.5s, info 4s, error 8s, with an action such as Undo 10s);
-errors read "Something went wrong" with Details. Every saved change that can be undone says what changed,
+Toasts bottom right, newest on top, self-dismissing (success 2.5s, info 4s, error 8s, with an action such as
+Undo 10s); a dismissed toast keeps its slot while the pointer is over the stack, and the stack closes up,
+gliding, once it leaves. Errors read "Something went wrong" with Details, which open above the message line. Every saved change that can be undone says what changed,
 with Undo; a field error waits under its field with the text kept as typed, and only an error for something
 the form doesn't show becomes a toast (`useFieldSave`, ADR 0063). Sheets over `--scrim` (Import, Add document, Edit/New
 subscription, Change Plan, confirms) take Esc first, trap Tab and return focus. A click beside a sheet
@@ -164,7 +167,7 @@ About has Show Data Folder and Open Log Folder. Shortcuts groups rows by where t
 window", then each page's fixed keys) and asks before taking a key another command holds (Reassign).
 
 ## Keys
-App actions are Rust commands with colon ids (ADR 0046); page keys (Review's A, S, I, J) are fixed, printed on their buttons and never fire in text fields. Menus in Mac order; View holds the palette, the filter field and Show/Hide Payslips; Go holds the sidebar's pages (⌘1–⌘4) and
+App actions are Rust commands with colon ids (ADR 0046); page keys (Review's A, S, I, J) are fixed, printed on their buttons and never fire in text fields. Settings → Shortcuts lists every fixed key from the code that answers it (`review/choices.ts`, `components/Stepper`, `shell/useWindowKeys`, `commands/pageKeys`), so the list can't fall behind; its search ranks like the palette (`lib/rank.ts`). Menus in Mac order; View holds the palette, the filter field and Show/Hide Payslips; Go holds the sidebar's pages (⌘1–⌘4) and
 its tax years, newest first (⌘5–⌘9); Help holds Open Log Folder and Show Data Folder. One binding per command.
 
 Every way to do one thing runs the same function, so a click, a key, a menu item and the palette have the same

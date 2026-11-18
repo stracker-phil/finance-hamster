@@ -54,15 +54,8 @@ pub fn sequence(
             .collect(),
         (SourceKind::Payslip, _) => crate::payslips::view::list(db, query, format)?
             .into_iter()
-            .flat_map(|y| {
-                let year = y.year;
-                y.months.into_iter().filter_map(move |m| {
-                    Some(Target::Payslip {
-                        payslip_id: m.id?,
-                        year,
-                    })
-                })
-            })
+            .flat_map(|y| y.months)
+            .filter_map(|m| Some(Target::Payslip { payslip_id: m.id? }))
             .collect(),
         (SourceKind::Other, _) => crate::others::view::list(db, query, order)?
             .into_iter()
@@ -316,15 +309,8 @@ mod tests {
         let expected: Vec<Target> = crate::payslips::view::list(&db, "", FORMAT)
             .unwrap()
             .into_iter()
-            .flat_map(|y| {
-                let year = y.year;
-                y.months.into_iter().filter_map(move |m| {
-                    Some(Target::Payslip {
-                        payslip_id: m.id?,
-                        year,
-                    })
-                })
-            })
+            .flat_map(|y| y.months)
+            .filter_map(|m| Some(Target::Payslip { payslip_id: m.id? }))
             .collect();
 
         let found = seq(&db, SourceKind::Payslip, None, "", false);
@@ -333,11 +319,9 @@ mod tests {
         assert_eq!(found, expected);
         assert!(found.contains(&Target::Payslip {
             payslip_id: "demo-payslip-2025-12".into(),
-            year: 2025
         }));
         assert!(found.contains(&Target::Payslip {
             payslip_id: "demo-payslip-1".into(),
-            year: 2026
         }));
     }
 
@@ -350,7 +334,6 @@ mod tests {
             seq(&db, SourceKind::Payslip, None, "2025", false),
             [Target::Payslip {
                 payslip_id: "demo-payslip-2025-12".into(),
-                year: 2025
             }]
         );
     }

@@ -15,6 +15,7 @@ import { payslipView } from "../test/payslips";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
 import { settings } from "../test/settings";
 import { accountLines, coverage, importPreview } from "../test/statements";
+import { subscriptionForm } from "../test/subscriptions";
 import { Window } from "./Window";
 
 const mocked = vi.mocked(api, true);
@@ -63,7 +64,7 @@ describe("sidebar", () => {
   it.each<[string, Route]>([
     ["a statement", { page: "statement", statementId: "st-1" }],
     ["an other document", { page: "other", otherId: "other-1" }],
-    ["a payslip", { page: "payslip", payslipId: "ps-7", year: 2026 }],
+    ["a payslip", { page: "payslip", payslipId: "ps-7" }],
   ])("keeps Documents current on the page of %s", (_name, route) => {
     useStore.setState({ route });
 
@@ -304,7 +305,7 @@ describe("Accounts year stepper", () => {
   });
 
   afterEach(() => {
-    mocked.statementsCoverage.mockResolvedValue({ year: 2026, years: [2026], months: [], accounts: [] });
+    mocked.statementsCoverage.mockResolvedValue(coverage({ years: [2026], months: [], accounts: [] }));
   });
 
   const stepper = async () => within(await screen.findByRole("group", { name: "Year" }));
@@ -374,7 +375,7 @@ describe("document stepper", () => {
   it.each<[string, Route, Target[]]>([
     ["a document", { page: "document", documentId: "doc-1", year: 2026 }, [{ page: "document", documentId: "doc-0", year: 2026 }, { page: "document", documentId: "doc-1", year: 2026 }]],
     ["a statement", { page: "statement", statementId: "st-10" }, [{ page: "statement", statementId: "st-9" }, { page: "statement", statementId: "st-10" }]],
-    ["a payslip", { page: "payslip", payslipId: "ps-7", year: 2026 }, [{ page: "payslip", payslipId: "ps-6", year: 2026 }, { page: "payslip", payslipId: "ps-7", year: 2026 }]],
+    ["a payslip", { page: "payslip", payslipId: "ps-7" }, [{ page: "payslip", payslipId: "ps-6" }, { page: "payslip", payslipId: "ps-7" }]],
     ["an other document", { page: "other", otherId: "other-1" }, [{ page: "other", otherId: "other-0" }, { page: "other", otherId: "other-1" }]],
   ])("sits in the header on the page of %s with its position", async (_name, route, sequence) => {
     useStore.setState({ route });
@@ -459,7 +460,7 @@ describe("statement and other document pages", () => {
   });
 
   it("titles the header with the loaded payslip's title", async () => {
-    useStore.setState({ route: { page: "payslip", payslipId: "ps-7", year: 2026 } });
+    useStore.setState({ route: { page: "payslip", payslipId: "ps-7" } });
     mocked.payslipView.mockResolvedValue(payslipView());
 
     render(<Window />);
@@ -480,7 +481,7 @@ describe("statement and other document pages", () => {
   });
 
   it("titles the header with the generic name when the view cannot be loaded", async () => {
-    useStore.setState({ route: { page: "payslip", payslipId: "ps-gone", year: 2026 } });
+    useStore.setState({ route: { page: "payslip", payslipId: "ps-gone" } });
     mocked.payslipView.mockRejectedValue({ kind: "not_found", message: "No such payslip", code: null });
 
     render(<Window />);
@@ -644,7 +645,7 @@ describe("year sidebar toggle", () => {
   it.each<[string, Route]>([
     ["Today", { page: "today" }],
     ["Documents", { page: "documents" }],
-    ["a payslip", { page: "payslip", payslipId: "ps-7", year: 2026 }],
+    ["a payslip", { page: "payslip", payslipId: "ps-7" }],
   ])("is not offered on %s", async (_name, route) => {
     useStore.setState({ route });
 
@@ -729,7 +730,7 @@ describe("New menu", () => {
 
     const menu = screen.getByRole("menu", { name: "New" });
     const items = within(menu).getAllByRole("menuitem").map((i) => i.textContent);
-    expect(items).toEqual(["Import Statement…⌘I", "Add Invoice…⌥⌘O", "Add Payslip…", "Add Other Document…", "New Subscription"]);
+    expect(items).toEqual(["Import Statement…⌘I", "Add Invoice PDF…⌥⌘O", "Add Payslip…", "Add Other Document…", "New Subscription"]);
   });
 
   it("lets clicks on the PDF preview through while open and sends the uncovered state once closed", async () => {
@@ -764,7 +765,7 @@ describe("New menu", () => {
   });
 
   it.each([
-    ["Add Invoice…", "invoice"],
+    ["Add Invoice PDF…", "invoice"],
     ["Add Payslip…", "payslip"],
     ["Add Other Document…", "other"],
   ])("starts adding a PDF on the %s kind when it is chosen, and closes the menu", async (name, kind) => {
@@ -784,6 +785,7 @@ describe("New menu", () => {
   });
 
   it("opens the New Subscription sheet when New Subscription is chosen, and closes the menu", async () => {
+    mocked.subscriptionNewForm.mockResolvedValue(subscriptionForm());
     render(<Window />);
     await openMenu();
 

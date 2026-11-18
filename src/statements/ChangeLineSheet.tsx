@@ -1,14 +1,13 @@
 import { useId, useState } from "react";
-import { api, toAppError, type Action, type LineView } from "../api";
+import type { Action, LineView } from "../api";
 import { Modal } from "../components/Modal";
 import { PopUpButton } from "../components/menu";
 import { useT } from "../i18n";
 import { FieldError } from "../lib/fieldSave";
-import { showError, undoToast } from "../lib/undoToast";
+import { undoToast } from "../lib/undoToast";
 import { useReviewQueue } from "../queries/review";
+import { decideError, decideLine } from "../review/decide";
 import { Segmented } from "../settings/controls";
-
-const ACTIONS: Action[] = ["anv", "subscription", "ignore"];
 
 /** Decides an already decided line again: ANV with its item, a subscription, or Ignore. */
 export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: () => void }) {
@@ -16,26 +15,22 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
   const { data } = useReviewQueue();
   const { pages, review } = useT();
   const text = pages.account;
-  const { choices, card } = review;
-  const [action, setAction] = useState<Action>(line.status === "anv" ? "anv" : line.status === "subscription" ? "subscription" : "ignore");
+  const { card } = review;
+  const [action, setAction] = useState<Action>(line.action);
   const [itemKey, setItemKey] = useState(line.itemKey);
   const [subscriptionId, setSubscriptionId] = useState(line.subscriptionId);
   const items = data?.items ?? [];
   const subscriptions = data?.subscriptions ?? [];
-  // Rust decides what is missing and says it under the choice.
+  const actions = data?.actions ?? [];
+  // Rust says what is missing; it shows under the choice, as in Review.
   const [error, setError] = useState<string | undefined>();
   const save = () => {
-    api
-      .reviewDecide(line.id, action, action === "anv" ? itemKey : null, action === "subscription" ? subscriptionId : null, false)
+    decideLine({ lineId: line.id, action, itemKey: action === "anv" ? itemKey : null, subscriptionId: action === "subscription" ? subscriptionId : null, always: false, term: null })
       .then((label) => {
         undoToast(label);
         onClose();
       })
-      .catch((e: unknown) => {
-        const field = toAppError(e).field;
-        if (field) setError(field.message);
-        else showError(e);
-      });
+      .catch((e: unknown) => setError(decideError(e).message));
   };
   return (
     <Modal labelledBy={id} className="sheet--narrow change-line" onClose={onClose}>
@@ -43,7 +38,7 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
       <p>
         {line.title} · {line.amount}
       </p>
-      <Segmented label={text.changeTitle} options={ACTIONS.map((a) => ({ value: a, label: choices[a].label }))} value={action}
+      <Segmented label={text.changeTitle} options={actions.map((a) => ({ value: a.action, label: a.label }))} value={action}
         onChange={(next) => {
           setAction(next);
           setError(undefined);

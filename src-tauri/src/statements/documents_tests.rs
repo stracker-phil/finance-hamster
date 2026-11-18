@@ -180,6 +180,48 @@ fn a_query_matches_the_number_the_period_and_the_account_name_ignoring_case() {
 }
 
 #[test]
+fn a_query_ignores_accents_in_the_account_name() {
+    let (_dir, db) = open_with_accounts();
+    db.write(
+        Op::new(
+            "Add account",
+            vec![
+                Change::insert(
+                    crate::accounts::TABLE,
+                    &crate::accounts::AccountRow {
+                        id: "account-4".into(),
+                        name: "Café Kasse".into(),
+                        bank: "Example Sparkasse".into(),
+                        iban: "AT611904300234573201".into(),
+                        own: true,
+                        created_at: 1,
+                        statement_name: None,
+                    },
+                )
+                .unwrap(),
+            ],
+        ),
+        Source::Seed,
+    )
+    .unwrap();
+    insert(
+        &db,
+        &[
+            row("s-a", "account-1", 3, 2026, "2026-09-07", "2026-11-10"),
+            row("s-d", "account-4", 1, 2026, "2026-01-02", "2026-02-27"),
+        ],
+    );
+
+    for query in ["cafe kasse", "CAFÉ"] {
+        assert_eq!(
+            titles(&list(&db, query)),
+            [("Café Kasse".to_string(), vec!["Nr. 001/2026".to_string()])],
+            "{query}"
+        );
+    }
+}
+
+#[test]
 fn the_list_serializes_with_camel_case_names() {
     let (_dir, db) = three_statements();
 

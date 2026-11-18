@@ -23,14 +23,23 @@ beforeEach(() => {
 });
 
 describe("Sidebar", () => {
-  it("badges Accounts with the lines to review summed over all accounts", async () => {
-    mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ toReview: 3 }), accountCoverage({ id: "acc-2", toReview: 4 })] }));
+  it("badges Accounts with the lines to review Rust counts", async () => {
+    mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ toReview: 3 }), accountCoverage({ id: "acc-2", toReview: 4 })], toReview: 7 }));
 
     render(<Sidebar years={[]} />);
 
     const badge = await screen.findByLabelText("7 to review");
     expect(badge.textContent).toBe("7");
     expect(screen.getByRole("button", { name: /Accounts/ }).contains(badge)).toBe(true);
+  });
+
+  it("badges the count of all lines to review, not what the accounts listed add up to", async () => {
+    mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ toReview: 2 })], toReview: 6 }));
+
+    render(<Sidebar years={[]} />);
+
+    expect(await screen.findByLabelText("6 to review")).toBeTruthy();
+    expect(screen.queryByLabelText("2 to review")).toBeNull();
   });
 
   it("counts the lines to review regardless of the header filter", async () => {
@@ -77,7 +86,7 @@ describe("Sidebar", () => {
   });
 
   it("marks the row of the page the nested page belongs to as current", async () => {
-    useStore.setState({ route: { page: "payslip", payslipId: "ps-1", year: 2026 } });
+    useStore.setState({ route: { page: "payslip", payslipId: "ps-1" } });
     render(<Sidebar years={[]} />);
 
     expect((await screen.findByRole("button", { name: "Documents" })).getAttribute("aria-current")).toBe("page");

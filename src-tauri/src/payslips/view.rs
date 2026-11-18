@@ -232,14 +232,18 @@ pub fn list(db: &Db, query: &str, format: NumberFormat) -> AppResult<Vec<Payslip
     );
     years.sort_unstable_by(|a, b| b.cmp(a));
     years.dedup();
-    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let query = crate::filter::fold(query);
+    let words: Vec<&str> = query.split_whitespace().collect();
     let mut views = Vec::new();
     for y in years {
         let mut view = year_view(db, y, format)?;
         view.months.retain(|m| {
-            let text = format!("{y} {} {}", m.name, m.payout.as_deref().unwrap_or_default())
-                .to_lowercase();
-            words.iter().all(|w| text.contains(w.as_str()))
+            let text = crate::filter::fold(&format!(
+                "{y} {} {}",
+                m.name,
+                m.payout.as_deref().unwrap_or_default()
+            ));
+            words.iter().all(|w| text.contains(w))
         });
         if !view.months.is_empty() {
             views.push(view);

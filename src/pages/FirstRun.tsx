@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AccountForm } from "../accounts/AccountForm";
-import { useTaxYears } from "../queries/taxYears";
+import { useOpenTaxYears } from "../queries/taxYears";
 import { startImport } from "../statements/importFlow";
 import { useT } from "../i18n";
 import { ProfileSwitcher } from "../shell/ProfileSwitcher";
@@ -14,8 +14,7 @@ interface Props {
  *  profile switcher stays reachable, so a new, empty profile can go back to another. */
 export function FirstRun({ onAccountAdded, onDone }: Props) {
   const [step, setStep] = useState<"account" | "statement">("account");
-  const { data: years = [] } = useTaxYears();
-  const year = years.find((y) => y.state === "open");
+  const year = useOpenTaxYears().at(0);
   const text = useT().pages.firstRun;
   return (
     <div className="first-run">
@@ -40,9 +39,7 @@ export function FirstRun({ onAccountAdded, onDone }: Props) {
           <>
             <h1>{text.statementTitle}</h1>
             <p>{text.statementText}</p>
-            {year && (
-              <p>{text.ready(year.year)}</p>
-            )}
+            {year !== undefined && <p>{text.ready(year)}</p>}
             <div className="actions">
               <button type="button" className="btn" onClick={onDone}>
                 {text.skip}

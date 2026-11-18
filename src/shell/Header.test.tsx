@@ -11,6 +11,7 @@ import { useStore } from "../state/store";
 import { addPreview } from "../test/documents";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
 import { renderWithQuery } from "../test/renderWithQuery";
+import { subscriptionForm } from "../test/subscriptions";
 import { elsewhere } from "../test/year";
 import { Header } from "./Header";
 
@@ -39,7 +40,7 @@ beforeEach(() => {
 });
 
 describe("Header crumb", () => {
-  const payslip: Route = { page: "payslip", payslipId: "ps-1", year: 2026 };
+  const payslip: Route = { page: "payslip", payslipId: "ps-1" };
   const invoice: Route = { page: "document", documentId: "doc-1", year: 2026 };
 
   it.each<[string, Route]>([
@@ -126,6 +127,16 @@ describe("Header New menu", () => {
     await userEvent.click(newButton());
   };
 
+  beforeEach(() => {
+    mocked.listCommands.mockResolvedValue([
+      { id: "statement:import", title: "Import Statement…", shortcut: null, custom: false },
+      { id: "document:add", title: "Add Invoice PDF…", shortcut: null, custom: false },
+      { id: "payslip:add", title: "Add Payslip…", shortcut: null, custom: false },
+      { id: "other:add", title: "Add Other Document…", shortcut: null, custom: false },
+      { id: "subscription:new", title: "New Subscription", shortcut: null, custom: false },
+    ]);
+  });
+
   it("lists the creation commands with the shortcut the command has now", async () => {
     mocked.listCommands.mockResolvedValue([
       { id: "statement:import", title: "Import Statement…", shortcut: "⌘I", custom: false },
@@ -139,20 +150,24 @@ describe("Header New menu", () => {
     await openNew();
 
     const menu = screen.getByRole("menu", { name: "New" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Import Statement…⌘I", "Add Invoice…⌥⌘O", "Add Payslip…⌥⌘P", "Add Other Document…", "New Subscription"]);
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Import Statement…⌘I", "Add Invoice PDF…⌥⌘O", "Add Payslip…⌥⌘P", "Add Other Document…", "New Subscription"]);
     expect(newButton().getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("shows no hints while the commands are unknown", async () => {
+  it("lists only the creation commands Rust knows, in its own titles", async () => {
+    mocked.listCommands.mockResolvedValue([
+      { id: "payslip:add", title: "Add Gehaltszettel…", shortcut: null, custom: false },
+      { id: "go:today", title: "Go to Today", shortcut: "⌘1", custom: false },
+    ]);
     renderHeader();
 
     await openNew();
 
-    expect(within(screen.getByRole("menu", { name: "New" })).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Import Statement…", "Add Invoice…", "Add Payslip…", "Add Other Document…", "New Subscription"]);
+    expect(within(screen.getByRole("menu", { name: "New" })).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Add Gehaltszettel…"]);
   });
 
   it.each([
-    ["Add Invoice…", "invoice"],
+    ["Add Invoice PDF…", "invoice"],
     ["Add Payslip…", "payslip"],
     ["Add Other Document…", "other"],
   ] as const)("asks for a PDF and opens the Add sheet on %s's kind when its row is chosen", async (name, kind) => {
@@ -169,6 +184,7 @@ describe("Header New menu", () => {
   });
 
   it("asks for a new subscription when its row is chosen, and closes the menu", async () => {
+    mocked.subscriptionNewForm.mockResolvedValue(subscriptionForm());
     renderHeader();
     await openNew();
 
@@ -265,7 +281,7 @@ describe("Header filter field", () => {
       ["the invoices tab", elsewhere({ label: "3 documents", place: "All documents", target: { page: "documents", tab: "invoices" } }), { page: "documents", tab: "invoices" }],
       ["the statements tab", elsewhere({ label: "3 statements", place: "All statements", target: { page: "documents", tab: "statements" } }), { page: "documents", tab: "statements" }],
       ["a statement", elsewhere({ label: "Nr. 010/2026", place: "Private", target: { page: "statement", statementId: "st-10" } }), { page: "statement", statementId: "st-10" }],
-      ["a payslip", elsewhere({ label: "Payslip July 2026", place: "Payslips", target: { page: "payslip", payslipId: "ps-7", year: 2026 } }), { page: "payslip", payslipId: "ps-7", year: 2026 }],
+      ["a payslip", elsewhere({ label: "Payslip July 2026", place: "Payslips", target: { page: "payslip", payslipId: "ps-7" } }), { page: "payslip", payslipId: "ps-7" }],
       ["an other document", elsewhere({ label: "Demo Lease", place: "Other", target: { page: "other", otherId: "other-1" } }), { page: "other", otherId: "other-1" }],
       ["an account", elsewhere({ label: "4 lines", place: "Private", target: { page: "account", accountId: "acc-1" } }), { page: "account", accountId: "acc-1" }],
     ])("opens %s when its match is clicked", async (_, match, route) => {

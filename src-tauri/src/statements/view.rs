@@ -59,6 +59,9 @@ pub struct MonthCover {
 pub struct AccountCoverage {
     pub id: String,
     pub name: String,
+    /// The tile's letter and color, by the account's place in the whole list.
+    pub letter: String,
+    pub tone: i64,
     /// `Nr. 003 · until 10 Nov`.
     pub last: String,
     pub state: AccountState,
@@ -81,6 +84,8 @@ pub struct Coverage {
     pub years: Vec<i32>,
     pub months: Vec<MonthHead>,
     pub accounts: Vec<AccountCoverage>,
+    /// Lines waiting in Review across every account, whatever the filter keeps.
+    pub to_review: u32,
 }
 
 /// January to December of `year`.
@@ -204,8 +209,10 @@ fn chain_note(statements: &[StatementRow], order: DateOrder) -> Option<String> {
     None
 }
 
+#[allow(clippy::too_many_arguments)]
 fn account_coverage(
     account: &AccountRow,
+    tone: i64,
     statements: &[StatementRow],
     to_review: u32,
     today: NaiveDate,
@@ -247,6 +254,8 @@ fn account_coverage(
     AccountCoverage {
         id: account.id.clone(),
         name: account.name.clone(),
+        letter: crate::tile::letter(&account.name),
+        tone,
         last,
         state,
         state_label,
@@ -279,19 +288,18 @@ pub fn year_coverage(
     order: DateOrder,
     import_after_days: u32,
 ) -> AppResult<Coverage> {
-    let needle = query.trim().to_lowercase();
     let shown = months(year);
     let mut accounts = Vec::new();
     let waiting = db.read(crate::review::undecided_by_account)?;
-    for account in db
-        .read(accounts::rows)?
-        .into_iter()
-        .filter(|a| a.name.to_lowercase().contains(&needle))
-    {
+    for (index, account) in db.read(accounts::rows)?.into_iter().enumerate() {
+        if !crate::filter::matches(query, [account.name.as_str()]) {
+            continue;
+        }
         let statements = db.read(|c| store::statements_of(c, &account.id))?;
         let to_review = waiting.get(&account.id).copied().unwrap_or(0);
         accounts.push(account_coverage(
             &account,
+            crate::tile::tone(index),
             &statements,
             to_review,
             today,
@@ -311,5 +319,6 @@ pub fn year_coverage(
             })
             .collect(),
         accounts,
+        to_review: waiting.values().sum(),
     })
 }

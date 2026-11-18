@@ -1,4 +1,4 @@
-import type { EndedRowView, PlanChanged, SubscriptionDetail, SubscriptionForm, SubscriptionGroup, SubscriptionRowView, SubscriptionsView } from "../api";
+import type { EndedRowView, MatchCount, PlanChanged, PlanForm, SubscriptionDetail, SubscriptionForm, SubscriptionGroup, SubscriptionRowView, SubscriptionsView } from "../api";
 import { ITEMS } from "./review";
 
 /** The interval choices as Rust sends them, in English. */
@@ -36,6 +36,11 @@ export function subscriptionForm(patch: Partial<SubscriptionForm> = {}): Subscri
   };
 }
 
+/** A demo Change Plan form, with `patch` applied. */
+export function planForm(patch: Partial<PlanForm> = {}): PlanForm {
+  return { name: "", amount: "25.00", currency: "EUR", interval: "monthly", start: "2026-11-10", ...patch };
+}
+
 /** A demo list row, with `patch` applied. */
 export function subscriptionRow(patch: Partial<SubscriptionRowView> = {}): SubscriptionRowView {
   return { id: "sub-1", name: "Lumen AI", letter: "L", tone: 1, anv: false, interval: "Monthly", change: null, next: "15 Dec", amount: "€20.00", ...patch };
@@ -53,7 +58,12 @@ export function endedRow(patch: Partial<EndedRowView> = {}): EndedRowView {
 
 /** A demo subscriptions view, with `patch` applied. */
 export function subscriptionsView(patch: Partial<SubscriptionsView> = {}): SubscriptionsView {
-  return { summary: "1 active · €20.00 a month", groups: [subscriptionGroup()], ended: [], empty: false, categories: ["AI & Software", "Media"], items: ITEMS, intervals: INTERVALS, reminders: REMINDERS, ...patch };
+  return { summary: "1 active · €20.00 a month", groups: [subscriptionGroup()], ended: [], empty: false, categories: ["AI & Software", "Media"], items: ITEMS, intervals: INTERVALS, reminders: REMINDERS, tones: 6, ...patch };
+}
+
+/** A demo live count of a form, with `patch` applied. */
+export function matchCount(patch: Partial<MatchCount> = {}): MatchCount {
+  return { text: "", count: 0, letter: "L", startLabel: "First charge", ...patch };
 }
 
 /** A demo detail, with `patch` applied. */

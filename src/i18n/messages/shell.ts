@@ -49,11 +49,6 @@ export const shell = both(
       searchEverywhere: "Search everywhere",
       clearFilter: "Clear filter (Esc)",
       newMenu: "New",
-      importStatement: "Import Statement…",
-      addInvoice: "Add Invoice…",
-      addPayslip: "Add Payslip…",
-      addOther: "Add Other Document…",
-      newSubscription: "New Subscription",
       backTo: (label: string) => `Back to ${label}`,
     },
     filesBanner: {
@@ -115,11 +110,6 @@ export const shell = both(
       searchEverywhere: "Überall suchen",
       clearFilter: "Filter leeren (Esc)",
       newMenu: "Neu",
-      importStatement: "Kontoauszug importieren …",
-      addInvoice: "Beleg hinzufügen …",
-      addPayslip: "Lohnzettel hinzufügen …",
-      addOther: "Anderes Dokument hinzufügen …",
-      newSubscription: "Neues Abo",
       backTo: (label: string) => `Zurück zu ${label}`,
     },
     filesBanner: {

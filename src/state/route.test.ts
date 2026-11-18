@@ -6,7 +6,7 @@ describe("pdfSourceOf", () => {
   it.each<[string, Route, PdfSource | null]>([
     ["a document", { page: "document", documentId: "doc-1", year: 2026 }, { kind: "document", id: "doc-1" }],
     ["a statement", { page: "statement", statementId: "st-1" }, { kind: "statement", id: "st-1" }],
-    ["a payslip", { page: "payslip", payslipId: "ps-1", year: 2026 }, { kind: "payslip", id: "ps-1" }],
+    ["a payslip", { page: "payslip", payslipId: "ps-1" }, { kind: "payslip", id: "ps-1" }],
     ["an other document", { page: "other", otherId: "other-1" }, { kind: "other", id: "other-1" }],
     ["today", { page: "today" }, null],
     ["the documents list", { page: "documents", tab: "payslips" }, null],
@@ -21,7 +21,7 @@ describe("parentOf", () => {
   it.each<[string, Route, Route | null]>([
     ["a document opened from a year", { page: "document", documentId: "doc-1", year: 2026 }, { page: "year", year: 2026 }],
     ["a document opened from Documents", { page: "document", documentId: "doc-1", year: null }, { page: "documents", tab: "invoices" }],
-    ["a payslip", { page: "payslip", payslipId: "ps-1", year: 2026 }, { page: "documents", tab: "payslips" }],
+    ["a payslip", { page: "payslip", payslipId: "ps-1" }, { page: "documents", tab: "payslips" }],
     ["a statement", { page: "statement", statementId: "st-1" }, { page: "documents", tab: "statements" }],
     ["an other document", { page: "other", otherId: "other-1" }, { page: "documents", tab: "other" }],
     ["review", { page: "review" }, { page: "statements" }],
@@ -105,7 +105,7 @@ describe("sidebarKey", () => {
     ["accounts of a given year", { page: "statements", year: 2024 }, "statements"],
     ["a year's log under its year", { page: "log", year: 2025 }, "year:2025"],
     ["a year's archive under its year", { page: "archive", year: 2025 }, "year:2025"],
-    ["a payslip under Documents", { page: "payslip", payslipId: "ps-1", year: 2026 }, "documents"],
+    ["a payslip under Documents", { page: "payslip", payslipId: "ps-1" }, "documents"],
     ["a statement under Documents", { page: "statement", statementId: "st-1" }, "documents"],
     ["an other document under Documents", { page: "other", otherId: "other-1" }, "documents"],
     ["a tab of Documents", { page: "documents", tab: "payslips" }, "documents"],

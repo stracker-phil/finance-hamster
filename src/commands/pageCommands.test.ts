@@ -50,6 +50,28 @@ describe("runPageCommand", () => {
     expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" });
   });
 
+  describe("a command without a page handler", () => {
+    it("is logged through the API and changes nothing", () => {
+      runPageCommand("view:unknown");
+
+      expect(mocked.logFrontendError).toHaveBeenCalledWith("No page handler for command view:unknown");
+      expect(useStore.getState().route).toEqual(HOME);
+    });
+
+    it("does not throw when the log call fails", async () => {
+      mocked.logFrontendError.mockRejectedValueOnce({ kind: "io", message: "No log", code: null });
+
+      expect(() => runPageCommand("view:unknown")).not.toThrow();
+      await vi.waitFor(() => expect(mocked.logFrontendError).toHaveBeenCalled());
+    });
+
+    it("is not logged for a command with a handler", () => {
+      runPageCommand("go:review");
+
+      expect(mocked.logFrontendError).not.toHaveBeenCalled();
+    });
+  });
+
   describe("while a sheet is open", () => {
     beforeEach(() => {
       document.body.innerHTML = `<div class="overlay"></div>`;

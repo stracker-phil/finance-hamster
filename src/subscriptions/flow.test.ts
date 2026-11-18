@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
 import { useStore } from "../state/store";
 import { reviewLine } from "../test/review";
-import { subscriptionDetail, subscriptionForm } from "../test/subscriptions";
+import { planForm, subscriptionDetail, subscriptionForm } from "../test/subscriptions";
 import { changePlan, deleteSubscription, editSubscription, endSubscription, newSubscription, newSubscriptionFrom, resumeSubscription } from "./flow";
 
 const mocked = vi.mocked(api, true);
@@ -16,19 +16,27 @@ const sheet = () => useStore.getState().subscriptionSheet;
 beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ toasts: [], subscriptionSheet: null, confirmation: null });
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  vi.setSystemTime(new Date(2026, 10, 15, 12));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("newSubscription", () => {
-  it("opens the New sheet empty", () => {
+  it("opens the New sheet with the empty form Rust makes, and no bank line", async () => {
+    const form = subscriptionForm({ name: "", amount: "", matchText: "" });
+    mocked.subscriptionNewForm.mockResolvedValue(form);
+
     newSubscription();
 
-    expect(sheet()).toEqual({ kind: "new", form: null });
+    await vi.waitFor(() => expect(sheet()).toEqual({ kind: "new", form }));
+    expect(sheet()).toHaveProperty("source", undefined);
+    expect(mocked.subscriptionNewForm).toHaveBeenCalledWith(null, null);
+  });
+
+  it("shows an error toast and opens no sheet when Rust cannot make the form", async () => {
+    mocked.subscriptionNewForm.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+
+    newSubscription();
+
+    await vi.waitFor(() => expect(toasts()).toEqual([["error", "Disk full"]]));
+    expect(sheet()).toBeNull();
   });
 });
 
@@ -36,25 +44,25 @@ describe("newSubscriptionFrom", () => {
   it("opens the New sheet with the form Rust prefilled and the line it came from", async () => {
     const line = reviewLine({ id: "line-9" });
     const form = subscriptionForm({ name: "Example Bookshop", matchText: "EXAMPLEBOOKS" });
-    mocked.subscriptionPrefill.mockResolvedValue(form);
+    mocked.subscriptionNewForm.mockResolvedValue(form);
 
     newSubscriptionFrom(line);
 
     await vi.waitFor(() => expect(sheet()).toEqual({ kind: "new", form, source: line }));
-    expect(mocked.subscriptionPrefill).toHaveBeenCalledWith("line-9", null);
+    expect(mocked.subscriptionNewForm).toHaveBeenCalledWith("line-9", null);
   });
 
   it("asks Rust to match on the selected text when one was given", async () => {
-    mocked.subscriptionPrefill.mockResolvedValue(subscriptionForm());
+    mocked.subscriptionNewForm.mockResolvedValue(subscriptionForm());
 
     newSubscriptionFrom(reviewLine({ id: "line-9" }), "CONTRACT 4711");
 
     await vi.waitFor(() => expect(sheet()).not.toBeNull());
-    expect(mocked.subscriptionPrefill).toHaveBeenCalledWith("line-9", "CONTRACT 4711");
+    expect(mocked.subscriptionNewForm).toHaveBeenCalledWith("line-9", "CONTRACT 4711");
   });
 
   it("shows an error toast and opens no sheet when the line cannot be read", async () => {
-    mocked.subscriptionPrefill.mockRejectedValue({ kind: "not_found", message: "Line not found", code: null });
+    mocked.subscriptionNewForm.mockRejectedValue({ kind: "not_found", message: "Line not found", code: null });
 
     newSubscriptionFrom(reviewLine());
 
@@ -74,40 +82,37 @@ describe("editSubscription", () => {
 });
 
 describe("changePlan", () => {
-  it("opens Change Plan starting today with the current plan's amount, currency and interval", () => {
-    const detail = subscriptionDetail({
-      id: "sub-4",
-      name: "Stream Plus",
-      currentPlan: "Basic · €8.00 monthly",
-      form: subscriptionForm({ amount: "8.00", currency: "EUR", interval: "yearly" }),
-    });
+  const detail = () => subscriptionDetail({ id: "sub-4", name: "Stream Plus", currentPlan: "Basic · €8.00 monthly" });
 
-    changePlan(detail);
+  it("opens Change Plan with the form Rust made for the subscription", async () => {
+    const form = planForm({ amount: "8.00", interval: "yearly", start: "2026-11-15" });
+    mocked.subscriptionPlanForm.mockResolvedValue(form);
 
-    expect(sheet()).toEqual({
-      kind: "plan",
-      id: "sub-4",
-      name: "Stream Plus",
-      currentPlan: "Basic · €8.00 monthly",
-      source: undefined,
-      form: { name: "", amount: "8.00", currency: "EUR", interval: "yearly", start: "2026-11-15" },
-    });
+    changePlan(detail());
+
+    await vi.waitFor(() => expect(sheet()).toEqual({ kind: "plan", id: "sub-4", name: "Stream Plus", currentPlan: "Basic · €8.00 monthly", form }));
+    expect(sheet()).toHaveProperty("source", undefined);
+    expect(mocked.subscriptionPlanForm).toHaveBeenCalledWith("sub-4", null);
   });
 
-  it("starts from the given charge's amount, currency and date, keeping the interval", () => {
-    const detail = subscriptionDetail({ form: subscriptionForm({ amount: "20.00", currency: "EUR", interval: "monthly" }) });
-
-    changePlan(detail, { amount: "25.00", currency: "USD", date: "2026-11-10" });
-
-    expect(sheet()).toMatchObject({ kind: "plan", form: { amount: "25.00", currency: "USD", interval: "monthly", start: "2026-11-10" } });
-  });
-
-  it("keeps the bank line it was opened from", () => {
+  it("asks Rust for the form of the bank line it was opened from and keeps that line", async () => {
     const line = reviewLine({ id: "line-2" });
+    const form = planForm({ amount: "25.00", currency: "USD", start: "2026-11-10" });
+    mocked.subscriptionPlanForm.mockResolvedValue(form);
 
-    changePlan(subscriptionDetail(), undefined, line);
+    changePlan(detail(), line);
 
-    expect(sheet()).toMatchObject({ kind: "plan", source: line });
+    await vi.waitFor(() => expect(sheet()).toMatchObject({ kind: "plan", source: line, form }));
+    expect(mocked.subscriptionPlanForm).toHaveBeenCalledWith("sub-4", "line-2");
+  });
+
+  it("shows an error toast and opens no sheet when Rust cannot make the form", async () => {
+    mocked.subscriptionPlanForm.mockRejectedValue({ kind: "not_found", message: "Subscription not found", code: null });
+
+    changePlan(detail());
+
+    await vi.waitFor(() => expect(toasts()).toEqual([["error", "Subscription not found"]]));
+    expect(sheet()).toBeNull();
   });
 });
 
@@ -126,12 +131,12 @@ describe("endSubscription", () => {
     await done;
   });
 
-  it("ends it today and offers Undo once confirmed", async () => {
+  it("ends it, leaving the day to Rust, and offers Undo once confirmed", async () => {
     mocked.subscriptionSetEnded.mockResolvedValue("End Lumen AI");
 
     await answer(true);
 
-    expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", "2026-11-15");
+    expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", true);
     await vi.waitFor(() => expect(toasts()).toEqual([["success", "End Lumen AI"]]));
     expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
   });
@@ -153,12 +158,12 @@ describe("endSubscription", () => {
 });
 
 describe("resumeSubscription", () => {
-  it("clears the end date and offers Undo", async () => {
+  it("sends ended as false and offers Undo", async () => {
     mocked.subscriptionSetEnded.mockResolvedValue("Resume Lumen AI");
 
     resumeSubscription("sub-1");
 
-    expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", null);
+    expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", false);
     await vi.waitFor(() => expect(toasts()).toEqual([["success", "Resume Lumen AI"]]));
   });
 

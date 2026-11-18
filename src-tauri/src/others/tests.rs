@@ -602,6 +602,21 @@ mod views {
     }
 
     #[test]
+    fn a_query_ignores_accents_in_the_title_and_the_note() {
+        let (dir, db) = seeded();
+        let id = dated(&db, &dir, "Mietvertrag Zürich", "2024-02-01", 6);
+        change(&db, &id, note("Café im Erdgeschoss"));
+
+        for query in ["zurich", "ZÜRICH", "cafe im"] {
+            assert_eq!(
+                group_titles(&listed(&db, query)),
+                expected(&[("2024", &["Mietvertrag Zürich"])]),
+                "{query}"
+            );
+        }
+    }
+
+    #[test]
     fn the_list_serializes_with_camel_case_names_and_a_null_year_for_the_undated() {
         let (dir, db) = open();
         let id = add(&db, &dir, "Manual.pdf");

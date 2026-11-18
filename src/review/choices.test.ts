@@ -1,47 +1,63 @@
 import { describe, expect, it, vi } from "vitest";
 import { planChanged } from "../test/subscriptions";
-import { reviewLine } from "../test/review";
+import { ACTIONS, reviewLine } from "../test/review";
 import { lineChoices, planChoices, type Runs } from "./choices";
 
 function runs(): Runs {
   return { decide: vi.fn(), setUp: vi.fn(), updatePlan: vi.fn(), notThis: vi.fn() };
 }
 
-const NO_PICKS = { itemLabel: undefined, linked: undefined, ruleTerm: null };
+type Picks = Parameters<typeof lineChoices>[2];
+const NO_PICKS: Picks = { itemKey: null, itemLabel: undefined, linked: undefined, ruleTerm: null };
+const choicesOf = (picks: Partial<Picks> = {}, r = runs(), line = reviewLine()) => lineChoices(line, ACTIONS, { ...NO_PICKS, ...picks }, r);
 
 describe("lineChoices", () => {
-  it("offers ANV, Subscription and Ignore under the keys A, S and I", () => {
-    const choices = lineChoices(reviewLine(), NO_PICKS, runs());
+  it("offers ANV, Subscription and Ignore under the keys A, S and I, named and hinted as Rust says", () => {
+    const choices = choicesOf();
 
-    expect(choices.map((c) => [c.key, c.label, c.action])).toEqual([
-      ["A", "ANV", "anv"],
-      ["S", "Subscription", "subscription"],
-      ["I", "Ignore", "ignore"],
+    expect(choices.map((c) => [c.key, c.label, c.hint, c.action])).toEqual([
+      ["A", "ANV", "Counts for the tax year", "anv"],
+      ["S", "Subscription", "Recurring payment", "subscription"],
+      ["I", "Ignore", "Not relevant", "ignore"],
     ]);
   });
 
+  it("takes names, hints and rule flags from the actions it is given", () => {
+    const german = ACTIONS.map((a) => ({ ...a, label: `${a.label} de`, hint: `${a.hint} de`, makesRule: a.action === "subscription" }));
+
+    const choices = lineChoices(reviewLine(), german, NO_PICKS, runs());
+
+    expect(choices.map((c) => [c.label, c.hint, c.makesRule])).toEqual([
+      ["ANV de", "Counts for the tax year de", false],
+      ["Subscription de", "Recurring payment de", true],
+      ["Ignore de", "Not relevant de", false],
+    ]);
+  });
+
+  it("marks that Always can add a rule for ANV and Ignore but not for Subscription", () => {
+    expect(choicesOf().map((c) => c.makesRule)).toEqual([true, false, true]);
+  });
+
   it("marks only the suggested action as suggested", () => {
-    const choices = lineChoices(reviewLine({ suggestion: "subscription" }), NO_PICKS, runs());
+    const choices = choicesOf({}, runs(), reviewLine({ suggestion: "subscription" }));
 
     expect(choices.map((c) => !!c.suggested)).toEqual([false, true, false]);
   });
 
   it("suggests nothing for a line without a suggestion", () => {
-    const choices = lineChoices(reviewLine({ suggestion: null }), NO_PICKS, runs());
-
-    expect(choices.some((c) => c.suggested)).toBe(false);
+    expect(choicesOf().some((c) => c.suggested)).toBe(false);
   });
 
   describe("ANV", () => {
-    it("is blocked until an item is chosen", () => {
-      const [anv] = lineChoices(reviewLine(), NO_PICKS, runs());
+    it("is blocked with Rust's message until an item is chosen", () => {
+      const [anv] = choicesOf();
 
-      expect(anv.blocked).toBe("Choose the item it counts for.");
+      expect(anv.blocked).toBe("Choose the item it counts as");
       expect(anv.confirm).toBe("Count as ANV");
     });
 
     it("names the chosen item in its outcome and is no longer blocked", () => {
-      const [anv] = lineChoices(reviewLine(), { ...NO_PICKS, itemLabel: "KZ 720 · Professional literature" }, runs());
+      const [anv] = choicesOf({ itemKey: "kz-720", itemLabel: "KZ 720 · Professional literature" });
 
       expect(anv.blocked).toBeUndefined();
       expect(anv.outcome).toBe("It counts for KZ 720 · Professional literature in its tax year.");
@@ -49,7 +65,7 @@ describe("lineChoices", () => {
 
     it("decides ANV without a subscription when run", () => {
       const r = runs();
-      const [anv] = lineChoices(reviewLine(), { ...NO_PICKS, itemLabel: "KZ 720" }, r);
+      const [anv] = choicesOf({ itemKey: "kz-720", itemLabel: "KZ 720" }, r);
 
       anv.run();
 
@@ -57,27 +73,36 @@ describe("lineChoices", () => {
     });
 
     it("tells that the Always rule covers later statements too", () => {
-      const [anv] = lineChoices(reviewLine(), { ...NO_PICKS, itemLabel: "KZ 720", ruleTerm: "EXAMPLEBOOKS" }, runs());
+      const [anv] = choicesOf({ itemKey: "kz-720", itemLabel: "KZ 720", ruleTerm: "EXAMPLEBOOKS" });
 
       expect(anv.outcome).toBe("It counts for KZ 720 in its tax year, and so will every line containing EXAMPLEBOOKS, also in future statements.");
+    });
+
+    it("is not blocked when Rust names nothing missing", () => {
+      const open = ACTIONS.map((a) => (a.action === "anv" ? { ...a, missing: null } : a));
+
+      const [anv] = lineChoices(reviewLine(), open, NO_PICKS, runs());
+
+      expect(anv.blocked).toBeUndefined();
     });
   });
 
   describe("Subscription", () => {
     it("opens New Subscription from the line when no existing one is picked", () => {
       const r = runs();
-      const [, subscription] = lineChoices(reviewLine(), NO_PICKS, r);
+      const [, subscription] = choicesOf({}, r);
 
       subscription.run();
 
       expect(subscription.confirm).toBe("Set Up Subscription…");
+      expect(subscription.blocked).toBeUndefined();
       expect(r.setUp).toHaveBeenCalled();
       expect(r.decide).not.toHaveBeenCalled();
     });
 
     it("links to the picked subscription by id", () => {
       const r = runs();
-      const [, subscription] = lineChoices(reviewLine(), { ...NO_PICKS, linked: { id: "sub-7", name: "Lumen AI", letter: "L", tone: 1 } }, r);
+      const [, subscription] = choicesOf({ linked: { id: "sub-7", name: "Lumen AI", letter: "L", tone: 1 } }, r);
 
       subscription.run();
 
@@ -90,22 +115,23 @@ describe("lineChoices", () => {
   describe("Ignore", () => {
     it("decides Ignore when run", () => {
       const r = runs();
-      const [, , ignore] = lineChoices(reviewLine(), NO_PICKS, r);
+      const [, , ignore] = choicesOf({}, r);
 
       ignore.run();
 
       expect(ignore.confirm).toBe("Ignore Line");
+      expect(ignore.blocked).toBeUndefined();
       expect(r.decide).toHaveBeenCalledWith("ignore", null);
     });
 
     it("mentions the Always rule's term in its outcome", () => {
-      const [, , ignore] = lineChoices(reviewLine(), { ...NO_PICKS, ruleTerm: "EXAMPLEBOOKS" }, runs());
+      const [, , ignore] = choicesOf({ ruleTerm: "EXAMPLEBOOKS" });
 
       expect(ignore.outcome).toBe("It stays in the statement and needs nothing more, and so will every line containing EXAMPLEBOOKS, also in future statements.");
     });
 
     it("says nothing about a rule when Always is off", () => {
-      const [, , ignore] = lineChoices(reviewLine(), NO_PICKS, runs());
+      const [, , ignore] = choicesOf();
 
       expect(ignore.outcome).toBe("It stays in the statement and needs nothing more.");
     });

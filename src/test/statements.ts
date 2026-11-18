@@ -22,6 +22,8 @@ export function accountCoverage(patch: Partial<AccountCoverage> = {}): AccountCo
   return {
     id: "acc-1",
     name: "Private",
+    letter: "P",
+    tone: 0,
     last: "Nr. 010 · until 10 Nov",
     state: "ok",
     stateLabel: "Up to date",
@@ -36,8 +38,9 @@ export function accountCoverage(patch: Partial<AccountCoverage> = {}): AccountCo
   };
 }
 
-/** A demo coverage of 2026 over three months, with `patch` applied. */
+/** A demo coverage of 2026 over three months, with `patch` applied; `toReview` sums the accounts' unless given. */
 export function coverage(patch: Partial<Coverage> = {}): Coverage {
+  const accounts = patch.accounts ?? [accountCoverage()];
   return {
     year: 2026,
     years: [2025, 2026],
@@ -46,14 +49,15 @@ export function coverage(patch: Partial<Coverage> = {}): Coverage {
       { label: "Oct", january: false },
       { label: "Nov", january: false },
     ],
-    accounts: [accountCoverage()],
+    toReview: accounts.reduce((sum, a) => sum + a.toReview, 0),
     ...patch,
+    accounts,
   };
 }
 
 /** A demo line of a statement, with `patch` applied. */
 export function lineView(patch: Partial<LineView> = {}): LineView {
-  return { id: "line-1", date: "10 Nov", title: "Example Market", original: null, amount: "−€22.48", credit: false, transfer: false, status: "ignored", note: null, itemKey: null, subscriptionId: null, ...patch };
+  return { id: "line-1", date: "10 Nov", title: "Example Market", original: null, amount: "−€22.48", credit: false, transfer: false, status: "ignored", note: null, action: "ignore", itemKey: null, subscriptionId: null, ...patch };
 }
 
 /** A demo statement group, with `patch` applied. */

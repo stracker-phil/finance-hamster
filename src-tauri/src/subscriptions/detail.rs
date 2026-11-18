@@ -6,16 +6,17 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::Book;
-use super::edit::SubscriptionForm;
-use super::matcher::plan_on;
+use super::edit::{PlanForm, SubscriptionForm};
+use super::matcher::{charged_in, plan_on};
 use super::store::{Interval, PlanRow, SubscriptionRow};
-use super::view::{Format, interval_text, letter};
+use super::view::{Format, interval_text};
 use crate::accounts::AccountRow;
 use crate::date;
 use crate::error::{AppError, AppResult};
 use crate::i18n::Text;
 use crate::money::format_plain;
 use crate::rules::ItemOption;
+use crate::statements::store::TransactionRow;
 use crate::tr;
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -225,7 +226,7 @@ pub fn detail(
     Ok(SubscriptionDetail {
         id: sub.id.clone(),
         name: sub.name.clone(),
-        letter: letter(&sub.name),
+        letter: crate::tile::letter(&sub.name),
         tone: sub.tone,
         interval: interval_text(current, format),
         amount,
@@ -251,5 +252,33 @@ pub fn detail(
         charges,
         form: form_of(sub, plan_on(&running.plans, &date::iso(today)), format),
         current_plan,
+    })
+}
+
+/// What Change Plan starts from: today with the current plan's price, or, opened from a bank line `from`, that
+/// line's date and its charge in the plan's currency.
+pub fn plan_form(
+    book: &Book,
+    id: &str,
+    from: Option<&TransactionRow>,
+    today: NaiveDate,
+    format: &Format,
+) -> AppResult<PlanForm> {
+    let sub = book
+        .find(id)
+        .ok_or_else(|| AppError::NotFound(tr!("No subscription {id}", "Kein Abo {id}")))?;
+    let running = book.running(sub);
+    let start = from.map_or_else(|| date::iso(today), |line| line.value_date.clone());
+    let plan = plan_on(&running.plans, &start);
+    let currency = plan.map_or_else(|| "EUR".to_string(), |p| p.currency.clone());
+    let cents = from
+        .and_then(|line| charged_in(line, &currency))
+        .or(plan.map(|p| p.cents));
+    Ok(PlanForm {
+        name: String::new(),
+        amount: cents.map_or_else(String::new, |c| format_plain(c, format.number)),
+        currency,
+        interval: plan.map_or(Interval::Monthly, |p| p.interval),
+        start,
     })
 }

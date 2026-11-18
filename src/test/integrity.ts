@@ -1,4 +1,4 @@
-import type { FileCheck, FileProblem, StatusGroup, StatusRow } from "../api/types.gen";
+import type { FileCheck, FileProblem, LastFileCheck, StatusGroup, StatusRow } from "../api/types.gen";
 
 export const fileProblem = (patch: Partial<FileProblem> = {}): FileProblem => ({
   trouble: "missing",
@@ -13,6 +13,9 @@ export const fileCheck = (patch: Partial<FileCheck> = {}): FileCheck => ({
   at: new Date(2026, 10, 13, 9, 30).getTime(),
   ...patch,
 });
+
+/** The last check as `filesLastCheck` returns it: a check with the day Rust formatted. */
+export const lastFileCheck = (patch: Partial<LastFileCheck> = {}): LastFileCheck => ({ ...fileCheck(), day: "13 Nov", ...patch });
 
 export const statusRow = (patch: Partial<StatusRow> = {}): StatusRow => ({
   label: "Private",

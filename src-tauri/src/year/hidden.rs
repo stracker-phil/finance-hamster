@@ -300,28 +300,49 @@ mod tests {
     }
 
     #[test]
-    fn the_year_page_marks_only_the_hidden_item_of_that_year_as_not_shown() {
+    fn the_year_page_marks_only_the_hidden_item_of_that_year_as_hidden() {
         let (_dir, db) = open_year();
         hide(&db, 2026, "books");
         hide(&db, 2025, "phone");
 
         let year_page = page(&db, 2026, "", NumberFormat::DotDecimal, DateOrder::DayFirst).unwrap();
 
-        let shown: Vec<(&str, bool)> = year_page
+        let hidden: Vec<(&str, bool)> = year_page
             .kennzahlen
             .iter()
-            .map(|k| (k.key.as_str(), k.shown))
+            .map(|k| (k.key.as_str(), k.hidden))
             .collect();
         assert_eq!(
-            shown,
+            hidden,
             [
-                ("books", false),
-                ("phone", true),
-                ("tips", true),
-                ("parking", true),
-                ("employer", true),
+                ("books", true),
+                ("phone", false),
+                ("tips", false),
+                ("parking", false),
+                ("employer", false),
             ]
         );
+    }
+
+    #[test]
+    fn a_hidden_item_with_entries_stays_on_the_page() {
+        let (_dir, db) = open_year();
+        crate::year::tests::add_document(&db, "doc-a", |d| {
+            d.pay_date = Some("2026-10-14".into());
+            d.paid_cents = Some(4_690);
+            d.item_key = Some("books".into());
+        });
+        hide(&db, 2026, "books");
+
+        let year_page = page(&db, 2026, "", NumberFormat::DotDecimal, DateOrder::DayFirst).unwrap();
+
+        let books = year_page
+            .kennzahlen
+            .iter()
+            .find(|k| k.key == "books")
+            .unwrap();
+        assert!(!books.rows.is_empty());
+        assert!(!books.hidden);
     }
 
     #[test]

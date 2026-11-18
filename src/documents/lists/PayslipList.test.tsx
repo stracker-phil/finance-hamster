@@ -95,7 +95,7 @@ describe("PayslipList", () => {
       expect(month(2026, "July").getByText("€2,431.50")).toBeTruthy();
       await userEvent.click(month(2026, "July").getByRole("button"));
 
-      expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-7", year: 2026 });
+      expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-7" });
     });
 
     it("offers neither Enter nor Add PDF…", async () => {
@@ -128,7 +128,7 @@ describe("PayslipList", () => {
       await userEvent.click(month(2026, "March").getByRole("button", { name: "Enter" }));
 
       expect(mocked.payslipAdd).toHaveBeenCalledWith(2026, 3);
-      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-new", year: 2026 }));
+      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-new" }));
       expect(toastMessages()).toEqual(["Add Payslip March 2026"]);
       expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
     });
@@ -150,7 +150,7 @@ describe("PayslipList", () => {
       await userEvent.click(month(2026, "March").getByRole("button", { name: "Add PDF…" }));
 
       expect(mocked.payslipAddPdf).toHaveBeenCalledWith(2026, 3);
-      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-pdf", year: 2026 }));
+      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-pdf" }));
       expect(toastMessages()).toEqual(["Add Payslip with PDF March 2026"]);
     });
 

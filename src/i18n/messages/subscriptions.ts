@@ -46,8 +46,6 @@ export const subscriptions = both(
     sheet: {
       ask: "Ask me",
       exact: "Exact amount only",
-      firstCharge: "First charge",
-      nextCharge: "Next charge",
       changeColor: "Change color",
       editTitle: (name: string) => `Edit ${name}`,
       newTitle: "New Subscription",
@@ -122,8 +120,6 @@ export const subscriptions = both(
     sheet: {
       ask: "Fragen",
       exact: "Nur genau dieser Betrag",
-      firstCharge: "Erste Abbuchung",
-      nextCharge: "Nächste Abbuchung",
       changeColor: "Farbe ändern",
       editTitle: (name: string) => `${name} bearbeiten`,
       newTitle: "Neues Abo",

@@ -304,7 +304,8 @@ fn a_queued_line_shows_its_account_date_amount_raw_text_and_key() {
         [&ReviewLine {
             id: line_id(&db, "NORDWIND SOFTWARE GMBH", 10),
             account_name: "Private".into(),
-            account_index: 0,
+            account_letter: "P".into(),
+            account_tone: 0,
             date: "Thu, 1 Oct".into(),
             title: "NORDWIND SOFTWARE GMBH".into(),
             amount: "+€2,850.00".into(),
@@ -347,6 +348,74 @@ fn the_queue_offers_the_items_of_the_open_year() {
     let keys: Vec<String> = queue_of(&db).items.into_iter().map(|i| i.key).collect();
 
     assert_eq!(keys, ["books"]);
+}
+
+#[test]
+fn the_queue_offers_anv_subscription_and_ignore_and_only_subscription_makes_no_rule() {
+    let (_dir, db) = imported(&[october()]);
+
+    let actions = queue_of(&db).actions;
+
+    assert_eq!(
+        actions
+            .iter()
+            .map(|a| (a.action, a.label.as_str(), a.makes_rule))
+            .collect::<Vec<_>>(),
+        [
+            (Action::Anv, "ANV", true),
+            (Action::Subscription, "Subscription", false),
+            (Action::Ignore, "Ignore", true),
+        ]
+    );
+}
+
+#[test]
+fn the_missing_pick_message_of_anv_and_subscription_is_the_one_deciding_refuses_with() {
+    let (_dir, db) = imported(&[october()]);
+    let actions = queue_of(&db).actions;
+    let id = line_id(&db, "STREAMFLIX WIEN 1010", 10);
+
+    for (action, field) in [
+        (Action::Anv, "review.item"),
+        (Action::Subscription, "review.subscription"),
+    ] {
+        let result = decide(&db, &id, action, None, None, false, NOW, Source::Ui);
+
+        let Err(AppError::InvalidField {
+            field: got,
+            message,
+        }) = result
+        else {
+            panic!("expected an invalid field for {action:?}");
+        };
+        let offered = actions.iter().find(|a| a.action == action).unwrap();
+        assert_eq!(got, field, "{action:?}");
+        assert_eq!(
+            offered.missing.as_deref(),
+            Some(message.as_str()),
+            "{action:?}"
+        );
+    }
+    let ignore = actions.iter().find(|a| a.action == Action::Ignore).unwrap();
+    assert_eq!(ignore.missing, None);
+}
+
+#[test]
+fn the_actions_travel_with_camel_case_names() {
+    let (_dir, db) = imported(&[]);
+
+    let json = serde_json::to_value(&queue_of(&db).actions[1]).unwrap();
+
+    assert_eq!(
+        json,
+        serde_json::json!({
+            "action": "subscription",
+            "label": "Subscription",
+            "hint": "Recurring payment",
+            "makesRule": false,
+            "missing": "Choose the subscription it belongs to",
+        })
+    );
 }
 
 #[test]

@@ -1,10 +1,11 @@
-use std::path::Path;
+use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use super::close::{self, CloseCheck};
 use super::entries::{self, NewEntry};
+use super::evidence::EvidenceChoice;
 use super::page::{self, YearPage};
 use super::report;
 use crate::date::DateOrder;
@@ -102,6 +103,26 @@ fn open_year(state: &AppState, year: i32) -> AppResult<taxyears::TaxYearRow> {
     Ok(row)
 }
 
+/// `entry` with its evidence token swapped for the chosen file's path.
+fn with_evidence_path(state: &AppState, entry: NewEntry) -> AppResult<NewEntry> {
+    match entry {
+        NewEntry::Amount {
+            evidence: Some(token),
+            item_key,
+            date,
+            amount,
+            text,
+        } => Ok(NewEntry::Amount {
+            evidence: Some(state.evidence.path(&token)?.to_string_lossy().into_owned()),
+            item_key,
+            date,
+            amount,
+            text,
+        }),
+        other => Ok(other),
+    }
+}
+
 /// Adds an amount or a trip; returns the label of the change.
 #[tauri::command]
 pub async fn year_entry_add(
@@ -111,6 +132,7 @@ pub async fn year_entry_add(
     entry: NewEntry,
 ) -> AppResult<String> {
     let ruleset: Ruleset = serde_json::from_str(&open_year(&state, year)?.rules)?;
+    let entry = with_evidence_path(&state, entry)?;
     let db = state.db();
     let written = entries::add(
         &db,
@@ -138,9 +160,12 @@ pub async fn year_entry_delete(
     Ok(written.label)
 }
 
-/// Asks for an evidence PDF; its full path, or None when cancelled.
+/// Asks for an evidence PDF and keeps it under a token; None when cancelled.
 #[tauri::command]
-pub async fn year_evidence_choose(app: AppHandle) -> AppResult<Option<String>> {
+pub async fn year_evidence_choose(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Option<EvidenceChoice>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
@@ -155,32 +180,34 @@ pub async fn year_evidence_choose(app: AppHandle) -> AppResult<Option<String>> {
             "Das Dateifenster wurde ohne Antwort geschlossen"
         ))
     })?;
-    chosen.map(chosen_path).transpose()
+    Ok(chosen
+        .map(chosen_path)
+        .transpose()?
+        .map(|path| state.evidence.put(path)))
 }
 
-fn chosen_path(path: FilePath) -> AppResult<String> {
-    path.into_path()
-        .map(|p| p.to_string_lossy().into_owned())
-        .map_err(|e| {
-            AppError::Io(crate::tr!(
-                "The chosen file isn't a file path: {e}",
-                "Die gewählte Datei ist kein Dateipfad: {e}"
-            ))
-        })
+fn chosen_path(path: FilePath) -> AppResult<PathBuf> {
+    path.into_path().map_err(|e| {
+        AppError::Io(crate::tr!(
+            "The chosen file isn't a file path: {e}",
+            "Die gewählte Datei ist kein Dateipfad: {e}"
+        ))
+    })
 }
 
-/// Attaches the PDF at `path` to an amount; returns the label of the change.
+/// Attaches the PDF chosen under `token` to an amount; returns the label of the change.
 #[tauri::command]
 pub async fn year_entry_attach(
     app: AppHandle,
     state: State<'_, AppState>,
     year: i32,
     id: String,
-    path: String,
+    token: String,
 ) -> AppResult<String> {
     open_year(&state, year)?;
+    let path = state.evidence.path(&token)?;
     let db = state.db();
-    let written = entries::attach(&db, db.dir(), year, &id, Path::new(&path), Source::Ui)?;
+    let written = entries::attach(&db, db.dir(), year, &id, &path, Source::Ui)?;
     announce(&app, &written);
     Ok(written.label)
 }
@@ -310,4 +337,80 @@ pub async fn year_export_summary(app: AppHandle, year: i32) -> AppResult<bool> {
         report::summary_pdf(&page, &stamp(&crate::tr!("Exported on", "Exportiert am"))),
     )?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::temp_config_dir;
+
+    fn state() -> (tempfile::TempDir, AppState) {
+        let root = temp_config_dir();
+        let profile = root.path().join("profiles").join("first");
+        std::fs::create_dir_all(&profile).unwrap();
+        let state = AppState::open(root.path(), &profile).unwrap();
+        (root, state)
+    }
+
+    fn amount(evidence: Option<String>) -> NewEntry {
+        NewEntry::Amount {
+            item_key: "books".into(),
+            date: "2026-10-14".into(),
+            amount: "12,50".into(),
+            text: "Manual".into(),
+            evidence,
+        }
+    }
+
+    #[test]
+    fn an_amount_with_a_token_gets_the_chosen_files_path_instead() {
+        let (_root, state) = state();
+        let token = state
+            .evidence
+            .put(PathBuf::from("/demo/scans/manual.pdf"))
+            .token;
+
+        let entry = with_evidence_path(&state, amount(Some(token))).unwrap();
+
+        assert_eq!(entry, amount(Some("/demo/scans/manual.pdf".into())));
+    }
+
+    #[test]
+    fn an_amount_with_an_unknown_token_is_not_found() {
+        let (_root, state) = state();
+
+        let err = with_evidence_path(&state, amount(Some("gone".into()))).unwrap_err();
+
+        assert_eq!(err.kind(), crate::error::ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn entries_without_evidence_pass_unchanged() {
+        let (_root, state) = state();
+        let trip = NewEntry::Trip {
+            item_key: "parking".into(),
+            date: "2026-10-14".into(),
+            km: "12".into(),
+            text: "Client visit".into(),
+        };
+
+        assert_eq!(
+            with_evidence_path(&state, amount(None)).unwrap(),
+            amount(None)
+        );
+        assert_eq!(with_evidence_path(&state, trip.clone()).unwrap(), trip);
+    }
+
+    #[test]
+    fn a_token_stays_usable_after_the_add_so_a_failed_one_can_be_tried_again() {
+        let (_root, state) = state();
+        let token = state.evidence.put(PathBuf::from("/demo/a.pdf")).token;
+
+        with_evidence_path(&state, amount(Some(token.clone()))).unwrap();
+
+        assert_eq!(
+            state.evidence.path(&token).unwrap(),
+            PathBuf::from("/demo/a.pdf")
+        );
+    }
 }

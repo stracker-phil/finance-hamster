@@ -8,12 +8,12 @@ import { api, type PlanForm } from "../api";
 import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { reviewLine } from "../test/review";
-import { subscriptionsView } from "../test/subscriptions";
+import { planForm, subscriptionForm, subscriptionsView } from "../test/subscriptions";
 import { PlanSheet, PlanSheetHost } from "./PlanSheet";
 
 const mocked = vi.mocked(api, true);
 
-const FORM: PlanForm = { name: "", amount: "25.00", currency: "EUR", interval: "monthly", start: "2026-11-10" };
+const FORM: PlanForm = planForm();
 
 function renderSheet(onClose = vi.fn()) {
   return renderWithQuery(<PlanSheet id="sub-1" name="Lumen AI" currentPlan="Plus · €20.00 monthly" initial={FORM} onClose={onClose} />);
@@ -179,11 +179,21 @@ describe("PlanSheetHost", () => {
   });
 
   it("shows nothing for the New and Edit sheets", () => {
-    useStore.setState({ subscriptionSheet: { kind: "new", form: null } });
+    useStore.setState({ subscriptionSheet: { kind: "new", form: subscriptionForm() } });
 
     renderWithQuery(<PlanSheetHost />);
 
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("starts from the form Rust made, as the store holds it", () => {
+    useStore.setState({ subscriptionSheet: { kind: "plan", id: "sub-1", name: "Lumen AI", currentPlan: "Plus · €20.00 monthly", form: planForm({ amount: "31.50", currency: "USD", start: "2026-12-05" }) } });
+
+    renderWithQuery(<PlanSheetHost />);
+
+    expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("31.50");
+    expect(screen.getByLabelText<HTMLInputElement>("Currency").value).toBe("USD");
+    expect(screen.getByLabelText<HTMLInputElement>("Starts").value).toBe("2026-12-05");
   });
 
   it("shows the Change Plan sheet from the store and clears it on Cancel", async () => {

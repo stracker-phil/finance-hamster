@@ -12,6 +12,7 @@ use crate::accounts;
 use crate::date::{self, DateOrder};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
+use crate::filter::Filter;
 use crate::money::{Money, format_money};
 use crate::settings::NumberFormat;
 use crate::{tr, tr_plural};
@@ -101,10 +102,10 @@ pub fn list(
     order: DateOrder,
 ) -> AppResult<Vec<AccountStatements>> {
     let counts = line_counts(db)?;
-    let needle = query.trim().to_lowercase();
+    let filter = Filter::new(query);
     let mut groups = Vec::new();
     for account in db.read(accounts::rows)? {
-        let account_matches = account.name.to_lowercase().contains(&needle);
+        let account_matches = filter.keeps([account.name.as_str()]);
         let statements: Vec<StatementListRow> = db
             .read(|c| statements_of(c, &account.id))?
             .into_iter()
@@ -116,11 +117,7 @@ pub fn list(
                 id: s.id,
             })
             .filter(|row| {
-                needle.is_empty()
-                    || account_matches
-                    || [&row.title, &row.period]
-                        .iter()
-                        .any(|t| t.to_lowercase().contains(&needle))
+                account_matches || filter.keeps([row.title.as_str(), row.period.as_str()])
             })
             .collect();
         if !statements.is_empty() {

@@ -1,7 +1,7 @@
 import { getName, getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { CategoryChoice, Account, AccountEdit, AccountLines, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
+import type { CategoryChoice, Account, AccountEdit, AccountLines, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
 
 export * from "./types";
 
@@ -87,10 +87,10 @@ export const api = {
   /** Adds an amount or a trip; the label of the change. */
   yearEntryAdd: (year: number, entry: NewEntry) => invoke<string>("year_entry_add", { year, entry }),
   yearEntryDelete: (year: number, id: string) => invoke<string>("year_entry_delete", { year, id }),
-  /** Attaches the PDF at `path` to an amount; the label of the change. */
-  yearEntryAttach: (year: number, id: string, path: string) => invoke<string>("year_entry_attach", { year, id, path }),
-  /** Asks for an evidence PDF; its full path, or null when cancelled. */
-  yearEvidenceChoose: () => invoke<string | null>("year_evidence_choose"),
+  /** Attaches the PDF chosen under `token` to an amount; the label of the change. */
+  yearEntryAttach: (year: number, id: string, token: string) => invoke<string>("year_entry_attach", { year, id, token }),
+  /** Asks for an evidence PDF and keeps it under a token; null when cancelled. */
+  yearEvidenceChoose: () => invoke<EvidenceChoice | null>("year_evidence_choose"),
   yearEvidenceOpen: (year: number, id: string) => invoke<void>("year_evidence_open", { year, id }),
   /** What blocks closing the year, and what only warns. */
   yearCloseCheck: (year: number) => invoke<CloseCheck>("year_close_check", { year }),
@@ -111,12 +111,12 @@ export const api = {
   /** How many lines changed, in words. */
   rulesRerun: () => invoke<string>("rules_rerun"),
   reviewQueue: () => invoke<ReviewQueue>("review_queue"),
-  /** Asks for an invoice PDF and reads it; null when the panel was cancelled. */
-  documentAddChoose: () => invoke<AddPreview | null>("document_add_choose"),
+  /** Asks for a PDF and reads it; null when the panel was cancelled. Opened for bank line `lineId` or item
+   *  `itemKey`, the preview starts on them. */
+  documentAddChoose: (lineId: string | null = null, itemKey: string | null = null) => invoke<AddPreview | null>("document_add_choose", { lineId, itemKey }),
   /** The label of the change. */
   documentAddCommit: (input: AddInput) => invoke<PayslipAdded>("document_add_commit", { input }),
   documentAddCancel: (token: string) => invoke<void>("document_add_cancel", { token }),
-  documentLineChoice: (id: string) => invoke<LineChoice | null>("document_line_choice", { id }),
   /** What a bank line counts as with an item; null without a line. */
   documentView: (id: string) => invoke<DocumentView>("document_view", { id }),
   /** Changes one field of a draft; the label of the change, or null when nothing changed. */
@@ -143,7 +143,7 @@ export const api = {
   /** Checks every stored PDF now. */
   filesVerify: () => invoke<FileCheck>("files_verify"),
   /** The last file check since launch; null before the first. */
-  filesLastCheck: () => invoke<FileCheck | null>("files_last_check"),
+  filesLastCheck: () => invoke<LastFileCheck | null>("files_last_check"),
   statusView: () => invoke<StatusGroup[]>("status_view"),
   /** Opens Settings at a page or row id. */
   /** Whether Time Machine backs up the data folder; null when it can't say. */
@@ -155,13 +155,15 @@ export const api = {
   /** Adds a subscription (`id` null) or fixes one; the label of the change. */
   subscriptionSave: (id: string | null, form: SubscriptionForm) => invoke<string>("subscription_save", { id, form }),
   subscriptionChangePlan: (id: string, form: PlanForm) => invoke<string>("subscription_change_plan", { id, form }),
-  /** Ends a subscription on `endedOn`; null resumes it. */
-  subscriptionSetEnded: (id: string, endedOn: string | null) => invoke<string>("subscription_set_ended", { id, endedOn }),
+  /** Ends a subscription today (`ended`), or resumes it. */
+  subscriptionSetEnded: (id: string, ended: boolean) => invoke<string>("subscription_set_ended", { id, ended }),
   subscriptionDelete: (id: string) => invoke<string>("subscription_delete", { id }),
   subscriptionMatchCount: (form: SubscriptionForm) => invoke<MatchCount>("subscription_match_count", { form }),
-  /** A New sheet's form prefilled from a bank line. */
-  /** A New Subscription form from a line; `term` (text of the line) becomes its match text. */
-  subscriptionPrefill: (lineId: string, term: string | null = null) => invoke<SubscriptionForm>("subscription_prefill", { lineId, term }),
+  /** What the New sheet starts from: empty, or from bank line `lineId` with `term` (text of the line) as its match
+   *  text. */
+  subscriptionNewForm: (lineId: string | null = null, term: string | null = null) => invoke<SubscriptionForm>("subscription_new_form", { lineId, term }),
+  /** What Change Plan starts from; `lineId` is the bank line it was opened from. */
+  subscriptionPlanForm: (id: string, lineId: string | null = null) => invoke<PlanForm>("subscription_plan_form", { id, lineId }),
   /** The last day of the current plan when the next starts on `start`, formatted; null for no date. */
   subscriptionPlanEnds: (start: string) => invoke<string | null>("subscription_plan_ends", { start }),
   pdfViewShow: (source: PdfSource, frame: Frame) => invoke<void>("pdf_view_show", { source, frame }),

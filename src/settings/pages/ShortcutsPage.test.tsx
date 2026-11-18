@@ -66,6 +66,33 @@ describe("ShortcutsPage", () => {
     expect(screen.queryByRole("button", { name: "Shortcut for Skip" })).toBeNull();
   });
 
+  it("lists the fixed keys of every page, read-only, under On every page", async () => {
+    renderWithQuery(<ShortcutsPage />);
+
+    await screen.findByRole("heading", { name: "On every page" });
+
+    expect(screen.getByText("Leave a nested page or a field")).toBeTruthy();
+    expect(screen.getByText("esc")).toBeTruthy();
+    expect(screen.getByText("Next / previous row")).toBeTruthy();
+    expect(screen.getByText("↓ J / ↑ K")).toBeTruthy();
+    expect(screen.getByText("Previous / next item of the stepper")).toBeTruthy();
+    expect(screen.getByText("← H P / → L N")).toBeTruthy();
+    expect(screen.getByText("Pick a tab or view by its place")).toBeTruthy();
+    expect(screen.getByText("⌥1–⌥9")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Shortcut for Next / previous row" })).toBeNull();
+  });
+
+  it("lists the plan answers and the confirming key of the Review page too", async () => {
+    renderWithQuery(<ShortcutsPage />);
+
+    await screen.findByRole("heading", { name: "On the Review page" });
+
+    expect(screen.getByText("Plan changed? New price / This once / No")).toBeTruthy();
+    expect(screen.getByText("U O N")).toBeTruthy();
+    expect(screen.getByText("Confirm the choice")).toBeTruthy();
+    expect(screen.getByText("↩")).toBeTruthy();
+  });
+
   it("lists no Year Check page keys any more", async () => {
     renderWithQuery(<ShortcutsPage />);
     await screen.findByRole("heading", { name: "On the Review page" });
@@ -88,6 +115,31 @@ describe("ShortcutsPage", () => {
       expect(screen.getByText(kept)).toBeTruthy();
       expect(screen.queryByText("Go to Today")).toBeNull();
       expect(screen.queryByText("Command Palette")).toBeNull();
+    });
+
+    it("ranks a title that starts with the query above one that only has it as a later word", async () => {
+      mocked.listCommands.mockResolvedValue([
+        { id: "app:settings", title: "Open Settings", shortcut: "⌘,", custom: false },
+        { id: "settings:search", title: "Settings Search", shortcut: null, custom: false },
+      ]);
+      renderWithQuery(<ShortcutsPage />);
+      await screen.findByText("Open Settings");
+
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search shortcuts" }), "sett");
+
+      const order = screen.getAllByRole("button", { name: /^Shortcut for / }).map((b) => b.getAttribute("aria-label"));
+      expect(order).toEqual(["Shortcut for Settings Search", "Shortcut for Open Settings"]);
+    });
+
+    it("filters the fixed keys too and drops the groups left without a match", async () => {
+      renderWithQuery(<ShortcutsPage />);
+      await screen.findByText("Go to Today");
+
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search shortcuts" }), "stepper");
+
+      expect(screen.getByText("Previous / next item of the stepper")).toBeTruthy();
+      expect(screen.queryByText("Next / previous row")).toBeNull();
+      expect(screen.queryByRole("heading", { name: "On the Review page" })).toBeNull();
     });
 
     it("says no command matches when nothing fits", async () => {

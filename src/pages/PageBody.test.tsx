@@ -86,7 +86,7 @@ describe("PageBody", () => {
   it("shows a payslip on the payslip route", async () => {
     mocked.payslipView.mockResolvedValue(payslipView());
 
-    renderWithQuery(<PageBody route={{ page: "payslip", payslipId: "ps-7", year: 2026 }} />);
+    renderWithQuery(<PageBody route={{ page: "payslip", payslipId: "ps-7" }} />);
 
     expect(await screen.findByRole("heading", { name: "Payslip July 2026" })).toBeTruthy();
     expect(mocked.payslipView).toHaveBeenCalledWith("ps-7");
@@ -137,7 +137,7 @@ describe("PageBody", () => {
   });
 
   it("starts another tax year with its hidden categories folded and its default list", async () => {
-    const union = kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", label: "Union dues", examples: null, rows: [], total: "€0.00", shown: false });
+    const union = kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", label: "Union dues", examples: null, rows: [], total: "€0.00", hidden: true });
     mocked.yearPage.mockResolvedValue(yearPage({ kennzahlen: [kennzahlView(), union] }));
     useStore.setState({ route: { page: "year", year: 2026 } });
     renderWithQuery(<Routed />);

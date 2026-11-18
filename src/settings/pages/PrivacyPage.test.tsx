@@ -7,7 +7,7 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 import { api } from "../../api";
 import { useStore } from "../../state/store";
 import { deletionView } from "../../test/documents";
-import { fileCheck, fileProblem } from "../../test/integrity";
+import { fileCheck, fileProblem, lastFileCheck } from "../../test/integrity";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { settings } from "../../test/settings";
 import { PrivacyPage } from "./PrivacyPage";
@@ -36,18 +36,19 @@ describe("PrivacyPage", () => {
       expect(screen.getByText(/Not run since launch\./)).toBeTruthy();
     });
 
-    it("reports that all files match after a clean run", async () => {
-      mocked.filesLastCheck.mockResolvedValue(fileCheck({ checked: 12 }));
+    it("reports that all files match after a clean run, with the day exactly as Rust formatted it", async () => {
+      mocked.filesLastCheck.mockResolvedValue(lastFileCheck({ checked: 12, day: "3 Jan" }));
       renderWithQuery(<PrivacyPage />);
 
-      expect(await screen.findByText(/Last run: .+ · all 12 files match\./)).toBeTruthy();
+      expect(await screen.findByText("Last run: 3 Jan · all 12 files match.", { exact: false })).toBeTruthy();
       expect(screen.queryByText("Missing")).toBeNull();
       expect(screen.queryByText("Changed")).toBeNull();
     });
 
     it("reports how many files are missing or changed and lists each problem", async () => {
       mocked.filesLastCheck.mockResolvedValue(
-        fileCheck({
+        lastFileCheck({
+          day: "13 Nov",
           checked: 12,
           problems: [
             fileProblem(),
@@ -57,7 +58,7 @@ describe("PrivacyPage", () => {
       );
       renderWithQuery(<PrivacyPage />);
 
-      expect(await screen.findByText(/Last run: .+ · 2 of 12 files missing or changed\./)).toBeTruthy();
+      expect(await screen.findByText("Last run: 13 Nov · 2 of 12 files missing or changed.", { exact: false })).toBeTruthy();
       expect(screen.getByText("Document · Demo Cloud Ltd invoice")).toBeTruthy();
       expect(screen.getByText("docs/2026/2026-11-09 Demo Cloud Ltd.pdf")).toBeTruthy();
       expect(screen.getByText("Missing")).toBeTruthy();

@@ -133,7 +133,7 @@ fn row_of(
     Ok(SubscriptionRow {
         id,
         name: name.to_string(),
-        tone: form.tone.rem_euclid(6),
+        tone: form.tone.rem_euclid(crate::tile::TONES),
         category: form.category.trim().to_string(),
         ended_on,
         reminder: form.reminder,

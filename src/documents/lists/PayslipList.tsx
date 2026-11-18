@@ -26,7 +26,7 @@ export function PayslipList({ query, noMatch }: { query: string; noMatch: React.
             {y.months.map((m) =>
               m.id ? (
                 <div key={m.month} role="listitem">
-                  <button data-row={m.id} className="docs-row" onClick={() => navigate({ page: "payslip", payslipId: m.id ?? "", year: y.year })}>
+                  <button data-row={m.id} className="docs-row" onClick={() => navigate({ page: "payslip", payslipId: m.id ?? "" })}>
                     <FileText size={17} strokeWidth={1.8} className="docs-row__icon" />
                     <span className="docs-row__text">
                       <span className="docs-row__title">{m.name}</span>

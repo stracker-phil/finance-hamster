@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { api as realApi } from "../api";
 import { account } from "./accounts";
+import { ACTIONS } from "./review";
 import { settings } from "./settings";
 
 type Api = typeof realApi;
@@ -67,23 +68,23 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     statementImportChoose: vi.fn().mockResolvedValue(null),
     statementImportCommit: vi.fn().mockResolvedValue("Imported statement"),
     statementImportCancel: vi.fn().mockResolvedValue(undefined),
-    statementsCoverage: vi.fn().mockResolvedValue({ year: 2026, years: [2026], months: [], accounts: [] }),
+    statementsCoverage: vi.fn().mockResolvedValue({ year: 2026, years: [2026], months: [], accounts: [], toReview: 0 }),
     accountLines: vi.fn().mockResolvedValue({ id: "acc-1", name: "Private", ibanMasked: "AT•• •••• 0001", groups: [] }),
-    reviewQueue: vi.fn().mockResolvedValue({ lines: [], items: [] }),
+    reviewQueue: vi.fn().mockResolvedValue({ lines: [], items: [], subscriptions: [], actions: ACTIONS }),
     reviewDecide: vi.fn().mockResolvedValue("Ignore: Demo Shop"),
-    subscriptionsView: vi.fn().mockResolvedValue({ summary: "", groups: [], ended: [], empty: true, categories: [], items: [], intervals: [], reminders: [] }),
+    subscriptionsView: vi.fn().mockResolvedValue({ summary: "", groups: [], ended: [], empty: true, categories: [], items: [], intervals: [], reminders: [], tones: 1 }),
     subscriptionDetail: vi.fn().mockRejectedValue({ kind: "not_found", message: "Subscription not found", code: null }),
     subscriptionSave: vi.fn().mockResolvedValue("Add subscription"),
     subscriptionChangePlan: vi.fn().mockResolvedValue("Change plan"),
     subscriptionSetEnded: vi.fn().mockResolvedValue("End subscription"),
     subscriptionDelete: vi.fn().mockResolvedValue("Delete subscription"),
-    subscriptionMatchCount: vi.fn().mockResolvedValue({ text: "", count: 0 }),
-    subscriptionPrefill: vi.fn().mockRejectedValue({ kind: "not_found", message: "Line not found", code: null }),
+    subscriptionMatchCount: vi.fn().mockResolvedValue({ text: "", count: 0, letter: "?", startLabel: "First charge" }),
+    subscriptionNewForm: vi.fn().mockRejectedValue({ kind: "not_found", message: "Line not found", code: null }),
+    subscriptionPlanForm: vi.fn().mockRejectedValue({ kind: "not_found", message: "Subscription not found", code: null }),
     subscriptionPlanEnds: vi.fn().mockResolvedValue("31 Mar 2026"),
     documentAddChoose: vi.fn().mockResolvedValue(null),
     documentAddCommit: vi.fn().mockResolvedValue({ id: "doc-new", label: "Add Document Demo Vendor" }),
     documentAddCancel: vi.fn().mockResolvedValue(undefined),
-    documentLineChoice: vi.fn().mockResolvedValue(null),
     documentEstimate: vi.fn().mockResolvedValue(null),
     documentView: vi.fn().mockRejectedValue({ kind: "not_found", message: "Document not found", code: null }),
     documentEdit: vi.fn().mockResolvedValue(null),

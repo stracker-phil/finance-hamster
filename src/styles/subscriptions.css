@@ -14,7 +14,14 @@ button.sub-row:hover { background: var(--fill-hover); }
 .sub-row__amount { width: 84px; text-align: right; }
 .sub-row--ended { color: var(--text-muted); }
 .sub-row__open { position: absolute; inset: 0; border: 0; background: transparent; }
-.sub-row__resume { position: relative; }
+/* A row ended or resumed during this visit keeps its place, grayed, until the page is left (ADR 0028). */
+.sub-row--changed { color: var(--text-muted); }
+.sub-row--changed .tile, .sub-row--changed .pill { opacity: 0.5; }
+/* Resume and "Resumed" share one cell, so the slot keeps its width and a second click lands on the label. */
+.sub-row__slot { position: relative; display: grid; justify-items: end; }
+.sub-row__slot > * { grid-area: 1 / 1; }
+.sub-row__state { align-self: center; font-size: 12px; animation: fade-in var(--motion-base) var(--ease-out); }
+.sub-row__slot-off { visibility: hidden; }
 .sub-ended__toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-tertiary); }
 
 .sub-panel { position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(460px, 100%); display: flex; flex-direction: column; background: var(--panel-bg); box-shadow: var(--shadow-popover); animation: fade-in var(--motion-base) var(--ease-out); }

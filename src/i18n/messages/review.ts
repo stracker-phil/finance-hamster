@@ -3,9 +3,6 @@ import { both } from "../both";
 export const review = both(
   {
     choices: {
-      anv: { label: "ANV", hint: "Counts for the tax year" },
-      subscription: { label: "Subscription", hint: "Recurring payment" },
-      ignore: { label: "Ignore", hint: "Not relevant" },
       setUp: "Set Up Subscription…",
       setUpOutcome: "Opens New Subscription with this line, to check before saving.",
       newPrice: "Yes, new price",
@@ -24,7 +21,6 @@ export const review = both(
       also: (term: string) => `, and so will every line containing ${term}, also in future statements`,
       countAsAnv: "Count as ANV",
       anvOutcome: (item: string, also: string) => `It counts for ${item} in its tax year${also}.`,
-      chooseItem: "Choose the item it counts for.",
       linkTo: (name: string) => `Link to ${name}`,
       becomesCharge: (name: string) => `It becomes a charge of ${name}.`,
       ignoreLine: "Ignore Line",
@@ -52,9 +48,6 @@ export const review = both(
   },
   {
     choices: {
-      anv: { label: "ANV", hint: "Zählt fürs Steuerjahr" },
-      subscription: { label: "Abo", hint: "Wiederkehrende Zahlung" },
-      ignore: { label: "Ignorieren", hint: "Nicht relevant" },
       setUp: "Abo anlegen …",
       setUpOutcome: "Öffnet „Neues Abo“ mit dieser Buchung, zum Prüfen vor dem Sichern.",
       newPrice: "Ja, neuer Preis",
@@ -73,7 +66,6 @@ export const review = both(
       also: (term: string) => `, ebenso jede Buchung mit ${term}, auch in künftigen Kontoauszügen`,
       countAsAnv: "Als ANV zählen",
       anvOutcome: (item: string, also: string) => `Sie zählt für ${item} in ihrem Steuerjahr${also}.`,
-      chooseItem: "Wähle den Posten, für den sie zählt.",
       linkTo: (name: string) => `${name} zuordnen`,
       becomesCharge: (name: string) => `Sie wird eine Abbuchung von ${name}.`,
       ignoreLine: "Buchung ignorieren",

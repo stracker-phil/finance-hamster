@@ -398,11 +398,7 @@ pub fn year_log(
             )?);
         }
     }
-    let needle = query.trim().to_lowercase();
-    entries.retain(|(_, e)| {
-        needle.is_empty()
-            || e.text.to_lowercase().contains(&needle)
-            || e.document.to_lowercase().contains(&needle)
-    });
+    let filter = crate::filter::Filter::new(query);
+    entries.retain(|(_, e)| filter.keeps([e.text.as_str(), e.document.as_str()]));
     Ok(into_newest_first(entries))
 }

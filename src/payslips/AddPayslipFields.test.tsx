@@ -6,7 +6,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { useStore } from "../state/store";
-import { choose, popUpValue, withMenus } from "../test/popup";
+import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { payslipsYear } from "../test/payslips";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { AddPayslipFields } from "./AddPayslipFields";
@@ -30,6 +30,30 @@ beforeEach(() => {
 });
 
 describe("AddPayslipFields", () => {
+  describe("the tax year", () => {
+    it("is the newest open year and offers the open years only", async () => {
+      mocked.listTaxYears.mockResolvedValue([
+        { year: 2027, state: "open", ruleset: "2027 v1" },
+        { year: 2026, state: "open", ruleset: "2026 v1" },
+        { year: 2025, state: "closed", ruleset: "2025 v1" },
+      ]);
+      await show();
+
+      expect(popUpValue("Tax year")).toBe("2027");
+      expect(await popUpOptions(userEvent, "Tax year")).toEqual(["2027", "2026"]);
+    });
+
+    it("disables Add Payslip while no tax year is open", async () => {
+      mocked.listTaxYears.mockResolvedValue([{ year: 2025, state: "closed", ruleset: "2025 v1" }]);
+      mocked.payslipGuess.mockResolvedValue(null);
+      renderWithQuery(withMenus(<AddPayslipFields token="add-1" onCancel={vi.fn()} />));
+
+      await waitFor(() => expect(mocked.listTaxYears).toHaveBeenCalled());
+      await waitFor(() => expect(mocked.payslipGuess).toHaveBeenCalled());
+      expect(addButton().disabled).toBe(true);
+    });
+  });
+
   describe("the month", () => {
     it("is the first month without a payslip when the PDF names none", async () => {
       await show(payslipsYear({ filled: { 1: {}, 2: {}, 3: {} } }));

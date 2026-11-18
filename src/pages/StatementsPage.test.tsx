@@ -83,6 +83,17 @@ describe("StatementsPage", () => {
     for (const tip of ["Sep: complete", "Oct: until 20 Oct", "Nov: no statement"]) expect(screen.getByTitle(tip)).toBeTruthy();
   });
 
+  it("draws each account's tile with the letter and tone Rust picked", async () => {
+    mocked.statementsCoverage.mockResolvedValue(
+      coverage({ accounts: [accountCoverage({ name: "Private", letter: "P", tone: 0 }), accountCoverage({ id: "acc-2", name: "Savings", letter: "S", tone: 7 })] }),
+    );
+
+    render(<StatementsPage />);
+
+    expect((await screen.findByText("P")).className).toContain("acct-0");
+    expect(screen.getByText("S").className).toContain("acct-7");
+  });
+
   it("shows how far behind an account is and the note about a gap in its chain", async () => {
     mocked.statementsCoverage.mockResolvedValue(
       coverage({ accounts: [accountCoverage({ name: "Savings", state: "behind", stateLabel: "13 days behind", note: "Nr. 008 is missing between Nr. 007 and Nr. 009" })] }),
@@ -155,14 +166,24 @@ describe("StatementsPage", () => {
       expect(await screen.findByText("3 to review")).toBeTruthy();
     });
 
-    it("offers Start Review with the lines of all accounts summed", async () => {
-      mocked.statementsCoverage.mockResolvedValue(
-        coverage({ accounts: [accountCoverage({ toReview: 3 }), accountCoverage({ id: "acc-2", name: "Savings", toReview: 2 })] }),
-      );
+    it("counts every line waiting in Review, even those of accounts the filter hides", async () => {
+      useStore.setState({ filter: "priv" });
+      mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ toReview: 2 })], toReview: 5 }));
 
       render(<StatementsPage />);
 
       expect(await screen.findByText("5 lines wait for your decision.")).toBeTruthy();
+      expect(screen.queryByText("2 lines wait for your decision.")).toBeNull();
+    });
+
+    it("shows the same count as the one Rust sends, whatever the accounts add up to", async () => {
+      mocked.statementsCoverage.mockResolvedValue(
+        coverage({ accounts: [accountCoverage({ toReview: 3 }), accountCoverage({ id: "acc-2", name: "Savings", toReview: 2 })], toReview: 9 }),
+      );
+
+      render(<StatementsPage />);
+
+      expect(await screen.findByText("9 lines wait for your decision.")).toBeTruthy();
     });
 
     it("says a single line waits in the singular", async () => {
@@ -171,6 +192,15 @@ describe("StatementsPage", () => {
       render(<StatementsPage />);
 
       expect(await screen.findByText("1 line waits for your decision.")).toBeTruthy();
+    });
+
+    it("shows no banner when Rust counts nothing to review", async () => {
+      mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ toReview: 0 })], toReview: 0 }));
+
+      render(<StatementsPage />);
+
+      await screen.findByText("Private");
+      expect(screen.queryByText(/for your decision/)).toBeNull();
     });
 
     it("opens the review when Start Review is clicked", async () => {

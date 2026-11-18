@@ -155,6 +155,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
       Body: ShortcutsPage,
       rows: [
         row("commands", (s) => s.shortcuts.everyWindow, ["commands", "keys", "rebind", "keyboard", "reassign", "befehle", "tasten"]),
+        row("page-keys", (s) => s.shortcuts.everyPage, ["esc", "rows", "step", "arrows", "zeilen", "pfeile"]),
         row("review-keys", (s) => s.shortcuts.reviewPage, ["review keys", "anv", "skip"]),
       ],
     },

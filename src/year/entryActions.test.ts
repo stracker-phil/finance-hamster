@@ -38,13 +38,13 @@ describe("deleteEntry", () => {
 
 describe("attachEvidence", () => {
   it("attaches the chosen PDF to the entry and offers Undo", async () => {
-    mocked.yearEvidenceChoose.mockResolvedValue("/Users/demo/Documents/receipt.pdf");
+    mocked.yearEvidenceChoose.mockResolvedValue({ token: "token-1", fileName: "receipt.pdf" });
     mocked.yearEntryAttach.mockResolvedValue("Attach PDF");
 
     attachEvidence(2026, "entry-1");
 
     await vi.waitFor(() => expect(toasts()).toEqual([["success", "Attach PDF"]]));
-    expect(mocked.yearEntryAttach).toHaveBeenCalledWith(2026, "entry-1", "/Users/demo/Documents/receipt.pdf");
+    expect(mocked.yearEntryAttach).toHaveBeenCalledWith(2026, "entry-1", "token-1");
     expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
   });
 
@@ -68,7 +68,7 @@ describe("attachEvidence", () => {
   });
 
   it("shows an error toast when attaching fails", async () => {
-    mocked.yearEvidenceChoose.mockResolvedValue("/Users/demo/Documents/receipt.pdf");
+    mocked.yearEvidenceChoose.mockResolvedValue({ token: "token-1", fileName: "receipt.pdf" });
     mocked.yearEntryAttach.mockRejectedValue(failure);
 
     attachEvidence(2026, "entry-1");

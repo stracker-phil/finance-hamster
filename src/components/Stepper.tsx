@@ -1,11 +1,19 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePageKeys } from "../commands/pageKeys";
 
+/** The keys that step, as `usePageKeys` reads them, each with the label Settings → Shortcuts shows. */
+export const STEP_KEYS = {
+  previous: { arrowleft: "←", h: "H", p: "P" },
+  next: { arrowright: "→", l: "L", n: "N" },
+};
+
+const bind = (keys: Record<string, string>, run: () => void) => Object.fromEntries(Object.keys(keys).map((key) => [key, run]));
+
 /** ← or H or P runs `previous`, → or L or N runs `next`, while the page shows; a missing one leaves its keys alone. */
 export function useStepKeys(previous?: () => void, next?: () => void) {
   usePageKeys({
-    ...(previous && { arrowleft: previous, h: previous, p: previous }),
-    ...(next && { arrowright: next, l: next, n: next }),
+    ...(previous && bind(STEP_KEYS.previous, previous)),
+    ...(next && bind(STEP_KEYS.next, next)),
   });
 }
 

@@ -6,7 +6,7 @@ import { useT } from "../i18n";
 import { showError, undoToast } from "../lib/undoToast";
 import { PayslipForm } from "../payslips/PayslipForm";
 import { usePayslip } from "../queries/payslips";
-import { useTaxYears } from "../queries/taxYears";
+import { useOpenTaxYears } from "../queries/taxYears";
 import { useStore } from "../state/store";
 import { EmptyPage } from "./EmptyPage";
 
@@ -30,7 +30,7 @@ function move(payslip: PayslipView, year: number, month: number) {
 /** Which tax year and month the payslip is for; moving it is one undoable change. */
 function PeriodPickers({ payslip }: { payslip: PayslipView }) {
   const text = useT().payslips;
-  const open = (useTaxYears().data ?? []).filter((y) => y.state === "open").map((y) => y.year);
+  const open = useOpenTaxYears();
   const years = open.includes(payslip.year) ? open : [payslip.year, ...open];
   return (
     <div className="payslip-period">

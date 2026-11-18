@@ -53,20 +53,22 @@ fn matches(
     query: &str,
     format: NumberFormat,
 ) -> bool {
-    let needle = query.trim().to_lowercase();
-    if needle.is_empty() {
+    let filter = crate::filter::Filter::new(query);
+    if filter.is_empty() {
         return true;
     }
-    let amounts = [paid, doc.invoice_cents]
-        .into_iter()
-        .flatten()
-        .map(|c| format_plain(c, format));
-    [title, &doc.original_name, &doc.note]
+    let texts: Vec<String> = [title, &doc.original_name, &doc.note]
         .into_iter()
         .map(str::to_string)
         .chain(doc.invoice_number.clone())
-        .chain(amounts)
-        .any(|text| text.to_lowercase().contains(&needle))
+        .chain(
+            [paid, doc.invoice_cents]
+                .into_iter()
+                .flatten()
+                .map(|c| format_plain(c, format)),
+        )
+        .collect();
+    filter.keeps(texts.iter().map(String::as_str))
 }
 
 fn sub_line(doc: &DocumentRow, item: Option<String>, order: DateOrder) -> String {

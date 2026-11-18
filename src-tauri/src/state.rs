@@ -12,6 +12,7 @@ use crate::notify::Notifier;
 use crate::settings::{self, SettingsStore};
 use crate::statements::import::ImportQueue;
 use crate::store::json_file::JsonFile;
+use crate::year::evidence::EvidenceQueue;
 
 pub struct AppState {
     pub launches: LaunchQueue,
@@ -21,6 +22,7 @@ pub struct AppState {
     pub notifier: Notifier,
     pub imports: ImportQueue,
     pub adds: AddQueue,
+    pub evidence: EvidenceQueue,
     /// Messages for the window from work done before it opened.
     pub notices: std::sync::Mutex<Vec<String>>,
 }
@@ -37,6 +39,7 @@ impl AppState {
             notifier: Notifier::default(),
             imports: ImportQueue::default(),
             adds: AddQueue::default(),
+            evidence: EvidenceQueue::default(),
             notices: Default::default(),
         })
     }
@@ -54,6 +57,7 @@ impl AppState {
         *self.notices.lock_unpoisoned() = notices;
         self.imports.clear();
         self.adds.clear();
+        self.evidence.clear();
         *self.db.write_unpoisoned() = Arc::new(db);
     }
 
@@ -74,6 +78,7 @@ mod tests {
     use crate::db::{Change, Op, Source};
     use crate::documents::add::AddPending;
     use crate::documents::guess::Guess;
+    use crate::error::AppError;
     use crate::settings::{Accent, Appearance};
     use crate::statements::import;
     use crate::statements::import_tests::open_with_accounts;
@@ -190,6 +195,21 @@ mod tests {
         assert!(!settings.hide_own_transfers);
         assert_eq!(settings.accent, Accent::Teal);
         assert_eq!(settings.appearance, Appearance::Dark);
+    }
+
+    #[test]
+    fn opening_a_profile_empties_the_chosen_evidence() {
+        let (root, _first, state) = open_state();
+        let token = state.evidence.put("/tmp/demo-evidence.pdf".into()).token;
+        assert!(state.evidence.path(&token).is_ok());
+        let second = profile_folder(root.path(), "second");
+
+        state.open_profile(Db::open(&second).unwrap(), vec![]);
+
+        assert!(matches!(
+            state.evidence.path(&token),
+            Err(AppError::NotFound(_))
+        ));
     }
 
     #[test]

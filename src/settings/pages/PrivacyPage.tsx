@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
 import { Icon } from "../../components/icons";
-import { useLanguage, useT } from "../../i18n";
+import { useT } from "../../i18n";
 import { useDeletions } from "../../queries/documents";
 import { useLastFileCheck } from "../../queries/integrity";
 import { useDataFolder, useSettings, useUpdateSettings } from "../../queries/settings";
@@ -12,8 +12,6 @@ import { showError } from "../../lib/undoToast";
 const showDataFolder = () => {
   api.showDataFolder().catch(showError);
 };
-
-const day = (ms: number) => new Date(ms).toLocaleDateString(useLanguage.getState().language === "de" ? "de-DE" : undefined, { day: "numeric", month: "short" });
 
 /** Verify files: compares every stored PDF with its checksum; the last run shows under it. */
 function VerifyFiles() {
@@ -30,8 +28,8 @@ function VerifyFiles() {
   const last = !check
     ? text.notRun
     : check.problems.length === 0
-      ? text.allMatch(day(check.at), check.checked)
-      : text.someProblems(day(check.at), check.problems.length, check.checked);
+      ? text.allMatch(check.day, check.checked)
+      : text.someProblems(check.day, check.problems.length, check.checked);
   return (
     <Group title={text.checking} anchor="checking">
       <Row label={text.verify} anchor="verify-files" description={text.verifyDescription(last)}>

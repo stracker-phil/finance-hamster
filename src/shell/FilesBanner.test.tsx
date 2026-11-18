@@ -6,7 +6,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { useStore } from "../state/store";
-import { fileCheck, fileProblem } from "../test/integrity";
+import { fileProblem, lastFileCheck } from "../test/integrity";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { FilesBanner } from "./FilesBanner";
 
@@ -28,7 +28,7 @@ describe("FilesBanner", () => {
   });
 
   it("shows nothing when the last check found no problem", async () => {
-    mocked.filesLastCheck.mockResolvedValue(fileCheck());
+    mocked.filesLastCheck.mockResolvedValue(lastFileCheck());
     renderWithQuery(<FilesBanner />);
 
     await waitFor(() => expect(mocked.filesLastCheck).toHaveBeenCalled());
@@ -36,21 +36,21 @@ describe("FilesBanner", () => {
   });
 
   it("names the single problem file", async () => {
-    mocked.filesLastCheck.mockResolvedValue(fileCheck({ problems: [fileProblem()] }));
+    mocked.filesLastCheck.mockResolvedValue(lastFileCheck({ problems: [fileProblem()] }));
     renderWithQuery(<FilesBanner />);
 
     expect((await screen.findByRole("alert")).textContent).toContain("1 stored file is missing or changed.");
   });
 
   it("counts several problem files", async () => {
-    mocked.filesLastCheck.mockResolvedValue(fileCheck({ problems: [fileProblem(), fileProblem({ file: "docs/inbox/other.pdf", trouble: "changed" }), fileProblem({ file: "docs/inbox/third.pdf" })] }));
+    mocked.filesLastCheck.mockResolvedValue(lastFileCheck({ problems: [fileProblem(), fileProblem({ file: "docs/inbox/other.pdf", trouble: "changed" }), fileProblem({ file: "docs/inbox/third.pdf" })] }));
     renderWithQuery(<FilesBanner />);
 
     expect((await screen.findByRole("alert")).textContent).toContain("3 stored files are missing or changed.");
   });
 
   it("opens the Verify files setting from Show Files", async () => {
-    mocked.filesLastCheck.mockResolvedValue(fileCheck({ problems: [fileProblem()] }));
+    mocked.filesLastCheck.mockResolvedValue(lastFileCheck({ problems: [fileProblem()] }));
     renderWithQuery(<FilesBanner />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Show Files" }));
@@ -59,7 +59,7 @@ describe("FilesBanner", () => {
   });
 
   it("shows the error as a toast when Settings cannot be shown", async () => {
-    mocked.filesLastCheck.mockResolvedValue(fileCheck({ problems: [fileProblem()] }));
+    mocked.filesLastCheck.mockResolvedValue(lastFileCheck({ problems: [fileProblem()] }));
     mocked.settingsShow.mockRejectedValue({ kind: "internal", message: "No window available", code: null });
     renderWithQuery(<FilesBanner />);
 

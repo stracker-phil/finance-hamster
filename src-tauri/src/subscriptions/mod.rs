@@ -6,6 +6,7 @@ pub mod detail;
 pub mod edit;
 pub mod matcher;
 pub mod schedule;
+pub mod sheet;
 pub mod store;
 pub mod view;
 

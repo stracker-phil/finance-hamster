@@ -2081,6 +2081,77 @@ fn archived_counts_the_excluded_documents_paid_in_the_year() {
 }
 
 #[test]
+fn the_filing_order_lists_the_kennzahlen_by_number_whatever_the_rules_order() {
+    let mut reordered = rules();
+    set(&mut reordered, "/items/0/kz", json!("730"));
+    set(&mut reordered, "/items/3/kz", json!("99"));
+    let (_dir, db) = open_year_with(&reordered);
+
+    let page = year_page(&db);
+
+    let shown: Vec<&str> = page.kennzahlen.iter().map(|k| k.key.as_str()).collect();
+    assert_eq!(shown, ["books", "phone", "tips", "parking", "employer"]);
+    assert_eq!(
+        page.filing_order,
+        ["parking", "phone", "tips", "employer", "books"]
+    );
+}
+
+#[test]
+fn the_filing_order_keeps_every_kennzahl_under_a_filter() {
+    let (_dir, db) = counted_entries();
+
+    let page = page_matching(&db, "doc-b");
+
+    assert_eq!(kennzahlen(&page), [("721", "72,00")]);
+    assert_eq!(
+        page.filing_order,
+        ["phone"],
+        "only the Kennzahlen the page lists"
+    );
+}
+
+#[test]
+fn a_new_entry_starts_on_the_last_day_of_a_year_that_is_not_the_current_one() {
+    let (_dir, db) = open_year();
+    for year in [2020, 2999] {
+        insert(
+            &db,
+            taxyears::TABLE,
+            &TaxYearRow::new(
+                year,
+                format!("{year} v1"),
+                rules_text(&minimal_rules(year)),
+                1,
+            ),
+        );
+
+        let page = page(&db, year, "", NumberFormat::DotDecimal, DateOrder::DayFirst).unwrap();
+
+        assert_eq!(page.entry_date, format!("{year}-12-31"), "{year}");
+    }
+}
+
+#[test]
+fn the_page_filters_without_regard_to_accents() {
+    let (_dir, db) = open_year();
+    add_lines(
+        &db,
+        &[debit(
+            "l-cafe",
+            "2026-09-09",
+            -5_000,
+            "Café Müller Fachbuch",
+        )],
+    );
+    decide(&db, "l-cafe", Action::Anv, Some("tips"));
+
+    let page = page_matching(&db, "CAFE muller");
+
+    assert_eq!(kennzahlen(&page), [("722", "40,00")]);
+}
+
+#[test]
 fn a_query_keeps_the_rows_matching_title_kennzahl_or_item_name_and_drops_the_rest() {
     let (_dir, db) = counted_entries();
 
@@ -2199,6 +2270,8 @@ fn the_page_travels_with_camel_case_field_names_and_snake_case_words() {
         [
             "archived",
             "attention",
+            "entryDate",
+            "filingOrder",
             "kennzahlen",
             "months",
             "pauschaleNote",

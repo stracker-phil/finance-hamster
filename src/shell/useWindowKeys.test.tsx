@@ -31,7 +31,7 @@ function Rows({ rows }: { rows: { name: string; disabled?: boolean; row?: boolea
   );
 }
 
-const payslip: Route = { page: "payslip", payslipId: "ps-1", year: 2026 };
+const payslip: Route = { page: "payslip", payslipId: "ps-1" };
 const route = () => useStore.getState().route;
 
 beforeEach(() => {

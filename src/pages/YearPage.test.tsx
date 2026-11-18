@@ -1,11 +1,13 @@
-import { act, screen, within } from "@testing-library/react";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api, type AttentionView } from "../api";
+import { api, type AttentionView, type KennzahlView } from "../api";
 import { MenuHost } from "../components/menu";
+import { createQueryClient } from "../queries/queryClient";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { addPreview } from "../test/documents";
@@ -35,6 +37,28 @@ const show = async (patch: Parameters<typeof yearPage>[0] = {}) => {
   await screen.findByText("Draft · 1 invoice missing");
 };
 
+/** Like `show`, but keeps the query client, so `refresh` can bring newer data to the open page. */
+const showWith = async (kennzahlen: KennzahlView[]): Promise<QueryClient> => {
+  mocked.yearPage.mockResolvedValue(yearPage({ kennzahlen }));
+  useStore.setState({ route: { page: "year", year: 2026 } });
+  const client = createQueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <Routed />
+    </QueryClientProvider>,
+  );
+  await screen.findByText("Draft · 1 invoice missing");
+  return client;
+};
+
+const refresh = (client: QueryClient, kennzahlen: KennzahlView[]) => {
+  mocked.yearPage.mockResolvedValue(yearPage({ kennzahlen }));
+  return act(async () => {
+    await client.invalidateQueries();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+};
+
 const showView = (name: "Categories" | "Months" | "FinanzOnline") => userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
@@ -42,7 +66,6 @@ beforeEach(() => {
   useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], addPreview: null, pdfCovers: [], menu: null });
   mocked.yearPage.mockRejectedValue({ kind: "not_found", message: "No tax year", code: null });
   mocked.documentAddChoose.mockResolvedValue(null);
-  mocked.documentLineChoice.mockResolvedValue(null);
   mocked.yearAnswer.mockResolvedValue(null);
   mocked.yearEvidenceChoose.mockResolvedValue(null);
   mocked.yearEntryAdd.mockResolvedValue("Add entry");
@@ -276,8 +299,7 @@ describe("YearPage", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Attach PDF…" }));
 
-      expect(mocked.documentAddChoose).toHaveBeenCalled();
-      expect(mocked.documentLineChoice).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(mocked.documentAddChoose).toHaveBeenCalledWith(null, null));
     });
 
     it("starts the add flow on the bank line of a missing invoice that names one", async () => {
@@ -286,7 +308,7 @@ describe("YearPage", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Attach PDF…" }));
 
-      await vi.waitFor(() => expect(mocked.documentLineChoice).toHaveBeenCalledWith("line-9"));
+      await vi.waitFor(() => expect(mocked.documentAddChoose).toHaveBeenCalledWith("line-9", null));
     });
 
     describe("focused on one kind", () => {
@@ -462,6 +484,44 @@ describe("YearPage", () => {
       expect(category.getByRole("button", { name: "+ Amount" })).toBeTruthy();
     });
 
+    describe("the total slot in the category head", () => {
+      const totalSlot = () => screen.getByRole("region", { name: "Work books" }).querySelector(".category__total") as HTMLElement;
+      const head = () => totalSlot().parentElement as HTMLElement;
+
+      it("follows the add button and is empty while the category has no entries", async () => {
+        await show({ kennzahlen: [kennzahlView({ rows: [], total: "€0.00", add: "amount" })] });
+
+        expect(totalSlot().textContent).toBe("");
+        expect(totalSlot().previousElementSibling).toBe(screen.getByRole("button", { name: "+ Amount" }));
+      });
+
+      it("shows the total after the add button once the category has entries", async () => {
+        await show({ kennzahlen: [kennzahlView({ add: "amount" })] });
+
+        expect(totalSlot().textContent).toBe("€1,000.00");
+        expect(totalSlot().previousElementSibling).toBe(screen.getByRole("button", { name: "+ Amount" }));
+      });
+
+      it("fills the same slot when the first entry arrives, without adding an element to the head", async () => {
+        const client = await showWith([kennzahlView({ rows: [], total: "€0.00", add: "amount" })]);
+        const slot = totalSlot();
+        const parts = head().children.length;
+
+        await refresh(client, [kennzahlView({ add: "amount" })]);
+
+        expect(totalSlot()).toBe(slot);
+        expect(slot.textContent).toBe("€1,000.00");
+        expect(head().children.length).toBe(parts);
+      });
+
+      it("keeps the slot in a closed year, where there is no add button", async () => {
+        await show({ state: "closed", kennzahlen: [kennzahlView()] });
+        await showView("Categories");
+
+        expect(totalSlot().textContent).toBe("€1,000.00");
+      });
+    });
+
     it("shows no examples hint for a category that has none", async () => {
       await show({ kennzahlen: [kennzahlView({ examples: null })] });
 
@@ -488,7 +548,7 @@ describe("YearPage", () => {
   });
 
   describe("hidden categories", () => {
-    const union = () => kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", label: "Union dues", examples: null, rows: [], total: "€0.00", shown: false });
+    const union = () => kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", label: "Union dues", examples: null, rows: [], total: "€0.00", hidden: true });
     const hiddenNote = (text: RegExp) => screen.queryByText(text);
 
     it("leaves out a hidden category without entries and says how many are hidden", async () => {
@@ -550,8 +610,8 @@ describe("YearPage", () => {
       expect(screen.getByRole("button", { name: "Hide again" })).toBeTruthy();
     });
 
-    it("keeps a not-shown category with entries above the hidden line when another one is revealed", async () => {
-      await show({ kennzahlen: [kennzahlView({ key: "b", kz: "724", label: "Other costs", shown: false }), union(), kennzahlView()] });
+    it("keeps a category that is not hidden above the hidden line when another one is revealed", async () => {
+      await show({ kennzahlen: [kennzahlView({ key: "b", kz: "724", label: "Other costs" }), union(), kennzahlView()] });
 
       await userEvent.click(screen.getByRole("button", { name: "Show" }));
 
@@ -560,19 +620,97 @@ describe("YearPage", () => {
       expect(follows(line, screen.getByRole("region", { name: "Union dues" }))).toBe(true);
     });
 
-    it("keeps a hidden category that has entries in the list and counts it as not hidden", async () => {
-      await show({ kennzahlen: [kennzahlView({ shown: false })] });
+    it("shows no hidden note when no category is hidden", async () => {
+      await show({ kennzahlen: [kennzahlView({ rows: [] })] });
 
       expect(screen.getByRole("region", { name: "Work books" })).toBeTruthy();
       expect(hiddenNote(/hidden/)).toBeNull();
       expect(screen.queryByRole("button", { name: "Show" })).toBeNull();
     });
 
-    it("shows no hidden note when every category is shown", async () => {
-      await show({ kennzahlen: [kennzahlView({ rows: [], shown: true })] });
+    describe("while the page is open", () => {
+      const withEntry = () => ({ ...union(), rows: [yearRow({ id: "e9", kind: "amount", title: "Example Union fee" })], total: "€60.00", hidden: false });
 
-      expect(screen.getByRole("region", { name: "Work books" })).toBeTruthy();
-      expect(hiddenNote(/hidden/)).toBeNull();
+      it("keeps a revealed category in the hidden list when it gets its first entry", async () => {
+        const client = await showWith([kennzahlView(), union()]);
+        await userEvent.click(screen.getByRole("button", { name: "Show" }));
+
+        await refresh(client, [kennzahlView(), withEntry()]);
+
+        expect(regionNames()).toEqual(["Work books", "Union dues"]);
+        const line = screen.getByText(/1 hidden category/);
+        expect(follows(line, screen.getByRole("region", { name: "Union dues" }))).toBe(true);
+        expect(within(screen.getByRole("region", { name: "Union dues" })).getByText("€60.00")).toBeTruthy();
+      });
+
+      it("keeps counting a category as hidden after it gets an entry while it is folded", async () => {
+        const client = await showWith([kennzahlView(), union()]);
+
+        await refresh(client, [kennzahlView(), withEntry()]);
+
+        expect(screen.queryByRole("region", { name: "Union dues" })).toBeNull();
+        expect(hiddenNote(/1 hidden category/)).toBeTruthy();
+      });
+
+      it("keeps a category in the main list when its last entry is deleted", async () => {
+        const client = await showWith([kennzahlView()]);
+
+        await refresh(client, [kennzahlView({ rows: [], hidden: true })]);
+
+        expect(screen.getByRole("region", { name: "Work books" })).toBeTruthy();
+        expect(hiddenNote(/hidden/)).toBeNull();
+        expect(screen.queryByRole("button", { name: "Show" })).toBeNull();
+      });
+
+      it("applies a changed choice of shown categories at once", async () => {
+        const client = await showWith([kennzahlView(), union()]);
+
+        await refresh(client, [kennzahlView(), { ...union(), hidden: false }]);
+
+        expect(screen.getByRole("region", { name: "Union dues" })).toBeTruthy();
+        expect(hiddenNote(/hidden/)).toBeNull();
+      });
+
+      it("folds a category away at once when the choice turns it off while it stays empty", async () => {
+        const client = await showWith([kennzahlView(), { ...union(), hidden: false }]);
+        expect(screen.getByRole("region", { name: "Union dues" })).toBeTruthy();
+
+        await refresh(client, [kennzahlView(), union()]);
+
+        expect(screen.queryByRole("region", { name: "Union dues" })).toBeNull();
+        expect(hiddenNote(/1 hidden category/)).toBeTruthy();
+      });
+
+      it("keeps a category in the main list when it gets an entry and Rust stops calling it hidden", async () => {
+        const client = await showWith([kennzahlView(), { ...union(), hidden: false }]);
+
+        await refresh(client, [kennzahlView(), withEntry()]);
+
+        expect(screen.getByRole("region", { name: "Union dues" })).toBeTruthy();
+        expect(hiddenNote(/hidden/)).toBeNull();
+      });
+
+      it("sorts the categories again by what Rust calls hidden when the search changes", async () => {
+        const client = await showWith([kennzahlView(), union()]);
+        await userEvent.click(screen.getByRole("button", { name: "Show" }));
+        await refresh(client, [kennzahlView(), withEntry()]);
+        mocked.yearPage.mockResolvedValue(yearPage({ kennzahlen: [kennzahlView(), withEntry()] }));
+
+        act(() => useStore.setState({ filter: "union" }));
+
+        await vi.waitFor(() => expect(hiddenNote(/hidden/)).toBeNull());
+        expect(screen.getByRole("region", { name: "Union dues" })).toBeTruthy();
+      });
+
+      it("sorts the categories again by what Rust calls hidden when another year opens", async () => {
+        await showWith([kennzahlView(), union()]);
+        mocked.yearPage.mockResolvedValue(yearPage({ year: 2025, kennzahlen: [kennzahlView(), { ...union(), hidden: false }] }));
+
+        act(() => useStore.getState().navigate({ page: "year", year: 2025 }));
+
+        expect(await screen.findByRole("region", { name: "Union dues" })).toBeTruthy();
+        expect(hiddenNote(/hidden/)).toBeNull();
+      });
     });
   });
 
@@ -580,9 +718,10 @@ describe("YearPage", () => {
     const pauschale = "Below the Werbungskostenpauschale of €132";
     const names = () => screen.getAllByRole("region", { name: /^KZ / }).map((r) => r.getAttribute("aria-label"));
 
-    it("lists every item, also those without entries, in Kennzahl number order, with KZ and legal name", async () => {
+    it("lists every item, also those without entries, in the filing order from Rust, with KZ and legal name", async () => {
       await show({
         state: "closed",
+        filingOrder: ["equipment", "empty", "books", "other"],
         kennzahlen: [
           kennzahlView({ key: "other", kz: "724", name: "Sonstige Werbungskosten" }),
           kennzahlView({ key: "empty", kz: "300", name: "Leere Position", rows: [] }),
@@ -604,15 +743,29 @@ describe("YearPage", () => {
     });
 
     it("lists every item, also hidden ones without entries", async () => {
-      await show({ state: "closed", kennzahlen: [kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", rows: [], shown: false })] });
+      await show({ state: "closed", kennzahlen: [kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", rows: [], hidden: true })] });
 
       expect(names()).toEqual(["KZ 300 Gewerkschaftsbeiträge"]);
     });
 
-    it("sorts numerically, not as text", async () => {
-      await show({ state: "closed", kennzahlen: [kennzahlView({ key: "a", kz: "1000", name: "Tausend" }), kennzahlView({ key: "b", kz: "169", name: "Hundert" })] });
+    it("follows the filing order even where it disagrees with the Kennzahl numbers", async () => {
+      await show({
+        state: "closed",
+        filingOrder: ["a", "b"],
+        kennzahlen: [kennzahlView({ key: "b", kz: "169", name: "Hundert" }), kennzahlView({ key: "a", kz: "1000", name: "Tausend" })],
+      });
 
-      expect(names()).toEqual(["KZ 169 Hundert", "KZ 1000 Tausend"]);
+      expect(names()).toEqual(["KZ 1000 Tausend", "KZ 169 Hundert"]);
+    });
+
+    it("leaves out an item the filing order does not name", async () => {
+      await show({
+        state: "closed",
+        filingOrder: ["a"],
+        kennzahlen: [kennzahlView({ key: "a", kz: "720", name: "Fachliteratur" }), kennzahlView({ key: "b", kz: "169", name: "Hundert" })],
+      });
+
+      expect(names()).toEqual(["KZ 720 Fachliteratur"]);
     });
 
     it("shows the legal name and no plain label or examples", async () => {
@@ -645,7 +798,7 @@ describe("YearPage", () => {
     });
 
     it("is reachable in an open year with the same list and order", async () => {
-      await show({ kennzahlen: [kennzahlView({ key: "b", kz: "724", name: "Sonstige" }), kennzahlView({ key: "a", kz: "720", name: "Fachliteratur", rows: [] })] });
+      await show({ filingOrder: ["a", "b"], kennzahlen: [kennzahlView({ key: "b", kz: "724", name: "Sonstige" }), kennzahlView({ key: "a", kz: "720", name: "Fachliteratur", rows: [] })] });
 
       await showView("FinanzOnline");
 
@@ -797,13 +950,14 @@ describe("YearPage", () => {
 
     describe("document", () => {
       it("opens the add sheet with the Kennzahl's item preset", async () => {
-        const preview = addPreview();
+        const preview = addPreview({ itemKey: "720" });
         mocked.documentAddChoose.mockResolvedValue(preview);
         await show({ kennzahlen: [kennzahlView({ key: "720", add: "document" })] });
 
         await userEvent.click(screen.getByRole("button", { name: "+ Document" }));
 
-        await vi.waitFor(() => expect(useStore.getState().addPreview?.itemKey).toBe("720"));
+        await vi.waitFor(() => expect(useStore.getState().addPreview).toEqual(preview));
+        expect(mocked.documentAddChoose).toHaveBeenCalledWith(null, "720");
       });
 
       it("opens nothing when no PDF is chosen", async () => {
@@ -839,6 +993,16 @@ describe("YearPage", () => {
         expect(fields.getByRole("textbox", { name: "Destination and purpose" })).toBeTruthy();
         expect(fields.getByRole("textbox", { name: "Kilometres" })).toBeTruthy();
         expect(fields.getByText("€0.50 per km")).toBeTruthy();
+      });
+
+      it("starts on the entry date the page names", async () => {
+        mocked.yearPage.mockResolvedValue(yearPage({ entryDate: "2026-12-31", kennzahlen: [kennzahlView({ key: "trips", add: "trip", label: "Business trips", rate: "€0.50 per km" })] }));
+        useStore.setState({ route: { page: "year", year: 2026 } });
+        renderWithQuery(<Routed />);
+        await screen.findByText("Draft · 1 invoice missing");
+        await userEvent.click(screen.getByRole("button", { name: "+ Trip" }));
+
+        expect(group("Add a trip to Business trips").getByLabelText<HTMLInputElement>("Date").value).toBe("2026-12-31");
       });
 
       it("closes the group when + Trip is clicked again", async () => {
@@ -927,8 +1091,8 @@ describe("YearPage", () => {
         expect(mocked.yearEntryAdd).toHaveBeenCalledWith(2026, expect.objectContaining({ kind: "amount", itemKey: "other", amount: "29,90", text: "Desk lamp", evidence: null }));
       });
 
-      it("shows the chosen PDF's file name on the button and sends its path as evidence", async () => {
-        mocked.yearEvidenceChoose.mockResolvedValue("/Users/example/Receipts/lamp-receipt.pdf");
+      it("shows the chosen PDF's file name on the button and sends its token as evidence", async () => {
+        mocked.yearEvidenceChoose.mockResolvedValue({ token: "token-1", fileName: "lamp-receipt.pdf" });
         await showAmount();
 
         await userEvent.click(group(name).getByRole("button", { name: "PDF…" }));
@@ -936,7 +1100,7 @@ describe("YearPage", () => {
         expect(await group(name).findByRole("button", { name: "lamp-receipt.pdf" })).toBeTruthy();
         await userEvent.type(group(name).getByRole("textbox", { name: "Amount" }), "29,90");
         await userEvent.click(group(name).getByRole("button", { name: "Add" }));
-        expect(mocked.yearEntryAdd).toHaveBeenCalledWith(2026, expect.objectContaining({ kind: "amount", evidence: "/Users/example/Receipts/lamp-receipt.pdf" }));
+        expect(mocked.yearEntryAdd).toHaveBeenCalledWith(2026, expect.objectContaining({ kind: "amount", evidence: "token-1" }));
       });
 
       it("keeps PDF… on the button when the file dialog is cancelled", async () => {
@@ -988,12 +1152,12 @@ describe("YearPage", () => {
       });
 
       it("attaches the chosen PDF to an amount row that lacks one", async () => {
-        mocked.yearEvidenceChoose.mockResolvedValue("/Users/example/Receipts/lamp-receipt.pdf");
+        mocked.yearEvidenceChoose.mockResolvedValue({ token: "token-1", fileName: "lamp-receipt.pdf" });
         await show({ kennzahlen: [kennzahlView({ rows: [amountRow({ attach: true })] })] });
 
         await userEvent.click(screen.getByRole("button", { name: "Attach PDF…" }));
 
-        await vi.waitFor(() => expect(mocked.yearEntryAttach).toHaveBeenCalledWith(2026, "e1", "/Users/example/Receipts/lamp-receipt.pdf"));
+        await vi.waitFor(() => expect(mocked.yearEntryAttach).toHaveBeenCalledWith(2026, "e1", "token-1"));
       });
 
       it("attaches nothing when the file dialog is cancelled", async () => {
@@ -1034,12 +1198,12 @@ describe("YearPage", () => {
 
     describe("needs attention", () => {
       it("attaches a PDF to the entry of an attention item that names one", async () => {
-        mocked.yearEvidenceChoose.mockResolvedValue("/Users/example/Receipts/lamp-receipt.pdf");
+        mocked.yearEvidenceChoose.mockResolvedValue({ token: "token-1", fileName: "lamp-receipt.pdf" });
         await show({ attention: [attentionView({ kind: "missing_invoice", title: "Example Desk Lamp", documentId: null, entryId: "e1" })] });
 
         await userEvent.click(screen.getByRole("button", { name: "Attach PDF…" }));
 
-        await vi.waitFor(() => expect(mocked.yearEntryAttach).toHaveBeenCalledWith(2026, "e1", "/Users/example/Receipts/lamp-receipt.pdf"));
+        await vi.waitFor(() => expect(mocked.yearEntryAttach).toHaveBeenCalledWith(2026, "e1", "token-1"));
         expect(mocked.documentAddChoose).not.toHaveBeenCalled();
       });
     });

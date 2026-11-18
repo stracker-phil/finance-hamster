@@ -163,7 +163,7 @@ mod tests {
             add: None,
             rate: None,
             reported: false,
-            shown: true,
+            hidden: false,
         }
     }
 
@@ -192,8 +192,10 @@ mod tests {
             pauschale_note: None,
             questions,
             attention: Vec::new(),
+            filing_order: kennzahlen.iter().map(|k| k.key.clone()).collect(),
             kennzahlen,
             months: Vec::new(),
+            entry_date: "2026-12-31".into(),
             archived: 0,
         }
     }

@@ -9,7 +9,7 @@ export function routeOf(target: Target): Route {
     case "statement":
       return { page: "statement", statementId: target.statementId };
     case "payslip":
-      return { page: "payslip", payslipId: target.payslipId, year: target.year };
+      return { page: "payslip", payslipId: target.payslipId };
     case "other":
       return { page: "other", otherId: target.otherId };
     case "document":

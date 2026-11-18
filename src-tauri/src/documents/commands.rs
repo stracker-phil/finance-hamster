@@ -46,9 +46,14 @@ fn read(app: &AppHandle, path: &Path) -> AppResult<AddPreview> {
     )
 }
 
-/// Asks for an invoice PDF and reads it; null when the panel was cancelled.
+/// Asks for a PDF and reads it for the Add sheet; null when the panel was cancelled. Opened for bank line
+/// `line_id` or item `item_key`, the sheet starts on them (`add::preset`).
 #[tauri::command]
-pub async fn document_add_choose(app: AppHandle) -> AppResult<Option<AddPreview>> {
+pub async fn document_add_choose(
+    app: AppHandle,
+    line_id: Option<String>,
+    item_key: Option<String>,
+) -> AppResult<Option<AddPreview>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
@@ -72,10 +77,25 @@ pub async fn document_add_choose(app: AppHandle) -> AppResult<Option<AddPreview>
             "Die gewählte Datei ist kein Dateipfad: {e}"
         ))
     })?;
-    tauri::async_runtime::spawn_blocking(move || read(&app, &path))
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?
-        .map(Some)
+    tauri::async_runtime::spawn_blocking(move || {
+        let preview = read(&app, &path)?;
+        let line = match line_id {
+            Some(id) => {
+                let state = app.state::<AppState>();
+                super::payments::choice_of(
+                    &state.db(),
+                    &id,
+                    state.settings.get().number_format,
+                    DateOrder::system(),
+                )?
+            }
+            None => None,
+        };
+        Ok(add::preset(preview, line, item_key))
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+    .map(Some)
 }
 
 /// Adds a read document as a draft; returns the label of the change.
@@ -100,20 +120,6 @@ pub async fn document_add_commit(
         id,
         label: written.label,
     })
-}
-
-/// A bank line as the Add document sheet's picker shows it, for an invoice added from that line.
-#[tauri::command]
-pub async fn document_line_choice(
-    state: State<'_, AppState>,
-    id: String,
-) -> AppResult<Option<LineChoice>> {
-    super::payments::choice_of(
-        &state.db(),
-        &id,
-        state.settings.get().number_format,
-        DateOrder::system(),
-    )
 }
 
 #[tauri::command]

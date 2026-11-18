@@ -637,6 +637,87 @@ fn a_query_keeps_the_accounts_whose_name_contains_it_ignoring_case() {
     }
 }
 
+fn filtered(db: &Db, query: &str) -> Coverage {
+    coverage(db, today(), query, DateOrder::DayFirst, BEHIND_AFTER_DAYS).unwrap()
+}
+
+#[test]
+fn a_query_ignores_accents_in_the_account_name() {
+    let (_dir, db) = seeded();
+    crate::accounts::edit(
+        &db,
+        "demo-account-2",
+        crate::accounts::AccountEdit {
+            name: "Küche Café".into(),
+            bank: "Example Sparkasse".into(),
+            own: true,
+            statement_name: None,
+        },
+    )
+    .unwrap();
+
+    for query in ["kuche cafe", "KÜCHE", "cafe"] {
+        let names: Vec<String> = filtered(&db, query)
+            .accounts
+            .into_iter()
+            .map(|a| a.name)
+            .collect();
+
+        assert_eq!(names, ["Küche Café"], "{query}");
+    }
+}
+
+#[test]
+fn the_to_review_total_counts_every_account_whatever_the_filter_keeps() {
+    let (_dir, db) = seeded();
+
+    for (query, shown) in [
+        ("", vec!["Private", "Household", "Business"]),
+        ("household", vec!["Household"]),
+        ("business", vec!["Business"]),
+        ("nothing like it", vec![]),
+    ] {
+        let view = filtered(&db, query);
+
+        let names: Vec<&str> = view.accounts.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, shown, "{query:?}");
+        assert_eq!(view.to_review, 13, "{query:?}");
+    }
+}
+
+#[test]
+fn an_accounts_letter_and_tone_stay_when_the_filter_hides_the_accounts_before_it() {
+    let (_dir, db) = seeded();
+
+    let all = overview(&db);
+    let only_business = filtered(&db, "business");
+
+    let tile = |a: &AccountCoverage| (a.letter.clone(), a.tone);
+    let tiles =
+        |view: &Coverage| -> Vec<(String, i64)> { view.accounts.iter().map(tile).collect() };
+    assert_eq!(
+        tiles(&all),
+        [
+            ("P".to_string(), 0),
+            ("H".to_string(), 1),
+            ("B".to_string(), 2)
+        ]
+    );
+    assert_eq!(tiles(&only_business), [("B".to_string(), 2)]);
+}
+
+#[test]
+fn an_account_tile_travels_as_letter_and_tone() {
+    let (_dir, db) = seeded();
+
+    let value = serde_json::to_value(account(&overview(&db), "Household")).unwrap();
+
+    assert_eq!(value["letter"], "H");
+    assert_eq!(value["tone"], 1);
+    assert_eq!(value["toReview"], 0);
+    assert_eq!(serde_json::to_value(overview(&db)).unwrap()["toReview"], 13);
+}
+
 #[test]
 fn the_last_day_follows_the_date_order() {
     let (_dir, db) = seeded();

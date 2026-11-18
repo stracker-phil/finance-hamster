@@ -83,10 +83,9 @@ export function AddDocumentSheet({ preview }: { preview: AddPreview }) {
     api
       .documentAddCommit({ token: preview.token, vendor, itemKey: itemKey || null, lineId })
       .then(({ id, label }) => {
-        const { addOnAdded, setAddPreview, navigate } = useStore.getState();
+        const { setAddPreview, navigate } = useStore.getState();
         setAddPreview(null);
         undoToast(label);
-        addOnAdded?.(label);
         navigate({ page: "document", documentId: id, year: null });
       })
       .catch((e: unknown) => {

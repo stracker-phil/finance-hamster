@@ -11,7 +11,7 @@ export type AddKind = "invoice" | "payslip" | "other";
 
 /** New starts empty or from a bank line; Edit and Change Plan start from the subscription. */
 export type SubscriptionSheet =
-  | { kind: "new"; form: SubscriptionForm | null; source?: ReviewLine }
+  | { kind: "new"; form: SubscriptionForm; source?: ReviewLine }
   | { kind: "edit"; id: string; form: SubscriptionForm }
   | { kind: "plan"; id: string; name: string; currentPlan: string; form: PlanForm; source?: ReviewLine };
 
@@ -79,10 +79,9 @@ export interface AppStore {
   importPreview: ImportPreview | null;
   addPreview: AddPreview | null;
   /** Told the new document's label once the open Add Document sheet adds it; never on cancel. */
-  addOnAdded: ((label: string) => void) | null;
   /** The kind the open Add sheet starts on. */
   addKind: AddKind;
-  setAddPreview: (preview: AddPreview | null, onAdded?: (label: string) => void, kind?: AddKind) => void;
+  setAddPreview: (preview: AddPreview | null, kind?: AddKind) => void;
   /** The tab Dokumente showed last in this session, however it was reached. */
   documentsTab: DocumentsTab;
   /** The year Accounts showed last in this session; null for this year. */
@@ -199,7 +198,6 @@ const SESSION_START = {
   paletteQuery: "",
   importPreview: null,
   addPreview: null,
-  addOnAdded: null,
   addKind: "invoice",
   documentsTab: "invoices",
   statementsYear: null,
@@ -268,7 +266,7 @@ export const useStore = create<AppStore>((set, get) => ({
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 
-  setAddPreview: (addPreview, onAdded, kind = "invoice") => set({ addPreview, addOnAdded: addPreview ? (onAdded ?? null) : null, addKind: kind }),
+  setAddPreview: (addPreview, kind = "invoice") => set({ addPreview, addKind: kind }),
   setEndedOpen: (endedOpen) => set({ endedOpen }),
   setSubscriptionSheet: (subscriptionSheet) => set({ subscriptionSheet }),
   setImportPreview: (importPreview) => set({ importPreview }),

@@ -9,12 +9,12 @@ import { useStore } from "../state/store";
 import { account } from "../test/accounts";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { accountStatements, archivedDocument, deletionView, documentGroup, documentRow, documentView, historyEntry, lineChoice, otherGroup, otherListRow, otherView, statementListRow, statementView, vendorView, vendorsView } from "../test/documents";
-import { fileCheck, fileProblem, statusGroup } from "../test/integrity";
+import { fileProblem, lastFileCheck, statusGroup } from "../test/integrity";
 import { payslipView, payslipsYear } from "../test/payslips";
 import { ruleView, rulesView } from "../test/lineRules";
 import { reviewLine, reviewQueue } from "../test/review";
 import { accountCoverage, accountLines, coverage, lineView, statementGroup } from "../test/statements";
-import { subscriptionDetail, subscriptionForm, subscriptionsView } from "../test/subscriptions";
+import { matchCount, subscriptionDetail, subscriptionForm, subscriptionsView } from "../test/subscriptions";
 import { step, todayView } from "../test/today";
 import { categoryChoice, elsewhere, yearPage } from "../test/year";
 import { useAccounts } from "./accounts";
@@ -575,7 +575,7 @@ describe("useEvents", () => {
     beforeEach(() => {
       mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "Old summary" }));
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "Old Name" }));
-      mocked.subscriptionMatchCount.mockResolvedValue({ text: "Old count", count: 1 });
+      mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ text: "Old count", count: 1 }));
     });
 
     it.each(["subscriptions", "plans", "decisions"])("refetches the list, the detail and the match count when data_changed names the %s table", async (table) => {
@@ -583,7 +583,7 @@ describe("useEvents", () => {
       for (const [old] of Object.values(shown)) await screen.findByText(old);
       mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "New Name" }));
-      mocked.subscriptionMatchCount.mockResolvedValue({ text: "New count", count: 2 });
+      mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ text: "New count", count: 2 }));
 
       await emitDataChanged([table]);
 
@@ -595,7 +595,7 @@ describe("useEvents", () => {
       for (const [old] of Object.values(shown)) await screen.findByText(old);
       mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "New Name" }));
-      mocked.subscriptionMatchCount.mockResolvedValue({ text: "New count", count: 2 });
+      mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ text: "New count", count: 2 }));
 
       await emitDataChanged(["tax_years"]);
 
@@ -786,7 +786,7 @@ describe("useEvents", () => {
       renderWithQuery(<IntegrityProbe />);
       await screen.findByText("Problems: none run");
       await screen.findByText("Status: Old group");
-      mocked.filesLastCheck.mockResolvedValue(fileCheck({ problems: [fileProblem()] }));
+      mocked.filesLastCheck.mockResolvedValue(lastFileCheck({ problems: [fileProblem()] }));
       mocked.statusView.mockResolvedValue([statusGroup({ title: "New group" })]);
       await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "files_checked")).toBe(true));
       const handler = mocked.listen.mock.calls.find(([name]) => name === "files_checked")![1] as (payload: null) => void;

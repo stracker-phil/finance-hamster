@@ -7,6 +7,7 @@ use super::{OtherRow, other, others};
 use crate::date::{self, DateOrder};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
+use crate::filter::Filter;
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -45,14 +46,10 @@ fn year_of(row: &OtherRow) -> Option<i32> {
 
 /// Newest year first, the undated last; `query` keeps those whose title or note contains it.
 pub fn list(db: &Db, query: &str, order: DateOrder) -> AppResult<Vec<OtherGroup>> {
-    let needle = query.trim().to_lowercase();
+    let filter = Filter::new(query);
     let mut groups: Vec<OtherGroup> = Vec::new();
     for row in db.read(others)? {
-        if !needle.is_empty()
-            && ![&row.title, &row.note]
-                .iter()
-                .any(|t| t.to_lowercase().contains(&needle))
-        {
+        if !filter.keeps([row.title.as_str(), row.note.as_str()]) {
             continue;
         }
         let year = year_of(&row);

@@ -123,15 +123,17 @@ pub(super) fn search(db: &Db, query: &str) -> AppResult<Vec<TransactionRow>> {
         .into_iter()
         .map(|l| l.transaction_id)
         .collect();
-    let needle = query.trim().to_uppercase();
+    let filter = crate::filter::Filter::new(query);
     let mut lines: Vec<TransactionRow> = db
         .read(statements::all_transactions)?
         .into_iter()
         .filter(|t| t.cents < 0 && !linked.contains(&t.id))
         .filter(|t| {
-            format!("{} {} {}", transaction_title(t), t.text, t.extra)
-                .to_uppercase()
-                .contains(&needle)
+            filter.keeps([
+                transaction_title(t).as_str(),
+                t.text.as_str(),
+                t.extra.as_str(),
+            ])
         })
         .collect();
     lines.reverse();

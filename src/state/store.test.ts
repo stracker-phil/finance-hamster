@@ -132,7 +132,7 @@ describe("navigation", () => {
 });
 
 describe("leave", () => {
-  const payslip: Route = { page: "payslip", payslipId: "ps-1", year: 2026 };
+  const payslip: Route = { page: "payslip", payslipId: "ps-1" };
   const documents: Route = { page: "documents" };
   const payslipsTab: Route = { page: "documents", tab: "payslips" };
 
@@ -246,7 +246,7 @@ describe("replaceRoute", () => {
 
     it("lets Back from a later page return to the new tab", () => {
       useStore.getState().replaceRoute(payslips, { top: true });
-      useStore.getState().navigate({ page: "payslip", payslipId: "ps-1", year: 2026 });
+      useStore.getState().navigate({ page: "payslip", payslipId: "ps-1" });
 
       useStore.getState().goBack();
 
@@ -543,7 +543,6 @@ describe("leaveProfile", () => {
       paletteQuery: "pixelforge",
       importPreview: preview,
       addPreview: preview,
-      addOnAdded: () => {},
       addKind: "payslip",
       documentsTab: "payslips",
       statementsYear: 2024,
@@ -565,7 +564,6 @@ describe("leaveProfile", () => {
     expect(s.paletteQuery).toBe("");
     expect(s.importPreview).toBeNull();
     expect(s.addPreview).toBeNull();
-    expect(s.addOnAdded).toBeNull();
     expect(s.addKind).toBe("invoice");
     expect(s.documentsTab).toBe("invoices");
     expect(s.statementsYear).toBeNull();

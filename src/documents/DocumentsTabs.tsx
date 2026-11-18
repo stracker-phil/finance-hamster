@@ -3,7 +3,7 @@ import { useT } from "../i18n";
 import { Segmented } from "../settings/controls";
 import { useStore } from "../state/store";
 
-export const DOCUMENTS_TABS: DocumentsTab[] = ["invoices", "statements", "payslips", "other"];
+const DOCUMENTS_TABS: DocumentsTab[] = ["invoices", "statements", "payslips", "other"];
 
 /** The kind of document Dokumente shows: the route's tab, else the one opened last. */
 export function useDocumentsTab(asked?: DocumentsTab): DocumentsTab {

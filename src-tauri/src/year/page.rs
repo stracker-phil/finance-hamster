@@ -1,6 +1,7 @@
 //! The tax year page: the total to enter, the year's questions, what needs attention, one copy value per
 //! Kennzahl with its rows and note, and the same rows by month.
 
+use chrono::NaiveDate;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -128,8 +129,8 @@ pub struct KennzahlView {
     pub rate: Option<String>,
     /// Reported by others: shown for reference, never counted.
     pub reported: bool,
-    /// Shown in the Categories view; the owner hides categories they never use (ADR 0053).
-    pub shown: bool,
+    /// Waits behind "Show" in the Categories view: the owner hid it (ADR 0053) and it has no rows.
+    pub hidden: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -160,7 +161,11 @@ pub struct YearPage {
     pub questions: Vec<QuestionView>,
     pub attention: Vec<AttentionView>,
     pub kennzahlen: Vec<KennzahlView>,
+    /// The Kennzahlen's keys in number order, as FinanzOnline lists them.
+    pub filing_order: Vec<String>,
     pub months: Vec<MonthView>,
+    /// The date a new amount or trip starts with: today while it is this year, else the year's last day.
+    pub entry_date: String,
     pub archived: u32,
 }
 
@@ -186,17 +191,14 @@ pub fn page(
         given.insert(payslips::TELEWORK_QUESTION.to_string(), office.days);
     }
     let facts = facts::gather(db, year, &ruleset, format, order)?;
-    let needle = query.trim().to_lowercase();
+    let filter = crate::filter::Filter::new(query);
     let shown = |p: &Placed, item: &Item| {
-        needle.is_empty()
-            || [
-                p.row.title.as_str(),
-                item.kz.as_str(),
-                item.name.as_str(),
-                item.display_name(),
-            ]
-            .iter()
-            .any(|t| t.to_lowercase().contains(&needle))
+        filter.keeps([
+            p.row.title.as_str(),
+            item.kz.as_str(),
+            item.name.as_str(),
+            item.display_name(),
+        ])
     };
     let total: i64 = facts.placed.iter().map(|p| p.cents).sum();
     let in_view: Vec<&Placed> = facts
@@ -214,7 +216,8 @@ pub fn page(
         }
     }
     let unanswered = questions.iter().filter(|q| !q.answered).count();
-    let over = year < chrono::Datelike::year(&chrono::Local::now());
+    let today = chrono::Local::now().date_naive();
+    let over = year < chrono::Datelike::year(&today);
     let (progress, progress_percent) =
         summary::progress_text(&facts, unanswered, questions.len(), over);
     let mut kennzahlen = summary::kennzahlen(
@@ -222,16 +225,21 @@ pub fn page(
         &ruleset,
         &facts,
         &given,
-        !needle.is_empty(),
+        !filter.is_empty(),
         &shown,
         format,
     );
     let hidden = db.read(|c| hidden::hidden(c, year))?;
     for k in &mut kennzahlen {
-        k.shown = !hidden.contains(&k.key);
+        k.hidden = hidden.contains(&k.key) && k.rows.is_empty();
     }
+    let mut filing: Vec<(u32, String)> = kennzahlen
+        .iter()
+        .map(|k| (k.kz.parse().unwrap_or(u32::MAX), k.key.clone()))
+        .collect();
+    filing.sort();
     let mut attention = facts.attention;
-    if row.state == YearState::Closed && needle.is_empty() {
+    if row.state == YearState::Closed && filter.is_empty() {
         attention.extend(drift::restore_filed(db, year, &mut kennzahlen)?);
     }
     Ok(YearPage {
@@ -247,9 +255,41 @@ pub fn page(
         progress_percent,
         pauschale_note: summary::pauschale_note(&ruleset, total, format),
         kennzahlen,
+        filing_order: filing.into_iter().map(|(_, key)| key).collect(),
         months: summary::months(&in_view, format),
+        entry_date: entry_date(year, today),
         questions,
         archived: facts.archived as u32,
         attention,
     })
+}
+
+/// Today while it is in `year`, else the year's last day.
+fn entry_date(year: i32, today: NaiveDate) -> String {
+    if chrono::Datelike::year(&today) == year {
+        crate::date::iso(today)
+    } else {
+        format!("{year}-12-31")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_entry_starts_today_while_the_year_is_the_current_one() {
+        let today = NaiveDate::from_ymd_opt(2026, 3, 9).unwrap();
+
+        assert_eq!(entry_date(2026, today), "2026-03-09");
+    }
+
+    #[test]
+    fn a_new_entry_starts_on_december_31_in_any_other_year() {
+        let today = NaiveDate::from_ymd_opt(2026, 3, 9).unwrap();
+
+        for year in [2025, 2027] {
+            assert_eq!(entry_date(year, today), format!("{year}-12-31"), "{year}");
+        }
+    }
 }

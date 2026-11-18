@@ -66,7 +66,8 @@ pub enum NewEntry {
         date: String,
         amount: String,
         text: String,
-        /// The chosen evidence PDF's full path, copied in on add.
+        /// The chosen evidence PDF, copied in on add: over IPC the token `year_evidence_choose` gave, which
+        /// the command swaps for the file's path.
         evidence: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
@@ -917,7 +918,7 @@ mod tests {
                 "add": "trip",
                 "rate": "× €0.60 / km",
                 "reported": false,
-                "shown": true
+                "hidden": false
             })
         );
     }

@@ -32,7 +32,9 @@ pub struct LineView {
     pub status: LineStatus,
     /// `Books & magazines`, `Ignored by rule`, `Waiting for review`.
     pub note: Option<String>,
-    /// What the line was decided as, for changing it: the item of an ANV line, the subscription of a charge.
+    /// What the line was decided as, for changing it: the action (Ignore while undecided), the item of an ANV
+    /// line, the subscription of a charge.
+    pub action: Action,
     pub item_key: Option<String>,
     pub subscription_id: Option<String>,
 }
@@ -166,6 +168,7 @@ fn line_view(
         transfer: t.transfer,
         status: line_status,
         note,
+        action: decision.map_or(Action::Ignore, |d| d.kind),
         item_key: decision.and_then(|d| d.item_key.clone()),
         subscription_id: decision.and_then(|d| d.subscription_id.clone()),
         id: t.id,
@@ -191,7 +194,7 @@ pub fn account_lines(
     let decisions = db.read(rules_store::decisions)?;
     let items = rules::items(db)?;
     let mut groups = Vec::new();
-    let needle = query.trim().to_lowercase();
+    let filter = crate::filter::Filter::new(query);
     // Newest first.
     let statements = db.read(|c| store::statements_of(c, account_id))?;
     let olders: Vec<Option<StatementRow>> = statements
@@ -207,18 +210,18 @@ pub fn account_lines(
             .read(|c| store::transactions_of(c, &s.id))?
             .into_iter()
             .filter(|t| {
-                needle.is_empty()
-                    || [
+                filter.keeps(
+                    [
                         t.merchant.as_deref(),
                         t.counterparty.as_deref(),
                         Some(t.text.as_str()),
                     ]
                     .into_iter()
-                    .flatten()
-                    .any(|text| text.to_lowercase().contains(&needle))
+                    .flatten(),
+                )
             })
             .collect();
-        if lines.is_empty() && !needle.is_empty() {
+        if lines.is_empty() && !filter.is_empty() {
             continue;
         }
         let range = format!(

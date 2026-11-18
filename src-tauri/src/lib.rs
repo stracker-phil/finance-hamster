@@ -11,6 +11,7 @@ mod dev;
 pub mod documents;
 pub mod error;
 pub mod events;
+pub mod filter;
 mod handlers;
 pub mod i18n;
 mod instance;
@@ -40,6 +41,7 @@ pub mod taxrules;
 pub mod taxyears;
 #[cfg(any(test, debug_assertions, feature = "test-util"))]
 pub mod test_support;
+pub mod tile;
 pub mod today;
 pub mod window;
 pub mod year;

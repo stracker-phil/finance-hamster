@@ -9,6 +9,7 @@ use crate::date::DateOrder;
 use crate::db::Db;
 use crate::documents::list;
 use crate::error::AppResult;
+use crate::filter::Filter;
 use crate::review::title_of;
 use crate::settings::NumberFormat;
 use crate::statements::store as statements;
@@ -42,7 +43,7 @@ pub enum Target {
     #[serde(rename_all = "camelCase")]
     Statement { statement_id: String },
     #[serde(rename_all = "camelCase")]
-    Payslip { payslip_id: String, year: i32 },
+    Payslip { payslip_id: String },
     #[serde(rename_all = "camelCase")]
     Other { other_id: String },
 }
@@ -88,8 +89,8 @@ pub fn elsewhere(
     format: NumberFormat,
     order: DateOrder,
 ) -> AppResult<Vec<Elsewhere>> {
-    let needle = query.trim().to_lowercase();
-    if needle.is_empty() {
+    let filter = Filter::new(query);
+    if filter.is_empty() {
         return Ok(Vec::new());
     }
     let mut out = Vec::new();
@@ -155,16 +156,11 @@ pub fn elsewhere(
         for month in year.months {
             let Some(id) = month.id else { continue };
             let label = format!("{} {}", month.name, year.year);
-            if label.to_lowercase().contains(&needle)
-                || tr!("payslip", "lohnzettel").contains(&needle)
-            {
+            if filter.keeps([label.as_str(), tr!("payslip", "lohnzettel").as_str()]) {
                 payslips_found.push((
                     label,
                     tr!("Payslips", "Lohnzettel"),
-                    Target::Payslip {
-                        payslip_id: id,
-                        year: year.year,
-                    },
+                    Target::Payslip { payslip_id: id },
                 ));
             }
         }
@@ -200,11 +196,7 @@ pub fn elsewhere(
         let count = lines
             .iter()
             .filter(|t| t.account_id == account.id)
-            .filter(|t| {
-                format!("{} {}", title_of(t), t.text)
-                    .to_lowercase()
-                    .contains(&needle)
-            })
+            .filter(|t| filter.keeps([title_of(t).as_str(), t.text.as_str()]))
             .count();
         if count > 0 {
             out.push(Elsewhere {
@@ -277,6 +269,26 @@ mod tests {
 
         assert_eq!(
             found(&db, " SEMINAR "),
+            vec![Elsewhere {
+                label: "doc-a".into(),
+                place: "Tax year 2026".into(),
+                target: Target::Document {
+                    document_id: "doc-a".into(),
+                    year: Some(2026),
+                },
+            }]
+        );
+    }
+
+    #[test]
+    fn the_query_ignores_accents_in_the_documents() {
+        let (_dir, db) = open_year();
+        noted(&db, "doc-a", Some("2026-10-14"), "Séminaire Café");
+
+        let found_by = found(&db, "SEMINAIRE cafe");
+
+        assert_eq!(
+            found_by,
             vec![Elsewhere {
                 label: "doc-a".into(),
                 place: "Tax year 2026".into(),
@@ -424,10 +436,7 @@ mod tests {
             vec![Elsewhere {
                 label: "July 2026".into(),
                 place: "Payslips".into(),
-                target: Target::Payslip {
-                    payslip_id: id,
-                    year: 2026
-                },
+                target: Target::Payslip { payslip_id: id },
             }]
         );
     }
@@ -670,9 +679,8 @@ mod tests {
             (
                 Target::Payslip {
                     payslip_id: "payslip-1".into(),
-                    year: 2026,
                 },
-                json!({ "page": "payslip", "payslipId": "payslip-1", "year": 2026 }),
+                json!({ "page": "payslip", "payslipId": "payslip-1" }),
             ),
             (
                 Target::Other {

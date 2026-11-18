@@ -23,7 +23,7 @@ async function startNext(year: number, builtin: boolean) {
 }
 
 /** Asks for a rules file, says what importing it would do, and imports it once confirmed. */
-export async function importRules() {
+async function importRules() {
   const text = t().settings.taxRules;
   const toast = useStore.getState().showToast;
   try {

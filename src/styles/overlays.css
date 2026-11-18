@@ -16,19 +16,27 @@
 .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .dialog .actions .btn { min-width: 76px; }
 
-.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 70; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+/* Newest on top: a new toast grows the stack upward and moves none under the cursor. */
+.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 70; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; }
 .toast {
-  display: flex; align-items: center; gap: 12px; max-width: 460px; padding: 10px 12px 10px 14px; border-radius: 10px;
+  display: flex; flex-direction: column; max-width: 460px; padding: 10px 12px 10px 14px; border-radius: 10px;
   background: var(--panel-bg); box-shadow: var(--shadow-popover); color: var(--text); font-size: 13px;
   animation: toast-in var(--motion-slow) var(--ease-out);
 }
-.toast--error svg:first-child { color: var(--danger-text); }
-.toast--success svg:first-child { color: var(--positive-text); }
-.toast--info svg:first-child { color: var(--accent-text); }
+/* A dismissed toast keeps its slot while the pointer is over the stack. */
+.toast--gone { visibility: hidden; pointer-events: none; }
+.toast__line { display: flex; align-items: center; gap: 12px; }
+.toast--error .toast__line > svg:first-child { color: var(--danger-text); }
+.toast--success .toast__line > svg:first-child { color: var(--positive-text); }
+.toast--info .toast__line > svg:first-child { color: var(--accent-text); }
 .toast__text { flex: 1; line-height: 1.35; user-select: text; -webkit-user-select: text; }
 .toast__count { color: var(--text-muted); }
 .toast__title { display: block; margin-bottom: 2px; }
-.toast__details { margin: 4px 0 0; max-height: 130px; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); }
+/* Never wider than the line below it, so opening it leaves the line where it was. */
+.toast__details { width: 0; min-width: 100%; margin: 0 0 8px; max-height: 130px; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); animation: fade-in var(--motion-base) var(--ease-out); }
+.toast__toggle { display: inline-grid; justify-items: start; }
+.toast__toggle > * { grid-area: 1 / 1; }
+.toast__toggle-off { visibility: hidden; }
 @keyframes toast-in { from { opacity: 0; transform: scale(0.97); } }
 
 .crash { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 40px; }

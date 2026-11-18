@@ -4,7 +4,7 @@ import { PopUpButton } from "../components/menu";
 import { useT } from "../i18n";
 import { showError } from "../lib/undoToast";
 import { usePayslipsYear } from "../queries/payslips";
-import { useTaxYears } from "../queries/taxYears";
+import { useOpenTaxYears } from "../queries/taxYears";
 import { addWaitingOther, addWaitingPayslip } from "./flow";
 
 /** The Add sheet's payslip side: which open tax year and month the dropped PDF is for, guessed from its top. */
@@ -12,7 +12,7 @@ export function AddPayslipFields({ token, onCancel }: { token: string; onCancel:
   const id = useId();
   const text = useT().payslips;
   const cancel = useT().documents.add.cancel;
-  const open = (useTaxYears().data ?? []).filter((y) => y.state === "open").map((y) => y.year);
+  const open = useOpenTaxYears();
   const [year, setYear] = useState<number | null>(null);
   const [month, setMonth] = useState<number | null>(null);
   const [guessed, setGuessed] = useState(false);
@@ -28,14 +28,15 @@ export function AddPayslipFields({ token, onCancel }: { token: string; onCancel:
       })
       .catch(() => undefined);
   }, [token]);
-  // Tax years come newest first.
-  const chosenYear = year ?? open[0] ?? new Date().getFullYear();
-  const { data } = usePayslipsYear(chosenYear, open.includes(chosenYear));
+  // Without a guess, the newest open year; none while no year is open.
+  const chosenYear = year ?? open.at(0) ?? null;
+  const { data } = usePayslipsYear(chosenYear ?? 0, chosenYear !== null && open.includes(chosenYear));
   // Unless the PDF names it, the first month still without a payslip.
   const chosenMonth = month ?? data?.months.find((m) => m.id === null)?.month ?? 1;
   const chosen = data?.months.find((m) => m.month === chosenMonth);
   const taken = chosen?.id != null;
   const add = () => {
+    if (chosenYear === null) return;
     setBusy(true);
     addWaitingPayslip(token, chosenYear, chosenMonth).catch((e: unknown) => {
       showError(e);
@@ -46,7 +47,7 @@ export function AddPayslipFields({ token, onCancel }: { token: string; onCancel:
     <>
       <div className="add-doc__grid">
         <label htmlFor={`${id}-year`}>{text.taxYear}</label>
-        <PopUpButton id={`${id}-year`} value={chosenYear} options={open.map((y) => ({ value: y, label: String(y) }))} onChange={setYear} />
+        <PopUpButton id={`${id}-year`} value={chosenYear ?? 0} options={open.map((y) => ({ value: y, label: String(y) }))} onChange={setYear} />
         <label htmlFor={`${id}-month`}>{text.month}</label>
         <div className="add-doc__field">
           <PopUpButton
@@ -59,13 +60,13 @@ export function AddPayslipFields({ token, onCancel }: { token: string; onCancel:
         </div>
       </div>
       <p className="add-doc__hint" role={taken ? "alert" : undefined}>
-        {taken && chosen ? text.monthTaken(chosen.name, chosenYear) : " "}
+        {taken && chosen && chosenYear !== null ? text.monthTaken(chosen.name, chosenYear) : " "}
       </p>
       <div className="actions">
         <button type="button" className="btn" onClick={onCancel}>
           {cancel}
         </button>
-        <button type="button" className="btn btn--primary" disabled={busy || taken || !open.includes(chosenYear)} onClick={add}>
+        <button type="button" className="btn btn--primary" disabled={busy || taken || chosenYear === null || !open.includes(chosenYear)} onClick={add}>
           {text.addPayslip}
         </button>
       </div>

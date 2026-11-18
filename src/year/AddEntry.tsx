@@ -1,37 +1,33 @@
 import { useState } from "react";
 import { FileText } from "lucide-react";
-import { api, toAppError, type KennzahlView, type NewEntry } from "../api";
+import { api, toAppError, type EvidenceChoice, type KennzahlView, type NewEntry } from "../api";
+import { addDocumentFor } from "../documents/addFlow";
+import { useYearPage } from "../queries/year";
 import { useStore } from "../state/store";
 import { showError, undoToast } from "../lib/undoToast";
-import { today } from "../lib/today";
 import { useT } from "../i18n";
-
-/** A date in `year`: today while it is that year, else the year's last day. */
-const startDate = (year: number) => (today().startsWith(String(year)) ? today() : `${year}-12-31`);
-
-const fileName = (path: string) => path.split("/").pop() ?? path;
 
 type EntryTarget = Pick<KennzahlView, "key" | "kz" | "label" | "add"> & { rate?: string | null };
 
-/** The inline row that adds an amount or a trip to a Kennzahl; `onAdded` gets what it added: its text, else its label. */
-export function AddEntry({ year, item, onDone, onAdded }: { year: number; item: EntryTarget; onDone: () => void; onAdded?: (label: string) => void }) {
+/** The inline row that adds an amount or a trip to a Kennzahl, dated as the year page says. */
+export function AddEntry({ year, item, onDone }: { year: number; item: EntryTarget; onDone: () => void }) {
   const trip = item.add === "trip";
-  const [date, setDate] = useState(() => startDate(year));
+  const entryDate = useYearPage(year, useStore((s) => s.filter)).data?.entryDate ?? "";
+  const [date, setDate] = useState(entryDate);
   const [text, setText] = useState("");
   const [value, setValue] = useState("");
-  const [evidence, setEvidence] = useState<string | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const words = useT().year.entry;
 
   const entry = (): NewEntry =>
-    trip ? { kind: "trip", itemKey: item.key, date, km: value, text } : { kind: "amount", itemKey: item.key, date, amount: value, text, evidence };
+    trip ? { kind: "trip", itemKey: item.key, date, km: value, text } : { kind: "amount", itemKey: item.key, date, amount: value, text, evidence: evidence?.token ?? null };
 
   const add = () => {
     api
       .yearEntryAdd(year, entry())
       .then((label) => {
         undoToast(label);
-        onAdded?.(text.trim() || label);
         onDone();
       })
       .catch((e: unknown) => {
@@ -42,8 +38,8 @@ export function AddEntry({ year, item, onDone, onAdded }: { year: number; item: 
   const choose = () => {
     api
       .yearEvidenceChoose()
-      .then((path) => {
-        if (path) setEvidence(path);
+      .then((chosen) => {
+        if (chosen) setEvidence(chosen);
       })
       .catch(showError);
   };
@@ -69,9 +65,9 @@ export function AddEntry({ year, item, onDone, onAdded }: { year: number; item: 
         {trip ? (
           <span className="add-doc__hint entry-add__rate">{item.rate}</span>
         ) : (
-          <button className="btn btn--small entry-add__pdf" onClick={choose} title={evidence ?? undefined}>
+          <button className="btn btn--small entry-add__pdf" onClick={choose} title={evidence?.fileName}>
             <FileText size={13} />
-            {evidence ? fileName(evidence) : words.pdf}
+            {evidence?.fileName ?? words.pdf}
           </button>
         )}
         <button className="btn btn--small btn--primary" onClick={add}>
@@ -91,7 +87,7 @@ export function AddButton({ item, adding, onToggle }: { item: KennzahlView; addi
   if (!item.add || item.reported) return null;
   const label = { document: text.document, amount: text.amountKind, trip: text.trip }[item.add];
   const click = () => {
-    if (item.add === "document") void startDocument(item.key);
+    if (item.add === "document") addDocumentFor(item.key);
     else onToggle();
   };
   return (
@@ -99,14 +95,4 @@ export function AddButton({ item, adding, onToggle }: { item: KennzahlView; addi
       + {label}
     </button>
   );
-}
-
-/** Chooses a PDF and opens Add Document preset to the item; `onAdded` gets the label once it is added. */
-export async function startDocument(itemKey: string, onAdded?: (label: string) => void) {
-  try {
-    const preview = await api.documentAddChoose();
-    if (preview) useStore.getState().setAddPreview({ ...preview, itemKey, itemWhy: null }, onAdded);
-  } catch (e) {
-    showError(e);
-  }
 }

@@ -99,6 +99,8 @@
 .payslip-form { margin: 0; padding: 0; border: 0; min-width: 0; }
 .payslip-form__grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 2px; align-items: start; }
 .payslip-form__value { display: flex; align-items: center; gap: 6px; }
+/* An error wraps inside the value column and never widens it, so the labels keep their width. */
+.payslip-form__grid .form-field__error { width: 0; min-width: 100%; }
 .payslip-check { display: inline-flex; width: 14px; flex: none; color: var(--text-muted); }
 .payslip-check--odd { color: var(--warning-text); }
 .payslip-form__label { display: flex; flex-direction: column; gap: 2px; padding-top: 5px; font-size: 13px; }

@@ -956,6 +956,79 @@ fn an_add_preview_and_input_travel_in_camel_case() {
     );
 }
 
+fn line_choice(id: &str) -> LineChoice {
+    LineChoice {
+        id: id.into(),
+        title: format!("Lastschrift {id}"),
+        detail: "Private · Wed, 14 Oct".into(),
+        amount: "\u{2212}€46.90".into(),
+    }
+}
+
+fn preview_with_lines(db: &Db, ids: &[&str]) -> AddPreview {
+    AddPreview {
+        lines: ids.iter().map(|id| line_choice(id)).collect(),
+        ..preview_of(db, &pixelforge_pending(db))
+    }
+}
+
+#[test]
+fn a_preset_line_goes_first_ahead_of_the_sheets_own_guesses() {
+    let (_dir, db) = setup();
+    let preview = preview_with_lines(&db, &["guess-1", "guess-2"]);
+
+    let preset = add::preset(preview, Some(line_choice("chosen")), None);
+
+    assert_eq!(line_ids(&preset), ["chosen", "guess-1", "guess-2"]);
+}
+
+#[test]
+fn a_preset_line_the_sheet_already_guessed_is_not_listed_twice() {
+    let (_dir, db) = setup();
+    let preview = preview_with_lines(&db, &["guess-1", "chosen", "guess-2"]);
+
+    let preset = add::preset(preview, Some(line_choice("chosen")), None);
+
+    assert_eq!(line_ids(&preset), ["chosen", "guess-1", "guess-2"]);
+}
+
+#[test]
+fn a_preset_item_replaces_the_guess_and_drops_the_reason_it_was_last_used() {
+    let (_dir, db) = setup();
+    insert(
+        &db,
+        store::VENDORS,
+        &vendor_row("vendor-1", "Pixelforge Ltd.", Some("phone")),
+    );
+    let preview = preview_of(&db, &pixelforge_pending(&db));
+    assert_eq!(preview.item_key.as_deref(), Some("phone"));
+    assert!(preview.item_why.is_some());
+
+    let preset = add::preset(preview, None, Some("books".into()));
+
+    assert_eq!(preset.item_key.as_deref(), Some("books"));
+    assert_eq!(preset.item_why, None);
+}
+
+#[test]
+fn a_preset_without_a_line_or_item_leaves_the_sheet_as_it_is() {
+    let (_dir, db) = setup();
+    insert(
+        &db,
+        store::VENDORS,
+        &vendor_row("vendor-1", "Pixelforge Ltd.", Some("phone")),
+    );
+    let preview = preview_with_lines(&db, &["guess-1"]);
+
+    let preset = add::preset(preview.clone(), None, None);
+
+    assert_eq!(preset, preview);
+    assert_eq!(
+        preset.item_why.as_deref(),
+        Some("default for Pixelforge Ltd.")
+    );
+}
+
 #[test]
 fn adding_with_a_line_stores_a_draft_a_new_vendor_and_the_link_in_one_op() {
     let (dir, db) = setup();
@@ -1678,6 +1751,30 @@ fn a_search_shows_at_most_twenty_lines_and_reads_the_detail_lines_too() {
     assert_eq!(shown[19].id, "shop-06");
     assert_eq!(by_detail.len(), 1);
     assert_eq!(by_detail[0].id, "ref");
+}
+
+#[test]
+fn a_line_search_ignores_case_and_accents() {
+    let (_dir, db) = setup();
+    add_lines(
+        &db,
+        &[
+            debit("cafe", "2026-11-05", -400, "Lastschrift CAFÉ ALPEN"),
+            debit("shop", "2026-11-08", -700, "Lastschrift SHOP"),
+        ],
+    );
+
+    let found = payments::search(&db, "Café alpen").unwrap();
+    let plain = payments::search(&db, "CAFE").unwrap();
+
+    assert_eq!(
+        found.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
+        ["cafe"]
+    );
+    assert_eq!(
+        plain.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
+        ["cafe"]
+    );
 }
 
 #[test]
@@ -2791,6 +2888,20 @@ fn the_query_matches_title_file_name_note_invoice_number_and_amounts_ignoring_ca
         ("zzz", vec![]),
     ] {
         assert_eq!(listed_ids(&listed(&db, query)), expected, "{query:?}");
+    }
+}
+
+#[test]
+fn the_query_ignores_accents_in_the_note_and_in_the_query() {
+    let (_dir, db) = setup();
+    with_listed_documents(&db);
+    draft(&db, "z", |d| {
+        d.pay_date = Some("2026-09-01".into());
+        d.note = "Séminaire Zürich".into();
+    });
+
+    for query in ["seminaire zurich", "SÉMINAIRE", "Zurich"] {
+        assert_eq!(listed_ids(&listed(&db, query)), ["z"], "{query:?}");
     }
 }
 
@@ -4542,6 +4653,28 @@ fn the_year_log_query_matches_the_entry_text_or_the_document_ignoring_case() {
         [("doc-b".to_string(), "Added".to_string())]
     );
     assert!(nothing.is_empty());
+}
+
+#[test]
+fn the_year_log_query_ignores_accents() {
+    let (_dir, db) = setup_with_vendor();
+    draft(&db, "doc-a", |d| {
+        d.pay_date = Some("2026-10-14".into());
+        d.note = "Seminar".into();
+    });
+    apply(
+        &db,
+        "doc-a",
+        DocumentEdit::Note {
+            text: "Séminaire Zürich".into(),
+        },
+    )
+    .unwrap();
+
+    let log = history::year_log(&db, 2026, "SEMINAIRE zurich", FORMAT, ORDER).unwrap();
+
+    let texts: Vec<&str> = log.iter().map(|e| e.text.as_str()).collect();
+    assert_eq!(texts, ["Note: Seminar → Séminaire Zürich"]);
 }
 
 #[test]

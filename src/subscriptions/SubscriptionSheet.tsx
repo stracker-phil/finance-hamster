@@ -3,33 +3,13 @@ import { useId, useState, type FormEvent } from "react";
 import { api, toAppError, type Interval, type Reminder, type ReviewLine, type SubscriptionForm } from "../api";
 import { Modal } from "../components/Modal";
 import { undoToast } from "../lib/undoToast";
-import { useSettings } from "../queries/settings";
 import { useMatchCount, useSubscriptions } from "../queries/subscriptions";
 import { Segmented } from "../settings/controls";
 import { useStore } from "../state/store";
 import { accountTone } from "../lib/accountTone";
 import { deleteSubscription } from "./flow";
-import { today } from "../lib/today";
 import { SourceLine } from "./SourceLine";
 import { useT, type Messages } from "../i18n";
-
-const TONES = 6;
-
-const empty = (): SubscriptionForm => ({
-  name: "",
-  tone: 0,
-  category: "",
-  active: true,
-  endedOn: null,
-  amount: "",
-  currency: "EUR",
-  interval: "monthly",
-  start: today(),
-  reminder: "off",
-  itemKey: null,
-  matchText: "",
-  exactOnly: false,
-});
 
 type SheetText = Messages["subscriptions"]["sheet"];
 
@@ -38,14 +18,11 @@ const otherAmounts = (text: SheetText) => [
   { value: "exact" as const, label: text.exact },
 ];
 
-const letterOf = (name: string) => name.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() ?? "?";
-
 /** New and Edit share this sheet; Edit fixes mistakes in place, without plan history. */
-export function SubscriptionSheet({ id, initial, source, onClose }: { id: string | null; initial: SubscriptionForm | null; source?: ReviewLine; onClose: () => void }) {
+export function SubscriptionSheet({ id, initial, source, onClose }: { id: string | null; initial: SubscriptionForm; source?: ReviewLine; onClose: () => void }) {
   const titleId = useId();
   const field = (name: string) => `${titleId}-${name}`;
-  const { data: settings } = useSettings();
-  const [form, setForm] = useState<SubscriptionForm>(() => initial ?? { ...empty(), reminder: settings?.defaultReminder ?? "three_days" });
+  const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const { data: view } = useSubscriptions("");
@@ -83,14 +60,13 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
       </div>
     );
   };
-  const startLabel = form.start < today() ? text.firstCharge : text.nextCharge;
 
   return (
     <Modal labelledBy={titleId} className="sub-sheet" onClose={onClose}>
       <form onSubmit={submit}>
         <div className="sub-sheet__head">
-          <button type="button" className={`tile sub-sheet__tile ${accountTone(form.tone)}`} aria-label={text.changeColor} onClick={() => set({ tone: (form.tone + 1) % TONES })}>
-            {letterOf(form.name)}
+          <button type="button" className={`tile sub-sheet__tile ${accountTone(form.tone)}`} aria-label={text.changeColor} onClick={() => set({ tone: (form.tone + 1) % (view?.tones ?? 1) })}>
+            {count?.letter}
           </button>
           <div className="sub-sheet__title">
             <h2 id={titleId}>{editing ? text.editTitle(form.name) : text.newTitle}</h2>
@@ -120,7 +96,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
             </div>
             {!editing && (
               <>
-                <label htmlFor={field("start")}>{startLabel}</label>
+                <label htmlFor={field("start")}>{count?.startLabel}</label>
                 <div>
                   <input id={field("start")} type="date" className="field" value={form.start} aria-invalid={!!message("start")} onChange={(e) => set({ start: e.target.value })} />
                   {fieldError("start")}

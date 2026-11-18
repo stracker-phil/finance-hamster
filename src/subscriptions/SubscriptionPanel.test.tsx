@@ -1,13 +1,13 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
 import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";
-import { subscriptionDetail, subscriptionForm } from "../test/subscriptions";
+import { planForm, subscriptionDetail, subscriptionForm } from "../test/subscriptions";
 import { SubscriptionPanel } from "./SubscriptionPanel";
 
 const mocked = vi.mocked(api, true);
@@ -21,15 +21,9 @@ const answer = async (confirmed: boolean) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 10, 13, 12));
   useStore.setState({ toasts: [], subscriptionSheet: null, confirmation: null });
   mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail());
   mocked.subscriptionSetEnded.mockResolvedValue("End Lumen AI");
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("SubscriptionPanel", () => {
@@ -103,19 +97,15 @@ describe("SubscriptionPanel", () => {
   });
 
   describe("an active subscription", () => {
-    it("opens Change Plan starting today with the current amount, currency and interval", async () => {
-      mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ form: subscriptionForm({ amount: "12.50", currency: "USD", interval: "yearly" }) }));
+    it("opens Change Plan with the form Rust made for it", async () => {
+      const form = planForm({ amount: "12.50", currency: "USD", interval: "yearly", start: "2026-11-13" });
+      mocked.subscriptionPlanForm.mockResolvedValue(form);
       render();
 
       await userEvent.click(await screen.findByRole("button", { name: "Change Plan…" }));
 
-      expect(useStore.getState().subscriptionSheet).toEqual({
-        kind: "plan",
-        id: "sub-1",
-        name: "Lumen AI",
-        currentPlan: "Plus · €20.00 monthly",
-        form: { name: "", amount: "12.50", currency: "USD", interval: "yearly", start: "2026-11-13" },
-      });
+      await waitFor(() => expect(useStore.getState().subscriptionSheet).toEqual({ kind: "plan", id: "sub-1", name: "Lumen AI", currentPlan: "Plus · €20.00 monthly", form }));
+      expect(mocked.subscriptionPlanForm).toHaveBeenCalledWith("sub-1", null);
     });
 
     it("opens Edit with the subscription's form", async () => {
@@ -126,14 +116,14 @@ describe("SubscriptionPanel", () => {
       expect(useStore.getState().subscriptionSheet).toEqual({ kind: "edit", id: "sub-1", form: subscriptionForm() });
     });
 
-    it("asks before ending and then ends it today", async () => {
+    it("asks before ending and then ends it", async () => {
       render();
       await userEvent.click(await screen.findByRole("button", { name: "End Subscription…" }));
 
       expect(useStore.getState().confirmation?.title).toBe("End Lumen AI?");
       await answer(true);
 
-      await waitFor(() => expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", "2026-11-13"));
+      await waitFor(() => expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", true));
       await waitFor(() => expect(useStore.getState().toasts.at(-1)?.message).toBe("End Lumen AI"));
     });
 
@@ -190,7 +180,7 @@ describe("SubscriptionPanel", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Resume" }));
 
-      expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", null);
+      expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", false);
     });
   });
 });

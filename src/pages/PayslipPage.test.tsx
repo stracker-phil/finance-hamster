@@ -26,7 +26,7 @@ const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "payslip", payslipId: "ps-7", year: 2026 }, back: [], forward: [], toasts: [], pdfCovers: [] });
+  useStore.setState({ route: { page: "payslip", payslipId: "ps-7" }, back: [], forward: [], toasts: [], pdfCovers: [] });
   mocked.payslipEdit.mockResolvedValue(null);
   mocked.payslipAttach.mockResolvedValue(null);
   mocked.payslipDelete.mockResolvedValue("Delete Payslip July 2026");
@@ -338,7 +338,7 @@ describe("PayslipPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Delete Payslip" }));
 
       await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" }));
-      expect(useStore.getState().back.map((v) => v.route)).not.toContainEqual({ page: "payslip", payslipId: "ps-7", year: 2026 });
+      expect(useStore.getState().back.map((v) => v.route)).not.toContainEqual({ page: "payslip", payslipId: "ps-7" });
     });
 
     it("returns to the page it was opened from with its filter, forgetting the deleted payslip", async () => {
@@ -359,7 +359,7 @@ describe("PayslipPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Delete Payslip" }));
 
       await vi.waitFor(() => expect(toastMessages()).toEqual(["The year is closed"]));
-      expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-7", year: 2026 });
+      expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-7" });
     });
   });
 

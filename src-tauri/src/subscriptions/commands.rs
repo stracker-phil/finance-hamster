@@ -3,7 +3,8 @@ use tauri::{AppHandle, State};
 use super::Book;
 use super::detail::{self, SubscriptionDetail};
 use super::edit::{self, PlanForm, SubscriptionForm};
-use super::view::{self, Format, MatchCount, SubscriptionsView};
+use super::sheet::{self, MatchCount};
+use super::view::{self, Format, SubscriptionsView};
 use crate::date::DateOrder;
 use crate::db::commands::announce;
 use crate::db::{Source, Written};
@@ -84,14 +85,15 @@ pub async fn subscription_change_plan(
     Ok(done(&app, written))
 }
 
-/// Ends a subscription on `ended_on`; null resumes it.
+/// Ends a subscription today, or resumes it.
 #[tauri::command]
 pub async fn subscription_set_ended(
     app: AppHandle,
     state: State<'_, AppState>,
     id: String,
-    ended_on: Option<String>,
+    ended: bool,
 ) -> AppResult<String> {
+    let ended_on = ended.then(|| crate::date::iso(today()));
     let written = edit::set_ended(&state.db(), &id, ended_on.as_deref(), now(), Source::Ui)?;
     Ok(done(&app, written))
 }
@@ -106,7 +108,7 @@ pub async fn subscription_delete(
     Ok(done(&app, written))
 }
 
-/// How many statement lines the sheet's bank text and amount match.
+/// How many statement lines the sheet's bank text and amount match, with the tile letter and start label.
 #[tauri::command]
 pub async fn subscription_match_count(
     state: State<'_, AppState>,
@@ -115,21 +117,42 @@ pub async fn subscription_match_count(
     let lines = state
         .db()
         .read(crate::statements::store::all_transactions)?;
-    Ok(view::match_count(&lines, &form, &format(&state)))
+    Ok(sheet::match_count(&lines, &form, today(), &format(&state)))
 }
 
-/// A New sheet prefilled from a bank line.
+/// What the New sheet starts from: empty, or prefilled from bank line `line_id` with `term` (text of the line)
+/// as its match text.
 #[tauri::command]
-pub async fn subscription_prefill(
+pub async fn subscription_new_form(
     state: State<'_, AppState>,
-    line_id: String,
+    line_id: Option<String>,
     term: Option<String>,
 ) -> AppResult<SubscriptionForm> {
-    let format = format(&state);
     let reminder = state.settings.get().default_reminder;
+    let Some(line_id) = line_id else {
+        return Ok(sheet::blank(crate::date::iso(today()), reminder));
+    };
+    let format = format(&state);
     state
         .db()
-        .read(|c| view::prefill(c, &line_id, term.as_deref(), reminder, &format))
+        .read(|c| sheet::prefill(c, &line_id, term.as_deref(), reminder, &format))
+}
+
+/// What Change Plan starts from; `line_id` is the bank line it was opened from.
+#[tauri::command]
+pub async fn subscription_plan_form(
+    state: State<'_, AppState>,
+    id: String,
+    line_id: Option<String>,
+) -> AppResult<PlanForm> {
+    let book = state.db().read(Book::load)?;
+    let line = match line_id {
+        Some(line_id) => state
+            .db()
+            .read(|c| crate::statements::store::transaction_by_id(c, &line_id))?,
+        None => None,
+    };
+    detail::plan_form(&book, &id, line.as_ref(), today(), &format(&state))
 }
 
 /// The day the current plan ends when the next starts on `start`, as the Change Plan sheet says it; null
@@ -139,5 +162,5 @@ pub async fn subscription_plan_ends(
     state: State<'_, AppState>,
     start: String,
 ) -> AppResult<Option<String>> {
-    Ok(view::plan_ends(&start, &format(&state)))
+    Ok(sheet::plan_ends(&start, &format(&state)))
 }

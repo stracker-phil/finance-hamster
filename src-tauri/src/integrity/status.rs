@@ -83,7 +83,7 @@ impl StatusRow {
 }
 
 /// `13 Nov` for a time in milliseconds, in the local timezone.
-fn local_day(ms: i64, order: DateOrder) -> String {
+pub(crate) fn local_day(ms: i64, order: DateOrder) -> String {
     chrono::DateTime::from_timestamp_millis(ms)
         .map(|t| date::day_month(t.with_timezone(&chrono::Local).date_naive(), order))
         .unwrap_or_default()

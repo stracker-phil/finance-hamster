@@ -3,15 +3,14 @@ import { Check } from "lucide-react";
 import { api, toAppError, type Action, type ReviewLine } from "../api";
 import { usePageKeys } from "../commands/pageKeys";
 import { useReviewQueue } from "../queries/review";
-import { lineChoices, planChoices, type Choice } from "../review/choices";
+import { lineChoices, planChoices, SKIP_KEY, type Choice } from "../review/choices";
+import { decideError, decideLine } from "../review/decide";
 import { NEW_SUBSCRIPTION, ReviewCard } from "../review/ReviewCard";
 import type { Route } from "../state/route";
 import { useStore } from "../state/store";
 import { useT } from "../i18n";
 import { changePlan, newSubscriptionFrom } from "../subscriptions/flow";
 import { undoToast } from "../lib/undoToast";
-
-const SKIP_KEY = "J";
 
 /** Leaves the finished Review for `to` in its place, so Back skips the empty page; Back itself when it came from there. */
 function finish(to: Route) {
@@ -82,20 +81,18 @@ export function ReviewPage({ lineId }: { lineId?: string }) {
 
   const sendDecision = (action: Action, subscriptionId: string | null) => {
     if (!current || busy) return;
-    // Rust makes no rule for a Subscription decision.
-    const rule = alwaysOn && action !== "subscription";
+    const rule = alwaysOn && (data?.actions.find((a) => a.action === action)?.makesRule ?? false);
     setBusy(true);
     setError(null);
-    api
-      .reviewDecide(current.id, action, itemOf(current) || null, subscriptionId, rule, chosenTerm)
+    decideLine({ lineId: current.id, action, itemKey: itemOf(current) || null, subscriptionId, always: alwaysOn, term: chosenTerm })
       .then((label) => {
         setSession((s) => ({ decided: s.decided + 1, rules: s.rules + (rule ? 1 : 0) }));
         undoToast(label);
       })
       .catch((e: unknown) => {
-        const failure = toAppError(e);
-        setError(failure.field?.message ?? failure.message);
-        if (failure.field?.path === "review.item") itemSelect.current?.focus();
+        const failure = decideError(e);
+        setError(failure.message);
+        if (failure.field === "review.item") itemSelect.current?.focus();
       })
       .finally(() => setBusy(false));
   };
@@ -105,7 +102,7 @@ export function ReviewPage({ lineId }: { lineId?: string }) {
     if (!plan) return;
     api
       .subscriptionDetail(plan.subscriptionId)
-      .then((detail) => changePlan(detail, plan, line))
+      .then((detail) => changePlan(detail, line))
       .catch((e: unknown) => setError(toAppError(e).message));
   };
 
@@ -122,7 +119,9 @@ export function ReviewPage({ lineId }: { lineId?: string }) {
     if (line.planChanged) return planChoices(line.planChanged, runs);
     return lineChoices(
       line,
+      data?.actions ?? [],
       {
+        itemKey: itemOf(line) || null,
         itemLabel: data?.items.find((i) => i.key === itemOf(line))?.label,
         linked: data?.subscriptions.find((s) => s.id === pickedSubscription),
         ruleTerm: alwaysOn ? term : null,

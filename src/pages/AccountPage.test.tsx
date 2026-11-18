@@ -216,8 +216,12 @@ describe("AccountPage", () => {
       expect(await screen.findByRole("button", { name: "Change Example Market" })).toBeTruthy();
     });
 
-    it.each(["anv", "subscription", "ignored"] as const)("opens the sheet for a %s line", async (status) => {
-      withLine({ status, itemKey: "kz-169" });
+    it.each([
+      ["anv", "anv"],
+      ["subscription", "subscription"],
+      ["ignored", "ignore"],
+    ] as const)("opens the sheet for a %s line", async (status, action) => {
+      withLine({ status, action, itemKey: "kz-169" });
       render(withMenus(<AccountPage accountId="acc-1" />));
 
       await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
@@ -256,7 +260,7 @@ describe("AccountPage", () => {
     });
 
     it("closes the sheet after a saved change", async () => {
-      withLine({ status: "anv", itemKey: "kz-169" });
+      withLine({ status: "anv", action: "anv", itemKey: "kz-169" });
       mocked.reviewDecide.mockResolvedValue("Ignore: Example Market");
       render(withMenus(<AccountPage accountId="acc-1" />));
       await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));

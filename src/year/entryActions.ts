@@ -9,7 +9,7 @@ export function deleteEntry(year: number, id: string) {
 export function attachEvidence(year: number, id: string) {
   api
     .yearEvidenceChoose()
-    .then((path) => (path ? api.yearEntryAttach(year, id, path).then(undoToast) : undefined))
+    .then((chosen) => (chosen ? api.yearEntryAttach(year, id, chosen.token).then(undoToast) : undefined))
     .catch(showError);
 }
 

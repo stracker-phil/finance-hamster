@@ -80,14 +80,8 @@ function FilterField({ page }: { page: Route["page"] }) {
   );
 }
 
-/** The + New menu's commands, run by id as the menu bar runs them. */
-const NEW_ITEMS: { label: "importStatement" | "addInvoice" | "addPayslip" | "addOther" | "newSubscription"; command: string }[] = [
-  { label: "importStatement", command: "statement:import" },
-  { label: "addInvoice", command: "document:add" },
-  { label: "addPayslip", command: "payslip:add" },
-  { label: "addOther", command: "other:add" },
-  { label: "newSubscription", command: "subscription:new" },
-];
+/** The + New menu's commands, named and run by id as the menu bar names and runs them. */
+const NEW_ITEMS = ["statement:import", "document:add", "payslip:add", "other:add", "subscription:new"];
 
 function NewMenu() {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
@@ -96,11 +90,10 @@ function NewMenu() {
   const text = useT().shell.header;
   const show = () => {
     if (!button) return;
-    const entries = NEW_ITEMS.map((item) => ({
-      text: text[item.label],
-      hint: commands.find((c) => c.id === item.command)?.shortcut ?? undefined,
-      run: () => runPageCommand(item.command),
-    }));
+    const entries = NEW_ITEMS.flatMap((id) => {
+      const command = commands.find((c) => c.id === id);
+      return command ? [{ text: command.title, hint: command.shortcut ?? undefined, run: () => runPageCommand(id) }] : [];
+    });
     openMenu(entries, button, text.newMenu);
   };
   return (

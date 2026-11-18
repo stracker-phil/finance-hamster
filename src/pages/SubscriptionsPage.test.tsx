@@ -1,14 +1,17 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { createQueryClient } from "../queries/queryClient";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";
-import { endedRow, subscriptionDetail, subscriptionGroup, subscriptionRow, subscriptionsView } from "../test/subscriptions";
+import { endedRow, subscriptionDetail, subscriptionForm, subscriptionGroup, subscriptionRow, subscriptionsView } from "../test/subscriptions";
 import { SubscriptionsPage } from "./SubscriptionsPage";
 
 const mocked = vi.mocked(api, true);
@@ -45,12 +48,14 @@ describe("SubscriptionsPage", () => {
       expect(screen.getByRole("button", { name: "New Subscription" })).toBeTruthy();
     });
 
-    it("opens an empty New sheet when New Subscription is clicked", async () => {
+    it("opens the New sheet with the form Rust starts when New Subscription is clicked", async () => {
+      const form = subscriptionForm({ name: "", amount: "", matchText: "" });
+      mocked.subscriptionNewForm.mockResolvedValue(form);
       renderWithQuery(<SubscriptionsPage />);
 
       await userEvent.click(await screen.findByRole("button", { name: "New Subscription" }));
 
-      expect(useStore.getState().subscriptionSheet).toEqual({ kind: "new", form: null });
+      await waitFor(() => expect(useStore.getState().subscriptionSheet).toEqual({ kind: "new", form }));
     });
   });
 
@@ -206,7 +211,7 @@ describe("SubscriptionsPage", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Resume" }));
 
-      expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-9", null);
+      expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-9", false);
       await waitFor(() => expect(useStore.getState().toasts.at(-1)?.message).toBe("Resume Old Streaming"));
     });
 
@@ -268,6 +273,183 @@ describe("SubscriptionsPage", () => {
       renderWithQuery(<SubscriptionsPage />);
 
       expect(await screen.findByText("No subscription matches “zzz”.")).toBeTruthy();
+    });
+  });
+
+  describe("rows keep their places while the page is open", () => {
+    const radio = () => endedRow({ id: "sub-10", name: "Retired Radio", letter: "R" });
+    const pixel = () => subscriptionRow({ id: "sub-2", name: "Pixel Cloud", letter: "P", amount: "€25.00" });
+    const resumedStreaming = () => subscriptionRow({ id: "sub-9", name: "Old Streaming", letter: "O" });
+
+    const renderPage = (ui: ReactElement) => {
+      const client = createQueryClient();
+      const { unmount } = render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+      return { client, unmount };
+    };
+    const refresh = (client: QueryClient) =>
+      act(async () => {
+        await client.invalidateQueries();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    const endedRegion = () => within(screen.getByRole("region", { name: "Ended" }));
+    const endedNames = () => endedRegion().getAllByRole("button", { name: /Old Streaming|Retired Radio/ }).map((b) => b.getAttribute("aria-label"));
+    const rowOf = (name: string) => screen.getByRole("button", { name }).closest(".sub-row");
+    /** Found through its row: a hidden button has no accessible name to query by. */
+    const resumeButtonOf = (name: string) => rowOf(name)!.querySelector<HTMLButtonElement>(".sub-row__resume")!;
+
+    describe("resuming in Ended", () => {
+      beforeEach(() => {
+        mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ ended: [endedRow(), radio()] }));
+      });
+
+      const resumeFirst = async () => {
+        const { client, unmount } = renderPage(<Routed />);
+        await userEvent.click(await screen.findByRole("button", { name: "Ended · 2" }));
+        await userEvent.click(screen.getAllByRole("button", { name: "Resume" })[0]);
+        await waitFor(() => expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-9", false));
+        mocked.subscriptionsView.mockResolvedValue(
+          subscriptionsView({ groups: [subscriptionGroup({ rows: [subscriptionRow(), resumedStreaming()] })], ended: [radio()] }),
+        );
+        await refresh(client);
+        return { unmount };
+      };
+
+      it("keeps the resumed row where it was, grayed", async () => {
+        await resumeFirst();
+
+        expect(endedNames()).toEqual(["Old Streaming", "Retired Radio"]);
+        expect(rowOf("Old Streaming")?.classList.contains("sub-row--changed")).toBe(true);
+        expect(rowOf("Retired Radio")?.classList.contains("sub-row--changed")).toBe(false);
+      });
+
+      it("turns its Resume button off and shows Resumed in its slot", async () => {
+        await resumeFirst();
+
+        const resumed = resumeButtonOf("Old Streaming");
+        const other = resumeButtonOf("Retired Radio");
+        expect(resumed.disabled).toBe(true);
+        expect(resumed.getAttribute("aria-hidden")).toBe("true");
+        expect(other.disabled).toBe(false);
+        expect(endedRegion().getAllByRole("button", { name: "Resume" })).toEqual([other]);
+        expect(endedRegion().getAllByText("Resumed").map((mark) => mark.getAttribute("aria-hidden"))).toEqual(["false", "true"]);
+      });
+
+      it("does not move the next ended row under the cursor, so the same spot resumes nothing more", async () => {
+        await resumeFirst();
+        const resumed = resumeButtonOf("Old Streaming");
+
+        await userEvent.click(resumed);
+
+        expect(mocked.subscriptionSetEnded.mock.calls.map(([id]) => id)).toEqual(["sub-9"]);
+        expect(endedNames()).toEqual(["Old Streaming", "Retired Radio"]);
+        expect(rowOf("Retired Radio")?.classList.contains("sub-row--changed")).toBe(false);
+      });
+
+      it("keeps the Ended section when the last ended row is resumed", async () => {
+        mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ ended: [endedRow()] }));
+        const { client } = renderPage(<Routed />);
+        await userEvent.click(await screen.findByRole("button", { name: "Ended · 1" }));
+        await userEvent.click(screen.getByRole("button", { name: "Resume" }));
+        await waitFor(() => expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-9", false));
+        mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ groups: [subscriptionGroup({ rows: [subscriptionRow(), resumedStreaming()] })], ended: [] }));
+
+        await refresh(client);
+
+        expect(endedNames()).toEqual(["Old Streaming"]);
+        expect(endedRegion().getByText("Resumed").getAttribute("aria-hidden")).toBe("false");
+      });
+
+      it("shows the server's order again, without marks, after the search changes", async () => {
+        await resumeFirst();
+
+        mocked.subscriptionsView.mockResolvedValue(
+          subscriptionsView({ groups: [subscriptionGroup({ rows: [resumedStreaming()] })], ended: [radio()] }),
+        );
+        act(() => useStore.setState({ filter: "o" }));
+
+        await waitFor(() => expect(endedNames()).toEqual(["Retired Radio"]));
+        expect(screen.getAllByText("Resumed").every((mark) => mark.getAttribute("aria-hidden") === "true")).toBe(true);
+        expect(screen.queryByRole("button", { name: "Old Streaming" })).toBeNull();
+      });
+
+      it("shows the server's order again, without marks, when the page is opened again", async () => {
+        const { unmount } = await resumeFirst();
+        unmount();
+
+        renderPage(<Routed />);
+
+        expect(await screen.findByRole("button", { name: "Ended · 1" })).toBeTruthy();
+        expect(endedNames()).toEqual(["Retired Radio"]);
+        expect(screen.getAllByText("Resumed").every((mark) => mark.getAttribute("aria-hidden") === "true")).toBe(true);
+      });
+    });
+
+    describe("ending from the panel", () => {
+      const endLumen = async () => {
+        const { client } = renderPage(<Routed />);
+        await userEvent.click(await rowButton(/Lumen AI/));
+        await userEvent.click(await screen.findByRole("button", { name: "End Subscription…" }));
+        await waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
+        act(() => useStore.getState().confirmation?.answer(true));
+        await waitFor(() => expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", true));
+        mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ groups: [], ended: [endedRow({ id: "sub-1", name: "Lumen AI", letter: "L" })] }));
+        mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ next: null, ended: "Ended 31 Mar" }));
+        await refresh(client);
+      };
+      const activeGroup = () => within(screen.getByRole("region", { name: "Next 30 days" }));
+
+      it("keeps the row in its active group, grayed, with Ended as its next charge", async () => {
+        await endLumen();
+
+        const row = activeGroup().getByRole("button", { name: /Lumen AI/ });
+        expect(row.classList.contains("sub-row--changed")).toBe(true);
+        expect(within(row).getByText("Ended")).toBeTruthy();
+        expect(within(row).queryByText("15 Dec")).toBeNull();
+      });
+
+      it("still opens its panel", async () => {
+        await endLumen();
+
+        const row = activeGroup().getByRole("button", { name: /Lumen AI/ });
+        expect(row.getAttribute("aria-pressed")).toBe("true");
+        expect((row as HTMLButtonElement).disabled).toBe(false);
+        expect(screen.getByRole("complementary", { name: "Subscription" })).toBeTruthy();
+      });
+    });
+
+    describe("a subscription deleted meanwhile", () => {
+      it("stays in its place, grayed, marked Deleted and not openable", async () => {
+        mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ groups: [subscriptionGroup({ rows: [subscriptionRow(), pixel()] })] }));
+        const { client } = renderPage(<Routed />);
+        await rowButton(/Lumen AI/);
+        mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ groups: [subscriptionGroup({ rows: [pixel()] })] }));
+
+        await refresh(client);
+
+        const row = screen.getByRole<HTMLButtonElement>("button", { name: /Lumen AI/ });
+        expect(row.classList.contains("sub-row--changed")).toBe(true);
+        expect(within(row).getByText("Deleted")).toBeTruthy();
+        expect(row.disabled).toBe(true);
+        expect(screen.getAllByRole("button", { name: /Lumen AI|Pixel Cloud/ }).map((b) => b.getAttribute("data-row"))).toEqual(["sub-1", "sub-2"]);
+      });
+    });
+
+    describe("a subscription that appears meanwhile", () => {
+      it("joins the end of its group, and the end of Ended", async () => {
+        mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ groups: [subscriptionGroup({ rows: [subscriptionRow(), pixel()] })], ended: [endedRow()] }));
+        const { client } = renderPage(<Routed />);
+        await userEvent.click(await screen.findByRole("button", { name: "Ended · 1" }));
+        const daily = subscriptionRow({ id: "sub-3", name: "Daily Reader", letter: "D" });
+        mocked.subscriptionsView.mockResolvedValue(
+          subscriptionsView({ groups: [subscriptionGroup({ rows: [daily, subscriptionRow(), pixel()] })], ended: [radio(), endedRow()] }),
+        );
+
+        await refresh(client);
+
+        const group = within(screen.getByRole("region", { name: "Next 30 days" }));
+        expect(group.getAllByRole("button").map((b) => b.getAttribute("data-row"))).toEqual(["sub-1", "sub-2", "sub-3"]);
+        expect(endedNames()).toEqual(["Old Streaming", "Retired Radio"]);
+      });
     });
   });
 });

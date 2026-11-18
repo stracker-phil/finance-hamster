@@ -1,20 +1,40 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { api, toAppError, type CommandInfo } from "../../api";
+import { OPTION_KEYS_LABEL } from "../../commands/pageKeys";
+import { STEP_KEYS } from "../../components/Stepper";
+import { ranked } from "../../lib/rank";
 import { useCommands } from "../../queries/commands";
+import { KEYS, PLAN_KEYS, SKIP_KEY } from "../../review/choices";
+import { LEAVE_KEY, ROW_KEYS } from "../../shell/useWindowKeys";
 import { acceleratorOf } from "../shortcutKeys";
 import { ConfirmSheet } from "../../components/ConfirmSheet";
 import { useT, type Messages } from "../../i18n";
 import { Group, Row } from "../controls";
 
-/** Single keys that work on one page only; they are printed on that page's buttons, so they stay fixed
- *  (ADR 0046). */
+const labels = (keys: Record<string, string>) => Object.values(keys).join(" ");
+const pair = (a: Record<string, string>, b: Record<string, string>) => `${labels(a)} / ${labels(b)}`;
+
+/** Single keys that work without a modifier, from the code that answers them; they are printed on the controls
+ *  they press, so they stay fixed (ADR 0046). */
 const pageKeys = (text: Messages["settings"]["shortcuts"]) => [
+  {
+    page: text.everyPage,
+    anchor: "page-keys",
+    keys: [
+      { label: text.leave, keys: LEAVE_KEY.label },
+      { label: text.rows, keys: pair(ROW_KEYS.next, ROW_KEYS.previous) },
+      { label: text.step, keys: pair(STEP_KEYS.previous, STEP_KEYS.next) },
+      { label: text.options, keys: OPTION_KEYS_LABEL },
+    ],
+  },
   {
     page: text.reviewPage,
     anchor: "review-keys",
     keys: [
-      { label: text.reviewChoices, keys: "A  S  I" },
-      { label: text.skip, keys: "J" },
+      { label: text.reviewChoices, keys: labels(KEYS) },
+      { label: text.planChoices, keys: labels(PLAN_KEYS) },
+      { label: text.confirm, keys: "↩" },
+      { label: text.skip, keys: SKIP_KEY },
     ],
   },
 ];
@@ -103,8 +123,10 @@ export function ShortcutsPage() {
   const { data = [] } = useCommands();
   const text = useT().settings.shortcuts;
   const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const shown = data.filter((c) => !needle || [c.title, c.id, c.shortcut ?? ""].some((t) => t.toLowerCase().includes(needle)));
+  const shown = ranked(data, query, (c) => [c.title, `${c.id} ${c.shortcut ?? ""}`]);
+  const groups = pageKeys(text)
+    .map((group) => ({ ...group, keys: ranked(group.keys, query, (k) => [k.label, k.keys]) }))
+    .filter((group) => group.keys.length > 0);
   return (
     <>
       <input className="field shortcuts-search" type="search" placeholder={text.search} aria-label={text.search} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -114,7 +136,7 @@ export function ShortcutsPage() {
           <ShortcutRow key={command.id} command={command} />
         ))}
       </Group>
-      {pageKeys(text).map((group) => (
+      {groups.map((group) => (
         <Group key={group.anchor} title={group.page} anchor={group.anchor}>
           {group.keys.map((k) => (
             <Row key={k.label} label={k.label}>

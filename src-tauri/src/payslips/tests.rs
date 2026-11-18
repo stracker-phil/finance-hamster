@@ -1442,6 +1442,24 @@ mod views {
     }
 
     #[test]
+    fn a_query_without_the_accent_finds_the_month_that_has_it() {
+        let (_dir, db) = searchable_years();
+
+        for query in ["marz", "MÄRZ", "mÄrz"] {
+            let german = with_lang(Language::De, || view::list(&db, query, DOT)).unwrap();
+
+            assert_eq!(
+                german
+                    .iter()
+                    .map(|y| (y.year, y.months.len()))
+                    .collect::<Vec<_>>(),
+                [(2026, 1), (2025, 1)],
+                "{query}"
+            );
+        }
+    }
+
+    #[test]
     fn the_form_lists_the_twelve_month_names_for_the_picker() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);

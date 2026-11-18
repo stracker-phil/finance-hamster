@@ -11,7 +11,7 @@ import { useStore } from "../state/store";
 import { ProfileSwitcher } from "./ProfileSwitcher";
 import { showError } from "../lib/undoToast";
 
-export interface SidebarYear {
+interface SidebarYear {
   year: number;
   closed: boolean;
 }
@@ -82,7 +82,7 @@ export function Sidebar({ years }: { years: SidebarYear[] }) {
   const navigate = useStore((s) => s.navigate);
   const current = sidebarKey(route);
   const { data: coverage } = useCoverage();
-  const toReview = coverage?.accounts.reduce((sum, a) => sum + a.toReview, 0) ?? 0;
+  const toReview = coverage?.toReview ?? 0;
   const isCurrent = (r: Route) => sidebarKey(r) === current;
   const { sidebar: text, titles } = useT().shell;
   return (
