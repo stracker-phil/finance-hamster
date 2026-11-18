@@ -27,4 +27,20 @@ describe("PayslipForm", () => {
     expect(label.tagName).toBe("LABEL");
     expect(label.childElementCount).toBe(0);
   });
+
+  describe("placeholder", () => {
+    it("shows the field's placeholder in an empty input", () => {
+      render(<PayslipForm payslip={payslipView({ amounts: [payslipField({ name: "net", label: "Net pay", hint: "", value: "", placeholder: "2,100.00" })] })} />);
+
+      const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Net pay" });
+      expect(input.placeholder).toBe("2,100.00");
+      expect(input.value).toBe("");
+    });
+
+    it("shows the value of a filled field", () => {
+      render(<PayslipForm payslip={payslipView({ amounts: [payslipField({ name: "net", label: "Net pay", hint: "", value: "2.050,00", placeholder: "2,100.00" })] })} />);
+
+      expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Net pay" }).value).toBe("2.050,00");
+    });
+  });
 });

@@ -61,6 +61,8 @@ pub struct PayslipField {
     pub hint: String,
     /// As the field shows it; empty while not typed.
     pub value: String,
+    /// What an empty field stands for; empty where it has no default.
+    pub placeholder: String,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -98,6 +100,15 @@ fn value(row: &PayslipRow, name: PayslipAmount) -> Option<i64> {
         PayslipAmount::Net => row.net,
         PayslipAmount::Payout => row.payout,
         PayslipAmount::HomeOfficePay => row.home_office_pay,
+    }
+}
+
+/// The value as typed or, for net and payout, its default.
+fn value_or_default(row: &PayslipRow, name: PayslipAmount) -> Option<i64> {
+    match name {
+        PayslipAmount::Net => row.net_or_default(),
+        PayslipAmount::Payout => row.payout_or_default(),
+        _ => value(row, name),
     }
 }
 
@@ -148,7 +159,9 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
                 month,
                 name: month_name(month).to_string(),
                 id: row.map(|p| p.id.clone()),
-                payout: row.and_then(|p| p.payout).map(|c| eur(c, format)),
+                payout: row
+                    .and_then(PayslipRow::payout_or_default)
+                    .map(|c| eur(c, format)),
                 has_pdf: row.is_some_and(|p| p.file.is_some()),
             }
         })
@@ -158,7 +171,10 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
         .filter(|name| **name != PayslipAmount::Payout)
         .map(|name| PayslipTotal {
             label: label(*name),
-            value: eur(rows.iter().filter_map(|p| value(p, *name)).sum(), format),
+            value: eur(
+                rows.iter().filter_map(|p| value_or_default(p, *name)).sum(),
+                format,
+            ),
         })
         .collect();
     let telework = db.read(|c| telework_days(c, year))?.map(|(month, days)| {
@@ -226,6 +242,10 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
             label: label(*name),
             hint: hint(*name),
             value: value(&row, *name)
+                .map(|c| format_plain(c, format))
+                .unwrap_or_default(),
+            placeholder: value_or_default(&row, *name)
+                .filter(|_| value(&row, *name).is_none())
                 .map(|c| format_plain(c, format))
                 .unwrap_or_default(),
         })

@@ -630,7 +630,11 @@ hint: string,
 /**
  * As the field shows it; empty while not typed.
  */
-value: string, };
+value: string, 
+/**
+ * What an empty field stands for; empty where it has no default.
+ */
+placeholder: string, };
 
 /**
  * One month of the year's payslip panel.

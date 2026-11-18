@@ -41,6 +41,19 @@ pub struct PayslipRow {
     pub created_at: i64,
 }
 
+impl PayslipRow {
+    /// As typed, else gross minus social insurance and income tax.
+    pub fn net_or_default(&self) -> Option<i64> {
+        self.net
+            .or_else(|| Some(self.gross? - self.social.unwrap_or(0) - self.tax.unwrap_or(0)))
+    }
+
+    /// As typed, else the net.
+    pub fn payout_or_default(&self) -> Option<i64> {
+        self.payout.or_else(|| self.net_or_default())
+    }
+}
+
 const COLUMNS: &str = "id, year, month, file, file_hash, gross, social, tax, net, payout, home_office_pay, \
                        telework_days, note, created_at";
 

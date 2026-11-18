@@ -1517,6 +1517,205 @@ mod views {
         assert!(matches!(err, AppError::NotFound(_)), "{err:?}");
     }
 
+    fn placeholders(db: &Db, id: &str) -> Vec<String> {
+        view::payslip_view(db, id, DOT)
+            .unwrap()
+            .amounts
+            .into_iter()
+            .map(|a| a.placeholder)
+            .collect()
+    }
+
+    fn placeholder_of(db: &Db, id: &str, name: PayslipAmount) -> String {
+        view::payslip_view(db, id, DOT)
+            .unwrap()
+            .amounts
+            .into_iter()
+            .find(|a| a.name == name)
+            .unwrap()
+            .placeholder
+    }
+
+    #[test]
+    fn an_empty_net_field_suggests_gross_minus_social_insurance_and_tax() {
+        for (values, expected) in [
+            (["3000", "500", "400", "", "", ""], "2,100.00"),
+            (["3000", "", "400", "", "", ""], "2,600.00"),
+            (["3000", "500", "", "", "", ""], "2,500.00"),
+            (["3000", "", "", "", "", ""], "3,000.00"),
+            (["0", "", "", "", "", ""], "0.00"),
+            (["", "500", "400", "", "", ""], ""),
+            (["", "", "", "", "", ""], ""),
+        ] {
+            let (dir, db) = open();
+            let id = add(&db, &dir, 7);
+            fill(&db, &id, values);
+
+            assert_eq!(
+                placeholder_of(&db, &id, PayslipAmount::Net),
+                expected,
+                "{values:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_net_suggestion_follows_the_number_format() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+        fill(&db, &id, ["3000", "500", "400", "", "", ""]);
+
+        let form = view::payslip_view(&db, &id, COMMA).unwrap();
+
+        assert_eq!(form.amounts[3].placeholder, "2.100,00");
+    }
+
+    #[test]
+    fn an_empty_payout_field_suggests_the_typed_net_else_the_computed_net() {
+        for (values, expected) in [
+            (["3000", "500", "400", "1900", "", ""], "1,900.00"),
+            (["3000", "500", "400", "", "", ""], "2,100.00"),
+            (["", "", "", "1900", "", ""], "1,900.00"),
+            (["", "500", "400", "", "", ""], ""),
+            (["", "", "", "", "", ""], ""),
+        ] {
+            let (dir, db) = open();
+            let id = add(&db, &dir, 7);
+            fill(&db, &id, values);
+
+            assert_eq!(
+                placeholder_of(&db, &id, PayslipAmount::Payout),
+                expected,
+                "{values:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_typed_net_or_payout_has_no_placeholder() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+        fill(&db, &id, ["3000", "500", "400", "2000", "1900", ""]);
+
+        assert_eq!(placeholder_of(&db, &id, PayslipAmount::Net), "");
+        assert_eq!(placeholder_of(&db, &id, PayslipAmount::Payout), "");
+    }
+
+    #[test]
+    fn a_typed_zero_net_has_no_placeholder() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+        fill(&db, &id, ["3000", "500", "400", "0", "", ""]);
+
+        assert_eq!(placeholder_of(&db, &id, PayslipAmount::Net), "");
+        assert_eq!(placeholder_of(&db, &id, PayslipAmount::Payout), "0.00");
+    }
+
+    #[test]
+    fn gross_social_tax_and_home_office_pay_never_have_a_placeholder() {
+        let (dir, db) = open();
+        let empty = add(&db, &dir, 6);
+        let filled = add(&db, &dir, 7);
+        fill(&db, &filled, ["3000", "500", "400", "", "", "20"]);
+
+        for id in [&empty, &filled] {
+            let all = placeholders(&db, id);
+
+            assert_eq!(all[..3], ["", "", ""], "{id}");
+            assert_eq!(all[5], "", "{id}");
+        }
+        assert_eq!(placeholders(&db, &filled)[3..5], ["2,100.00", "2,100.00"]);
+    }
+
+    #[test]
+    fn a_month_without_a_typed_payout_shows_the_default_payout() {
+        let (dir, db) = open();
+        let from_net = add(&db, &dir, 3);
+        fill(&db, &from_net, ["3000", "500", "400", "2000", "", ""]);
+        let from_gross = add(&db, &dir, 4);
+        fill(&db, &from_gross, ["3000", "500", "400", "", "", ""]);
+        let typed = add(&db, &dir, 5);
+        fill(&db, &typed, ["3000", "500", "400", "2000", "1900", ""]);
+        let nothing = add(&db, &dir, 6);
+        fill(&db, &nothing, ["", "500", "400", "", "", ""]);
+
+        let year = view::year_view(&db, 2026, DOT).unwrap();
+
+        let payouts: Vec<Option<&str>> = year.months[2..6]
+            .iter()
+            .map(|m| m.payout.as_deref())
+            .collect();
+        assert_eq!(
+            payouts,
+            [
+                Some("€2,000.00"),
+                Some("€2,100.00"),
+                Some("€1,900.00"),
+                None
+            ]
+        );
+    }
+
+    #[test]
+    fn the_net_total_counts_the_default_net_of_months_without_a_typed_net() {
+        let (dir, db) = open();
+        let typed = add(&db, &dir, 3);
+        fill(&db, &typed, ["3000", "500", "400", "1000", "", ""]);
+        let computed = add(&db, &dir, 4);
+        fill(&db, &computed, ["3000", "500", "400", "", "", ""]);
+        let unknown = add(&db, &dir, 5);
+        fill(&db, &unknown, ["", "500", "400", "", "", ""]);
+
+        let year = view::year_view(&db, 2026, DOT).unwrap();
+
+        let totals: Vec<(&str, &str)> = year
+            .totals
+            .iter()
+            .map(|t| (t.label.as_str(), t.value.as_str()))
+            .collect();
+        assert_eq!(
+            totals,
+            [
+                ("Gross", "€6,000.00"),
+                ("Social insurance", "€1,500.00"),
+                ("Income tax", "€1,200.00"),
+                ("Net", "€3,100.00"),
+                ("Home office allowance from the employer", "€0.00"),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_list_search_matches_the_default_payout_text() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+        fill(&db, &id, ["3000", "500", "400", "", "", ""]);
+        year_state(&db, 2026, YearState::Open);
+
+        assert_eq!(found(&db, "2,100"), [(2026, vec![7])]);
+        assert_eq!(found(&db, "2,200"), Vec::<(i32, Vec<u32>)>::new());
+    }
+
+    #[test]
+    fn each_amount_field_travels_with_a_placeholder() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+        fill(&db, &id, ["3000", "500", "400", "", "", ""]);
+
+        let value = serde_json::to_value(view::payslip_view(&db, &id, DOT).unwrap()).unwrap();
+
+        assert_eq!(
+            value["amounts"][3],
+            json!({
+                "name": "net",
+                "label": "Net",
+                "hint": "“Netto”",
+                "value": "",
+                "placeholder": "2,100.00"
+            })
+        );
+    }
+
     #[test]
     fn the_form_travels_with_camel_case_field_names_and_amount_names() {
         let (dir, db) = open();

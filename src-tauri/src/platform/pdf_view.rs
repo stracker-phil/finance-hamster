@@ -210,6 +210,7 @@ impl Preview {
                 // SAFETY: opens the file read-only; a file that isn't a PDF leaves the view empty.
                 unsafe {
                     let document = PDFDocument::initWithURL(PDFDocument::alloc(), &url);
+                    view.setAutoScales(true);
                     view.setDocument(document.as_deref());
                 }
                 self.frame = frame;
@@ -238,6 +239,7 @@ impl Preview {
         if !visible {
             return;
         }
+        keep_zoom(view);
         view.setFrame(native_frame(webview, self.frame));
         self.apply_covers(view, webview);
     }
@@ -255,6 +257,18 @@ impl Preview {
             holes: holes.into_iter().map(|(rect, _)| rect).collect(),
             click_through: self.covers.click_through,
         };
+    }
+}
+
+/// A pinch zooms without turning auto scale off, so the next frame change, even to the same size, would snap the
+/// page back to fit; once zoomed, the view keeps its scale until the next document.
+fn keep_zoom(view: &PDFView) {
+    // SAFETY: getters and a setter, called on the main thread.
+    unsafe {
+        if view.autoScales() && (view.scaleFactor() - view.scaleFactorForSizeToFit()).abs() > 0.001
+        {
+            view.setAutoScales(false);
+        }
     }
 }
 

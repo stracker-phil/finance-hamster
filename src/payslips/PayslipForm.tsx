@@ -59,7 +59,7 @@ export function PayslipForm({ payslip }: { payslip: PayslipView }) {
       <div className="payslip-form__grid">
         {payslip.amounts.map((field) => (
           <Field key={field.name} id={`${id}-${field.name}`} label={field.label} hint={field.hint} error={errors[FIELD_PATHS[field.name]]}>
-            <SavedInput id={`${id}-${field.name}`} value={field.value} inputMode="decimal" className="doc-form__money" onSave={(value) => save({ field: "amount", name: field.name, value })} />
+            <SavedInput id={`${id}-${field.name}`} value={field.value} placeholder={field.placeholder} inputMode="decimal" className="doc-form__money" onSave={(value) => save({ field: "amount", name: field.name, value })} />
           </Field>
         ))}
       </div>
