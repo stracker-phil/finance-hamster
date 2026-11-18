@@ -207,9 +207,9 @@ mod adding {
     }
 
     #[test]
-    fn a_month_outside_one_to_twelve_is_refused_without_a_row_or_file() {
+    fn a_month_outside_zero_to_the_annual_payslip_is_refused_without_a_row_or_file() {
         let (dir, db) = open();
-        for month in [0, 13, 99] {
+        for month in [0, 14, 99] {
             let err = edit::add(&db, dir.path(), 2026, month, Some(b"%PDF"), NOW).unwrap_err();
 
             assert!(
@@ -679,11 +679,11 @@ mod editing {
     }
 
     #[test]
-    fn a_move_to_a_month_outside_one_to_twelve_is_refused() {
+    fn a_move_to_a_month_outside_one_to_the_annual_payslip_is_refused() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
 
-        for month in [0, 13] {
+        for month in [0, 14] {
             let err = edit::edit(&db, &id, &period(2027, month)).unwrap_err();
 
             assert!(matches!(err, AppError::InvalidInput(_)), "{month}: {err:?}");
@@ -942,7 +942,8 @@ mod reading {
             before,
             HomeOffice {
                 days: 0,
-                months: (1..=11).collect()
+                months: (1..=11).collect(),
+                annual: false
             }
         );
         assert_eq!(
@@ -971,7 +972,8 @@ mod reading {
             office,
             HomeOffice {
                 days: 12,
-                months: vec![2, 3, 5]
+                months: vec![2, 3, 5],
+                annual: false
             }
         );
         assert_eq!(office.first_missing(), Some(1));
@@ -1125,6 +1127,70 @@ mod guessing {
             assert_eq!(guess::month(&text), None, "{name}");
         }
     }
+
+    #[test]
+    fn a_lohnzettel_naming_l16_and_a_period_ending_on_december_31_is_the_annual_payslip_of_that_year()
+     {
+        for (name, text) in [
+            (
+                "one line",
+                lines(&["vom bis 01.01.2025 31.12.2025 Steuer-Nr: 00 000/0000 L16-Art: 1"]),
+            ),
+            (
+                "two lines",
+                lines(&[
+                    "Lohnzettel L16",
+                    "Beispiel GmbH",
+                    "für das Jahr vom 01.01.2025 bis 31.12.2025",
+                ]),
+            ),
+            ("trailing comma", lines(&["L16 bis 31.12.2025, Seite 1"])),
+            (
+                "the annual payslip wins over a month heading",
+                lines(&["Lohnset Juli 2025", "L16 vom 01.01.2025 bis 31.12.2025"]),
+            ),
+        ] {
+            assert_eq!(guess::month(&text), Some((2025, 13)), "{name}");
+        }
+    }
+
+    #[test]
+    fn l16_without_a_year_end_date_falls_back_to_the_month_name() {
+        for (name, text, expected) in [
+            (
+                "month heading",
+                lines(&["Lohnzettel L16", "Lohnset Juli 2025"]),
+                Some((2025, 7)),
+            ),
+            (
+                "period ends mid year",
+                lines(&["L16 vom 01.01.2025 bis 30.06.2025"]),
+                None,
+            ),
+            ("no date at all", lines(&["Lohnzettel L16"]), None),
+            ("year out of range", lines(&["L16 bis 31.12.1800"]), None),
+        ] {
+            assert_eq!(guess::month(&text), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_year_end_date_without_l16_is_not_an_annual_payslip() {
+        let text = lines(&["Kontoauszug bis 31.12.2025"]);
+
+        assert_eq!(guess::month(&text), None);
+    }
+
+    #[test]
+    fn l16_and_its_date_must_both_sit_in_the_first_twelve_lines() {
+        let mut text = vec!["Zeile".to_string(); 12];
+        text.push("L16 bis 31.12.2025".into());
+        assert_eq!(guess::month(&text), None);
+
+        let mut text = vec!["Zeile".to_string(); 11];
+        text.push("L16 bis 31.12.2025".into());
+        assert_eq!(guess::month(&text), Some((2025, 13)));
+    }
 }
 
 mod views {
@@ -1148,10 +1214,10 @@ mod views {
     }
 
     #[test]
-    fn the_year_always_lists_twelve_months_in_order() {
+    fn a_year_still_to_come_without_an_annual_payslip_lists_twelve_months_in_order() {
         let (_dir, db) = open();
 
-        let year = view::year_view(&db, 2026, DOT).unwrap();
+        let year = view::year_view(&db, 2999, DOT).unwrap();
 
         let months: Vec<(u32, &str)> = year
             .months
@@ -1350,10 +1416,10 @@ mod views {
 
     fn searchable_years() -> (TempDir, Db) {
         let (dir, db) = open();
-        let id = add(&db, &dir, 7);
+        let id = edit::add(&db, dir.path(), 2999, 7, None, NOW).unwrap().1;
         fill(&db, &id, ["", "", "", "", "1234"]);
-        year_state(&db, 2025, YearState::Open);
-        year_state(&db, 2026, YearState::Open);
+        year_state(&db, 2998, YearState::Open);
+        year_state(&db, 2999, YearState::Open);
         (dir, db)
     }
 
@@ -1374,7 +1440,7 @@ mod views {
 
             assert_eq!(
                 years.iter().map(|y| y.year).collect::<Vec<_>>(),
-                [2026, 2025],
+                [2999, 2998],
                 "{query:?}"
             );
             assert!(years.iter().all(|y| y.months.len() == 12), "{query:?}");
@@ -1385,21 +1451,21 @@ mod views {
     fn a_month_name_fragment_keeps_that_month_of_every_year_even_without_a_payslip() {
         let (_dir, db) = searchable_years();
 
-        assert_eq!(found(&db, "jan"), [(2026, vec![1]), (2025, vec![1])]);
+        assert_eq!(found(&db, "jan"), [(2999, vec![1]), (2998, vec![1])]);
     }
 
     #[test]
     fn a_year_keeps_only_that_year_with_all_its_months() {
         let (_dir, db) = searchable_years();
 
-        assert_eq!(found(&db, "2025"), [(2025, (1..=12).collect::<Vec<u32>>())]);
+        assert_eq!(found(&db, "2998"), [(2998, (1..=12).collect::<Vec<u32>>())]);
     }
 
     #[test]
     fn every_word_of_the_query_must_match() {
         let (_dir, db) = searchable_years();
 
-        assert_eq!(found(&db, "2025 jan"), [(2025, vec![1])]);
+        assert_eq!(found(&db, "2998 jan"), [(2998, vec![1])]);
     }
 
     #[test]
@@ -1407,7 +1473,7 @@ mod views {
         let (_dir, db) = searchable_years();
 
         assert_eq!(found(&db, "JAN"), found(&db, "jan"));
-        assert_eq!(found(&db, "2025 JaN"), [(2025, vec![1])]);
+        assert_eq!(found(&db, "2998 JaN"), [(2998, vec![1])]);
     }
 
     #[test]
@@ -1415,14 +1481,14 @@ mod views {
         let (_dir, db) = searchable_years();
 
         assert_eq!(view::list(&db, "nonsense", DOT).unwrap(), vec![]);
-        assert_eq!(view::list(&db, "2025 july 2026", DOT).unwrap(), vec![]);
+        assert_eq!(view::list(&db, "2998 july 2999", DOT).unwrap(), vec![]);
     }
 
     #[test]
     fn a_payout_fragment_keeps_the_month_with_that_payout() {
         let (_dir, db) = searchable_years();
 
-        assert_eq!(found(&db, "1,234"), [(2026, vec![7])]);
+        assert_eq!(found(&db, "1,234"), [(2999, vec![7])]);
     }
 
     #[test]
@@ -1436,7 +1502,7 @@ mod views {
                 .iter()
                 .map(|y| (y.year, y.months.len()))
                 .collect::<Vec<_>>(),
-            [(2026, 1), (2025, 1)]
+            [(2999, 1), (2998, 1)]
         );
         assert_eq!(found(&db, "märz"), vec![]);
     }
@@ -1453,14 +1519,14 @@ mod views {
                     .iter()
                     .map(|y| (y.year, y.months.len()))
                     .collect::<Vec<_>>(),
-                [(2026, 1), (2025, 1)],
+                [(2999, 1), (2998, 1)],
                 "{query}"
             );
         }
     }
 
     #[test]
-    fn the_form_lists_the_twelve_month_names_for_the_picker() {
+    fn the_form_lists_the_twelve_month_names_and_the_annual_payslip_for_the_picker() {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
 
@@ -1483,12 +1549,14 @@ mod views {
                 "September",
                 "October",
                 "November",
-                "December"
+                "December",
+                "Annual payslip (L16)"
             ]
         );
-        assert_eq!(german.len(), 12);
+        assert_eq!(german.len(), 13);
         assert_eq!(german[0], "Januar");
         assert_eq!(german[2], "März");
+        assert_eq!(german[12], "Jahreslohnzettel (L16)");
     }
 
     #[test]
@@ -1537,7 +1605,10 @@ mod views {
             keys(&value["months"][0]),
             ["hasPdf", "id", "month", "name", "payout"]
         );
-        assert_eq!(keys(&value["totals"][0]), ["label", "value"]);
+        assert_eq!(
+            keys(&value["totals"][0]),
+            ["check", "checkNote", "label", "value"]
+        );
         assert_eq!(value["months"][1]["id"], json!(null));
     }
 
@@ -2134,5 +2205,838 @@ mod views {
                 json!("payout")
             ]
         );
+    }
+}
+
+mod annual_payslip {
+    use super::*;
+    use crate::payslips::{ANNUAL, annual, monthly, period_name};
+
+    const SAME: &str = "The 12 payslips add up to the same";
+
+    /// A payslip of `year`/`month` with Brutto, SV and LSt typed.
+    fn typed(db: &Db, dir: &TempDir, year: i32, month: u32, values: [&str; 3]) -> String {
+        let id = edit::add(db, dir.path(), year, month, None, NOW).unwrap().1;
+        for (name, value) in [
+            PayslipAmount::Gross,
+            PayslipAmount::Social,
+            PayslipAmount::Tax,
+        ]
+        .into_iter()
+        .zip(values)
+        {
+            change(db, &id, amount(name, value));
+        }
+        id
+    }
+
+    fn twelve_months(db: &Db, dir: &TempDir, year: i32) {
+        for month in 1..=12 {
+            typed(db, dir, year, month, ["3000", "500", "400"]);
+        }
+    }
+
+    fn with_days(db: &Db, id: &str, value: &str) {
+        change(db, id, days(value));
+    }
+
+    fn months_shown(db: &Db, year: i32) -> Vec<u32> {
+        view::year_view(db, year, DOT)
+            .unwrap()
+            .months
+            .iter()
+            .map(|m| m.month)
+            .collect()
+    }
+
+    type Total = (String, String, Option<PayslipCheck>, String);
+
+    fn totals(db: &Db, year: i32) -> Vec<Total> {
+        view::year_view(db, year, DOT)
+            .unwrap()
+            .totals
+            .into_iter()
+            .map(|t| (t.label, t.value, t.check, t.check_note))
+            .collect()
+    }
+
+    fn total(label: &str, value: &str, check: Option<PayslipCheck>, note: &str) -> Total {
+        (label.into(), value.into(), check, note.into())
+    }
+
+    mod naming {
+        use super::*;
+
+        #[test]
+        fn the_annual_payslip_is_month_13_named_in_both_languages_while_months_keep_their_names() {
+            assert_eq!(ANNUAL, 13);
+            assert_eq!(period_name(13), "Annual payslip (L16)");
+            assert_eq!(
+                with_lang(Language::De, || period_name(13)),
+                "Jahreslohnzettel (L16)"
+            );
+            for (month, english, german) in [
+                (1, "January", "Januar"),
+                (7, "July", "Juli"),
+                (12, "December", "Dezember"),
+            ] {
+                assert_eq!(period_name(month), english, "{month}");
+                assert_eq!(
+                    with_lang(Language::De, || period_name(month)),
+                    german,
+                    "{month}"
+                );
+            }
+        }
+
+        #[test]
+        fn only_a_payslip_of_month_13_is_annual() {
+            let (dir, db) = open();
+            typed(&db, &dir, 2026, 12, ["1", "1", "1"]);
+            typed(&db, &dir, 2026, 13, ["1", "1", "1"]);
+
+            let flags: Vec<(u32, bool)> = db
+                .read(|c| payslips(c, 2026))
+                .unwrap()
+                .iter()
+                .map(|p| (p.month, p.is_annual()))
+                .collect();
+
+            assert_eq!(flags, [(12, false), (13, true)]);
+        }
+    }
+
+    mod reading {
+        use super::*;
+
+        #[test]
+        fn the_annual_payslip_is_found_by_year_and_the_monthly_ones_leave_it_out() {
+            let (dir, db) = open();
+            typed(&db, &dir, 2026, 3, ["1", "1", "1"]);
+            let l16 = typed(&db, &dir, 2026, 13, ["1", "1", "1"]);
+            typed(&db, &dir, 2025, 5, ["1", "1", "1"]);
+
+            let found = db.read(|c| annual(c, 2026)).unwrap().unwrap();
+            let months: Vec<u32> = db
+                .read(|c| monthly(c, 2026))
+                .unwrap()
+                .iter()
+                .map(|p| p.month)
+                .collect();
+
+            assert_eq!(found.id, l16);
+            assert_eq!(months, [3]);
+            assert_eq!(db.read(|c| annual(c, 2025)).unwrap(), None);
+            assert_eq!(db.read(|c| annual(c, 2024)).unwrap(), None);
+        }
+
+        #[test]
+        fn the_annual_payslips_days_are_the_years_even_without_any_month() {
+            let (dir, db) = open();
+            let l16 = typed(&db, &dir, 2026, 13, ["1", "1", "1"]);
+            with_days(&db, &l16, "25");
+
+            let office = db.read(|c| home_office(c, 2026)).unwrap().unwrap();
+
+            assert_eq!(
+                office,
+                HomeOffice {
+                    days: 25,
+                    months: vec![],
+                    annual: true
+                }
+            );
+            assert_eq!((office.complete(), office.first_missing()), (true, Some(1)));
+        }
+
+        #[test]
+        fn the_annual_payslips_days_win_over_the_months_sum_and_leave_month_13_out_of_the_months() {
+            let (dir, db) = open();
+            let l16 = typed(&db, &dir, 2026, 13, ["1", "1", "1"]);
+            with_days(&db, &l16, "25");
+            let march = typed(&db, &dir, 2026, 3, ["1", "1", "1"]);
+            with_days(&db, &march, "8");
+
+            let office = db.read(|c| home_office(c, 2026)).unwrap().unwrap();
+
+            assert_eq!(
+                office,
+                HomeOffice {
+                    days: 25,
+                    months: vec![3],
+                    annual: true
+                }
+            );
+        }
+
+        #[test]
+        fn an_annual_payslip_without_days_does_not_count_and_the_months_answer() {
+            let (dir, db) = open();
+            typed(&db, &dir, 2026, 13, ["1", "1", "1"]);
+            let march = typed(&db, &dir, 2026, 3, ["1", "1", "1"]);
+            with_days(&db, &march, "8");
+
+            let office = db.read(|c| home_office(c, 2026)).unwrap().unwrap();
+
+            assert_eq!(
+                office,
+                HomeOffice {
+                    days: 8,
+                    months: vec![3],
+                    annual: false
+                }
+            );
+            assert!(!office.complete());
+        }
+
+        #[test]
+        fn an_annual_payslip_without_days_and_no_months_with_days_gives_no_home_office() {
+            let (dir, db) = open();
+            typed(&db, &dir, 2026, 13, ["1", "1", "1"]);
+            typed(&db, &dir, 2026, 3, ["1", "1", "1"]);
+
+            assert_eq!(db.read(|c| home_office(c, 2026)).unwrap(), None);
+        }
+
+        #[test]
+        fn the_days_sums_by_month_ignore_the_annual_payslip() {
+            let (dir, db) = open();
+            let l16 = typed(&db, &dir, 2026, 13, ["1", "1", "1"]);
+            with_days(&db, &l16, "30");
+            let only_annual = db.read(|c| home_office_days(c, 2026)).unwrap();
+            let march = typed(&db, &dir, 2026, 3, ["1", "1", "1"]);
+            with_days(&db, &march, "8");
+
+            assert_eq!(only_annual, None);
+            assert_eq!(
+                db.read(|c| home_office_days(c, 2026)).unwrap(),
+                Some((3, 8))
+            );
+            assert_eq!(
+                db.read(|c| home_office_days_through(c, 2026, 12)).unwrap(),
+                Some(8)
+            );
+            assert_eq!(
+                db.read(|c| home_office_days_through(c, 2026, 13)).unwrap(),
+                Some(8)
+            );
+        }
+    }
+
+    mod editing {
+        use super::*;
+
+        #[test]
+        fn the_annual_payslip_is_added_and_labelled_with_its_name() {
+            let (dir, db) = open();
+
+            let (written, id) = edit::add(&db, dir.path(), 2025, 13, None, NOW).unwrap();
+            let german = with_lang(Language::De, || {
+                edit::add(&db, dir.path(), 2024, 13, None, NOW)
+            })
+            .unwrap()
+            .0;
+
+            assert_eq!(written.label, "Add Payslip Annual payslip (L16) 2025");
+            assert_eq!(
+                german.label,
+                "Lohnzettel Jahreslohnzettel (L16) 2024 hinzufügen"
+            );
+            assert_eq!(stored(&db, &id).month, 13);
+        }
+
+        #[test]
+        fn the_annual_payslips_pdf_is_filed_as_the_years_l16() {
+            let (dir, db) = open();
+            let bytes = b"%PDF demo l16";
+
+            let (_, id) = edit::add(&db, dir.path(), 2025, 13, Some(bytes), NOW).unwrap();
+
+            let row = stored(&db, &id);
+            assert_eq!(row.file.as_deref(), Some("docs/2025/payslips/2025-L16.pdf"));
+            assert_eq!(row.file_hash, Some(file_hash(bytes)));
+            assert_eq!(
+                std::fs::read(dir.path().join("docs/2025/payslips/2025-L16.pdf")).unwrap(),
+                bytes
+            );
+        }
+
+        #[test]
+        fn a_pdf_attached_to_the_annual_payslip_is_filed_as_the_years_l16() {
+            let (dir, db) = open();
+            let id = edit::add(&db, dir.path(), 2025, 13, None, NOW).unwrap().1;
+
+            edit::attach(&db, dir.path(), &id, b"%PDF demo l16").unwrap();
+
+            assert_eq!(
+                stored(&db, &id).file.as_deref(),
+                Some("docs/2025/payslips/2025-L16.pdf")
+            );
+        }
+
+        #[test]
+        fn a_second_annual_payslip_for_the_year_is_refused_in_both_languages() {
+            let (dir, db) = open();
+            edit::add(&db, dir.path(), 2025, 13, None, NOW).unwrap();
+
+            let english = edit::add(&db, dir.path(), 2025, 13, None, NOW).unwrap_err();
+            let german = with_lang(Language::De, || {
+                edit::add(&db, dir.path(), 2025, 13, None, NOW)
+            })
+            .unwrap_err();
+
+            assert!(
+                matches!(&english, AppError::InvalidInput(m) if m == "There already is a payslip for Annual payslip (L16) 2025"),
+                "{english:?}"
+            );
+            assert!(
+                matches!(&german, AppError::InvalidInput(m) if m == "Für Jahreslohnzettel (L16) 2025 gibt es schon einen Lohnzettel"),
+                "{german:?}"
+            );
+            assert_eq!(months_of(&db, 2025), [13]);
+        }
+
+        #[test]
+        fn the_annual_payslip_of_another_year_and_a_month_beside_it_are_free() {
+            let (dir, db) = open();
+            edit::add(&db, dir.path(), 2025, 13, None, NOW).unwrap();
+
+            edit::add(&db, dir.path(), 2024, 13, None, NOW).unwrap();
+            edit::add(&db, dir.path(), 2025, 12, None, NOW).unwrap();
+
+            assert_eq!(months_of(&db, 2025), [12, 13]);
+            assert_eq!(months_of(&db, 2024), [13]);
+        }
+
+        #[test]
+        fn a_payslip_moves_to_month_13_and_back_with_labels_naming_both() {
+            let (dir, db) = open();
+            let id = add(&db, &dir, 7);
+
+            let there = edit::edit(&db, &id, &period(2026, 13)).unwrap().unwrap();
+            let moved = stored(&db, &id);
+            let back = edit::edit(&db, &id, &period(2026, 12)).unwrap().unwrap();
+
+            assert_eq!(
+                there.label,
+                "Move Payslip July 2026 to Annual payslip (L16) 2026"
+            );
+            assert_eq!((moved.year, moved.month), (2026, 13));
+            assert_eq!(
+                back.label,
+                "Move Payslip Annual payslip (L16) 2026 to December 2026"
+            );
+            assert_eq!(stored(&db, &id).month, 12);
+        }
+
+        #[test]
+        fn the_annual_payslip_accepts_up_to_366_home_office_days() {
+            for (text, expected) in [("201", 201), ("366", 366), ("0", 0)] {
+                let (dir, db) = open();
+                let id = typed(&db, &dir, 2025, 13, ["1", "1", "1"]);
+
+                with_days(&db, &id, text);
+
+                assert_eq!(stored(&db, &id).home_office_days, Some(expected), "{text}");
+            }
+        }
+
+        #[test]
+        fn the_annual_payslip_refuses_367_days_naming_the_range_in_both_languages() {
+            let (dir, db) = open();
+            let id = typed(&db, &dir, 2025, 13, ["1", "1", "1"]);
+
+            let english = edit::edit(&db, &id, &days("367")).unwrap_err();
+            let german =
+                with_lang(Language::De, || edit::edit(&db, &id, &days("367"))).unwrap_err();
+
+            assert!(
+                matches!(&english, AppError::InvalidField { field, message } if field == "payslip.homeOfficeDays" && message == "A whole number from 0 to 366"),
+                "{english:?}"
+            );
+            assert!(
+                matches!(&german, AppError::InvalidField { message, .. } if message == "Eine ganze Zahl von 0 bis 366"),
+                "{german:?}"
+            );
+            assert_eq!(stored(&db, &id).home_office_days, None);
+        }
+
+        #[test]
+        fn a_month_still_refuses_32_days_and_says_31() {
+            let (dir, db) = open();
+            let id = add(&db, &dir, 7);
+
+            let err = edit::edit(&db, &id, &days("32")).unwrap_err();
+
+            assert!(
+                matches!(&err, AppError::InvalidField { message, .. } if message == "A whole number from 0 to 31"),
+                "{err:?}"
+            );
+        }
+
+        #[test]
+        fn an_annual_payslip_with_more_days_than_a_month_cannot_move_to_a_month() {
+            let (dir, db) = open();
+            let id = typed(&db, &dir, 2026, 13, ["1", "1", "1"]);
+            with_days(&db, &id, "201");
+
+            let english = edit::edit(&db, &id, &period(2026, 7)).unwrap_err();
+            let german =
+                with_lang(Language::De, || edit::edit(&db, &id, &period(2026, 7))).unwrap_err();
+
+            assert!(
+                matches!(&english, AppError::InvalidInput(m) if m == "Annual payslip (L16) 2026 has more home office days than a month"),
+                "{english:?}"
+            );
+            assert!(
+                matches!(&german, AppError::InvalidInput(m) if m == "Jahreslohnzettel (L16) 2026 hat mehr Homeoffice-Tage als ein Monat"),
+                "{german:?}"
+            );
+            assert_eq!(stored(&db, &id).month, 13);
+        }
+
+        #[test]
+        fn a_payslip_whose_days_fit_a_month_moves_to_and_from_the_annual_payslip() {
+            let (dir, db) = open();
+            let id = add(&db, &dir, 7);
+            with_days(&db, &id, "31");
+
+            change(&db, &id, period(2026, 13));
+            assert_eq!(stored(&db, &id).month, 13);
+            change(&db, &id, period(2026, 7));
+
+            let row = stored(&db, &id);
+            assert_eq!((row.month, row.home_office_days), (7, Some(31)));
+        }
+
+        #[test]
+        fn a_move_onto_a_taken_annual_payslip_is_refused() {
+            let (dir, db) = open();
+            let id = add(&db, &dir, 7);
+            edit::add(&db, dir.path(), 2026, 13, None, NOW).unwrap();
+
+            let err = edit::edit(&db, &id, &period(2026, 13)).unwrap_err();
+
+            assert!(
+                matches!(&err, AppError::InvalidInput(m) if m == "There already is a payslip for Annual payslip (L16) 2026"),
+                "{err:?}"
+            );
+            assert_eq!(stored(&db, &id).month, 7);
+        }
+    }
+
+    mod year {
+        use super::*;
+
+        #[test]
+        fn a_past_year_lists_the_annual_payslip_after_december_even_without_one() {
+            let (_dir, db) = open();
+
+            let year = view::year_view(&db, 2020, DOT).unwrap();
+
+            assert_eq!(months_shown(&db, 2020), (1..=13).collect::<Vec<u32>>());
+            let last = year.months.last().unwrap();
+            assert_eq!(
+                (
+                    last.month,
+                    last.name.as_str(),
+                    last.id.as_deref(),
+                    last.has_pdf
+                ),
+                (13, "Annual payslip (L16)", None, false)
+            );
+            let german = with_lang(Language::De, || view::year_view(&db, 2020, DOT)).unwrap();
+            assert_eq!(german.months[12].name, "Jahreslohnzettel (L16)");
+        }
+
+        #[test]
+        fn a_future_year_lists_the_annual_payslip_only_once_it_exists() {
+            let (dir, db) = open();
+            assert_eq!(months_shown(&db, 2999), (1..=12).collect::<Vec<u32>>());
+
+            let (_, l16) = edit::add(&db, dir.path(), 2999, 13, Some(b"%PDF"), NOW).unwrap();
+            change(&db, &l16, amount(PayslipAmount::Gross, "36000"));
+            change(&db, &l16, amount(PayslipAmount::Social, "6000"));
+            change(&db, &l16, amount(PayslipAmount::Tax, "4800"));
+
+            let year = view::year_view(&db, 2999, DOT).unwrap();
+
+            assert_eq!(months_shown(&db, 2999), (1..=13).collect::<Vec<u32>>());
+            let last = year.months.last().unwrap();
+            assert_eq!(
+                (last.id.as_deref(), last.payout.as_deref(), last.has_pdf),
+                (Some(l16.as_str()), Some("€25,200.00"), true)
+            );
+        }
+
+        #[test]
+        fn without_an_annual_payslip_the_totals_are_the_months_sums_and_unchecked() {
+            let (dir, db) = open();
+            twelve_months(&db, &dir, 2020);
+
+            assert_eq!(
+                totals(&db, 2020),
+                [
+                    total("Gross", "€36,000.00", None, ""),
+                    total("Social insurance", "€6,000.00", None, ""),
+                    total("Income tax", "€4,800.00", None, ""),
+                    total("Net", "€25,200.00", None, ""),
+                ]
+            );
+        }
+
+        #[test]
+        fn with_an_annual_payslip_the_totals_are_its_values_marked_same_when_the_months_add_up() {
+            let (dir, db) = open();
+            twelve_months(&db, &dir, 2020);
+            typed(&db, &dir, 2020, 13, ["36000", "6000", "4800"]);
+
+            assert_eq!(
+                totals(&db, 2020),
+                [
+                    total("Gross", "€36,000.00", Some(PayslipCheck::Same), SAME),
+                    total(
+                        "Social insurance",
+                        "€6,000.00",
+                        Some(PayslipCheck::Same),
+                        SAME
+                    ),
+                    total("Income tax", "€4,800.00", Some(PayslipCheck::Same), SAME),
+                    total("Net", "€25,200.00", None, ""),
+                ]
+            );
+        }
+
+        #[test]
+        fn a_total_that_differs_from_the_months_shows_the_annual_value_marked_odd_with_their_sum() {
+            let (dir, db) = open();
+            twelve_months(&db, &dir, 2020);
+            typed(&db, &dir, 2020, 13, ["36500", "6000", "4800"]);
+
+            assert_eq!(
+                totals(&db, 2020)[0],
+                total(
+                    "Gross",
+                    "€36,500.00",
+                    Some(PayslipCheck::Odd),
+                    "The 12 payslips add up to 36,000.00"
+                )
+            );
+        }
+
+        #[test]
+        fn before_all_twelve_months_have_the_value_the_annual_totals_carry_no_mark() {
+            let (dir, db) = open();
+            for month in 1..=3 {
+                typed(&db, &dir, 2020, month, ["3000", "500", "400"]);
+            }
+            typed(&db, &dir, 2020, 13, ["36000", "6000", "4800"]);
+
+            assert_eq!(
+                totals(&db, 2020),
+                [
+                    total("Gross", "€36,000.00", None, ""),
+                    total("Social insurance", "€6,000.00", None, ""),
+                    total("Income tax", "€4,800.00", None, ""),
+                    total("Net", "€25,200.00", None, ""),
+                ]
+            );
+        }
+
+        #[test]
+        fn a_total_the_annual_payslip_lacks_is_the_months_sum_beside_its_other_values() {
+            let (dir, db) = open();
+            twelve_months(&db, &dir, 2020);
+            let l16 = edit::add(&db, dir.path(), 2020, 13, None, NOW).unwrap().1;
+            change(&db, &l16, amount(PayslipAmount::Gross, "36500"));
+
+            assert_eq!(
+                totals(&db, 2020),
+                [
+                    total(
+                        "Gross",
+                        "€36,500.00",
+                        Some(PayslipCheck::Odd),
+                        "The 12 payslips add up to 36,000.00"
+                    ),
+                    total("Social insurance", "€6,000.00", None, ""),
+                    total("Income tax", "€4,800.00", None, ""),
+                    total("Net", "€25,200.00", None, ""),
+                ]
+            );
+        }
+
+        #[test]
+        fn the_annual_net_total_is_brutto_minus_sv_minus_lst_when_the_l16_has_all_three() {
+            let (dir, db) = open();
+            twelve_months(&db, &dir, 2020);
+            typed(&db, &dir, 2020, 13, ["36500", "6100", "4900"]);
+
+            assert_eq!(totals(&db, 2020)[3], total("Net", "€25,500.00", None, ""));
+        }
+
+        #[test]
+        fn a_typed_annual_net_is_the_net_total() {
+            let (dir, db) = open();
+            let l16 = typed(&db, &dir, 2020, 13, ["36000", "6000", "4800"]);
+            change(&db, &l16, amount(PayslipAmount::Net, "25000"));
+
+            assert_eq!(totals(&db, 2020)[3], total("Net", "€25,000.00", None, ""));
+        }
+
+        #[test]
+        fn the_count_adds_l16_without_counting_it_among_the_twelve() {
+            let (dir, db) = open();
+            for month in 1..=3 {
+                typed(&db, &dir, 2999, month, ["1", "1", "1"]);
+            }
+            let before = view::year_view(&db, 2999, DOT).unwrap().count;
+            typed(&db, &dir, 2999, 13, ["1", "1", "1"]);
+
+            let english = view::year_view(&db, 2999, DOT).unwrap().count;
+            let german = with_lang(Language::De, || view::year_view(&db, 2999, DOT))
+                .unwrap()
+                .count;
+
+            assert_eq!(before, "3 of 12 payslips");
+            assert_eq!(english, "3 of 12 payslips · L16");
+            assert_eq!(german, "3 von 12 Lohnzetteln · L16");
+        }
+
+        #[test]
+        fn the_home_office_text_names_the_annual_payslip_when_it_has_days() {
+            let (dir, db) = open();
+            let june = typed(&db, &dir, 2999, 6, ["1", "1", "1"]);
+            with_days(&db, &june, "20");
+            let before = view::year_view(&db, 2999, DOT).unwrap().home_office_days;
+            let l16 = typed(&db, &dir, 2999, 13, ["1", "1", "1"]);
+            let without_days = view::year_view(&db, 2999, DOT).unwrap().home_office_days;
+            with_days(&db, &l16, "25");
+
+            let english = view::year_view(&db, 2999, DOT).unwrap().home_office_days;
+            let german = with_lang(Language::De, || view::year_view(&db, 2999, DOT))
+                .unwrap()
+                .home_office_days;
+
+            assert_eq!(before.as_deref(), Some("20 days · as of June"));
+            assert_eq!(without_days.as_deref(), Some("20 days · as of June"));
+            assert_eq!(english.as_deref(), Some("25 days · L16"));
+            assert_eq!(german.as_deref(), Some("25 Tage · L16"));
+        }
+
+        #[test]
+        fn the_annual_days_show_without_any_month_having_days() {
+            let (dir, db) = open();
+            let l16 = typed(&db, &dir, 2999, 13, ["1", "1", "1"]);
+            with_days(&db, &l16, "25");
+
+            let text = view::year_view(&db, 2999, DOT).unwrap().home_office_days;
+
+            assert_eq!(text.as_deref(), Some("25 days · L16"));
+        }
+
+        #[test]
+        fn the_list_holds_the_annual_payslip_row() {
+            let (dir, db) = open();
+            let l16 = typed(&db, &dir, 2999, 13, ["1", "1", "1"]);
+
+            let years = view::list(&db, "", DOT).unwrap();
+
+            assert_eq!(years.len(), 1);
+            let last = years[0].months.last().unwrap();
+            assert_eq!((last.month, last.id.as_deref()), (13, Some(l16.as_str())));
+        }
+
+        #[test]
+        fn the_search_finds_the_annual_payslip_by_l16_even_when_the_year_has_none() {
+            let (dir, db) = open();
+            typed(&db, &dir, 2020, 3, ["1", "1", "1"]);
+            typed(&db, &dir, 2999, 13, ["1", "1", "1"]);
+
+            let found: Vec<(i32, Vec<u32>)> = view::list(&db, "L16", DOT)
+                .unwrap()
+                .into_iter()
+                .map(|y| (y.year, y.months.iter().map(|m| m.month).collect()))
+                .collect();
+
+            assert_eq!(found, [(2999, vec![13]), (2020, vec![13])]);
+        }
+    }
+
+    mod form {
+        use super::*;
+
+        fn hints(form: &view::PayslipView) -> Vec<&str> {
+            form.amounts.iter().map(|a| a.hint.as_str()).collect()
+        }
+
+        #[test]
+        fn the_form_is_titled_and_hinted_for_the_l16() {
+            let (dir, db) = open();
+            let id = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
+
+            let form = view::payslip_view(&db, &id, DOT).unwrap();
+
+            assert_eq!(form.title, "Annual payslip (L16) 2025");
+            assert_eq!(
+                hints(&form),
+                [
+                    "“Bruttobezüge” (210)",
+                    "“Insgesamt einbehaltene SV-Beiträge”",
+                    "“Insgesamt einbehaltene Lohnsteuer”",
+                    "Not on the L16; leave it empty for Brutto − SV − LSt",
+                    "Not on the L16; leave it empty for the net",
+                ]
+            );
+            assert_eq!(
+                form.home_office_hint,
+                "“Telearbeitstage”, the whole year; they answer the tax year's question"
+            );
+            assert_eq!(form.month_names.len(), 13);
+            assert_eq!(form.month_names[12], "Annual payslip (L16)");
+        }
+
+        #[test]
+        fn the_l16_form_reads_in_german() {
+            let (dir, db) = open();
+            let id = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
+
+            let form = with_lang(Language::De, || view::payslip_view(&db, &id, DOT)).unwrap();
+
+            assert_eq!(form.title, "Jahreslohnzettel (L16) 2025");
+            assert_eq!(
+                hints(&form),
+                [
+                    "„Bruttobezüge“ (210)",
+                    "„Insgesamt einbehaltene SV-Beiträge“",
+                    "„Insgesamt einbehaltene Lohnsteuer“",
+                    "Nicht am L16; leer bleibt Brutto − SV − LSt",
+                    "Nicht am L16; leer bleibt das Netto",
+                ]
+            );
+            assert_eq!(
+                form.home_office_hint,
+                "„Telearbeitstage“, das ganze Jahr; sie beantworten die Frage des Steuerjahres"
+            );
+            assert_eq!(form.month_names[12], "Jahreslohnzettel (L16)");
+        }
+
+        #[test]
+        fn a_monthly_form_keeps_its_own_hints_beside_an_annual_payslip() {
+            let (dir, db) = open();
+            let id = typed(&db, &dir, 2025, 3, ["3000", "500", "400"]);
+            typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
+
+            let form = view::payslip_view(&db, &id, DOT).unwrap();
+
+            assert_eq!(form.title, "Payslip March 2025");
+            assert_eq!(hints(&form)[0], "“Brutto”");
+        }
+
+        #[test]
+        fn empty_net_and_payout_suggest_the_default_from_the_l16s_values() {
+            let (dir, db) = open();
+            let id = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
+
+            let form = view::payslip_view(&db, &id, DOT).unwrap();
+
+            let placeholders: Vec<&str> = form
+                .amounts
+                .iter()
+                .map(|a| a.placeholder.as_str())
+                .collect();
+            assert_eq!(placeholders, ["", "", "", "25,200.00", "25,200.00"]);
+        }
+
+        #[test]
+        fn the_l16_form_checks_brutto_social_and_tax_against_the_twelve_months() {
+            let (dir, db) = open();
+            twelve_months(&db, &dir, 2025);
+            let id = typed(&db, &dir, 2025, 13, ["36100", "6000", "4700"]);
+
+            let checks: Vec<(PayslipAmount, Option<PayslipCheck>, String)> =
+                view::payslip_view(&db, &id, DOT)
+                    .unwrap()
+                    .amounts
+                    .into_iter()
+                    .map(|a| (a.name, a.check, a.check_note))
+                    .collect();
+
+            assert_eq!(
+                checks,
+                [
+                    (
+                        PayslipAmount::Gross,
+                        Some(PayslipCheck::Odd),
+                        "The 12 payslips add up to 36,000.00".to_string()
+                    ),
+                    (
+                        PayslipAmount::Social,
+                        Some(PayslipCheck::Same),
+                        SAME.to_string()
+                    ),
+                    (
+                        PayslipAmount::Tax,
+                        Some(PayslipCheck::Odd),
+                        "The 12 payslips add up to 4,800.00".to_string()
+                    ),
+                    (PayslipAmount::Net, None, String::new()),
+                    (PayslipAmount::Payout, None, String::new()),
+                ]
+            );
+        }
+
+        #[test]
+        fn the_l16_form_has_no_marks_until_all_twelve_months_have_the_values() {
+            let (dir, db) = open();
+            for month in 1..=11 {
+                typed(&db, &dir, 2025, month, ["3000", "500", "400"]);
+            }
+            let id = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
+
+            let form = view::payslip_view(&db, &id, DOT).unwrap();
+
+            assert!(
+                form.amounts
+                    .iter()
+                    .all(|a| a.check.is_none() && a.check_note.is_empty())
+            );
+        }
+
+        #[test]
+        fn january_is_never_compared_with_the_previous_years_annual_payslip() {
+            let (dir, db) = open();
+            typed(&db, &dir, 2025, 11, ["3450", "504", "400"]);
+            typed(&db, &dir, 2025, 12, ["3450", "504", "400"]);
+            typed(&db, &dir, 2025, 13, ["41400", "6048", "4800"]);
+            let january = typed(&db, &dir, 2026, 1, ["3450", "504", "400"]);
+
+            let checks: Vec<(Option<PayslipCheck>, String)> =
+                view::payslip_view(&db, &january, DOT)
+                    .unwrap()
+                    .amounts
+                    .into_iter()
+                    .take(3)
+                    .map(|a| (a.check, a.check_note))
+                    .collect();
+
+            assert_eq!(
+                checks,
+                [
+                    (
+                        Some(PayslipCheck::Same),
+                        "November 3,450.00 · December 3,450.00".to_string()
+                    ),
+                    (
+                        Some(PayslipCheck::Same),
+                        "November 504.00 · December 504.00".to_string()
+                    ),
+                    (
+                        Some(PayslipCheck::Same),
+                        "November 400.00 · December 400.00".to_string()
+                    ),
+                ]
+            );
+        }
     }
 }

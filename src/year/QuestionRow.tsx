@@ -2,8 +2,8 @@ import { api, type QuestionView } from "../api";
 import { useDraftText } from "../components/SavedInput";
 import { useFieldSave } from "../lib/fieldSave";
 
-/** One of the year's questions; always editable, a typed answer wins over what the payslips give (ADR 0063). An
- *  error takes the hint's place, so nothing moves. */
+/** One of the year's questions; a typed answer wins over what the monthly payslips give (ADR 0063), and only an
+ *  answer from the annual payslip is read-only (ADR 0066). An error takes the hint's place, so nothing moves. */
 export function QuestionRow({ year, question }: { year: number; question: QuestionView }) {
   const path = `answer.${question.id}`;
   const { errors, save } = useFieldSave((value: string) => api.yearAnswer(year, question.id, value), [path]);
@@ -28,6 +28,7 @@ export function QuestionRow({ year, question }: { year: number; question: Questi
           inputMode={question.wholeNumber ? "numeric" : "decimal"}
           aria-label={question.label}
           aria-invalid={!!error}
+          readOnly={question.readOnly}
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {

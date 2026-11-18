@@ -7,7 +7,7 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 import { api } from "../../api";
 import { HOME } from "../../state/route";
 import { useStore } from "../../state/store";
-import { payslipsYear } from "../../test/payslips";
+import { annualMonth, payslipsYear } from "../../test/payslips";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { PayslipList } from "./PayslipList";
 
@@ -170,6 +170,55 @@ describe("PayslipList", () => {
       await userEvent.click(month(2025, "March").getByRole("button", { name: "Enter" }));
 
       expect(mocked.payslipAdd).toHaveBeenCalledWith(2025, 3);
+    });
+  });
+
+  describe("the annual payslip (L16) as the 13th month", () => {
+    const withAnnual = (patch: Parameters<typeof payslipsYear>[0] = {}, annual = annualMonth()) => {
+      const base = payslipsYear(patch);
+      return { ...base, months: [...base.months, annual] };
+    };
+
+    it("is listed after December", async () => {
+      await show(withAnnual());
+
+      const titles = within(screen.getByRole("region", { name: "2026" })).getAllByRole("listitem").map((li) => li.textContent);
+      expect(titles).toHaveLength(13);
+      expect(titles[12]).toContain("Annual payslip (L16)");
+      expect(titles[11]).toContain("December");
+    });
+
+    it("opens the payslip when it exists, like a month", async () => {
+      await show(withAnnual({}, annualMonth({ id: "ps-l16", payout: null, hasPdf: true })));
+
+      await userEvent.click(month(2026, "Annual payslip (L16)").getByRole("button"));
+
+      expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-l16" });
+    });
+
+    it("says Missing and offers Enter and Add PDF… in an open year", async () => {
+      await show(withAnnual());
+
+      expect(month(2026, "Annual payslip (L16)").getByText("Missing")).toBeTruthy();
+      expect(month(2026, "Annual payslip (L16)").getByRole("button", { name: "Enter" })).toBeTruthy();
+      expect(month(2026, "Annual payslip (L16)").getByRole("button", { name: "Add PDF…" })).toBeTruthy();
+    });
+
+    it("adds the payslip of month 13 on Enter and on Add PDF…", async () => {
+      await show(withAnnual());
+
+      await userEvent.click(month(2026, "Annual payslip (L16)").getByRole("button", { name: "Enter" }));
+      await userEvent.click(month(2026, "Annual payslip (L16)").getByRole("button", { name: "Add PDF…" }));
+
+      expect(mocked.payslipAdd).toHaveBeenCalledWith(2026, 13);
+      expect(mocked.payslipAddPdf).toHaveBeenCalledWith(2026, 13);
+    });
+
+    it("offers no action while missing in a closed year", async () => {
+      await show(withAnnual({ open: false }));
+
+      expect(month(2026, "Annual payslip (L16)").getByText("Missing")).toBeTruthy();
+      expect(month(2026, "Annual payslip (L16)").queryByRole("button", { name: "Enter" })).toBeNull();
     });
   });
 

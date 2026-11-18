@@ -1,11 +1,15 @@
-//! The payslips as the window shows them: the year's twelve months with their sums, and one payslip's form.
+//! The payslips as the window shows them: the year's twelve months and its annual payslip (L16) with the year's
+//! sums, and one payslip's form.
 
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::check::{PayslipCheck, check};
+use super::check::{PayslipCheck, annual_check, check};
 use super::edit::PayslipAmount;
-use super::{PAYSLIPS, PayslipRow, home_office_days, home_office_days_through, payslip, payslips};
+use super::{
+    ANNUAL, PAYSLIPS, PayslipRow, home_office_days, home_office_days_through, payslip, payslips,
+    period_name,
+};
 use crate::date::month_name;
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
@@ -27,13 +31,16 @@ pub struct PayslipMonth {
     pub has_pdf: bool,
 }
 
-/// A labelled sum of the year.
+/// A labelled value of the year: the L16's when it has one, else the months' sum.
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct PayslipTotal {
     pub label: String,
     pub value: String,
+    /// The L16's value against the twelve months; None without an L16 or before all twelve have the value.
+    pub check: Option<PayslipCheck>,
+    pub check_note: String,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -42,12 +49,12 @@ pub struct PayslipTotal {
 pub struct PayslipsYear {
     pub year: i32,
     pub open: bool,
-    /// January to December, always twelve.
+    /// January to December, then the annual payslip (month 13) once it exists or the year is over.
     pub months: Vec<PayslipMonth>,
     pub totals: Vec<PayslipTotal>,
-    /// `122 days · as of July`; None while no payslip has them.
+    /// `122 days · as of July`, `201 days · L16`; None while no payslip has them.
     pub home_office_days: Option<String>,
-    /// `10 of 12 payslips`.
+    /// `10 of 12 payslips`, `12 of 12 payslips · L16`.
     pub count: String,
 }
 
@@ -77,7 +84,7 @@ pub struct PayslipView {
     pub id: String,
     pub year: i32,
     pub month: u32,
-    /// `Payslip July 2026`.
+    /// `Payslip July 2026`, `Annual payslip (L16) 2025`.
     pub title: String,
     pub open: bool,
     /// The PDF's hash, None without one; a replaced PDF changes it.
@@ -87,7 +94,7 @@ pub struct PayslipView {
     /// Where the month's days are printed, and the year so far.
     pub home_office_hint: String,
     pub note: String,
-    /// January to December, for the month picker.
+    /// January to December and the annual payslip, for the month picker.
     pub month_names: Vec<String>,
 }
 
@@ -118,6 +125,17 @@ fn value_or_default(row: &PayslipRow, name: PayslipAmount) -> Option<i64> {
     }
 }
 
+/// The L16's value for the year's sidebar; its net only once Brutto, SV and LSt are all typed, so a half-typed
+/// L16 never mixes into a net.
+fn annual_value(annual: &PayslipRow, name: PayslipAmount) -> Option<i64> {
+    match name {
+        PayslipAmount::Net => annual
+            .net
+            .or_else(|| Some(annual.gross? - annual.social? - annual.tax?)),
+        _ => value(annual, name),
+    }
+}
+
 pub(super) fn label(name: PayslipAmount) -> String {
     match name {
         PayslipAmount::Gross => crate::tr!("Gross", "Brutto"),
@@ -129,7 +147,10 @@ pub(super) fn label(name: PayslipAmount) -> String {
 }
 
 /// Where the value is printed; empty where the German label already names it.
-fn hint(name: PayslipAmount) -> String {
+fn hint(name: PayslipAmount, annual: bool) -> String {
+    if annual {
+        return annual_hint(name);
+    }
     match name {
         PayslipAmount::Gross => crate::tr!("“Brutto”", ""),
         PayslipAmount::Social => crate::tr!(
@@ -148,7 +169,36 @@ fn hint(name: PayslipAmount) -> String {
     }
 }
 
+/// Where the L16 prints the value; net and payout aren't on it.
+fn annual_hint(name: PayslipAmount) -> String {
+    match name {
+        PayslipAmount::Gross => crate::tr!("“Bruttobezüge” (210)", "„Bruttobezüge“ (210)"),
+        PayslipAmount::Social => crate::tr!(
+            "“Insgesamt einbehaltene SV-Beiträge”",
+            "„Insgesamt einbehaltene SV-Beiträge“"
+        ),
+        PayslipAmount::Tax => crate::tr!(
+            "“Insgesamt einbehaltene Lohnsteuer”",
+            "„Insgesamt einbehaltene Lohnsteuer“"
+        ),
+        PayslipAmount::Net => crate::tr!(
+            "Not on the L16; leave it empty for Brutto − SV − LSt",
+            "Nicht am L16; leer bleibt Brutto − SV − LSt"
+        ),
+        PayslipAmount::Payout => crate::tr!(
+            "Not on the L16; leave it empty for the net",
+            "Nicht am L16; leer bleibt das Netto"
+        ),
+    }
+}
+
 fn home_office_hint(db: &Db, row: &PayslipRow) -> AppResult<String> {
+    if row.is_annual() {
+        return Ok(crate::tr!(
+            "“Telearbeitstage”, the whole year; they answer the tax year's question",
+            "„Telearbeitstage“, das ganze Jahr; sie beantworten die Frage des Steuerjahres"
+        ));
+    }
     let so_far = db.read(|c| home_office_days_through(c, row.year, row.month))?;
     Ok(match so_far {
         Some(days) => crate::tr!(
@@ -170,12 +220,21 @@ fn is_open(db: &Db, year: i32) -> AppResult<bool> {
 
 pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<PayslipsYear> {
     let rows = db.read(|c| payslips(c, year))?;
-    let months = (1..=12)
+    let (annual, monthly): (Vec<&PayslipRow>, Vec<&PayslipRow>) =
+        rows.iter().partition(|p| p.is_annual());
+    let annual = annual.first().copied();
+    let year_over = year < chrono::Datelike::year(&chrono::Local::now().date_naive());
+    let last = if annual.is_some() || year_over {
+        ANNUAL
+    } else {
+        12
+    };
+    let months = (1..=last)
         .map(|month| {
             let row = rows.iter().find(|p| p.month == month);
             PayslipMonth {
                 month,
-                name: month_name(month).to_string(),
+                name: period_name(month),
                 id: row.map(|p| p.id.clone()),
                 payout: row
                     .and_then(PayslipRow::payout_or_default)
@@ -184,34 +243,58 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
             }
         })
         .collect();
+    let monthly: Vec<PayslipRow> = monthly.into_iter().cloned().collect();
     let totals = AMOUNTS
         .iter()
         .filter(|name| **name != PayslipAmount::Payout)
-        .map(|name| PayslipTotal {
-            label: label(*name),
-            value: eur(
-                rows.iter().filter_map(|p| value_or_default(p, *name)).sum(),
-                format,
-            ),
+        .map(|name| {
+            let sum = || {
+                monthly
+                    .iter()
+                    .filter_map(|p| value_or_default(p, *name))
+                    .sum()
+            };
+            let (check, check_note) = annual
+                .and_then(|a| annual_check(a, &monthly, *name, format))
+                .map_or((None, String::new()), |(c, n)| (Some(c), n));
+            PayslipTotal {
+                label: label(*name),
+                value: eur(
+                    annual
+                        .and_then(|a| annual_value(a, *name))
+                        .unwrap_or_else(sum),
+                    format,
+                ),
+                check,
+                check_note,
+            }
         })
         .collect();
-    let home_office_days = db
-        .read(|c| home_office_days(c, year))?
-        .map(|(month, days)| {
-            crate::tr!(
-                "{days} days · as of {}",
-                "{days} Tage · Stand {}",
-                month_name(month)
-            )
-        });
-    let filled = rows.len();
+    let home_office_days = match annual.and_then(|a| a.home_office_days) {
+        Some(days) => Some(crate::tr!("{days} days · L16", "{days} Tage · L16")),
+        None => db
+            .read(|c| home_office_days(c, year))?
+            .map(|(month, days)| {
+                crate::tr!(
+                    "{days} days · as of {}",
+                    "{days} Tage · Stand {}",
+                    month_name(month)
+                )
+            }),
+    };
+    let filled = monthly.len();
+    let count = crate::tr!("{filled} of 12 payslips", "{filled} von 12 Lohnzetteln");
     Ok(PayslipsYear {
         year,
         open: is_open(db, year)?,
         months,
         totals,
         home_office_days,
-        count: crate::tr!("{filled} of 12 payslips", "{filled} von 12 Lohnzetteln"),
+        count: if annual.is_some() {
+            format!("{count} · L16")
+        } else {
+            count
+        },
     })
 }
 
@@ -257,7 +340,7 @@ fn earlier_payslips(conn: &rusqlite::Connection, row: &PayslipRow) -> AppResult<
     let mut earlier: Vec<PayslipRow> = payslips(conn, row.year - 1)?
         .into_iter()
         .chain(payslips(conn, row.year)?)
-        .filter(|p| (p.year, p.month) < (row.year, row.month))
+        .filter(|p| !p.is_annual() && (p.year, p.month) < (row.year, row.month))
         .collect();
     earlier.reverse();
     Ok(earlier)
@@ -270,18 +353,28 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
             "Diesen Lohnzettel gibt es nicht"
         ))
     })?;
-    let earlier = db.read(|c| earlier_payslips(c, &row))?;
+    let annual = row.is_annual();
+    let earlier = if annual {
+        db.read(|c| super::monthly(c, row.year))?
+    } else {
+        db.read(|c| earlier_payslips(c, &row))?
+    };
     let amounts = AMOUNTS
         .iter()
         .map(|name| {
-            let (check, check_note) = match check(&row, &earlier, *name, format) {
+            let checked = if annual {
+                annual_check(&row, &earlier, *name, format)
+            } else {
+                check(&row, &earlier, *name, format)
+            };
+            let (check, check_note) = match checked {
                 Some((check, note)) => (Some(check), note),
                 None => (None, String::new()),
             };
             PayslipField {
                 name: *name,
                 label: label(*name),
-                hint: hint(*name),
+                hint: hint(*name, annual),
                 value: value(&row, *name)
                     .map(|c| format_plain(c, format))
                     .unwrap_or_default(),
@@ -298,12 +391,16 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
         id: row.id.clone(),
         year: row.year,
         month: row.month,
-        title: crate::tr!(
-            "Payslip {} {}",
-            "Lohnzettel {} {}",
-            month_name(row.month),
-            row.year
-        ),
+        title: if annual {
+            format!("{} {}", period_name(ANNUAL), row.year)
+        } else {
+            crate::tr!(
+                "Payslip {} {}",
+                "Lohnzettel {} {}",
+                month_name(row.month),
+                row.year
+            )
+        },
         open: is_open(db, row.year)?,
         pdf: row.file_hash.clone(),
         amounts,
@@ -313,6 +410,6 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
             .unwrap_or_default(),
         home_office_hint: home_office_hint(db, &row)?,
         note: row.note,
-        month_names: (1..=12).map(|m| month_name(m).to_string()).collect(),
+        month_names: (1..=ANNUAL).map(period_name).collect(),
     })
 }

@@ -22,7 +22,9 @@ use crate::taxyears::{self, YearState};
 use crate::tile::letter;
 use crate::tr;
 use crate::year::page::{self as year_page, AttentionKind, YearPage};
-use steps::{attach_step, draft_step, import_step, joined, questions_step, review_step};
+use steps::{
+    attach_step, draft_step, import_step, joined, payslips_step, questions_step, review_step,
+};
 
 /// Where a step's button leads.
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -40,13 +42,15 @@ pub enum StepTarget {
         id: String,
         year: i32,
     },
+    /// Dokumente → Lohnzettel.
+    Payslips,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct Step {
-    /// `review`, `attach`, `import`, `gap`, `check`, `questions`, `draft`: also the dot's colour.
+    /// `review`, `attach`, `import`, `gap`, `check`, `questions`, `payslips`, `draft`: also the dot's colour.
     pub key: String,
     /// `12 lines to review`.
     pub title: String,
@@ -217,6 +221,13 @@ pub fn today_view(
         .chain(from_years(attach_step))
         .chain(import_step(db, &statements_view, order)?)
         .chain(from_years(questions_step))
+        .chain(
+            open.iter()
+                .map(|&year| payslips_step(db, year, today))
+                .collect::<AppResult<Vec<_>>>()?
+                .into_iter()
+                .flatten(),
+        )
         .chain(from_years(draft_step));
     // The right column shows the oldest open year once it is over (it waits to be filed), else the current one.
     let shown = pages

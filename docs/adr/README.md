@@ -72,6 +72,7 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0060](0060-one-folder-per-profile.md) | One folder per profile; switching starts the app anew | Accepted (2026-11-16); restart superseded by 0061 |
 | [0061](0061-switch-profiles-in-place.md) | Switch profiles in place | Accepted (2026-11-16) |
 | [0062](0062-payslip-values-per-month.md) | Every payslip value is the month's own | Accepted (2026-11-18); home office answer superseded by 0063 |
-| [0063](0063-typed-answers-win-and-one-way-to-save-a-field.md) | A typed answer wins; one way to save a field | Accepted (2026-11-18) |
+| [0063](0063-typed-answers-win-and-one-way-to-save-a-field.md) | A typed answer wins; one way to save a field | Accepted (2026-11-18); home office answer superseded by 0066 while an L16 has days |
 | [0064](0064-payslip-amounts-checked-against-earlier-months.md) | Payslip amounts checked against the months before | Accepted (2026-11-18) |
 | [0065](0065-a-rough-refund-estimate.md) | A rough refund estimate, leaning low | Accepted (2026-11-19) |
+| [0066](0066-the-annual-payslip-gives-the-years-values.md) | The annual payslip (L16) gives the year's values | Accepted (2026-11-19) |

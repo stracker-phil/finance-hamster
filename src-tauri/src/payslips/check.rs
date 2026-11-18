@@ -1,5 +1,6 @@
 //! A typed Brutto, SV or LSt compared with the two payslips before it, to catch typos (ADR 0064): the same value as
-//! one of them, a move in Brutto's direction, or a move that doesn't fit Brutto.
+//! one of them, a move in Brutto's direction, or a move that doesn't fit Brutto. The annual payslip (L16) is
+//! compared with the sum of the twelve months instead (ADR 0066).
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -93,6 +94,40 @@ pub fn check(
                 "Brutto in die andere Richtung · {note}"
             ),
         ),
+    })
+}
+
+/// The annual payslip's `name` against the sum of the twelve monthly payslips: Same when equal, Odd when not;
+/// None until every month has the value.
+pub fn annual_check(
+    annual: &PayslipRow,
+    months: &[PayslipRow],
+    name: PayslipAmount,
+    format: NumberFormat,
+) -> Option<(PayslipCheck, String)> {
+    let value = amount(annual, name)?;
+    let values: Vec<i64> = months.iter().filter_map(|p| amount(p, name)).collect();
+    if values.len() != 12 {
+        return None;
+    }
+    let sum: i64 = values.iter().sum();
+    let sum_text = format_plain(sum, format);
+    Some(if sum == value {
+        (
+            PayslipCheck::Same,
+            crate::tr!(
+                "The 12 payslips add up to the same",
+                "Die 12 Lohnzettel ergeben dasselbe"
+            ),
+        )
+    } else {
+        (
+            PayslipCheck::Odd,
+            crate::tr!(
+                "The 12 payslips add up to {sum_text}",
+                "Die 12 Lohnzettel ergeben {sum_text}"
+            ),
+        )
     })
 }
 
@@ -449,5 +484,114 @@ mod tests {
                 serde_json::json!("odd")
             ]
         );
+    }
+
+    fn twelve_months(gross: i64, social: i64, tax: i64) -> Vec<PayslipRow> {
+        (1..=12)
+            .map(|m| slip(2025, m, gross, social, tax))
+            .collect()
+    }
+
+    fn annual_mark(
+        annual: &PayslipRow,
+        months: &[PayslipRow],
+        name: PayslipAmount,
+    ) -> Option<(PayslipCheck, String)> {
+        annual_check(annual, months, name, DOT)
+    }
+
+    #[test]
+    fn an_annual_payslip_equal_to_the_sum_of_twelve_months_is_the_same() {
+        let months = twelve_months(3000, 500, 400);
+        let annual = slip(2025, 13, 36_000, 6_000, 4_800);
+
+        for name in [
+            PayslipAmount::Gross,
+            PayslipAmount::Social,
+            PayslipAmount::Tax,
+        ] {
+            assert_eq!(
+                annual_mark(&annual, &months, name),
+                Some((Same, "The 12 payslips add up to the same".to_string())),
+                "{name:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_annual_payslip_that_differs_from_the_sum_is_odd_and_names_the_sum() {
+        let months = twelve_months(3000, 500, 400);
+        let annual = slip(2025, 13, 36_100, 6_000, 4_700);
+
+        assert_eq!(
+            annual_mark(&annual, &months, PayslipAmount::Gross),
+            Some((Odd, "The 12 payslips add up to 36,000.00".to_string()))
+        );
+        assert_eq!(
+            annual_mark(&annual, &months, PayslipAmount::Social).map(|(m, _)| m),
+            Some(Same)
+        );
+        assert_eq!(
+            annual_mark(&annual, &months, PayslipAmount::Tax),
+            Some((Odd, "The 12 payslips add up to 4,800.00".to_string()))
+        );
+    }
+
+    #[test]
+    fn the_annual_check_follows_the_number_format_and_the_language() {
+        let months = twelve_months(3000, 500, 400);
+        let annual = slip(2025, 13, 36_100, 6_000, 4_800);
+
+        assert_eq!(
+            annual_check(
+                &annual,
+                &months,
+                PayslipAmount::Gross,
+                NumberFormat::CommaDecimal
+            ),
+            Some((Odd, "The 12 payslips add up to 36.000,00".to_string()))
+        );
+        let german = with_lang(Language::De, || {
+            [PayslipAmount::Gross, PayslipAmount::Social]
+                .map(|name| annual_mark(&annual, &months, name).unwrap().1)
+        });
+        assert_eq!(
+            german,
+            [
+                "Die 12 Lohnzettel ergeben 36,000.00",
+                "Die 12 Lohnzettel ergeben dasselbe"
+            ]
+        );
+    }
+
+    #[test]
+    fn there_is_no_annual_mark_before_all_twelve_months_have_the_value() {
+        let annual = slip(2025, 13, 36_000, 6_000, 4_800);
+        let mut months = twelve_months(3000, 500, 400);
+        months.pop();
+        let mut one_without_social = twelve_months(3000, 500, 400);
+        one_without_social[4].social = None;
+
+        assert_eq!(annual_mark(&annual, &months, PayslipAmount::Gross), None);
+        assert_eq!(annual_mark(&annual, &[], PayslipAmount::Gross), None);
+        assert_eq!(
+            annual_mark(&annual, &one_without_social, PayslipAmount::Social),
+            None
+        );
+        assert_eq!(
+            annual_mark(&annual, &one_without_social, PayslipAmount::Gross).map(|(m, _)| m),
+            Some(Same)
+        );
+    }
+
+    #[test]
+    fn there_is_no_annual_mark_for_an_empty_field_net_or_payout() {
+        let months = twelve_months(3000, 500, 400);
+        let mut annual = slip(2025, 13, 36_000, 6_000, 4_800);
+        annual.social = None;
+
+        assert_eq!(annual_mark(&annual, &months, PayslipAmount::Social), None);
+        assert_eq!(annual_mark(&annual, &months, PayslipAmount::Net), None);
+        assert_eq!(annual_mark(&annual, &months, PayslipAmount::Payout), None);
     }
 }

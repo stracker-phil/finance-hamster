@@ -5,9 +5,11 @@ use crate::accounts;
 use crate::date::{self, DateOrder};
 use crate::db::Db;
 use crate::error::AppResult;
+use crate::payslips::{self, ANNUAL};
 use crate::statements::view::{AccountState, Coverage};
 use crate::year::page::{AttentionKind, YearPage};
 use crate::{tr, tr_plural};
+use chrono::{Datelike, NaiveDate};
 
 /// `A`, `A and B`, `A, B and C`.
 pub(super) fn joined(names: &[String]) -> String {
@@ -270,4 +272,69 @@ pub(super) fn draft_step(page: &YearPage) -> Option<Step> {
             },
         },
     })
+}
+
+/// The payslips an open year still lacks, once it has one: the months already paid, and the annual payslip (L16)
+/// once the year is over. With an L16 the months don't matter any more (ADR 0066).
+pub(super) fn payslips_step(db: &Db, year: i32, today: NaiveDate) -> AppResult<Option<Step>> {
+    let rows = db.read(|c| payslips::payslips(c, year))?;
+    if rows.is_empty() || rows.iter().any(|p| p.month == ANNUAL) {
+        return Ok(None);
+    }
+    let over = year < today.year();
+    let due = if over {
+        12
+    } else if year == today.year() {
+        today.month() - 1
+    } else {
+        0
+    };
+    let missing: Vec<String> = (1..=due)
+        .filter(|m| !rows.iter().any(|p| p.month == *m))
+        .map(payslips::period_name)
+        .collect();
+    let count = missing.len();
+    let months = missing.join(" · ");
+    let (title, detail, line) = if over {
+        (
+            tr!(
+                "Annual payslip (L16) {year} missing",
+                "Jahreslohnzettel (L16) {year} fehlt"
+            ),
+            if missing.is_empty() {
+                tr!("Arrives early in the year", "Kommt Anfang des Jahres")
+            } else {
+                tr!("Or the months: {months}", "Oder die Monate: {months}")
+            },
+            tr!(
+                "Its values replace the months' in the tax year.",
+                "Seine Werte ersetzen die der Monate im Steuerjahr."
+            ),
+        )
+    } else if count > 0 {
+        (
+            tr_plural!(
+                count,
+                "1 payslip missing for {year}",
+                "{count} payslips missing for {year}",
+                "1 Lohnzettel fehlt für {year}",
+                "{count} Lohnzettel fehlen für {year}"
+            ),
+            months,
+            tr!(
+                "Hamster checks each month against the ones before and sums the year.",
+                "Hamster prüft jeden Monat gegen die davor und summiert das Jahr."
+            ),
+        )
+    } else {
+        return Ok(None);
+    };
+    Ok(Some(Step {
+        key: "payslips".into(),
+        title,
+        detail,
+        line,
+        button: tr!("Open Payslips", "Lohnzettel öffnen"),
+        target: StepTarget::Payslips,
+    }))
 }

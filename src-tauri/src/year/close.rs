@@ -299,6 +299,7 @@ mod tests {
                     placeholder: String::new(),
                     answered: *answered,
                     source: None,
+                    read_only: false,
                     whole_number: false,
                 })
                 .collect(),

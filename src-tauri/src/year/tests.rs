@@ -1213,6 +1213,207 @@ fn the_notes_use_the_typed_answer_not_the_payslips() {
     }
 }
 
+const FROM_THE_L16: &str = "From the annual payslip (L16); change it there";
+
+/// Adds the year's annual payslip (L16) with `days` Telearbeitstage; its id.
+fn annual_with_days(db: &Db, dir: &std::path::Path, days: &str) -> String {
+    use crate::payslips::edit::{self as payslip_edit, PayslipEdit};
+
+    let (_, id) = payslip_edit::add(db, dir, 2026, 13, None, NOW).unwrap();
+    let change = PayslipEdit::HomeOfficeDays { value: days.into() };
+    payslip_edit::edit(db, &id, &change).unwrap();
+    id
+}
+
+#[test]
+fn the_annual_payslips_days_answer_the_telework_question_read_only() {
+    let (dir, db) = open_year();
+    annual_with_days(&db, dir.path(), "25");
+
+    let page = year_page(&db);
+
+    assert_eq!(question_state(&page), ("25", "", true, Some(FROM_THE_L16)));
+    assert!(telework_question(&page).read_only);
+}
+
+#[test]
+fn the_annual_payslips_whole_year_days_answer_the_question() {
+    for days in ["201", "366"] {
+        let (dir, db) = open_year();
+        answer_with(&db, "telearbeitstage", "12");
+        annual_with_days(&db, dir.path(), days);
+
+        let page = year_page(&db);
+
+        assert_eq!(
+            question_state(&page),
+            (days, "", true, Some(FROM_THE_L16)),
+            "{days}"
+        );
+    }
+}
+
+#[test]
+fn the_annual_payslips_days_win_over_a_typed_answer_and_the_months() {
+    let (dir, db) = open_year();
+    answer_with(&db, "telearbeitstage", "12");
+    payslips_with_days(&db, dir.path(), 1..=12, "10");
+    annual_with_days(&db, dir.path(), "30");
+
+    let page = year_page(&db);
+
+    assert_eq!(question_state(&page), ("30", "", true, Some(FROM_THE_L16)));
+    assert!(telework_question(&page).read_only);
+}
+
+#[test]
+fn the_annual_payslips_days_answer_even_while_the_months_are_incomplete() {
+    let (dir, db) = open_year();
+    payslips_with_days(&db, dir.path(), 1..=3, "20");
+    annual_with_days(&db, dir.path(), "30");
+
+    let page = year_page(&db);
+
+    assert_eq!(question_state(&page), ("30", "", true, Some(FROM_THE_L16)));
+}
+
+#[test]
+fn the_annual_source_reads_in_german() {
+    let (dir, db) = open_year();
+    annual_with_days(&db, dir.path(), "25");
+
+    let page = crate::i18n::with_lang(crate::settings::Language::De, || year_page(&db));
+
+    assert_eq!(
+        telework_question(&page).source.as_deref(),
+        Some("Vom Jahreslohnzettel (L16); dort änderbar")
+    );
+}
+
+#[test]
+fn an_annual_payslip_without_days_changes_nothing_about_the_question() {
+    let (dir, db) = open_year();
+    answer_with(&db, "telearbeitstage", "12");
+    payslips_with_days(&db, dir.path(), 1..=3, "20");
+    crate::payslips::edit::add(&db, dir.path(), 2026, 13, None, NOW).unwrap();
+
+    let page = year_page(&db);
+
+    assert_eq!(
+        question_state(&page),
+        ("12", "", true, Some("Typed; the payslips say 60"))
+    );
+    assert!(!telework_question(&page).read_only);
+}
+
+#[test]
+fn an_annual_payslip_without_days_leaves_the_partial_sum_as_the_placeholder() {
+    let (dir, db) = open_year();
+    payslips_with_days(&db, dir.path(), 1..=3, "20");
+    crate::payslips::edit::add(&db, dir.path(), 2026, 13, None, NOW).unwrap();
+
+    let page = year_page(&db);
+
+    assert_eq!(
+        question_state(&page),
+        (
+            "",
+            "60",
+            false,
+            Some("Payslips so far: 60 through March; April missing")
+        )
+    );
+}
+
+#[test]
+fn no_question_is_read_only_without_annual_days_and_the_other_questions_never_are() {
+    let (dir, db) = open_year();
+    let plain = year_page(&db);
+    answer_with(&db, "telearbeitstage", "12");
+    payslips_with_days(&db, dir.path(), 1..=12, "10");
+    let months = year_page(&db);
+    annual_with_days(&db, dir.path(), "30");
+    let annual = year_page(&db);
+
+    let flags = |page: &YearPage| -> Vec<(String, bool)> {
+        page.questions
+            .iter()
+            .map(|q| (q.id.clone(), q.read_only))
+            .collect()
+    };
+    assert_eq!(
+        flags(&plain),
+        [
+            ("telearbeitstage".to_string(), false),
+            ("pauschale".to_string(), false)
+        ]
+    );
+    assert_eq!(flags(&months), flags(&plain));
+    assert_eq!(
+        flags(&annual),
+        [
+            ("telearbeitstage".to_string(), true),
+            ("pauschale".to_string(), false)
+        ]
+    );
+}
+
+#[test]
+fn the_annual_days_count_as_an_answer_in_the_progress() {
+    let (dir, db) = open_year();
+    let before = year_page(&db).progress;
+    annual_with_days(&db, dir.path(), "25");
+
+    let after = year_page(&db).progress;
+
+    assert_eq!(before, "2 answers missing");
+    assert_eq!(after, "1 answer missing");
+}
+
+#[test]
+fn the_notes_use_the_annual_days_over_a_typed_answer() {
+    for (typed, annual_days, note) in [
+        (
+            "40",
+            "2",
+            Some("Fewer than 26 Telearbeitstage: the tax office won't accept this."),
+        ),
+        ("12", "30", None),
+    ] {
+        let (dir, db) = counted_entries();
+        answer_with(&db, "telearbeitstage", typed);
+        annual_with_days(&db, dir.path(), annual_days);
+
+        let page = year_page(&db);
+
+        assert_eq!(page.kennzahlen[2].note.as_deref(), note, "{typed}");
+    }
+}
+
+#[test]
+fn removing_the_annual_payslip_brings_back_the_typed_answer() {
+    let (dir, db) = open_year();
+    answer_with(&db, "telearbeitstage", "12");
+    let l16 = annual_with_days(&db, dir.path(), "30");
+
+    crate::payslips::edit::delete(&db, &l16).unwrap();
+
+    let page = year_page(&db);
+    assert_eq!(question_state(&page), ("12", "", true, None));
+    assert!(!telework_question(&page).read_only);
+}
+
+#[test]
+fn a_read_only_question_travels_as_read_only_in_camel_case() {
+    let (dir, db) = open_year();
+    annual_with_days(&db, dir.path(), "25");
+
+    let value = serde_json::to_value(telework_question(&year_page(&db))).unwrap();
+
+    assert_eq!(value["readOnly"], json!(true));
+    assert_eq!(value["source"], json!(FROM_THE_L16));
+}
+
 #[test]
 fn a_document_paid_over_several_payments_counts_only_its_lines_in_this_year() {
     let (_dir, db) = open_year();
@@ -2237,12 +2438,12 @@ fn an_unanswered_question_shows_empty_with_its_label_help_and_unit() {
             {
                 "id": "telearbeitstage", "label": HOME_DAYS, "help": "Days worked from home",
                 "unit": "days", "value": "", "placeholder": "", "answered": false, "source": null,
-                "wholeNumber": true
+                "readOnly": false, "wholeNumber": true
             },
             {
                 "id": "pauschale", "label": "Telearbeitspauschale (from the employer)", "help": null,
                 "unit": null, "value": "", "placeholder": "", "answered": false, "source": null,
-                "wholeNumber": false
+                "readOnly": false, "wholeNumber": false
             }
         ])
     );

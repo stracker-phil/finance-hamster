@@ -1063,3 +1063,270 @@ fn the_view_serializes_with_camel_case_fields_and_tagged_targets() {
         json!({ "kind": "document", "id": "doc-d1", "year": 2026 })
     );
 }
+
+mod payslips_step {
+    use super::*;
+    use crate::i18n::with_lang;
+    use crate::payslips::edit as payslip_edit;
+    use crate::settings::Language;
+
+    fn payslips_in(db: &Db, dir: &TempDir, year: i32, months: impl IntoIterator<Item = u32>) {
+        for month in months {
+            payslip_edit::add(db, dir.path(), year, month, None, NOW).unwrap();
+        }
+    }
+
+    fn step_on(db: &Db, on: NaiveDate) -> Option<Step> {
+        let view = today_view(
+            db,
+            on,
+            NumberFormat::DotDecimal,
+            DateOrder::DayFirst,
+            BEHIND_AFTER_DAYS,
+        )
+        .unwrap();
+        view.next
+            .into_iter()
+            .chain(view.also)
+            .find(|s| s.key == "payslips")
+    }
+
+    fn step(db: &Db) -> Option<Step> {
+        step_on(db, today())
+    }
+
+    fn open_year_2027(db: &Db) {
+        insert(
+            db,
+            taxyears::TABLE,
+            &taxyears::TaxYearRow::new(2027, "2027 v1".into(), minimal_text(2027), 1),
+        );
+    }
+
+    const CURRENT_LINE: &str =
+        "Hamster checks each month against the ones before and sums the year.";
+
+    #[test]
+    fn an_open_year_without_payslips_has_no_payslips_step() {
+        let (_dir, db) = quiet();
+        open_year_2025(&db);
+
+        assert_eq!(step(&db), None);
+    }
+
+    #[test]
+    fn the_current_year_names_the_past_months_still_missing() {
+        let (dir, db) = quiet();
+        payslips_in(&db, &dir, 2026, 1..=3);
+
+        assert_eq!(
+            step(&db),
+            Some(Step {
+                key: "payslips".into(),
+                title: "7 payslips missing for 2026".into(),
+                detail: "April · May · June · July · August · September · October".into(),
+                line: CURRENT_LINE.into(),
+                button: "Open Payslips".into(),
+                target: StepTarget::Payslips,
+            })
+        );
+    }
+
+    #[test]
+    fn one_missing_payslip_reads_in_the_singular() {
+        let (dir, db) = quiet();
+        payslips_in(&db, &dir, 2026, 1..=9);
+
+        let step = step(&db).unwrap();
+
+        assert_eq!(
+            (step.title.as_str(), step.detail.as_str()),
+            ("1 payslip missing for 2026", "October")
+        );
+    }
+
+    #[test]
+    fn the_current_month_is_not_yet_due() {
+        let (dir, db) = quiet();
+        payslips_in(&db, &dir, 2026, 1..=10);
+
+        assert_eq!(step(&db), None);
+    }
+
+    #[test]
+    fn the_months_due_follow_the_day_the_view_is_for() {
+        for (on, expected) in [
+            (day(2026, 1, 31), None),
+            (day(2026, 2, 1), None),
+            (
+                day(2026, 3, 1),
+                Some(("1 payslip missing for 2026", "February")),
+            ),
+            (
+                day(2026, 4, 1),
+                Some(("2 payslips missing for 2026", "February · March")),
+            ),
+        ] {
+            let (dir, db) = quiet();
+            payslips_in(&db, &dir, 2026, [1]);
+
+            let found = step_on(&db, on);
+
+            assert_eq!(
+                found
+                    .as_ref()
+                    .map(|s| (s.title.as_str(), s.detail.as_str())),
+                expected,
+                "{on}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_year_still_to_come_has_no_months_due() {
+        let (dir, db) = quiet();
+        open_year_2027(&db);
+        payslips_in(&db, &dir, 2027, [1]);
+
+        assert_eq!(step(&db), None);
+    }
+
+    #[test]
+    fn a_past_year_asks_for_the_annual_payslip_and_arrives_early_in_the_year_when_all_months_are_in()
+     {
+        let (dir, db) = quiet();
+        open_year_2025(&db);
+        payslips_in(&db, &dir, 2025, 1..=12);
+
+        assert_eq!(
+            step(&db),
+            Some(Step {
+                key: "payslips".into(),
+                title: "Annual payslip (L16) 2025 missing".into(),
+                detail: "Arrives early in the year".into(),
+                line: "Its values replace the months' in the tax year.".into(),
+                button: "Open Payslips".into(),
+                target: StepTarget::Payslips,
+            })
+        );
+    }
+
+    #[test]
+    fn a_past_year_names_the_months_to_type_instead() {
+        let (dir, db) = quiet();
+        open_year_2025(&db);
+        payslips_in(&db, &dir, 2025, 1..=10);
+
+        let step = step(&db).unwrap();
+
+        assert_eq!(
+            (step.title.as_str(), step.detail.as_str()),
+            (
+                "Annual payslip (L16) 2025 missing",
+                "Or the months: November · December"
+            )
+        );
+    }
+
+    #[test]
+    fn a_year_with_its_annual_payslip_has_no_step() {
+        for (year, months) in [(2025, 1..=3), (2026, 1..=3), (2025, 1..=0)] {
+            let (dir, db) = quiet();
+            open_year_2025(&db);
+            payslips_in(&db, &dir, year, months);
+            payslips_in(&db, &dir, year, [13]);
+
+            assert_eq!(step(&db), None, "{year}");
+        }
+    }
+
+    #[test]
+    fn the_step_reads_in_german_with_singular_and_plural() {
+        let (dir, db) = quiet();
+        open_year_2025(&db);
+        payslips_in(&db, &dir, 2025, 1..=10);
+        let (dir_one, db_one) = quiet();
+        payslips_in(&db_one, &dir_one, 2026, 1..=9);
+        let (dir_all, db_all) = quiet();
+        open_year_2025(&db_all);
+        payslips_in(&db_all, &dir_all, 2025, 1..=12);
+
+        let (past, single, complete) =
+            with_lang(Language::De, || (step(&db), step(&db_one), step(&db_all)));
+
+        let past = past.unwrap();
+        assert_eq!(
+            (
+                past.title.as_str(),
+                past.detail.as_str(),
+                past.line.as_str(),
+                past.button.as_str()
+            ),
+            (
+                "Jahreslohnzettel (L16) 2025 fehlt",
+                "Oder die Monate: November · Dezember",
+                "Seine Werte ersetzen die der Monate im Steuerjahr.",
+                "Lohnzettel öffnen"
+            )
+        );
+        let single = single.unwrap();
+        assert_eq!(
+            (
+                single.title.as_str(),
+                single.detail.as_str(),
+                single.line.as_str()
+            ),
+            (
+                "1 Lohnzettel fehlt für 2026",
+                "Oktober",
+                "Hamster prüft jeden Monat gegen die davor und summiert das Jahr."
+            )
+        );
+        assert_eq!(complete.unwrap().detail, "Kommt Anfang des Jahres");
+    }
+
+    #[test]
+    fn several_missing_months_read_in_the_german_plural() {
+        let (dir, db) = quiet();
+        payslips_in(&db, &dir, 2026, 1..=3);
+
+        let step = with_lang(Language::De, || step(&db)).unwrap();
+
+        assert_eq!(
+            (step.title.as_str(), step.detail.as_str()),
+            (
+                "7 Lohnzettel fehlen für 2026",
+                "April · Mai · Juni · Juli · August · September · Oktober"
+            )
+        );
+    }
+
+    #[test]
+    fn the_payslips_step_comes_after_the_questions_and_before_a_draft() {
+        let (dir, db) = busy();
+        payslips_in(&db, &dir, 2026, [1]);
+
+        assert_eq!(
+            keys(&view(&db)),
+            [
+                "review",
+                "attach",
+                "import",
+                "questions",
+                "payslips",
+                "draft"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_target_opens_the_payslips_and_serializes_tagged() {
+        let (dir, db) = quiet();
+        payslips_in(&db, &dir, 2026, [1]);
+
+        let value = serde_json::to_value(step(&db).unwrap()).unwrap();
+
+        assert_eq!(value["key"], json!("payslips"));
+        assert_eq!(value["target"], json!({ "kind": "payslips" }));
+    }
+}

@@ -18,6 +18,8 @@ function go(target: StepTarget) {
       return startImport();
     case "document":
       return navigate({ page: "document", documentId: target.id, year: target.year });
+    case "payslips":
+      return navigate({ page: "documents", tab: "payslips" });
   }
 }
 

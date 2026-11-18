@@ -8,7 +8,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { createQueryClient } from "../queries/queryClient";
 import { useStore } from "../state/store";
-import { payslipField, payslipView } from "../test/payslips";
+import { MONTH_NAMES_WITH_L16, payslipField, payslipView } from "../test/payslips";
 import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { PayslipPage } from "./PayslipPage";
@@ -60,6 +60,21 @@ describe("PayslipPage", () => {
 
       expect(await popUpOptions(userEvent, "Tax year")).toEqual(["2027", "2026"]);
       expect(await popUpOptions(userEvent, "Month")).toEqual(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]);
+    });
+
+    it("offers the annual payslip after December and moves the payslip to month 13 when it is chosen", async () => {
+      await show({ monthNames: MONTH_NAMES_WITH_L16 });
+
+      expect((await popUpOptions(userEvent, "Month")).slice(-2)).toEqual(["December", "Annual payslip (L16)"]);
+      await choose(userEvent, "Month", "Annual payslip (L16)");
+
+      expect(mocked.payslipEdit).toHaveBeenCalledWith("ps-7", { field: "period", year: 2026, month: 13 });
+    });
+
+    it("shows the annual payslip as the month of a payslip that is month 13", async () => {
+      await show({ month: 13, monthNames: MONTH_NAMES_WITH_L16 });
+
+      expect(popUpValue("Month")).toBe("Annual payslip (L16)");
     });
 
     it("moves the payslip to the month chosen, within its year, with Undo", async () => {

@@ -177,6 +177,7 @@ mod tests {
             placeholder: String::new(),
             answered,
             source: None,
+            read_only: false,
             whole_number: false,
         }
     }

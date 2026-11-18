@@ -35,6 +35,7 @@ pub fn question_views(
                 unit: q.display_unit().map(str::to_string),
                 answered: value.is_some(),
                 source: None,
+                read_only: false,
                 placeholder: String::new(),
                 whole_number: q.kind == QuestionType::Integer,
                 value: value.unwrap_or_default(),
@@ -43,11 +44,17 @@ pub fn question_views(
         .collect()
 }
 
-/// What the payslips say about the home office question: the sum of all twelve months as its answer, a
-/// partial sum as the placeholder, beside a typed answer only for comparison.
+/// What the payslips say about the home office question: the L16's days as the fixed answer, else the sum of
+/// all twelve months as its answer, a partial sum as the placeholder, beside a typed answer only for comparison.
 pub fn home_office_source(question: &mut QuestionView, office: &HomeOffice, typed: bool) {
     let days = office.days;
-    question.source = Some(if typed {
+    question.read_only = office.annual;
+    question.source = Some(if office.annual {
+        crate::tr!(
+            "From the annual payslip (L16); change it there",
+            "Vom Jahreslohnzettel (L16); dort änderbar"
+        )
+    } else if typed {
         crate::tr!(
             "Typed; the payslips say {days}",
             "Getippt; die Lohnzettel sagen {days}"

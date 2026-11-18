@@ -41,6 +41,20 @@ describe("QuestionRow", () => {
     expect(mocked.yearAnswer).toHaveBeenCalledWith(2026, "commute", "130");
   });
 
+  describe("an answer the annual payslip gives", () => {
+    it("is read-only: typing changes nothing and leaving the field saves nothing", async () => {
+      show({ value: "122", answered: true, readOnly: true, source: "From your annual payslip" });
+      expect(screen.getByText("From your annual payslip")).toBeTruthy();
+      expect(input().readOnly).toBe(true);
+
+      await userEvent.type(input(), "5{Enter}");
+      await userEvent.tab();
+
+      expect(input().value).toBe("122");
+      expect(mocked.yearAnswer).not.toHaveBeenCalled();
+    });
+  });
+
   it("shows what an empty field stands for as its placeholder", () => {
     show({ placeholder: "118" });
 

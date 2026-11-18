@@ -710,13 +710,17 @@ export type PayslipMonth = { month: number, name: string,
 id: string | null, payout: string | null, hasPdf: boolean, };
 
 /**
- * A labelled sum of the year.
+ * A labelled value of the year: the L16's when it has one, else the months' sum.
  */
-export type PayslipTotal = { label: string, value: string, };
+export type PayslipTotal = { label: string, value: string, 
+/**
+ * The L16's value against the twelve months; None without an L16 or before all twelve have the value.
+ */
+check: PayslipCheck | null, checkNote: string, };
 
 export type PayslipView = { id: string, year: number, month: number, 
 /**
- * `Payslip July 2026`.
+ * `Payslip July 2026`, `Annual payslip (L16) 2025`.
  */
 title: string, open: boolean, 
 /**
@@ -728,21 +732,21 @@ pdf: string | null, amounts: Array<PayslipField>, homeOfficeDays: string,
  */
 homeOfficeHint: string, note: string, 
 /**
- * January to December, for the month picker.
+ * January to December and the annual payslip, for the month picker.
  */
 monthNames: Array<string>, };
 
 export type PayslipsYear = { year: number, open: boolean, 
 /**
- * January to December, always twelve.
+ * January to December, then the annual payslip (month 13) once it exists or the year is over.
  */
 months: Array<PayslipMonth>, totals: Array<PayslipTotal>, 
 /**
- * `122 days · as of July`; None while no payslip has them.
+ * `122 days · as of July`, `201 days · L16`; None while no payslip has them.
  */
 homeOfficeDays: string | null, 
 /**
- * `10 of 12 payslips`.
+ * `10 of 12 payslips`, `12 of 12 payslips · L16`.
  */
 count: string, };
 
@@ -811,9 +815,13 @@ value: string,
 placeholder: string, answered: boolean, 
 /**
  * Where the value or the placeholder comes from (`Payslips so far: 80 through March; April missing`). The
- * field stays editable: a typed answer always wins (ADR 0063).
+ * field stays editable, since a typed answer wins over the months (ADR 0063), unless `read_only`.
  */
 source: string | null, 
+/**
+ * The annual payslip (L16) gives the answer, which is changed there (ADR 0066).
+ */
+readOnly: boolean, 
 /**
  * A count: whole numbers only, 0 to 366.
  */
@@ -1115,7 +1123,7 @@ copyText: string | null, };
 
 export type Step = { 
 /**
- * `review`, `attach`, `import`, `gap`, `check`, `questions`, `draft`: also the dot's colour.
+ * `review`, `attach`, `import`, `gap`, `check`, `questions`, `payslips`, `draft`: also the dot's colour.
  */
 key: string, 
 /**
@@ -1134,7 +1142,7 @@ line: string, button: string, target: StepTarget, };
 /**
  * Where a step's button leads.
  */
-export type StepTarget = { "kind": "review" } | { "kind": "year", year: number, attention: AttentionKind | null, } | { "kind": "import" } | { "kind": "document", id: string, year: number, };
+export type StepTarget = { "kind": "review" } | { "kind": "year", year: number, attention: AttentionKind | null, } | { "kind": "import" } | { "kind": "document", id: string, year: number, } | { "kind": "payslips" };
 
 export type SubscriptionDetail = { id: string, name: string, letter: string, tone: number, interval: string, 
 /**

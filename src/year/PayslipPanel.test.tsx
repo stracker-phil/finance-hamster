@@ -8,7 +8,7 @@ import { api } from "../api";
 import { setLanguage } from "../i18n";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
-import { payslipsYear } from "../test/payslips";
+import { payslipsYear, payslipTotal } from "../test/payslips";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { PayslipPanel } from "./PayslipPanel";
 
@@ -35,11 +35,39 @@ describe("PayslipPanel", () => {
   });
 
   it("lists each total with its label and the home office days of the year", async () => {
-    await show(payslipsYear({ totals: [{ label: "Gross", value: "€30,000.00" }, { label: "Income tax", value: "€6,000.00" }], homeOfficeDays: "122 days · as of July" }));
+    await show(payslipsYear({ totals: [payslipTotal(), payslipTotal({ label: "Income tax", value: "€6,000.00" })], homeOfficeDays: "122 days · as of July" }));
 
     expect(screen.getByText("Gross").nextElementSibling?.textContent).toBe("€30,000.00");
     expect(screen.getByText("Income tax").nextElementSibling?.textContent).toBe("€6,000.00");
     expect(screen.getByText("Home office days").nextElementSibling?.textContent).toBe("122 days · as of July");
+  });
+
+  describe("the check marks", () => {
+    it("shows a total's mark with its note, such as the sum of the twelve payslips when it does not fit", async () => {
+      await show(payslipsYear({ totals: [payslipTotal({ check: "odd", checkNote: "The 12 payslips add up to 21,000.00" })] }));
+
+      const mark = screen.getByRole("img", { name: "Doesn't fit Brutto: The 12 payslips add up to 21,000.00" });
+      expect(mark.getAttribute("title")).toBe("The 12 payslips add up to 21,000.00");
+      expect(screen.getByText("Gross").nextElementSibling?.contains(mark)).toBe(true);
+    });
+
+    it("shows the mark that says the twelve payslips agree with the annual payslip", async () => {
+      await show(payslipsYear({ totals: [payslipTotal({ check: "same", checkNote: "The 12 payslips add up to the same" })] }));
+
+      expect(screen.getByRole("img", { name: "Same as before: The 12 payslips add up to the same" })).toBeTruthy();
+    });
+
+    it("shows no mark for a total without a check, and none for the home office days", async () => {
+      await show(payslipsYear({ homeOfficeDays: "12 days" }));
+
+      expect(screen.queryByRole("img")).toBeNull();
+    });
+
+    it("keeps an empty slot beside the home office days so the values stay aligned", async () => {
+      await show(payslipsYear({ homeOfficeDays: "12 days" }));
+
+      expect(screen.getByText("Home office days").nextElementSibling?.querySelector(".payslip-check")).not.toBeNull();
+    });
   });
 
   it("shows a dash for the home office days while no payslip prints them", async () => {

@@ -46,6 +46,16 @@ describe("TodayPage", () => {
       expect(useStore.getState().route).toEqual(route);
     });
 
+    it("sends the button of a payslips step to the payslips in Documents", async () => {
+      const next = step({ key: "payslips", title: "The annual payslip is missing", button: "Show payslips", target: { kind: "payslips" } });
+      mocked.todayView.mockResolvedValue(todayView({ next }));
+      renderWithQuery(<TodayPage />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Show payslips" }));
+
+      expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" });
+    });
+
     it("asks for a statement PDF when the button imports", async () => {
       mocked.todayView.mockResolvedValue(todayView({ next: step({ key: "import", button: "Import statement", target: { kind: "import" } }) }));
       renderWithQuery(<TodayPage />);
@@ -102,6 +112,18 @@ describe("TodayPage", () => {
       await userEvent.click(await screen.findByRole("button", { name: /2 invoices need a PDF/ }));
 
       expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-3", year: 2026 });
+    });
+
+    it("opens the payslips in Documents from a payslips row, whose dot is marked for payslips", async () => {
+      const payslips = step({ key: "payslips", title: "2 payslips are missing", detail: "about 2 minutes", target: { kind: "payslips" } });
+      mocked.todayView.mockResolvedValue(todayView({ next: step(), also: [payslips] }));
+      renderWithQuery(<TodayPage />);
+
+      const row = await screen.findByRole("button", { name: /2 payslips are missing/ });
+      expect(row.querySelector(".today-dot--payslips")).not.toBeNull();
+      await userEvent.click(row);
+
+      expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" });
     });
 
     it("starts the import for an import row", async () => {

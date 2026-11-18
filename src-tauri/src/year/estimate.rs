@@ -42,15 +42,29 @@ pub fn refund(
     let Some(tariff) = tariff(ruleset, year) else {
         return Ok(None);
     };
-    let (this_year, year_before) = db.read(|c| {
+    let (annual, this_year, year_before) = db.read(|c| {
         Ok((
-            payslips::payslips(c, year)?,
-            payslips::payslips(c, year - 1)?,
+            payslips::annual(c, year)?,
+            payslips::monthly(c, year)?,
+            payslips::monthly(c, year - 1)?,
         ))
     })?;
-    let income = monthly_income(&this_year)
-        .map(|m| (m, year))
-        .or_else(|| monthly_income(&year_before).map(|m| (m, year - 1)));
+    // The L16 gives the year's values when it has them (ADR 0066).
+    let income = annual
+        .and_then(|a| {
+            Some(Income::Annual {
+                gross: a.gross?,
+                social: a.social?,
+                year,
+            })
+        })
+        .or_else(|| monthly_income(&this_year).map(|monthly| Income::Months { monthly, year }))
+        .or_else(|| {
+            monthly_income(&year_before).map(|monthly| Income::Months {
+                monthly,
+                year: year - 1,
+            })
+        });
     Ok(Some(estimate(
         &tariff,
         pauschale(ruleset),
@@ -108,12 +122,56 @@ pub fn monthly_income(rows: &[PayslipRow]) -> Option<MonthlyIncome> {
     })
 }
 
-/// The estimate for `claimed` Werbungskosten. `income` is the monthly income with the year it comes from.
+/// Where the income taxed at the tariff comes from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Income {
+    /// The lower middle month of the monthly payslips of `year`.
+    Months { monthly: MonthlyIncome, year: i32 },
+    /// Brutto and SV of the annual payslip (L16) of `year`.
+    Annual { gross: i64, social: i64, year: i32 },
+}
+
+impl Income {
+    /// The year's income taxed at the tariff, before the Pauschale: 12 of the 14 salaries, since the 13th and
+    /// 14th are taxed apart.
+    fn yearly(&self) -> i64 {
+        match self {
+            Income::Months { monthly, .. } => 12 * monthly.cents,
+            Income::Annual { gross, social, .. } => (gross - social) * 12 / 14,
+        }
+    }
+
+    /// How the income was worked out, for the basis.
+    fn source(&self) -> String {
+        match *self {
+            Income::Months { monthly, year } => {
+                let count = monthly.payslips;
+                let payslips = crate::tr_plural!(
+                    count,
+                    "1 payslip",
+                    "{count} payslips",
+                    "1 Lohnzettel",
+                    "{count} Lohnzetteln"
+                );
+                crate::tr!(
+                    "12 × the middle month of {payslips} of {year}, without the 13th and 14th salary",
+                    "12 × der mittlere Monat aus {payslips} von {year}, ohne 13. und 14. Gehalt"
+                )
+            }
+            Income::Annual { year, .. } => crate::tr!(
+                "12/14 of Brutto minus SV on the L16 of {year}, without the 13th and 14th salary",
+                "12/14 von Brutto minus SV am L16 von {year}, ohne 13. und 14. Gehalt"
+            ),
+        }
+    }
+}
+
+/// The estimate for `claimed` Werbungskosten.
 pub fn estimate(
     tariff: &IncomeTax,
     pauschale: i64,
     claimed: i64,
-    income: Option<(MonthlyIncome, i32)>,
+    income: Option<Income>,
     format: NumberFormat,
 ) -> RefundEstimate {
     let above = claimed - pauschale;
@@ -131,7 +189,7 @@ pub fn estimate(
             ),
         };
     }
-    let Some((monthly, from)) = income else {
+    let Some(income) = income else {
         return RefundEstimate {
             line: crate::tr!(
                 "Rough refund estimate: needs a payslip",
@@ -144,18 +202,11 @@ pub fn estimate(
         };
     };
     // Payroll already subtracts the Pauschale; the 13th and 14th salary are taxed apart from the tariff.
-    let taxable = (12 * monthly.cents - pauschale).max(0);
+    let taxable = (income.yearly() - pauschale).max(0);
     let refund = round_down(tax(tariff, taxable) - tax(tariff, (taxable - above).max(0)));
     let above_text = eur(above, format);
     let income_text = eur(taxable / INCOME_STEP * INCOME_STEP, format);
-    let count = monthly.payslips;
-    let payslips = crate::tr_plural!(
-        count,
-        "1 payslip",
-        "{count} payslips",
-        "1 Lohnzettel",
-        "{count} Lohnzetteln"
-    );
+    let source = income.source();
     RefundEstimate {
         line: crate::tr!(
             "Rough refund estimate: about {}",
@@ -163,8 +214,8 @@ pub fn estimate(
             eur(refund, format)
         ),
         basis: crate::tr!(
-            "{above_text} above the {pauschale_text} Pauschale, on about {income_text} taxable income (12 × the middle month of {payslips} of {from}, without the 13th and 14th salary). Rounded down; leaves out the Familienbonus, Sonderausgaben and other deductions.",
-            "{above_text} über der Pauschale von {pauschale_text}, bei etwa {income_text} steuerpflichtigem Einkommen (12 × der mittlere Monat aus {payslips} von {from}, ohne 13. und 14. Gehalt). Abgerundet; ohne Familienbonus, Sonderausgaben und andere Abzüge."
+            "{above_text} above the {pauschale_text} Pauschale, on about {income_text} taxable income ({source}). Rounded down; leaves out the Familienbonus, Sonderausgaben and other deductions.",
+            "{above_text} über der Pauschale von {pauschale_text}, bei etwa {income_text} steuerpflichtigem Einkommen ({source}). Abgerundet; ohne Familienbonus, Sonderausgaben und andere Abzüge."
         ),
     }
 }
@@ -257,13 +308,34 @@ mod tests {
         MonthlyIncome { cents, payslips }
     }
 
+    fn months(cents: i64, payslips: usize, year: i32) -> Option<Income> {
+        Some(Income::Months {
+            monthly: monthly(cents, payslips),
+            year,
+        })
+    }
+
+    fn annual_income(gross: i64, social: i64, year: i32) -> Option<Income> {
+        Some(Income::Annual {
+            gross,
+            social,
+            year,
+        })
+    }
+
     fn estimated(
         tariff: &IncomeTax,
         pauschale: i64,
         claimed: i64,
-        income: Option<(MonthlyIncome, i32)>,
+        income: Option<Income>,
     ) -> RefundEstimate {
         estimate(tariff, pauschale, claimed, income, FORMAT)
+    }
+
+    fn annual_basis(above: &str, pauschale: &str, income: &str, from: i32) -> String {
+        format!(
+            "{above} above the {pauschale} Pauschale, on about {income} taxable income (12/14 of Brutto minus SV on the L16 of {from}, without the 13th and 14th salary). Rounded down; leaves out the Familienbonus, Sonderausgaben and other deductions."
+        )
     }
 
     fn basis(above: &str, pauschale: &str, income: &str, count: usize, from: i32) -> String {
@@ -369,7 +441,8 @@ mod tests {
             (0, None),
             (6_000, None),
             (10_000, None),
-            (10_000, Some((monthly(250_000, 3), 2026))),
+            (10_000, months(250_000, 3, 2026)),
+            (10_000, annual_income(4_000_00, 500_00, 2026)),
         ] {
             assert_eq!(
                 estimated(&simple_tariff(), 10_000, claimed, income),
@@ -430,12 +503,7 @@ mod tests {
     #[test]
     fn an_excess_inside_one_bracket_gives_back_its_rate_of_the_excess() {
         // Taxable €2,904.44 stays above the €2,000 border: 20 % of €500.00.
-        let result = estimated(
-            &simple_tariff(),
-            10_000,
-            60_000,
-            Some((monthly(25_037, 3), 2026)),
-        );
+        let result = estimated(&simple_tariff(), 10_000, 60_000, months(25_037, 3, 2026));
 
         assert_eq!(result.line, "Rough refund estimate: about €100.00");
     }
@@ -443,12 +511,7 @@ mod tests {
     #[test]
     fn an_excess_crossing_a_bracket_border_is_taxed_slice_by_slice_and_rounded_down_to_ten_euros() {
         // Tax on €2,904.44 is €230.88, on €1,801.44 it is €30.14: the difference of €200.74 gives €200.00.
-        let result = estimated(
-            &simple_tariff(),
-            10_000,
-            120_300,
-            Some((monthly(25_037, 3), 2026)),
-        );
+        let result = estimated(&simple_tariff(), 10_000, 120_300, months(25_037, 3, 2026));
 
         assert_eq!(
             result,
@@ -462,12 +525,7 @@ mod tests {
     #[test]
     fn a_lower_income_limits_the_refund_to_the_tax_there_is() {
         // Taxable €1,700 pay €20.00; the excess of €1,200 would take it to 0, so only €20.00 can come back.
-        let result = estimated(
-            &simple_tariff(),
-            10_000,
-            130_000,
-            Some((monthly(15_000, 4), 2025)),
-        );
+        let result = estimated(&simple_tariff(), 10_000, 130_000, months(15_000, 4, 2025));
 
         assert_eq!(
             result,
@@ -480,24 +538,14 @@ mod tests {
 
     #[test]
     fn an_income_without_any_tax_estimates_zero_after_the_excess_too() {
-        let result = estimated(
-            &simple_tariff(),
-            10_000,
-            130_000,
-            Some((monthly(10_000, 3), 2026)),
-        );
+        let result = estimated(&simple_tariff(), 10_000, 130_000, months(10_000, 3, 2026));
 
         assert_eq!(result.line, "Rough refund estimate: about €0.00");
     }
 
     #[test]
     fn the_basis_rounds_the_income_down_to_whole_hundreds() {
-        let result = estimated(
-            &simple_tariff(),
-            10_000,
-            120_300,
-            Some((monthly(25_037, 12), 2026)),
-        );
+        let result = estimated(&simple_tariff(), 10_000, 120_300, months(25_037, 12, 2026));
 
         assert_eq!(
             result.basis,
@@ -507,7 +555,7 @@ mod tests {
 
     #[test]
     fn a_single_payslip_is_named_in_the_singular() {
-        let income = Some((monthly(25_037, 1), 2026));
+        let income = months(25_037, 1, 2026);
         let english = estimated(&simple_tariff(), 10_000, 120_300, income);
         let german = crate::i18n::with_lang(Language::De, || {
             estimated(&simple_tariff(), 10_000, 120_300, income)
@@ -526,17 +574,89 @@ mod tests {
     #[test]
     fn several_payslips_are_named_in_the_plural_in_german() {
         let german = crate::i18n::with_lang(Language::De, || {
-            estimated(
-                &simple_tariff(),
-                10_000,
-                120_300,
-                Some((monthly(25_037, 3), 2026)),
-            )
+            estimated(&simple_tariff(), 10_000, 120_300, months(25_037, 3, 2026))
         });
 
         assert_eq!(
             german.basis,
             "€1,103.00 über der Pauschale von €100.00, bei etwa €2,900.00 steuerpflichtigem Einkommen (12 × der mittlere Monat aus 3 Lohnzetteln von 2026, ohne 13. und 14. Gehalt). Abgerundet; ohne Familienbonus, Sonderausgaben und andere Abzüge."
+        );
+    }
+
+    #[test]
+    fn an_annual_income_is_twelve_fourteenths_of_brutto_minus_sv_before_the_pauschale() {
+        // (€4,000.00 − €500.00) × 12/14 = €3,000.00; less the Pauschale €2,900.00 taxable, as for monthly €250.37.
+        let result = estimated(
+            &simple_tariff(),
+            10_000,
+            120_300,
+            annual_income(4_000_00, 500_00, 2026),
+        );
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Rough refund estimate: about €200.00".into(),
+                basis: annual_basis("€1,103.00", "€100.00", "€2,900.00", 2026),
+            }
+        );
+    }
+
+    #[test]
+    fn the_annual_income_is_cut_to_whole_cents_before_the_hundred_euro_rounding() {
+        for (brutto_minus_sv, income) in [(350_000, "€2,900.00"), (349_999, "€2,800.00")] {
+            let result = estimated(
+                &simple_tariff(),
+                10_000,
+                120_300,
+                annual_income(brutto_minus_sv + 50_000, 50_000, 2026),
+            );
+
+            assert_eq!(
+                result.basis,
+                annual_basis("€1,103.00", "€100.00", income, 2026),
+                "{brutto_minus_sv}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_lower_annual_income_limits_the_refund_to_the_tax_there_is() {
+        // (€2,000.00 − €0.00) × 12/14 = €1,714.28; less €100.00 taxable €1,614.28 pay €11.42.
+        let result = estimated(
+            &simple_tariff(),
+            10_000,
+            130_000,
+            annual_income(2_000_00, 0, 2025),
+        );
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Rough refund estimate: about €10.00".into(),
+                basis: annual_basis("€1,200.00", "€100.00", "€1,600.00", 2025),
+            }
+        );
+    }
+
+    #[test]
+    fn the_annual_basis_reads_in_german() {
+        let result = crate::i18n::with_lang(Language::De, || {
+            estimated(
+                &simple_tariff(),
+                10_000,
+                120_300,
+                annual_income(4_000_00, 500_00, 2026),
+            )
+        });
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Grob geschätzte Gutschrift: etwa €200.00".into(),
+                basis: "€1,103.00 über der Pauschale von €100.00, bei etwa €2,900.00 steuerpflichtigem Einkommen (12/14 von Brutto minus SV am L16 von 2026, ohne 13. und 14. Gehalt). Abgerundet; ohne Familienbonus, Sonderausgaben und andere Abzüge."
+                    .into(),
+            }
         );
     }
 
@@ -708,6 +828,96 @@ mod tests {
         assert_eq!(
             year_page(&db).refund_estimate,
             Some(three_hundred_euros(3, 2026))
+        );
+    }
+
+    /// The same €300.00 as `three_hundred_euros`, from an L16 whose Brutto minus SV is €28,000.00.
+    fn three_hundred_euros_from_l16(from: i32) -> RefundEstimate {
+        RefundEstimate {
+            line: "Rough refund estimate: about €300.00".into(),
+            basis: annual_basis("€1,000.00", "€132.00", "€23,800.00", from),
+        }
+    }
+
+    fn l16(year: i32, gross: Option<i64>, social: Option<i64>) -> PayslipRow {
+        slip(year, 13, gross, social)
+    }
+
+    #[test]
+    fn the_page_estimates_from_the_annual_payslip_alone() {
+        let (_dir, db) = open_year_with(&rules());
+        books_for(&db, 113_200);
+        add_slips(&db, &[l16(2026, Some(3_300_000), Some(500_000))]);
+
+        assert_eq!(
+            year_page(&db).refund_estimate,
+            Some(three_hundred_euros_from_l16(2026))
+        );
+    }
+
+    #[test]
+    fn the_annual_payslip_wins_over_the_monthly_payslips() {
+        let (_dir, db) = open_year_with(&rules());
+        books_for(&db, 113_200);
+        add_slips(&db, &slips(2026, 3, 130_000, 30_000));
+        add_slips(&db, &[l16(2026, Some(3_300_000), Some(500_000))]);
+
+        assert_eq!(
+            year_page(&db).refund_estimate,
+            Some(three_hundred_euros_from_l16(2026))
+        );
+    }
+
+    #[test]
+    fn an_annual_payslip_without_brutto_or_sv_falls_back_to_the_months() {
+        for (gross, social) in [(Some(3_300_000), None), (None, Some(500_000)), (None, None)] {
+            let (_dir, db) = open_year_with(&rules());
+            books_for(&db, 113_200);
+            add_slips(&db, &slips(2026, 3, 230_000, 30_000));
+            add_slips(&db, &[l16(2026, gross, social)]);
+
+            assert_eq!(
+                year_page(&db).refund_estimate,
+                Some(three_hundred_euros(3, 2026)),
+                "{gross:?} {social:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_annual_payslip_without_brutto_or_sv_and_no_months_asks_for_a_payslip() {
+        let (_dir, db) = open_year_with(&rules());
+        books_for(&db, 113_200);
+        add_slips(&db, &[l16(2026, Some(3_300_000), None)]);
+
+        assert_eq!(
+            year_page(&db).refund_estimate.unwrap().line,
+            "Rough refund estimate: needs a payslip"
+        );
+    }
+
+    #[test]
+    fn the_annual_payslip_of_the_year_before_is_not_one_of_its_months() {
+        let (_dir, db) = open_year_with(&rules());
+        books_for(&db, 113_200);
+        add_slips(&db, &slips(2025, 3, 230_000, 30_000));
+        add_slips(&db, &[l16(2025, Some(100), Some(0))]);
+
+        assert_eq!(
+            year_page(&db).refund_estimate,
+            Some(three_hundred_euros(3, 2025))
+        );
+    }
+
+    #[test]
+    fn only_the_annual_payslip_of_the_year_before_does_not_stand_in_for_the_year() {
+        let (_dir, db) = open_year_with(&rules());
+        books_for(&db, 113_200);
+        add_slips(&db, &[l16(2025, Some(3_300_000), Some(500_000))]);
+
+        assert_eq!(
+            year_page(&db).refund_estimate.unwrap().line,
+            "Rough refund estimate: needs a payslip"
         );
     }
 

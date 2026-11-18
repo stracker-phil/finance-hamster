@@ -7,8 +7,7 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{PAYSLIPS, PayslipRow, payslip, payslips};
-use crate::date::month_name;
+use super::{ANNUAL, PAYSLIPS, PayslipRow, payslip, payslips, period_name};
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::documents::files;
 use crate::error::{AppError, AppResult};
@@ -71,7 +70,7 @@ pub enum PayslipEdit {
 }
 
 fn month_title(year: i32, month: u32) -> String {
-    format!("{} {year}", month_name(month))
+    format!("{} {year}", period_name(month))
 }
 
 fn not_found() -> AppError {
@@ -89,8 +88,9 @@ fn taken(year: i32, month: u32) -> AppError {
     ))
 }
 
+/// A month, or the annual payslip's month 13.
 fn check_month(month: u32) -> AppResult<()> {
-    if (1..=12).contains(&month) {
+    if (1..=ANNUAL).contains(&month) {
         Ok(())
     } else {
         Err(AppError::InvalidInput(crate::tr!(
@@ -104,10 +104,16 @@ fn month_taken(conn: &Connection, year: i32, month: u32) -> AppResult<bool> {
     Ok(payslips(conn, year)?.iter().any(|p| p.month == month))
 }
 
-/// Copies a payslip PDF to `docs/<year>/payslips/<yyyy-mm>.pdf`; the path and the file's hash.
+/// Copies a payslip PDF to `docs/<year>/payslips/<yyyy-mm>.pdf`, the annual one to `<yyyy>-L16.pdf`; the path
+/// and the file's hash.
 fn copy_pdf(config_dir: &Path, year: i32, month: u32, bytes: &[u8]) -> AppResult<(String, String)> {
     let hash = crate::statements::file_hash(bytes);
-    let base = format!("{}/{year}/payslips/{year}-{month:02}.pdf", files::FOLDER);
+    let name = if month == ANNUAL {
+        format!("{year}-L16")
+    } else {
+        format!("{year}-{month:02}")
+    };
+    let base = format!("{}/{year}/payslips/{name}.pdf", files::FOLDER);
     Ok((files::copy_to(config_dir, &base, bytes, &hash)?, hash))
 }
 
@@ -200,23 +206,26 @@ fn amount(name: PayslipAmount, text: &str) -> AppResult<Option<i64>> {
         })
 }
 
-/// Days in one month.
-const MAX_DAYS: i64 = 31;
+/// Days in one month, or in the year for the annual payslip.
+fn max_days(month: u32) -> i64 {
+    if month == ANNUAL { 366 } else { 31 }
+}
 
-fn days(text: &str) -> AppResult<Option<i64>> {
+fn days(text: &str, month: u32) -> AppResult<Option<i64>> {
     if text.trim().is_empty() {
         return Ok(None);
     }
+    let max = max_days(month);
     text.trim()
         .parse::<i64>()
         .ok()
-        .filter(|n| (0..=MAX_DAYS).contains(n))
+        .filter(|n| (0..=max).contains(n))
         .map(Some)
         .ok_or_else(|| AppError::InvalidField {
             field: "payslip.homeOfficeDays".into(),
             message: crate::tr!(
-                "A whole number from 0 to {MAX_DAYS}",
-                "Eine ganze Zahl von 0 bis {MAX_DAYS}"
+                "A whole number from 0 to {max}",
+                "Eine ganze Zahl von 0 bis {max}"
             ),
         })
 }
@@ -236,7 +245,7 @@ pub fn edit(db: &Db, id: &str, change: &PayslipEdit) -> AppResult<Option<Written
             )
         }
         PayslipEdit::HomeOfficeDays { value } => {
-            after.home_office_days = days(value)?;
+            after.home_office_days = days(value, before.month)?;
             crate::tr!(
                 "Change Home Office Days of Payslip {title}",
                 "Homeoffice-Tage im Lohnzettel {title} ändern"
@@ -254,6 +263,16 @@ pub fn edit(db: &Db, id: &str, change: &PayslipEdit) -> AppResult<Option<Written
             let moved = (*year, *month) != (before.year, before.month);
             if moved && db.read(|c| month_taken(c, *year, *month))? {
                 return Err(taken(*year, *month));
+            }
+            if before
+                .home_office_days
+                .is_some_and(|d| d > max_days(*month))
+            {
+                return Err(AppError::InvalidInput(crate::tr!(
+                    "{} has more home office days than a month",
+                    "{} hat mehr Homeoffice-Tage als ein Monat",
+                    month_title(before.year, before.month)
+                )));
             }
             after.year = *year;
             after.month = *month;
