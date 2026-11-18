@@ -819,6 +819,16 @@ source: string | null,
  */
 wholeNumber: boolean, };
 
+export type RefundEstimate = { 
+/**
+ * `Rough refund estimate: about €520.00`.
+ */
+line: string, 
+/**
+ * What the estimate rests on and what it leaves out.
+ */
+basis: string, };
+
 /**
  * How long before a charge the reminder comes.
  */
@@ -1312,7 +1322,11 @@ progressPercent: number,
 /**
  * Shown when the total is below the Werbungskostenpauschale.
  */
-pauschaleNote: string | null, questions: Array<QuestionView>, attention: Array<AttentionView>, kennzahlen: Array<KennzahlView>, 
+pauschaleNote: string | null, 
+/**
+ * None while the year has no income tax tariff (ADR 0065).
+ */
+refundEstimate: RefundEstimate | null, questions: Array<QuestionView>, attention: Array<AttentionView>, kennzahlen: Array<KennzahlView>, 
 /**
  * The Kennzahlen's keys in number order, as FinanzOnline lists them.
  */

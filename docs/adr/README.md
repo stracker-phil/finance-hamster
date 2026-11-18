@@ -74,3 +74,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0062](0062-payslip-values-per-month.md) | Every payslip value is the month's own | Accepted (2026-11-18); home office answer superseded by 0063 |
 | [0063](0063-typed-answers-win-and-one-way-to-save-a-field.md) | A typed answer wins; one way to save a field | Accepted (2026-11-18) |
 | [0064](0064-payslip-amounts-checked-against-earlier-months.md) | Payslip amounts checked against the months before | Accepted (2026-11-18) |
+| [0065](0065-a-rough-refund-estimate.md) | A rough refund estimate, leaning low | Accepted (2026-11-19) |

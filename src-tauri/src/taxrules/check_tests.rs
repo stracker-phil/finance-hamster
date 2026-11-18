@@ -50,7 +50,7 @@ fn a_minimal_file_reads_back_as_typed_rules() {
 fn the_shipped_seed_is_valid_with_twelve_items_all_verified() {
     let ruleset = read(SEED, &no_keys()).unwrap();
     assert_eq!(ruleset.year, 2026);
-    assert_eq!(ruleset.ruleset, "2026 v5");
+    assert_eq!(ruleset.ruleset, "2026 v6");
     assert_eq!(ruleset.items.len(), 12);
     assert_eq!(ruleset.unverified_count(), 0);
 }
@@ -59,9 +59,129 @@ fn the_shipped_seed_is_valid_with_twelve_items_all_verified() {
 fn the_shipped_2025_seed_is_valid_with_twelve_items_all_verified() {
     let ruleset = read(SEED_2025, &no_keys()).unwrap();
     assert_eq!(ruleset.year, 2025);
-    assert_eq!(ruleset.ruleset, "2025 v4");
+    assert_eq!(ruleset.ruleset, "2025 v5");
     assert_eq!(ruleset.items.len(), 12);
     assert_eq!(ruleset.unverified_count(), 0);
+}
+
+fn tariff(brackets: Value) -> Value {
+    json!({ "incomeTax": { "brackets": brackets, "verkehrsabsetzbetrag": 400.0 } })
+}
+
+#[test]
+fn both_shipped_seeds_carry_a_verified_tariff_that_ends_in_a_bracket_without_a_limit() {
+    for (name, text) in [("2025", SEED_2025), ("2026", SEED)] {
+        let tariff = read(text, &no_keys()).unwrap().rates.income_tax.unwrap();
+        assert!(tariff.verified, "{name}");
+        assert!(tariff.source.is_some(), "{name}");
+        assert_eq!(tariff.brackets.last().unwrap().up_to, None, "{name}");
+    }
+}
+
+#[test]
+fn a_valid_tariff_reads_back_with_its_brackets() {
+    let ruleset = read_value(&edited(&[(
+        "/rates",
+        tariff(json!([
+            { "upTo": 1000.0, "percent": 0 },
+            { "upTo": 2000.0, "percent": 10 },
+            { "percent": 20 }
+        ])),
+    )]))
+    .unwrap();
+
+    let tariff = ruleset.rates.income_tax.unwrap();
+    assert_eq!(tariff.brackets.len(), 3);
+    assert_eq!(tariff.brackets[2].up_to, None);
+}
+
+#[test]
+fn a_tariff_with_a_single_bracket_without_a_limit_is_valid() {
+    assert!(read_value(&edited(&[("/rates", tariff(json!([{ "percent": 20 }])))])).is_ok());
+}
+
+#[test]
+fn tariff_brackets_out_of_shape_are_reported_with_their_path() {
+    for (brackets, expected) in [
+        (json!([]), "rates.incomeTax.brackets: there is no bracket"),
+        (
+            json!([{ "upTo": 1000.0, "percent": 0 }, { "upTo": 2000.0, "percent": 10 }]),
+            "rates.incomeTax.brackets[1]: the last bracket has no upTo",
+        ),
+        (
+            json!([{ "upTo": 1000.0, "percent": 0 }]),
+            "rates.incomeTax.brackets[0]: the last bracket has no upTo",
+        ),
+        (
+            json!([{ "percent": 0 }, { "percent": 10 }]),
+            "rates.incomeTax.brackets[0]: upTo is missing",
+        ),
+        (
+            json!([
+                { "upTo": 2000.0, "percent": 0 },
+                { "upTo": 1000.0, "percent": 10 },
+                { "percent": 20 }
+            ]),
+            "rates.incomeTax.brackets[1]: upTo isn't above the bracket before",
+        ),
+        (
+            json!([
+                { "upTo": 2000.0, "percent": 0 },
+                { "upTo": 2000.0, "percent": 10 },
+                { "percent": 20 }
+            ]),
+            "rates.incomeTax.brackets[1]: upTo isn't above the bracket before",
+        ),
+        (
+            json!([{ "upTo": 1000.0, "percent": 101 }, { "percent": 20 }]),
+            "rates.incomeTax.brackets[0]: percent is above 100",
+        ),
+        (
+            json!([{ "upTo": 1000.0, "percent": 0 }, { "percent": 4000 }]),
+            "rates.incomeTax.brackets[1]: percent is above 100",
+        ),
+    ] {
+        assert_eq!(
+            problems_of(&[("/rates", tariff(brackets.clone()))]),
+            vec![expected.to_string()],
+            "{brackets}"
+        );
+    }
+}
+
+#[test]
+fn a_bracket_of_exactly_one_hundred_percent_is_valid() {
+    assert!(
+        read_value(&edited(&[(
+            "/rates",
+            tariff(json!([{ "upTo": 1000.0, "percent": 100 }, { "percent": 100 }]))
+        )]))
+        .is_ok()
+    );
+}
+
+#[test]
+fn a_percent_above_one_hundred_is_reported_in_german_when_the_language_is_german() {
+    let problems = crate::i18n::with_lang(crate::settings::Language::De, || {
+        problems_of(&[("/rates", tariff(json!([{ "percent": 101 }])))])
+    });
+
+    assert_eq!(
+        problems,
+        vec!["rates.incomeTax.brackets[0]: percent liegt über 100".to_string()]
+    );
+}
+
+#[test]
+fn tariff_problems_come_in_german_when_the_language_is_german() {
+    let problems = crate::i18n::with_lang(crate::settings::Language::De, || {
+        problems_of(&[("/rates", tariff(json!([])))])
+    });
+
+    assert_eq!(
+        problems,
+        vec!["rates.incomeTax.brackets: Es gibt keine Stufe".to_string()]
+    );
 }
 
 #[test]

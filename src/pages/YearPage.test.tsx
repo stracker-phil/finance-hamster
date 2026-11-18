@@ -106,6 +106,30 @@ describe("YearPage", () => {
       expect(screen.queryByText("Work costs 2026")).toBeNull();
     });
 
+    describe("refund estimate", () => {
+      const refundEstimate = { line: "Roughly €240 back", basis: "Based on a gross income of €40,000 (example)" };
+
+      it("shows the estimate line with its basis as the tooltip", async () => {
+        await show({ refundEstimate });
+
+        expect(screen.getByText(refundEstimate.line).title).toBe(refundEstimate.basis);
+      });
+
+      it("shows no estimate when the page has none", async () => {
+        await show({ refundEstimate: null });
+
+        expect(screen.queryByText(/Roughly/)).toBeNull();
+      });
+
+      it.each(["Categories", "Months", "FinanzOnline"] as const)("shows the estimate in the %s view", async (view) => {
+        await show({ refundEstimate });
+
+        await showView(view);
+
+        expect(screen.getByText(refundEstimate.line)).toBeTruthy();
+      });
+    });
+
     it("names the key of each view in its tooltip", async () => {
       await show();
 

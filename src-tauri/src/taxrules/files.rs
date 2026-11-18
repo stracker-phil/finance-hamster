@@ -63,7 +63,12 @@ pub fn next_year_text(text: &str) -> AppResult<String> {
     Ok(out)
 }
 
+/// The tariff is indexed every year, so last year's would overstate next year's estimate: the draft goes without
+/// it until it is typed or a built-in version brings it.
 fn shift_rates(mut rates: Value) -> Value {
+    if let Some(rates) = rates.as_object_mut() {
+        rates.remove("incomeTax");
+    }
     let ranges = rates
         .get_mut("kilometergeld")
         .and_then(Value::as_array_mut)

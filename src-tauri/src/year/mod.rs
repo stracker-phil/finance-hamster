@@ -5,6 +5,7 @@ pub mod close;
 pub mod commands;
 mod drift;
 pub mod entries;
+pub mod estimate;
 pub mod evidence;
 pub mod facts;
 pub mod hidden;

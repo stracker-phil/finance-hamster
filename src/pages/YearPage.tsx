@@ -316,6 +316,11 @@ export function YearPage({ year, attention, view: chosen }: { year: number; atte
               {!open && <span>{text.closed}</span>}
             </div>
             <div className="year-hero__total">{data.total}</div>
+            {data.refundEstimate && (
+              <div className="add-doc__hint year-hero__refund" title={data.refundEstimate.basis}>
+                {data.refundEstimate.line}
+              </div>
+            )}
           </div>
           <div className="year-hero__progress">
             <div className="year-bar">

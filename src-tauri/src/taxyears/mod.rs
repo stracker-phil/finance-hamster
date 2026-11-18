@@ -259,12 +259,12 @@ mod tests {
                 TaxYear {
                     year: 2026,
                     state: YearState::Open,
-                    ruleset: "2026 v5".into()
+                    ruleset: "2026 v6".into()
                 },
                 TaxYear {
                     year: 2025,
                     state: YearState::Open,
-                    ruleset: "2025 v4".into()
+                    ruleset: "2025 v5".into()
                 }
             ]
         );
@@ -410,9 +410,9 @@ mod tests {
         let written = start_on_launch(&db, now).unwrap();
 
         let labels: Vec<&str> = written.iter().map(|w| w.label.as_str()).collect();
-        assert_eq!(labels, ["Start tax year", "Update Tax Rules to 2026 v5"]);
+        assert_eq!(labels, ["Start tax year", "Update Tax Rules to 2026 v6"]);
         let row_2026 = db.read(|c| row(c, 2026)).unwrap().unwrap();
-        assert_eq!(row_2026.ruleset, "2026 v5");
+        assert_eq!(row_2026.ruleset, "2026 v6");
         assert_eq!(row_2026.rules, files::bundled(2026).unwrap());
     }
 
@@ -425,7 +425,7 @@ mod tests {
         assert_eq!(listed, vec![2026, 2025]);
 
         let row_2025 = db.read(|c| row(c, 2025)).unwrap().unwrap();
-        assert_eq!(row_2025.ruleset, "2025 v4");
+        assert_eq!(row_2025.ruleset, "2025 v5");
         assert_eq!(db.read(|c| row(c, 2030)).unwrap(), None);
     }
 

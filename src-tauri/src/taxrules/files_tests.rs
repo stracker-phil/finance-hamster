@@ -44,7 +44,11 @@ fn next_year_of_the_seed_moves_the_year_the_ruleset_and_the_kilometergeld_dates(
     let mut expected: Value = serde_json::from_str(SEED).unwrap();
     set(&mut expected, "/year", json!(2027));
     set(&mut expected, "/ruleset", json!("2027 v1"));
-    set(&mut expected, "/basedOn", json!("2026 v5"));
+    set(&mut expected, "/basedOn", json!("2026 v6"));
+    expected["rates"]
+        .as_object_mut()
+        .unwrap()
+        .remove("incomeTax");
     set(
         &mut expected,
         "/rates/kilometergeld/0/from",
@@ -86,8 +90,48 @@ fn next_year_of_the_seed_passes_the_checks() {
     let text = next_year_text(SEED).unwrap();
     let ruleset = check::read(&text, &BTreeSet::new()).unwrap();
     assert_eq!(ruleset.year, 2027);
-    assert_eq!(ruleset.based_on.as_deref(), Some("2026 v5"));
+    assert_eq!(ruleset.based_on.as_deref(), Some("2026 v6"));
     assert_eq!(ruleset.items.len(), 12);
+}
+
+#[test]
+fn next_year_drops_the_income_tax_tariff_and_keeps_the_shifted_kilometergeld() {
+    let mut rules = minimal_rules(2026);
+    set(
+        &mut rules,
+        "/rates",
+        json!({
+            "kilometergeld": [
+                { "vehicle": "car", "perKm": 0.42, "from": "2026-01-01", "to": "2026-12-31" }
+            ],
+            "incomeTax": {
+                "brackets": [{ "upTo": 10000.0, "percent": 0 }, { "percent": 30 }],
+                "verkehrsabsetzbetrag": 400.0
+            }
+        }),
+    );
+
+    let next: Value = serde_json::from_str(&next_year_text(&rules_text(&rules)).unwrap()).unwrap();
+
+    assert_eq!(
+        next["rates"],
+        json!({
+            "kilometergeld": [
+                { "vehicle": "car", "perKm": 0.42, "from": "2027-01-01", "to": "2027-12-31" }
+            ]
+        })
+    );
+    let ruleset = check::read(&next.to_string(), &BTreeSet::new()).unwrap();
+    assert_eq!(ruleset.rates.income_tax, None);
+}
+
+#[test]
+fn next_year_of_the_seed_has_no_tariff_while_the_seed_has_one() {
+    let seed = check::read(SEED, &BTreeSet::new()).unwrap();
+    let next = check::read(&next_year_text(SEED).unwrap(), &BTreeSet::new()).unwrap();
+
+    assert!(seed.rates.income_tax.is_some());
+    assert_eq!(next.rates.income_tax, None);
 }
 
 #[test]

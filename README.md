@@ -66,7 +66,8 @@ All screenshots show made-up demo data from the debug build (`scripts/dev/screen
 - **Nothing disappears by accident:** every change is a journaled operation, mirrored to an append-only
   `journal.jsonl`, and can be undone. Finished documents and closed tax years are locked; reopening is an
   explicit, logged act.
-- **Not included:** budgeting, bookkeeping, tax calculation, bank connections or sync.
+- **Not included:** budgeting, bookkeeping, tax calculation (beyond a rough refund estimate that leans low),
+  bank connections or sync.
 
 ## Install
 

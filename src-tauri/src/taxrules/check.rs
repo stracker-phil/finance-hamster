@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::NaiveDate;
 
-use super::model::{Ask, EstimateRule, Evidence, ItemKind, QuestionType, Ruleset, Vehicle};
+use super::model::{
+    Ask, EstimateRule, Evidence, ItemKind, QuestionType, Ruleset, TaxBracket, Vehicle,
+};
 
 const SCHEMA_VERSION: u32 = 1;
 
@@ -107,6 +109,9 @@ fn schema_constraints(r: &Ruleset, p: &mut Vec<String>) {
                 ));
             }
         }
+    }
+    if let Some(tariff) = &r.rates.income_tax {
+        tariff_brackets(&tariff.brackets, p);
     }
     for (i, q) in r.questions.iter().enumerate() {
         if !is_key(&q.id) {
@@ -213,6 +218,42 @@ fn schema_constraints(r: &Ruleset, p: &mut Vec<String>) {
                 ));
             }
         }
+    }
+}
+
+/// Every bracket but the last has an `upTo`, each higher than the one before.
+fn tariff_brackets(brackets: &[TaxBracket], p: &mut Vec<String>) {
+    if brackets.is_empty() {
+        p.push(crate::tr!(
+            "rates.incomeTax.brackets: there is no bracket",
+            "rates.incomeTax.brackets: Es gibt keine Stufe"
+        ));
+    }
+    let last = brackets.len().saturating_sub(1);
+    let mut below = None;
+    for (i, bracket) in brackets.iter().enumerate() {
+        match (bracket.up_to, i == last) {
+            (Some(_), true) => p.push(crate::tr!(
+                "rates.incomeTax.brackets[{i}]: the last bracket has no upTo",
+                "rates.incomeTax.brackets[{i}]: Die letzte Stufe hat kein upTo"
+            )),
+            (None, false) => p.push(crate::tr!(
+                "rates.incomeTax.brackets[{i}]: upTo is missing",
+                "rates.incomeTax.brackets[{i}]: upTo fehlt"
+            )),
+            (Some(up_to), false) if below.is_some_and(|b| up_to <= b) => p.push(crate::tr!(
+                "rates.incomeTax.brackets[{i}]: upTo isn't above the bracket before",
+                "rates.incomeTax.brackets[{i}]: upTo liegt nicht über der Stufe davor"
+            )),
+            _ => {}
+        }
+        if bracket.percent > 100 {
+            p.push(crate::tr!(
+                "rates.incomeTax.brackets[{i}]: percent is above 100",
+                "rates.incomeTax.brackets[{i}]: percent liegt über 100"
+            ));
+        }
+        below = bracket.up_to.or(below);
     }
 }
 

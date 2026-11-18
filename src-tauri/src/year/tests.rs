@@ -2278,6 +2278,7 @@ fn the_page_travels_with_camel_case_field_names_and_snake_case_words() {
             "progress",
             "progressPercent",
             "questions",
+            "refundEstimate",
             "ruleset",
             "state",
             "total",

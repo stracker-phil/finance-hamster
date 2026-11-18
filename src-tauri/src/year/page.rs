@@ -5,6 +5,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::estimate::{self, RefundEstimate};
 use super::facts::{self, Placed, eur};
 use super::{answers, drift, hidden, summary};
 use crate::date::DateOrder;
@@ -158,6 +159,8 @@ pub struct YearPage {
     pub progress_percent: u32,
     /// Shown when the total is below the Werbungskostenpauschale.
     pub pauschale_note: Option<String>,
+    /// None while the year has no income tax tariff (ADR 0065).
+    pub refund_estimate: Option<RefundEstimate>,
     pub questions: Vec<QuestionView>,
     pub attention: Vec<AttentionView>,
     pub kennzahlen: Vec<KennzahlView>,
@@ -254,6 +257,7 @@ pub fn page(
         },
         progress_percent,
         pauschale_note: summary::pauschale_note(&ruleset, total, format),
+        refund_estimate: estimate::refund(db, year, &ruleset, &facts.placed, format)?,
         kennzahlen,
         filing_order: filing.into_iter().map(|(_, key)| key).collect(),
         months: summary::months(&in_view, format),

@@ -190,6 +190,7 @@ mod tests {
             progress: String::new(),
             progress_percent: 0,
             pauschale_note: None,
+            refund_estimate: None,
             questions,
             attention: Vec::new(),
             filing_order: kennzahlen.iter().map(|k| k.key.clone()).collect(),

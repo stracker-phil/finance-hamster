@@ -286,6 +286,7 @@ mod tests {
             progress: String::new(),
             progress_percent: 0,
             pauschale_note: None,
+            refund_estimate: None,
             questions: questions
                 .iter()
                 .enumerate()

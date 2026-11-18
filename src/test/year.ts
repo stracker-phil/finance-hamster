@@ -67,6 +67,7 @@ export function yearPage(patch: Partial<YearPage> = {}): YearPage {
     progress: "Draft · 1 invoice missing",
     progressPercent: 60,
     pauschaleNote: null,
+    refundEstimate: null,
     questions: [],
     attention: [],
     kennzahlen: [kennzahlView()],

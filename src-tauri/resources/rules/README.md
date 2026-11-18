@@ -37,6 +37,10 @@ Kennzahl in the FinanzOnline view that works out what is left. They are applied 
 
 Adding a new rule type needs code. Everything else is data.
 
+**Rough refund estimate** (ADR 0065): `rates.incomeTax` holds the year's tariff (`brackets`, ascending by
+`upTo`, the last without one) and the `verkehrsabsetzbetrag`. It only feeds the line under the tax year's total and
+never changes a copy value. Start <year> drops it from a copied draft, since the brackets change every year.
+
 ## Labels and examples
 
 `name` is the legal name FinanzOnline uses. `label` is the plain name shown while recording, and `examples` says

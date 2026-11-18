@@ -6,7 +6,7 @@ A private, offline macOS app for one person with three jobs: collect ANV documen
 real EUR amount paid, keep bank statements as a permanent record, and track subscriptions. It imports the
 bank's text PDF statements, asks only what it cannot know (ANV, subscription or ignore), files invoice PDFs by
 payment date, and ends each tax year in Kennzahl totals to copy into FinanzOnline. It does no budgeting, no
-bookkeeping, no tax calculation, no bank APIs and makes no network request at all. Four principles decide
+bookkeeping, no tax calculation (only a rough refund estimate, ADR 0065), no bank APIs and makes no network request at all. Four principles decide
 every trade-off, earlier wins: privacy, persistence (nothing disappears by accident; an append-only journal),
 frozen history (finished documents and closed years are locked), simplicity (the monthly ritual takes under
 ten minutes).

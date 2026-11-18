@@ -1,10 +1,10 @@
 {
   "$schema": "./rules.schema.json",
   "schemaVersion": 1,
-  "ruleset": "2026 v5",
+  "ruleset": "2026 v6",
   "year": 2026,
   "basedOn": "2025 v3",
-  "notes": "Checked 2026-11-15 against EStG § 16 (version 24.12.2025 to 31.12.2026), the BMF L1 field list for 2026 and the Kilometergeldverordnung. usefulLife.furniture is an estimate: Austria has no official table. From 2027 the Telearbeitspauschale and the 26-day rule for KZ 158 are gone (BGBl. I Nr. 62/2026, 88/2026). The year check is retired: items carry plain labels and examples, and KZ 169's reduction is worked out from the home office days.",
+  "notes": "Checked 2026-11-15 against EStG § 16 (version 24.12.2025 to 31.12.2026), the BMF L1 field list for 2026 and the Kilometergeldverordnung. usefulLife.furniture is an estimate: Austria has no official table. From 2027 the Telearbeitspauschale and the 26-day rule for KZ 158 are gone (BGBl. I Nr. 62/2026, 88/2026). The year check is retired: items carry plain labels and examples, and KZ 169's reduction is worked out from the home office days. rates.incomeTax (tariff and Verkehrsabsetzbetrag 2026, checked 2026-11-18 against the BMF) serves only the rough refund estimate.",
   "sources": [
     {"label": "RIS – EStG § 16, version 24.12.2025 to 31.12.2026", "url": "https://www.ris.bka.gv.at/Dokumente/Bundesnormen/NOR40274823/NOR40274823.html"},
     {"label": "BMF – L1 fields (Allgemeines Arbeitnehmerveranlagung 2026)", "url": "https://www.bmf.gv.at/dam/jcr:eb55cf73-a1a9-40d1-9398-9976eb867158/BMF_Allgemeines_Arbeitnehmerveranlagung_2026.pdf"},
@@ -34,7 +34,23 @@
           "url": "https://www.bmf.gv.at/steuern/fahrzeuge/kilometergeld.html"
         }
       }
-    ]
+    ],
+    "incomeTax": {
+      "brackets": [
+        { "upTo": 13539.00, "percent": 0 },
+        { "upTo": 21992.00, "percent": 20 },
+        { "upTo": 36458.00, "percent": 30 },
+        { "upTo": 70365.00, "percent": 40 },
+        { "upTo": 104859.00, "percent": 48 },
+        { "upTo": 1000000.00, "percent": 50 },
+        { "percent": 55 }
+      ],
+      "verkehrsabsetzbetrag": 496.00,
+      "source": {
+        "label": "BMF – Steuertarif und Steuerabsetzbeträge 2026",
+        "url": "https://www.bmf.gv.at/themen/steuern/arbeitnehmerveranlagung/steuertarif-steuerabsetzbetraege/steuertarif-steuerabsetzbetraege.html"
+      }
+    }
   },
   "questions": [
     {"id": "telearbeitstage", "label": "Home office days", "help": "From the annual payslip (L16), or the sum of the monthly “Homeoffice-Tage” among the pay", "type": "integer", "unit": "days", "de": {"label": "Homeoffice-Tage", "help": "Vom Jahreslohnzettel (L16) oder die Summe der monatlichen „Homeoffice-Tage“ bei den Bezügen", "unit": "Tage"}}
