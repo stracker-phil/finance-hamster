@@ -52,8 +52,11 @@ export interface AppStore {
   navigate: (route: Route) => void;
   goBack: () => void;
   goForward: () => void;
-  /** Shows `route` in place of the current one, keeping history, filter and scroll: a choice within the page. */
-  replaceRoute: (route: Route) => void;
+  /** The row a return visit focuses again: its `data-row`; null on a new visit. */
+  focusRow: string | null;
+  /** Shows `route` in place of the current one, keeping history, filter and scroll: a choice within the page. `top`
+   *  starts it at the top, for a choice that shows other content (a tab, a year). */
+  replaceRoute: (route: Route, options?: { top: boolean }) => void;
   /** Leaves a nested page for the page it was opened from, else its parent; false on the sidebar's pages. `forget`
    *  drops the left page from the history, for one that is gone. */
   leave: (options?: { forget: boolean }) => boolean;
@@ -84,6 +87,9 @@ export interface AppStore {
   documentsTab: DocumentsTab;
   /** The year Accounts showed last in this session; null for this year. */
   statementsYear: number | null;
+  /** Whether Subscriptions shows its ended ones, for the rest of the session. */
+  endedOpen: boolean;
+  setEndedOpen: (open: boolean) => void;
   /** The open New, Edit or Change Plan sheet of a subscription. */
   subscriptionSheet: SubscriptionSheet | null;
   setSubscriptionSheet: (sheet: SubscriptionSheet | null) => void;
@@ -114,6 +120,8 @@ export interface Visit {
   route: Route;
   filter: string;
   scroll: number;
+  /** The focused row's `data-row`, if a row had the focus. */
+  focus?: string | null;
 }
 
 let scrolledTo = 0;
@@ -124,9 +132,33 @@ export function leaveTarget({ route, back }: Pick<AppStore, "route" | "back">): 
   return parent && (back.at(-1)?.route ?? parent);
 }
 
+/** The `data-row` of the page's focused row; null when no row has the focus. */
+const focusedRow = () => {
+  const focused = document.activeElement;
+  return focused instanceof HTMLElement && focused.closest(".page") ? focused.dataset.row || null : null;
+};
+
 const leaving = (): Visit => {
   const { route, filter } = useStore.getState();
-  return { route, filter, scroll: scrolledTo };
+  return { route, filter, scroll: scrolledTo, focus: focusedRow() };
+};
+
+/** `route` with what a sidebar row or command leaves out filled in, so each history entry names what it shows: the tab
+ *  and year chosen last, and the current page's own choice when it asks for the page already shown. */
+const resolve = (route: Route): Route => {
+  const { route: current, documentsTab, statementsYear } = useStore.getState();
+  switch (route.page) {
+    case "documents":
+      return route.tab ? route : { ...route, tab: documentsTab };
+    case "statements":
+      return route.year !== undefined || statementsYear === null ? route : { ...route, year: statementsYear };
+    case "year":
+      return route.view || current.page !== "year" || current.year !== route.year ? route : { ...route, view: current.view };
+    case "review":
+      return route.lineId || current.page !== "review" ? route : current;
+    default:
+      return route;
+  }
 };
 
 /** What showing `route` leaves remembered for a later visit to the same page without a tab or year. */
@@ -139,12 +171,12 @@ const remembered = (route: Route): Partial<AppStore> => {
 /** A new visit to `route`: no filter, at the top. */
 const arrive = (route: Route) => {
   scrolledTo = 0;
-  return { route, filter: "", scroll: 0, ...remembered(route) };
+  return { route, filter: "", scroll: 0, focusRow: null, ...remembered(route) };
 };
 
-const returnTo = ({ route, filter, scroll }: Visit) => {
+const returnTo = ({ route, filter, scroll, focus }: Visit) => {
   scrolledTo = scroll;
-  return { route, filter, scroll, ...remembered(route) };
+  return { route, filter, scroll, focusRow: focus ?? null, ...remembered(route) };
 };
 
 let nextToastId = 1;
@@ -160,7 +192,9 @@ const SESSION_START = {
   back: [],
   forward: [],
   scroll: 0,
+  focusRow: null,
   filter: "",
+  toasts: [],
   paletteOpen: false,
   paletteQuery: "",
   importPreview: null,
@@ -169,15 +203,19 @@ const SESSION_START = {
   addKind: "invoice",
   documentsTab: "invoices",
   statementsYear: null,
+  endedOpen: false,
   subscriptionSheet: null,
   menu: null,
 } satisfies Partial<AppStore>;
 
 export const useStore = create<AppStore>((set, get) => ({
   ...SESSION_START,
-  navigate: (route) => {
+  navigate: (asked) => {
+    const route = resolve(asked);
     const { route: current, back } = get();
     if (sameRoute(route, current)) return;
+    // Another subscription's panel, or none, is a choice within the page, as its rows make it.
+    if (route.page === "subscriptions" && current.page === "subscriptions") return get().replaceRoute(route);
     const left = leaving();
     set({ ...arrive(route), back: [...back, left], forward: [] });
   },
@@ -195,7 +233,11 @@ export const useStore = create<AppStore>((set, get) => ({
     const left = leaving();
     set({ ...returnTo(next), back: [...back, left], forward: rest });
   },
-  replaceRoute: (route) => set({ route, scroll: scrolledTo, ...remembered(route) }),
+  replaceRoute: (asked, options) => {
+    if (options?.top) scrolledTo = 0;
+    const route = resolve(asked);
+    set({ route, scroll: scrolledTo, focusRow: null, ...remembered(route) });
+  },
   leave: (options) => {
     const { route, back, forward } = get();
     const target = leaveTarget({ route, back });
@@ -203,7 +245,7 @@ export const useStore = create<AppStore>((set, get) => ({
     const left = options?.forget ? [] : [leaving()];
     const previous = back.at(-1);
     if (previous) set({ ...returnTo(previous), back: back.slice(0, -1), forward: [...left, ...forward] });
-    else set({ ...arrive(target), back: left, forward: [] });
+    else set({ ...arrive(resolve(target)), back: left, forward: [] });
     return true;
   },
   noteScroll: (top) => {
@@ -215,7 +257,6 @@ export const useStore = create<AppStore>((set, get) => ({
 
   setFilter: (filter) => set({ filter }),
 
-  toasts: [],
   showToast: (kind, message, action) => {
     const toasts = get().toasts;
     const last = toasts.at(-1);
@@ -228,6 +269,7 @@ export const useStore = create<AppStore>((set, get) => ({
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 
   setAddPreview: (addPreview, onAdded, kind = "invoice") => set({ addPreview, addOnAdded: addPreview ? (onAdded ?? null) : null, addKind: kind }),
+  setEndedOpen: (endedOpen) => set({ endedOpen }),
   setSubscriptionSheet: (subscriptionSheet) => set({ subscriptionSheet }),
   setImportPreview: (importPreview) => set({ importPreview }),
 

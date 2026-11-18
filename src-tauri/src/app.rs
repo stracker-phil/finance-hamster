@@ -1,9 +1,12 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI32, Ordering};
 
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use chrono::Datelike;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
 use crate::cli::LogLevel;
+use crate::events::DAY_CHANGED_EVENT;
 use crate::handlers::handlers;
 use crate::ipc::IpcMessage;
 use crate::lock::MutexExt;
@@ -22,6 +25,7 @@ pub fn start(
     tauri::Builder::default()
         .manage(state)
         .manage(crate::integrity::LastCheck::default())
+        .manage(LastDay::default())
         .plugin(log_plugin())
         .plugin(init_logging(log_level))
         .plugin(tauri_plugin_opener::init())
@@ -134,6 +138,7 @@ const REMINDER_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30
 fn start_reminders(app: AppHandle) {
     std::thread::spawn(move || {
         loop {
+            check_day(&app);
             let state = app.state::<AppState>();
             let db = state.db();
             let told = crate::reminders::tell(
@@ -152,6 +157,41 @@ fn start_reminders(app: AppHandle) {
             std::thread::sleep(REMINDER_INTERVAL);
         }
     });
+}
+
+/// The local date the app last saw, as days since the Common Era.
+struct LastDay(AtomicI32);
+
+impl Default for LastDay {
+    fn default() -> Self {
+        Self(AtomicI32::new(today()))
+    }
+}
+
+fn today() -> i32 {
+    chrono::Local::now().date_naive().num_days_from_ce()
+}
+
+/// On a new local day starts the tax year the calendar reached and tells the page to read every view
+/// that counts days again; the app may have run, or slept, through midnight.
+pub fn check_day(app: &AppHandle) {
+    let today = today();
+    let Some(last) = app.try_state::<LastDay>() else {
+        return;
+    };
+    if last.0.swap(today, Ordering::Relaxed) == today {
+        return;
+    }
+    log::info!("A new day began");
+    match crate::taxyears::start_on_launch(&app.state::<AppState>().db(), chrono::Local::now()) {
+        Ok(written) => written
+            .iter()
+            .for_each(|w| crate::db::commands::announce(app, w)),
+        Err(e) => log::warn!("Couldn't start the tax years: {e}"),
+    }
+    if let Err(e) = app.emit(DAY_CHANGED_EVENT, ()) {
+        log::warn!("Couldn't tell the page the day changed: {e}");
+    }
 }
 
 #[cfg(debug_assertions)]

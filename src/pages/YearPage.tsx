@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Car, Copy, Euro, FileText, Landmark, Trash2 } from "lucide-react";
-import { api, type AttentionKind, type AttentionView, type KennzahlView, type MonthView, type QuestionView, type YearRow } from "../api";
+import type { AttentionKind, AttentionView, KennzahlView, MonthView, YearRow } from "../api";
 import { attachInvoiceTo, startAddDocument } from "../documents/addFlow";
 import { copyText } from "../lib/clipboard";
 import { showError } from "../lib/undoToast";
@@ -8,46 +8,17 @@ import { useYearKeys } from "../components/YearStepper";
 import { useSettings } from "../queries/settings";
 import { useTaxYears } from "../queries/taxYears";
 import { useYearPage } from "../queries/year";
+import type { YearView } from "../state/route";
 import { useStore } from "../state/store";
 import { AddButton, AddEntry } from "../year/AddEntry";
 import { PayslipPanel } from "../year/PayslipPanel";
+import { QuestionRow } from "../year/QuestionRow";
 import { YearMenu } from "../year/YearMenu";
 import { Segmented } from "../settings/controls";
 import { attachEvidence, deleteEntry, openEvidence } from "../year/entryActions";
 import { EmptyPage } from "./EmptyPage";
 import { t, useT } from "../i18n";
 
-
-function QuestionRow({ year, question }: { year: number; question: QuestionView }) {
-  const [text, setText] = useState(question.value);
-  useEffect(() => setText(question.value), [question.value]);
-  const save = () => {
-    if (text !== question.value) api.yearAnswer(year, question.id, text).catch(showError);
-  };
-  return (
-    <div className="year-line">
-      <span className={question.answered ? "year-dot year-dot--done" : "year-dot"} />
-      <span className="year-line__text">
-        {question.label}
-        {(question.source ?? question.help) && <span className="add-doc__hint year-line__help">{question.source ?? question.help}</span>}
-      </span>
-      <label className={question.answered ? "year-answer" : "year-answer year-answer--empty"}>
-        <input
-          value={text}
-          readOnly={question.source !== null}
-          inputMode="decimal"
-          aria-label={question.label}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={save}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-          }}
-        />
-        {question.unit && <span>{question.unit}</span>}
-      </label>
-    </div>
-  );
-}
 
 const ROW_ICONS = { document: FileText, line: Landmark, amount: Euro, trip: Car };
 
@@ -73,7 +44,7 @@ function Row({ row, year, withAmount, open }: { row: YearRow; year: number; with
   const text = useT().pages.year;
   return (
     <div className="year-row-wrap">
-      <button data-row className="year-row" onClick={onOpen} disabled={!onOpen}>
+      <button data-row={row.id} className="year-row" onClick={onOpen} disabled={!onOpen}>
         <Icon size={15} strokeWidth={1.8} className="docs-row__icon" />
         <span className="year-row__title">{row.title}</span>
         {row.draft && <span className="pill pill--dashed">{text.draft}</span>}
@@ -158,8 +129,9 @@ function AttentionList({ year, items, focus }: { year: number; items: AttentionV
   const [only, setOnly] = useState(focus);
   const section = useRef<HTMLElement>(null);
   const text = useT().pages.year;
+  // Back keeps where the page was left.
   useEffect(() => {
-    if (focus) section.current?.scrollIntoView({ block: "start" });
+    if (focus && useStore.getState().scroll === 0) section.current?.scrollIntoView({ block: "start" });
   }, [focus]);
   if (items.length === 0) return null;
   const kept = only ? items.filter((i) => i.kind === only) : items;
@@ -276,11 +248,10 @@ function FinanzOnline({ year, items, pauschaleNote }: { year: number; items: Ken
   );
 }
 
-type View = "categories" | "months" | "finanzonline";
-
-export function YearPage({ year, attention }: { year: number; attention?: AttentionKind }) {
+export function YearPage({ year, attention, view: chosen }: { year: number; attention?: AttentionKind; view?: YearView }) {
   const filter = useStore((s) => s.filter);
-  const [chosen, setChosen] = useState<View | null>(null);
+  // A choice within the page: the route keeps it for Back and for returning from a document.
+  const choose = (view: YearView) => useStore.getState().replaceRoute({ page: "year", year, attention, view });
   const { data, isError } = useYearPage(year, filter);
   const panelOpen = useSettings().data?.payslipPanel ?? false;
   const text = useT().pages.year;
@@ -295,7 +266,7 @@ export function YearPage({ year, attention }: { year: number; attention?: Attent
   if (!data) return null;
   const open = data.state === "open";
   const view = chosen ?? (open ? "categories" : "finanzonline");
-  const views: { value: View; label: string }[] = [
+  const views: { value: YearView; label: string }[] = [
     { value: "categories", label: text.categories },
     { value: "months", label: text.months },
     { value: "finanzonline", label: text.finanzOnline },
@@ -332,7 +303,7 @@ export function YearPage({ year, attention }: { year: number; attention?: Attent
 
         <AttentionList key={attention ?? "all"} year={data.year} items={data.attention} focus={attention} />
 
-        <Segmented label={text.show} options={views} value={view} onChange={setChosen} optionKeys className="year-switch" />
+        <Segmented label={text.show} options={views} value={view} onChange={choose} optionKeys className="year-switch" />
 
         {view === "categories" && <Categories year={data.year} items={data.kennzahlen} open={open} />}
         {view === "months" && <MonthList year={data.year} months={data.months} open={open} />}

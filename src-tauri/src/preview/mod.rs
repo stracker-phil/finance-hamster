@@ -78,6 +78,23 @@ pub fn resolve(db: &Db, config_dir: &Path, source: &PdfSource) -> AppResult<Path
     })
 }
 
+/// A file the preview can open: there and a PDF by its header, which PDFKit accepts within the first KiB.
+pub fn check_pdf(path: &Path) -> AppResult<()> {
+    use std::io::Read;
+    let mut head = Vec::with_capacity(1024);
+    let readable = std::fs::File::open(path)
+        .and_then(|file| file.take(1024).read_to_end(&mut head))
+        .is_ok();
+    if readable && head.windows(4).any(|w| w == b"%PDF") {
+        return Ok(());
+    }
+    Err(AppError::NotFound(tr!(
+        "The PDF {} is missing or unreadable",
+        "Das PDF {} fehlt oder ist nicht lesbar",
+        path.file_name().unwrap_or_default().display()
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,6 +106,50 @@ mod tests {
             kind,
             id: id.into(),
         }
+    }
+
+    fn pdf_check_of(content: &[u8]) -> AppResult<()> {
+        let dir = temp_config_dir();
+        let path = dir.path().join("file.pdf");
+        std::fs::write(&path, content).unwrap();
+        check_pdf(&path)
+    }
+
+    fn with_marker_at(offset: usize) -> Vec<u8> {
+        let mut bytes = vec![b' '; offset];
+        bytes.extend_from_slice(b"%PDF-1.4");
+        bytes
+    }
+
+    #[test]
+    fn a_file_with_the_pdf_marker_within_the_first_kibibyte_passes_the_check() {
+        for (offset, ok) in [
+            (0, true),
+            (500, true),
+            (1020, true),
+            (1021, false),
+            (1100, false),
+        ] {
+            assert_eq!(
+                pdf_check_of(&with_marker_at(offset)).is_ok(),
+                ok,
+                "marker at {offset}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_without_the_pdf_marker_or_a_missing_file_is_not_found() {
+        let dir = temp_config_dir();
+
+        assert!(matches!(
+            pdf_check_of(b"plain text, no marker"),
+            Err(AppError::NotFound(_))
+        ));
+        assert!(matches!(
+            check_pdf(&dir.path().join("missing.pdf")),
+            Err(AppError::NotFound(_))
+        ));
     }
 
     #[test]

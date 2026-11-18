@@ -25,7 +25,7 @@ function Routed() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "subscriptions" }, back: [visit], forward: [], filter: "", toasts: [], subscriptionSheet: null, confirmation: null });
+  useStore.setState({ route: { page: "subscriptions" }, back: [visit], forward: [], filter: "", toasts: [], subscriptionSheet: null, confirmation: null, endedOpen: false });
   mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail());
   mocked.subscriptionSetEnded.mockResolvedValue("Resume Old Streaming");
@@ -222,6 +222,33 @@ describe("SubscriptionsPage", () => {
       expect(mocked.subscriptionDetail).toHaveBeenCalledWith("sub-9");
       expect(useStore.getState().route).toEqual({ page: "subscriptions", subscriptionId: "sub-9" });
       expect(useStore.getState().back).toEqual([visit]);
+    });
+  });
+
+  describe("an ended subscription the route names", () => {
+    beforeEach(() => {
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ ended: [endedRow()] }));
+      mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ id: "sub-9", name: "Old Streaming", next: null, ended: "Ended 31 Mar" }));
+      useStore.setState({ route: { page: "subscriptions", subscriptionId: "sub-9" } });
+    });
+
+    it("opens the Ended section to show its row", async () => {
+      renderWithQuery(<Routed />);
+
+      expect((await screen.findByRole("button", { name: "Ended · 1" })).getAttribute("aria-expanded")).toBe("true");
+      expect(screen.getByRole("button", { name: "Old Streaming" })).toBeTruthy();
+    });
+
+    it("keeps the Ended section open after leaving the page and coming back", async () => {
+      const { unmount } = renderWithQuery(<Routed />);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Ended · 1" }).getAttribute("aria-expanded")).toBe("true"));
+      unmount();
+      useStore.setState({ route: { page: "subscriptions" } });
+
+      renderWithQuery(<Routed />);
+
+      expect((await screen.findByRole("button", { name: "Ended · 1" })).getAttribute("aria-expanded")).toBe("true");
+      expect(screen.getByRole("button", { name: "Old Streaming" })).toBeTruthy();
     });
   });
 

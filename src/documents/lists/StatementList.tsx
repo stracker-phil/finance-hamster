@@ -17,7 +17,7 @@ export function StatementList({ query, empty }: { query: string; empty: React.Re
             </button>
           </div>
           {account.statements.map((s) => (
-            <button key={s.id} data-row className="docs-row" onClick={() => navigate({ page: "statement", statementId: s.id })}>
+            <button key={s.id} data-row={s.id} className="docs-row" onClick={() => navigate({ page: "statement", statementId: s.id })}>
               <Landmark size={17} strokeWidth={1.8} className="docs-row__icon" />
               <span className="docs-row__text">
                 <span className="docs-row__title">{s.title}</span>

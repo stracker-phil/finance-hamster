@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -9,12 +9,22 @@ import { PdfPreview } from "./PdfPreview";
 const mocked = vi.mocked(api, true);
 
 let rect = { left: 10, top: 20, width: 300, height: 400 };
+let border = 0;
+
+const CLIENT_BOX: Record<string, () => number> = {
+  clientLeft: () => border,
+  clientTop: () => border,
+  clientWidth: () => rect.width - 2 * border,
+  clientHeight: () => rect.height - 2 * border,
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
   for (const fn of [mocked.pdfViewShow, mocked.pdfViewMove, mocked.pdfViewHide]) fn.mockReset().mockResolvedValue(undefined);
   rect = { left: 10, top: 20, width: 300, height: 400 };
+  border = 0;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => rect as DOMRect);
+  for (const [name, get] of Object.entries(CLIENT_BOX)) Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
   vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
     callback(0);
     return 1;
@@ -23,14 +33,17 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  for (const name of Object.keys(CLIENT_BOX)) Reflect.deleteProperty(HTMLElement.prototype, name);
 });
 
 function deferred() {
   let resolve!: () => void;
-  const promise = new Promise<void>((r) => {
-    resolve = r;
+  let reject!: () => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = () => rej(new Error("No such PDF"));
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 describe("PdfPreview", () => {
@@ -38,6 +51,21 @@ describe("PdfPreview", () => {
     render(<PdfPreview source={{ kind: "statement", id: "s1" }} />);
 
     expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "statement", id: "s1" }, { x: 10, y: 20, width: 300, height: 400 });
+  });
+
+  it("shows the PDF in the box inside the border, so the rounded border stays visible", () => {
+    border = 2;
+
+    render(<PdfPreview source={{ kind: "statement", id: "s1" }} />);
+
+    expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "statement", id: "s1" }, { x: 12, y: 22, width: 296, height: 396 });
+  });
+
+  it("moves the view to the box inside the border", async () => {
+    border = 2;
+    render(<PdfPreview source={{ kind: "statement", id: "s1" }} />);
+
+    await waitFor(() => expect(mocked.pdfViewMove).toHaveBeenCalledWith({ x: 12, y: 22, width: 296, height: 396 }));
   });
 
   it("hides the native view on unmount", () => {
@@ -127,6 +155,44 @@ describe("PdfPreview", () => {
       fireEvent(window, new Event("resize"));
 
       expect(mocked.pdfViewMove).not.toHaveBeenCalled();
+    });
+
+    it("sends no move when the show resolves after unmount", async () => {
+      const shown = deferred();
+      mocked.pdfViewShow.mockReturnValue(shown.promise);
+      const { unmount } = render(<PdfPreview source={{ kind: "statement", id: "s1" }} />);
+      unmount();
+
+      shown.resolve();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(mocked.pdfViewMove).not.toHaveBeenCalled();
+    });
+
+    it("sends no move for the old PDF when its show resolves after the source changed", async () => {
+      const first = deferred();
+      mocked.pdfViewShow.mockReturnValueOnce(first.promise);
+      const { rerender } = render(<PdfPreview source={{ kind: "document", id: "d1" }} />);
+      rerender(<PdfPreview source={{ kind: "document", id: "d2" }} />);
+      await waitFor(() => expect(mocked.pdfViewMove).toHaveBeenCalled());
+      mocked.pdfViewMove.mockClear();
+
+      first.resolve();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(mocked.pdfViewMove).not.toHaveBeenCalled();
+    });
+
+    it("shows no message when a rejected show comes after unmount", async () => {
+      const shown = deferred();
+      mocked.pdfViewShow.mockReturnValue(shown.promise);
+      const { unmount } = render(<PdfPreview source={{ kind: "statement", id: "s1" }} />);
+      unmount();
+
+      shown.reject();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(screen.queryByText("This PDF can't be shown.")).toBeNull();
     });
 
     it("ignores a rejected move", async () => {

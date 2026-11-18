@@ -338,7 +338,13 @@ fn an_answer_is_written_as_an_op_labelled_with_the_question() {
 
 #[test]
 fn an_integer_answer_is_a_whole_number_of_at_least_zero() {
-    for (text, expected) in [("28", 28), (" 28 ", 28), ("0", 0), ("365", 365)] {
+    for (text, expected) in [
+        ("28", 28),
+        (" 28 ", 28),
+        ("0", 0),
+        ("365", 365),
+        ("366", 366),
+    ] {
         let (_dir, db) = open_year();
 
         answer_with(&db, "telearbeitstage", text);
@@ -376,10 +382,12 @@ fn an_amount_answer_is_stored_as_cents_without_its_sign() {
 #[test]
 fn an_answer_that_is_not_a_number_or_an_amount_names_its_field_and_stores_nothing() {
     for (question, text, message) in [
-        ("telearbeitstage", "abc", "A whole number"),
-        ("telearbeitstage", "-1", "A whole number"),
-        ("telearbeitstage", "2.5", "A whole number"),
-        ("telearbeitstage", "12 days", "A whole number"),
+        ("telearbeitstage", "abc", "A whole number from 0 to 366"),
+        ("telearbeitstage", "-1", "A whole number from 0 to 366"),
+        ("telearbeitstage", "2.5", "A whole number from 0 to 366"),
+        ("telearbeitstage", "12 days", "A whole number from 0 to 366"),
+        ("telearbeitstage", "367", "A whole number from 0 to 366"),
+        ("telearbeitstage", "1000", "A whole number from 0 to 366"),
         ("pauschale", "abc", "This isn't an amount"),
         ("pauschale", "12 EUR", "This isn't an amount"),
         ("pauschale", "1,2,3", "This isn't an amount"),
@@ -400,6 +408,29 @@ fn an_answer_that_is_not_a_number_or_an_amount_names_its_field_and_stores_nothin
         }
         assert!(answers::answers(&db, 2026).unwrap().is_empty(), "{text:?}");
     }
+}
+
+#[test]
+fn a_count_answer_out_of_range_is_refused_in_german_too() {
+    let (_dir, db) = open_year();
+
+    let err = crate::i18n::with_lang(crate::settings::Language::De, || {
+        answer(
+            &db,
+            &ruleset(),
+            2026,
+            "telearbeitstage",
+            "367",
+            NOW,
+            Source::Ui,
+        )
+    })
+    .unwrap_err();
+
+    assert!(
+        matches!(&err, AppError::InvalidField { message, .. } if message == "Eine ganze Zahl von 0 bis 366"),
+        "{err:?}"
+    );
 }
 
 #[test]
@@ -932,37 +963,179 @@ fn telework_question(page: &YearPage) -> &super::page::QuestionView {
         .unwrap()
 }
 
+fn payslips_with_days(
+    db: &Db,
+    dir: &std::path::Path,
+    months: impl IntoIterator<Item = u32>,
+    days: &str,
+) {
+    for month in months {
+        payslip_with_days(db, dir, month, days);
+    }
+}
+
+fn question_state(page: &YearPage) -> (&str, &str, bool, Option<&str>) {
+    let question = telework_question(page);
+    (
+        question.value.as_str(),
+        question.placeholder.as_str(),
+        question.answered,
+        question.source.as_deref(),
+    )
+}
+
 #[test]
-fn the_sum_of_the_payslips_days_answers_the_telework_question_over_a_typed_answer() {
+fn twelve_payslips_with_days_answer_the_telework_question_with_their_sum() {
     let (dir, db) = open_year();
-    answer_with(&db, "telearbeitstage", "12");
-    payslip_with_days(&db, dir.path(), 3, "20");
-    payslip_with_days(&db, dir.path(), 7, "30");
+    payslips_with_days(&db, dir.path(), 1..=12, "10");
 
     let page = year_page(&db);
 
-    let question = telework_question(&page);
     assert_eq!(
+        question_state(&page),
         (
-            question.value.as_str(),
-            question.answered,
-            question.source.as_deref()
-        ),
-        ("50", true, Some("Sum of the payslips through July"))
+            "120",
+            "",
+            true,
+            Some("Sum of the 12 payslips; type to change it")
+        )
     );
 }
 
 #[test]
-fn the_payslip_source_reads_in_german() {
+fn zero_days_in_a_month_still_complete_the_year() {
     let (dir, db) = open_year();
-    payslip_with_days(&db, dir.path(), 7, "30");
+    payslips_with_days(&db, dir.path(), 1..=11, "10");
+    payslip_with_days(&db, dir.path(), 12, "0");
+
+    let page = year_page(&db);
+
+    assert_eq!(
+        question_state(&page),
+        (
+            "110",
+            "",
+            true,
+            Some("Sum of the 12 payslips; type to change it")
+        )
+    );
+}
+
+#[test]
+fn a_typed_answer_wins_over_twelve_payslips_and_the_source_names_their_sum() {
+    let (dir, db) = open_year();
+    answer_with(&db, "telearbeitstage", "12");
+    payslips_with_days(&db, dir.path(), 1..=12, "10");
+
+    let page = year_page(&db);
+
+    assert_eq!(
+        question_state(&page),
+        ("12", "", true, Some("Typed; the payslips say 120"))
+    );
+}
+
+#[test]
+fn a_typed_answer_wins_over_a_partial_sum_too() {
+    let (dir, db) = open_year();
+    answer_with(&db, "telearbeitstage", "12");
+    payslips_with_days(&db, dir.path(), 1..=3, "20");
+
+    let page = year_page(&db);
+
+    assert_eq!(
+        question_state(&page),
+        ("12", "", true, Some("Typed; the payslips say 60"))
+    );
+}
+
+#[test]
+fn a_partial_sum_is_only_the_placeholder_and_the_question_stays_open() {
+    for (months, sum, source) in [
+        (
+            vec![(1, "20"), (2, "30"), (3, "30")],
+            "80",
+            "Payslips so far: 80 through March; April missing",
+        ),
+        (
+            vec![(1, "20"), (2, "30"), (4, "30")],
+            "80",
+            "Payslips so far: 80 through April; March missing",
+        ),
+        (
+            vec![(2, "20"), (12, "5")],
+            "25",
+            "Payslips so far: 25 through December; January missing",
+        ),
+    ] {
+        let (dir, db) = open_year();
+        for (month, days) in &months {
+            payslip_with_days(&db, dir.path(), *month, days);
+        }
+
+        let page = year_page(&db);
+
+        assert_eq!(
+            question_state(&page),
+            ("", sum, false, Some(source)),
+            "{months:?}"
+        );
+    }
+}
+
+#[test]
+fn the_partial_sum_reads_in_german() {
+    let (dir, db) = open_year();
+    payslip_with_days(&db, dir.path(), 1, "20");
+    payslip_with_days(&db, dir.path(), 2, "30");
+    payslip_with_days(&db, dir.path(), 3, "30");
 
     let page = crate::i18n::with_lang(crate::settings::Language::De, || year_page(&db));
 
     assert_eq!(
         telework_question(&page).source.as_deref(),
-        Some("Summe der Lohnzettel bis Juli")
+        Some("Lohnzettel bisher: 80 bis März; April fehlt")
     );
+}
+
+#[test]
+fn the_complete_sum_reads_in_german() {
+    let (dir, db) = open_year();
+    payslips_with_days(&db, dir.path(), 1..=12, "10");
+
+    let page = crate::i18n::with_lang(crate::settings::Language::De, || year_page(&db));
+
+    assert_eq!(
+        telework_question(&page).source.as_deref(),
+        Some("Summe der 12 Lohnzettel; tipp, um sie zu ändern")
+    );
+}
+
+#[test]
+fn a_partial_sum_leaves_the_progress_counting_the_question_as_missing() {
+    let (dir, db) = open_year();
+    payslips_with_days(&db, dir.path(), 1..=11, "10");
+
+    let partial = year_page(&db);
+    payslip_with_days(&db, dir.path(), 12, "10");
+    let complete = year_page(&db);
+
+    assert_eq!(partial.progress, "2 answers missing");
+    assert_eq!(complete.progress, "1 answer missing");
+}
+
+#[test]
+fn a_question_view_says_whether_it_takes_a_whole_number() {
+    let (_dir, db) = open_year();
+
+    let page = year_page(&db);
+
+    let kinds: Vec<(&str, bool)> = page
+        .questions
+        .iter()
+        .map(|q| (q.id.as_str(), q.whole_number))
+        .collect();
+    assert_eq!(kinds, [("telearbeitstage", true), ("pauschale", false)]);
 }
 
 #[test]
@@ -985,10 +1158,9 @@ fn without_payslip_days_the_typed_answer_stands_and_has_no_source() {
 }
 
 #[test]
-fn payslip_days_feed_the_notes_that_need_the_telework_answer() {
+fn twelve_payslips_feed_the_notes_that_need_the_telework_answer() {
     let (dir, db) = counted_entries();
-    answer_with(&db, "telearbeitstage", "12");
-    payslip_with_days(&db, dir.path(), 7, "30");
+    payslips_with_days(&db, dir.path(), 1..=12, "10");
 
     let page = year_page(&db);
 
@@ -996,10 +1168,9 @@ fn payslip_days_feed_the_notes_that_need_the_telework_answer() {
 }
 
 #[test]
-fn a_payslip_with_few_days_triggers_the_note_over_a_typed_answer() {
+fn twelve_payslips_with_few_days_trigger_the_note() {
     let (dir, db) = counted_entries();
-    answer_with(&db, "telearbeitstage", "40");
-    payslip_with_days(&db, dir.path(), 7, "12");
+    payslips_with_days(&db, dir.path(), 1..=12, "2");
 
     let page = year_page(&db);
 
@@ -1007,6 +1178,39 @@ fn a_payslip_with_few_days_triggers_the_note_over_a_typed_answer() {
         page.kennzahlen[2].note.as_deref(),
         Some("Fewer than 26 Telearbeitstage: the tax office won't accept this.")
     );
+}
+
+#[test]
+fn a_partial_sum_does_not_feed_the_notes() {
+    let (dir, db) = counted_entries();
+    payslips_with_days(&db, dir.path(), 1..=3, "30");
+
+    let page = year_page(&db);
+
+    assert_eq!(
+        page.kennzahlen[2].note.as_deref(),
+        Some("Enter your Telearbeitstage first.")
+    );
+}
+
+#[test]
+fn the_notes_use_the_typed_answer_not_the_payslips() {
+    for (typed, payslip_days, note) in [
+        (
+            "12",
+            "10",
+            Some("Fewer than 26 Telearbeitstage: the tax office won't accept this."),
+        ),
+        ("40", "1", None),
+    ] {
+        let (dir, db) = counted_entries();
+        answer_with(&db, "telearbeitstage", typed);
+        payslips_with_days(&db, dir.path(), 1..=12, payslip_days);
+
+        let page = year_page(&db);
+
+        assert_eq!(page.kennzahlen[2].note.as_deref(), note, "{typed}");
+    }
 }
 
 #[test]
@@ -1961,11 +2165,13 @@ fn an_unanswered_question_shows_empty_with_its_label_help_and_unit() {
         json!([
             {
                 "id": "telearbeitstage", "label": HOME_DAYS, "help": "Days worked from home",
-                "unit": "days", "value": "", "answered": false, "source": null
+                "unit": "days", "value": "", "placeholder": "", "answered": false, "source": null,
+                "wholeNumber": true
             },
             {
                 "id": "pauschale", "label": "Telearbeitspauschale (from the employer)", "help": null,
-                "unit": null, "value": "", "answered": false, "source": null
+                "unit": null, "value": "", "placeholder": "", "answered": false, "source": null,
+                "wholeNumber": false
             }
         ])
     );

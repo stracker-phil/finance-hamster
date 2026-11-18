@@ -8,7 +8,8 @@ use ts_rs::TS;
 use super::{OTHERS, OtherRow, by_hash, other};
 use crate::date;
 use crate::db::{Change, Db, Op, Source, Written};
-use crate::documents::files;
+use crate::documents::add::text_of;
+use crate::documents::{files, guess};
 use crate::error::{AppError, AppResult};
 use crate::statements::import::slug;
 
@@ -30,7 +31,8 @@ fn stem(name: &str) -> String {
         .to_string()
 }
 
-/// Adds a PDF under its file name as title; the change and the new document's id.
+/// Adds a PDF under its file name as title, dated by the first date in its text; the change and the new
+/// document's id.
 pub fn add(
     db: &Db,
     config_dir: &Path,
@@ -62,7 +64,9 @@ pub fn add(
     let row = OtherRow {
         id: uuid::Uuid::new_v4().to_string(),
         title: title.clone(),
-        date: None,
+        date: guess::guess(&text_of(bytes), &[])
+            .invoice_date
+            .map(date::iso),
         note: String::new(),
         file,
         file_hash: hash,

@@ -47,9 +47,11 @@ pub struct DocumentView {
     pub paid_from_lines: bool,
     /// The typed amount as the field shows it.
     pub paid_text: Option<String>,
+    /// What the empty Paid field shows: the invoice amount when it is in euros, else zero.
+    pub paid_placeholder: String,
     pub vendor: Option<String>,
     pub vendors: Vec<VendorOption>,
-    /// The payment year's items; empty until a payment date is set.
+    /// The items of the payment year, else of the invoice date's year, else of this year.
     pub items: Vec<ItemOption>,
     pub item_key: Option<String>,
     pub work_share: i64,
@@ -99,6 +101,15 @@ pub struct DepreciationView {
 
 fn year_of(date: &str) -> Option<i32> {
     date.get(..4)?.parse().ok()
+}
+
+/// The year whose rules offer the items: the payment date's, else the invoice date's, else this year's.
+pub fn rules_year(doc: &DocumentRow) -> i32 {
+    doc.pay_date
+        .as_deref()
+        .or(doc.invoice_date.as_deref())
+        .and_then(year_of)
+        .unwrap_or_else(|| chrono::Datelike::year(&chrono::Local::now()))
 }
 
 fn load_document(db: &Db, id: &str) -> AppResult<DocumentRow> {
@@ -197,10 +208,7 @@ pub fn document(
     let documents = db.read(store::documents)?;
     let lines = linked_lines(db, id)?;
     let year = doc.pay_date.as_deref().and_then(year_of);
-    let ruleset = match year {
-        Some(y) => rules::ruleset_for_year(db, y)?,
-        None => None,
-    };
+    let ruleset = rules::ruleset_for_year(db, rules_year(&doc))?;
     let paid = paid_cents(&doc, &lines);
     let vendor = vendor_name(&doc, &vendors);
     let missing = super::lifecycle::missing(db, &doc)?;
@@ -243,6 +251,12 @@ pub fn document(
         paid: paid.map(|c| format_money(&Money::eur(c), format)),
         paid_from_lines: !lines.is_empty(),
         paid_text: doc.paid_cents.map(|c| format_plain(c, format)),
+        paid_placeholder: format_plain(
+            doc.invoice_cents
+                .filter(|_| doc.invoice_currency.as_deref().is_none_or(|c| c == "EUR"))
+                .unwrap_or(0),
+            format,
+        ),
         vendor,
         vendors: vendor_options(&vendors, &documents),
         items: ruleset

@@ -15,6 +15,7 @@ export function useDocumentsTab(asked?: DocumentsTab): DocumentsTab {
 export function DocumentsTabs({ tab: asked }: { tab?: DocumentsTab }) {
   const tab = useDocumentsTab(asked);
   const text = useT().pages.documents;
-  const choose = (next: DocumentsTab) => useStore.getState().navigate({ page: "documents", tab: next });
+  // A choice within the page: the search stays, so "Is it already here?" asks every kind.
+  const choose = (next: DocumentsTab) => useStore.getState().replaceRoute({ page: "documents", tab: next }, { top: true });
   return <Segmented label={text.tabs} options={DOCUMENTS_TABS.map((t) => ({ value: t, label: text[t] }))} value={tab} onChange={choose} optionKeys />;
 }

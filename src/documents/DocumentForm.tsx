@@ -1,57 +1,21 @@
 import { PopUpButton } from "../components/menu";
-import { useEffect, useId, useRef, useState } from "react";
-import { Check, Link2, X } from "lucide-react";
-import { api, toAppError, type DocumentEdit, type DocumentView } from "../api";
-import { SavedInput, useDraftText } from "../components/SavedInput";
-import { useStore } from "../state/store";
+import { useId, useState } from "react";
+import { Link2, X } from "lucide-react";
+import { api, type DocumentEdit, type DocumentView } from "../api";
+import { SavedInput } from "../components/SavedInput";
+import { FieldError, NoteField, useFieldSave } from "../lib/fieldSave";
 import { DepreciationBlock } from "./DepreciationBlock";
-import { runStep } from "./lifecycle";
+import { DocumentState } from "./DocumentState";
 import { LinePicker } from "./LinePicker";
 import { useT } from "../i18n";
 
-type Errors = Record<string, string>;
-
-/** Sends one field change; a field error shows under its field, anything else as a toast. */
-function useSave(documentId: string) {
-  const [errors, setErrors] = useState<Errors>({});
-  const save = (change: DocumentEdit) => {
-    api
-      .documentEdit(documentId, change)
-      .then(() => setErrors({}))
-      .catch((e: unknown) => {
-        const failure = toAppError(e);
-        if (failure.field) setErrors({ [failure.field.path]: failure.field.message });
-        else useStore.getState().showToast("error", failure.message);
-      });
-  };
-  return { errors, save };
-}
-
-function NoteField({ value, onSave }: { value: string; onSave: (text: string) => void }) {
-  const { text, setText, commit } = useDraftText(value, onSave);
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const label = useT().documents.form.note;
-  useEffect(() => {
-    const area = ref.current;
-    if (!area) return;
-    area.style.height = "auto";
-    area.style.height = `${area.scrollHeight}px`;
-  }, [text]);
-  return <textarea ref={ref} className="field note-field" rows={2} aria-label={label} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
-}
-
-function FieldError({ message }: { message?: string }) {
-  return (
-    <div className="form-field__error" role={message ? "alert" : undefined}>
-      {message ?? ""}
-    </div>
-  );
-}
+/** The fields that show their own errors. */
+const FIELDS = ["payDate", "lines", "paid", "vendor", "item", "workShare", "usefulLife", "invoice"].map((f) => `document.${f}`);
 
 /** The payment-first form of a draft: every field saves on its own as one undoable change. */
 export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude: () => void }) {
   const id = useId();
-  const { errors, save } = useSave(doc.id);
+  const { errors, save } = useFieldSave((change: DocumentEdit) => api.documentEdit(doc.id, change), FIELDS);
   const [picking, setPicking] = useState(false);
   const [moreOpen, setMoreOpen] = useState(doc.invoiceAmount !== null);
   const [shareOpen, setShareOpen] = useState(doc.workShare !== 100);
@@ -59,16 +23,8 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
   const text = useT().documents.form;
   return (
     <div className="doc-form">
+      <DocumentState doc={doc} />
       <fieldset className="doc-form__fields" disabled={locked}>
-        <div className="doc-form__top">
-          <div className="doc-form__status">{doc.missing.length === 0 ? text.complete : text.missing(doc.missing.join(", "))}</div>
-          {doc.state === "draft" && (
-            <button type="button" className="btn btn--primary" disabled={doc.missing.length > 0} title={doc.missing.length > 0 ? text.setFirst(doc.missing.join(", ")) : undefined} onClick={() => void runStep(doc.id, { kind: "finish" })}>
-              <Check size={14} strokeWidth={2.4} /> {text.finish}
-            </button>
-          )}
-        </div>
-
         <h3 className="doc-form__heading">{text.payment}</h3>
         <div className="doc-form__grid">
           <label htmlFor={`${id}-date`} className="doc-form__key">
@@ -111,6 +67,7 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
                 />
               )}
             </div>
+            <FieldError message={errors["document.lines"]} />
           </div>
 
           <label htmlFor={`${id}-paid`}>{text.paid}</label>
@@ -121,7 +78,7 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
                 <span className="add-doc__hint">{text.fromLines(doc.lines.length)}</span>
               </div>
             ) : (
-              <SavedInput id={`${id}-paid`} value={doc.paidText ?? ""} placeholder="0.00" inputMode="decimal" className="doc-form__money" onSave={(text) => save({ field: "paid", value: text || null })} />
+              <SavedInput id={`${id}-paid`} value={doc.paidText ?? ""} placeholder={doc.paidPlaceholder} inputMode="decimal" className="doc-form__money" onSave={(text) => save({ field: "paid", value: text || null })} />
             )}
             <FieldError message={errors["document.paid"]} />
           </div>
@@ -147,8 +104,8 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
             <PopUpButton
               id={`${id}-item`}
               value={doc.itemKey ?? ""}
-              disabled={locked || !doc.payDate}
-              options={[{ value: "", label: doc.payDate ? text.chooseItem : text.dateFirst }, ...doc.items.map((i) => ({ value: i.key, label: i.label }))]}
+              disabled={locked || doc.items.length === 0}
+              options={[{ value: "", label: doc.items.length > 0 ? text.chooseItem : text.noItems }, ...doc.items.map((i) => ({ value: i.key, label: i.label }))]}
               onChange={(key) => save({ field: "item", key: key || null })}
             />
             <FieldError message={errors["document.item"]} />
@@ -187,7 +144,7 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
         <FieldError message={errors["document.usefulLife"]} />
 
         <h3 className="doc-form__heading">{text.note}</h3>
-        <NoteField value={doc.note} onSave={(text) => save({ field: "note", text })} />
+        <NoteField value={doc.note} label={text.note} onSave={(note) => save({ field: "note", text: note })} />
 
         <button type="button" className="link-btn doc-form__more" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
           {text.more}

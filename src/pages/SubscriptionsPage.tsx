@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { usePageKeys } from "../commands/pageKeys";
 import { accountTone } from "../lib/accountTone";
@@ -16,9 +16,15 @@ const select = (subscriptionId: string | null) => useStore.getState().replaceRou
 export function SubscriptionsPage({ selected = null }: { selected?: string | null }) {
   const filter = useStore((s) => s.filter);
   const { data } = useSubscriptions(filter);
-  const [endedOpen, setEndedOpen] = useState(false);
+  const endedOpen = useStore((s) => s.endedOpen);
+  const setEndedOpen = useStore((s) => s.setEndedOpen);
   const text = useT().pages.subscriptions;
   usePageKeys(selected ? { escape: () => select(null) } : {});
+  // A selected ended subscription shows its row beside its panel.
+  const selectedEnded = !!selected && !!data?.ended.some((row) => row.id === selected);
+  useEffect(() => {
+    if (selectedEnded) setEndedOpen(true);
+  }, [selectedEnded, setEndedOpen]);
   if (!data) return null;
   if (data.empty)
     return (
@@ -41,7 +47,7 @@ export function SubscriptionsPage({ selected = null }: { selected?: string | nul
               <span className="line-head__count">{group.total}</span>
             </div>
             {group.rows.map((row) => (
-              <button key={row.id} data-row className={selected === row.id ? "sub-row sub-row--selected" : "sub-row"} aria-pressed={selected === row.id} onClick={() => select(row.id)}>
+              <button key={row.id} data-row={row.id} className={selected === row.id ? "sub-row sub-row--selected" : "sub-row"} aria-pressed={selected === row.id} onClick={() => select(row.id)}>
                 <span className={`tile ${accountTone(row.tone)}`}>{row.letter}</span>
                 <span className="sub-row__name">
                   {row.name}
@@ -58,7 +64,7 @@ export function SubscriptionsPage({ selected = null }: { selected?: string | nul
         {data.ended.length > 0 && (
           <section aria-label={text.ended}>
             <div className="line-head">
-              <button className="link-btn sub-ended__toggle" aria-expanded={endedOpen} onClick={() => setEndedOpen((o) => !o)}>
+              <button className="link-btn sub-ended__toggle" aria-expanded={endedOpen} onClick={() => setEndedOpen(!endedOpen)}>
                 {endedOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                 {text.endedToggle(data.ended.length)}
               </button>
@@ -67,7 +73,7 @@ export function SubscriptionsPage({ selected = null }: { selected?: string | nul
             {endedOpen &&
               data.ended.map((row) => (
                 <div key={row.id} className={selected === row.id ? "sub-row sub-row--ended sub-row--selected" : "sub-row sub-row--ended"}>
-                  <button data-row className="sub-row__open" aria-label={row.name} onClick={() => select(row.id)} />
+                  <button data-row={row.id} className="sub-row__open" aria-label={row.name} onClick={() => select(row.id)} />
                   <span className={`tile ${accountTone(row.tone)}`}>{row.letter}</span>
                   <span className="sub-row__name">{row.name}</span>
                   <span className="add-doc__hint">{row.interval}</span>

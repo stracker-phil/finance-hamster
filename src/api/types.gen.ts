@@ -291,9 +291,13 @@ paidFromLines: boolean,
 /**
  * The typed amount as the field shows it.
  */
-paidText: string | null, vendor: string | null, vendors: Array<VendorOption>, 
+paidText: string | null, 
 /**
- * The payment year's items; empty until a payment date is set.
+ * What the empty Paid field shows: the invoice amount when it is in euros, else zero.
+ */
+paidPlaceholder: string, vendor: string | null, vendors: Array<VendorOption>, 
+/**
+ * The items of the payment year, else of the invoice date's year, else of this year.
  */
 items: Array<ItemOption>, itemKey: string | null, workShare: number, 
 /**
@@ -431,6 +435,11 @@ export type ImportReady = { preview: ImportPreview | null, error: string | null,
 export type Interval = "monthly" | "quarterly" | "yearly";
 
 /**
+ * One choice of a sheet's interval or reminder control, with its label.
+ */
+export type IntervalOption = { value: Interval, label: string, };
+
+/**
  * An item the ANV action can assign.
  */
 export type ItemOption = { key: string, 
@@ -566,12 +575,6 @@ export type MonthView = {
  */
 label: string, total: string, rows: Array<YearRow>, };
 
-export type Neighbours = { previous: Target | null, next: Target | null, 
-/**
- * `3 of 12`; empty when the PDF isn't listed.
- */
-position: string, };
-
 export type NewAccount = { name: string, bank: string, iban: string, own: boolean, statementName: string | null, };
 
 /**
@@ -611,7 +614,7 @@ export type OtherView = { id: string, title: string,
 date: string, note: string, };
 
 /**
- * A new payslip's id and the label of the change.
+ * A new payslip's, document's or other document's id and the label of the change.
  */
 export type PayslipAdded = { id: string, label: string, };
 
@@ -619,6 +622,8 @@ export type PayslipAdded = { id: string, label: string, };
  * The amounts a payslip records.
  */
 export type PayslipAmount = "gross" | "social" | "tax" | "net" | "payout";
+
+export type PayslipCheck = "same" | "up" | "down" | "odd";
 
 /**
  * One change to a payslip; blank text clears a value.
@@ -640,7 +645,15 @@ value: string,
 /**
  * What an empty field stands for; empty where it has no default.
  */
-placeholder: string, };
+placeholder: string, 
+/**
+ * Against the two payslips before; None for net, payout, an empty field or no earlier value.
+ */
+check: PayslipCheck | null, 
+/**
+ * The check's tooltip: the earlier values it compared with.
+ */
+checkNote: string, };
 
 /**
  * One month of the year's payslip panel.
@@ -710,7 +723,11 @@ amount: string, currency: string,
  */
 date: string, };
 
-export type PlanForm = { name: string, amount: string, currency: string, interval: Interval, start: string, };
+export type PlanForm = { 
+/**
+ * Empty keeps the current plan's name.
+ */
+name: string, amount: string, currency: string, interval: Interval, start: string, };
 
 export type PlanView = { name: string, 
 /**
@@ -742,16 +759,27 @@ export type QuestionView = { id: string, label: string, help: string | null, uni
 /**
  * The answer as the field shows it; empty while unanswered.
  */
-value: string, answered: boolean, 
+value: string, 
 /**
- * Where an answer the owner doesn't type comes from (`From the July payslip`); the field is then read-only.
+ * What the empty field shows: what the payslips give so far; empty where nothing does.
  */
-source: string | null, };
+placeholder: string, answered: boolean, 
+/**
+ * Where the value or the placeholder comes from (`Payslips so far: 80 through March; April missing`). The
+ * field stays editable: a typed answer always wins (ADR 0063).
+ */
+source: string | null, 
+/**
+ * A count: whole numbers only, 0 to 366.
+ */
+wholeNumber: boolean, };
 
 /**
  * How long before a charge the reminder comes.
  */
 export type Reminder = "off" | "one_day" | "three_days" | "one_week";
+
+export type ReminderOption = { value: Reminder, label: string, };
 
 /**
  * A line waiting for a decision, as the Review card shows it.
@@ -1130,7 +1158,11 @@ categories: Array<string>,
 /**
  * The items an ANV subscription can count on.
  */
-items: Array<ItemOption>, };
+items: Array<ItemOption>, 
+/**
+ * The sheets' choices with their labels; Settings → Reminders uses the reminders too.
+ */
+intervals: Array<IntervalOption>, reminders: Array<ReminderOption>, };
 
 /**
  * Where a match leads.
@@ -1186,9 +1218,9 @@ when: string,
 soon: boolean, amount: string, };
 
 /**
- * One change to a vendor (Settings → Vendors); returns the label of the change.
+ * One change to a vendor (Settings → Vendors); returns the label of the change, null when nothing changed.
  */
-export type VendorChange = { "kind": "rename", name: string, } | { "kind": "defaultItem", key: string | null, } | { "kind": "mergeInto", into: string, } | { "kind": "delete" };
+export type VendorChange = { "kind": "save", name: string, key: string | null, } | { "kind": "mergeInto", into: string, } | { "kind": "delete" };
 
 /**
  * A vendor the combo box suggests.

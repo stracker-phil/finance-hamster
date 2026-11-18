@@ -1,7 +1,7 @@
 import { getName, getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { CategoryChoice, Account, AccountEdit, AccountLines, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, Neighbours, ImportPreview, PdfSource, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
+import type { CategoryChoice, Account, AccountEdit, AccountLines, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
 
 export * from "./types";
 
@@ -114,7 +114,7 @@ export const api = {
   /** Asks for an invoice PDF and reads it; null when the panel was cancelled. */
   documentAddChoose: () => invoke<AddPreview | null>("document_add_choose"),
   /** The label of the change. */
-  documentAddCommit: (input: AddInput) => invoke<string>("document_add_commit", { input }),
+  documentAddCommit: (input: AddInput) => invoke<PayslipAdded>("document_add_commit", { input }),
   documentAddCancel: (token: string) => invoke<void>("document_add_cancel", { token }),
   documentLineChoice: (id: string) => invoke<LineChoice | null>("document_line_choice", { id }),
   /** What a bank line counts as with an item; null without a line. */
@@ -133,7 +133,7 @@ export const api = {
   documentsList: (query: string) => invoke<DocumentGroup[]>("documents_list", { query }),
   vendorsView: () => invoke<VendorsView>("vendors_view"),
   /** The label of the change. */
-  vendorChange: (id: string, change: VendorChange) => invoke<string>("vendor_change", { id, change }),
+  vendorChange: (id: string, change: VendorChange) => invoke<string | null>("vendor_change", { id, change }),
   documentEstimate: (lineId: string | null, itemKey: string | null) => invoke<Estimate | null>("document_estimate", { lineId, itemKey }),
   /** Decides a line by hand; `always` also adds a rule matching `term` (text of the line; null: its key). The
    *  label of the change. `subscriptionId` links a Subscription decision. */
@@ -162,11 +162,15 @@ export const api = {
   /** A New sheet's form prefilled from a bank line. */
   /** A New Subscription form from a line; `term` (text of the line) becomes its match text. */
   subscriptionPrefill: (lineId: string, term: string | null = null) => invoke<SubscriptionForm>("subscription_prefill", { lineId, term }),
+  /** The last day of the current plan when the next starts on `start`, formatted; null for no date. */
+  subscriptionPlanEnds: (start: string) => invoke<string | null>("subscription_plan_ends", { start }),
   pdfViewShow: (source: PdfSource, frame: Frame) => invoke<void>("pdf_view_show", { source, frame }),
   pdfViewMove: (frame: Frame) => invoke<void>("pdf_view_move", { frame }),
   pdfViewHide: () => invoke<void>("pdf_view_hide"),
   pdfViewCover: (covers: Covers) => invoke<void>("pdf_view_cover", { covers }),
-  pdfNeighbours: (source: PdfSource, year: number | null) => invoke<Neighbours>("pdf_neighbours", { source, year }),
+  /** Every PDF of `kind` in the order of the list it was opened from: `year` the tax year a document came from,
+   *  `query` that list's filter, `byMonth` a tax year page listing by month. */
+  pdfSequence: (kind: SourceKind, year: number | null, query: string, byMonth: boolean) => invoke<Target[]>("pdf_sequence", { kind, year, query, byMonth }),
   /** A page (1-based) of a known PDF as an image URL, served by Rust's `pdf-page` scheme. */
   pdfPageUrl: (source: PdfSource, page: number, width: number) => `pdf-page://localhost/${source.kind}/${encodeURIComponent(source.id)}/${page}.png?w=${Math.round(width)}`,
   listen: <E extends EventName>(event: E, handler: (payload: EventPayloads[E]) => void): Promise<UnlistenFn> =>

@@ -8,6 +8,7 @@ import { api, type PlanForm } from "../api";
 import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { reviewLine } from "../test/review";
+import { subscriptionsView } from "../test/subscriptions";
 import { PlanSheet, PlanSheetHost } from "./PlanSheet";
 
 const mocked = vi.mocked(api, true);
@@ -24,6 +25,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ toasts: [], subscriptionSheet: null });
   mocked.subscriptionChangePlan.mockResolvedValue("Change plan Lumen AI");
+  mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
+  mocked.subscriptionPlanEnds.mockResolvedValue("9 Nov 2026");
 });
 
 describe("PlanSheet", () => {
@@ -34,13 +37,29 @@ describe("PlanSheet", () => {
     expect(screen.getByText("Current: Plus · €20.00 monthly")).toBeTruthy();
   });
 
-  it("starts with the given amount, currency, interval and start", () => {
+  it("offers the intervals Rust sends, with its labels", async () => {
+    mocked.subscriptionsView.mockResolvedValue(
+      subscriptionsView({
+        intervals: [
+          { value: "monthly", label: "Monatlich" },
+          { value: "yearly", label: "Jährlich" },
+        ],
+      }),
+    );
+    renderSheet();
+
+    expect(await screen.findByRole("button", { name: "Jährlich" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Quarterly" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Monatlich" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("starts with the given amount, currency, interval and start", async () => {
     renderSheet();
 
     expect(screen.getByLabelText<HTMLInputElement>("New plan").value).toBe("");
     expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("25.00");
     expect(screen.getByLabelText<HTMLInputElement>("Currency").value).toBe("EUR");
-    expect(screen.getByRole("button", { name: "Monthly" }).getAttribute("aria-pressed")).toBe("true");
+    expect((await screen.findByRole("button", { name: "Monthly" })).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByLabelText<HTMLInputElement>("Starts").value).toBe("2026-11-10");
   });
 
@@ -50,7 +69,7 @@ describe("PlanSheet", () => {
     await userEvent.type(screen.getByLabelText("New plan"), "Pro");
     await userEvent.clear(screen.getByLabelText("Amount"));
     await userEvent.type(screen.getByLabelText("Amount"), "29.00");
-    await userEvent.click(screen.getByRole("button", { name: "Yearly" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yearly" }));
     fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "2026-12-01" } });
 
     await submit();
@@ -75,18 +94,40 @@ describe("PlanSheet", () => {
     expect(screen.queryByLabelText("Bank line")).toBeNull();
   });
 
-  it("explains when the current plan ends once a start date is set", () => {
+  it("sends an empty plan name as it is", async () => {
     renderSheet();
 
-    expect(screen.getByText(/The current plan ends on 9 Nov 2026\./)).toBeTruthy();
+    await submit();
+
+    expect(mocked.subscriptionChangePlan).toHaveBeenCalledWith("sub-1", expect.objectContaining({ name: "" }));
+    await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success" }));
   });
 
-  it("asks for a start date when it is cleared", () => {
+  it("explains when the current plan ends with the day Rust formats for the start date", async () => {
+    renderSheet();
+
+    expect(await screen.findByText(/The current plan ends on 9 Nov 2026\./)).toBeTruthy();
+    expect(mocked.subscriptionPlanEnds).toHaveBeenCalledWith("2026-11-10");
+  });
+
+  it("follows the end day when the start date changes", async () => {
+    renderSheet();
+    await screen.findByText(/ends on 9 Nov 2026/);
+    mocked.subscriptionPlanEnds.mockResolvedValue("30 Nov 2026");
+
+    fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "2026-12-01" } });
+
+    expect(await screen.findByText(/The current plan ends on 30 Nov 2026\./)).toBeTruthy();
+    expect(mocked.subscriptionPlanEnds).toHaveBeenLastCalledWith("2026-12-01");
+  });
+
+  it("asks for a start date when it is cleared", async () => {
+    mocked.subscriptionPlanEnds.mockResolvedValue(null);
     renderSheet();
 
     fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "" } });
 
-    expect(screen.getByText("Choose when the new plan starts.")).toBeTruthy();
+    expect(await screen.findByText("Choose when the new plan starts.")).toBeTruthy();
     expect(screen.queryByText(/The current plan ends on/)).toBeNull();
   });
 

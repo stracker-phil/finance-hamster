@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-15). Hamster's own. Home office days superseded by 0062.
+Accepted (2026-11-15). Hamster's own. Home office days superseded by 0062; home office answer superseded by 0063.
 
 ## Context
 

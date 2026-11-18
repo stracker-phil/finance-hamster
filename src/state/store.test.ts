@@ -1,13 +1,17 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HOME, sidebarKey, type Route } from "./route";
-import { leaveTarget, useStore } from "./store";
+import { leaveTarget, useStore, type AppStore } from "./store";
 
 const subscriptions: Route = { page: "subscriptions" };
 const statements: Route = { page: "statements" };
 
 beforeEach(() => {
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, toasts: [], confirmation: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, focusRow: null, toasts: [], confirmation: null, documentsTab: "invoices", statementsYear: null, endedOpen: false });
   useStore.getState().noteScroll(0);
+});
+
+afterEach(() => {
+  document.body.innerHTML = "";
 });
 
 describe("navigation", () => {
@@ -19,7 +23,7 @@ describe("navigation", () => {
 
     const s = useStore.getState();
     expect(s.route).toEqual(subscriptions);
-    expect(s.back).toEqual([{ route: HOME, filter: "rent", scroll: 120 }]);
+    expect(s.back).toEqual([{ route: HOME, filter: "rent", scroll: 120, focus: null }]);
     expect(s.forward).toEqual([]);
     expect(s.filter).toBe("");
     expect(s.scroll).toBe(0);
@@ -211,6 +215,191 @@ describe("replaceRoute", () => {
 
     expect(useStore.getState()).toMatchObject({ route: { page: "subscriptions", subscriptionId: "sub-1" }, filter: "rent", back, forward });
   });
+
+  it("keeps the scroll unless it is asked to start at the top", () => {
+    useStore.getState().navigate(subscriptions);
+    useStore.getState().noteScroll(300);
+
+    useStore.getState().replaceRoute({ page: "subscriptions", subscriptionId: "sub-1" });
+
+    expect(useStore.getState().scroll).toBe(300);
+  });
+
+  describe("at the top", () => {
+    const invoices: Route = { page: "documents", tab: "invoices" };
+    const payslips: Route = { page: "documents", tab: "payslips" };
+
+    beforeEach(() => {
+      useStore.getState().navigate(subscriptions);
+      useStore.getState().navigate(invoices);
+      useStore.getState().setFilter("rent");
+      useStore.getState().noteScroll(300);
+    });
+
+    it("shows the tab with the filter kept, no new Back step and the scroll at 0", () => {
+      const { back } = useStore.getState();
+
+      useStore.getState().replaceRoute(payslips, { top: true });
+
+      expect(useStore.getState()).toMatchObject({ route: payslips, filter: "rent", scroll: 0, documentsTab: "payslips", back });
+    });
+
+    it("lets Back from a later page return to the new tab", () => {
+      useStore.getState().replaceRoute(payslips, { top: true });
+      useStore.getState().navigate({ page: "payslip", payslipId: "ps-1", year: 2026 });
+
+      useStore.getState().goBack();
+
+      expect(useStore.getState()).toMatchObject({ route: payslips, filter: "rent", scroll: 0 });
+    });
+
+    it("adds no Back step, so Back goes to the page before Documents", () => {
+      useStore.getState().replaceRoute(payslips, { top: true });
+
+      useStore.getState().goBack();
+
+      expect(useStore.getState().route).toEqual(subscriptions);
+    });
+  });
+});
+
+describe("a sidebar page asked for without a tab or year", () => {
+  const remembering: [string, Partial<AppStore>, Route, Route][] = [
+    ["Documents", { documentsTab: "payslips" }, { page: "documents" }, { page: "documents", tab: "payslips" }],
+    ["Accounts", { statementsYear: 2024 }, { page: "statements" }, { page: "statements", year: 2024 }],
+  ];
+
+  it.each(remembering)("shows the remembered one for %s", (_name, remembered, asked, shown) => {
+    useStore.setState(remembered);
+
+    useStore.getState().navigate(asked);
+
+    expect(useStore.getState().route).toEqual(shown);
+  });
+
+  it.each(remembering)("changes nothing when %s is asked for again", (_name, remembered, asked, shown) => {
+    useStore.setState(remembered);
+    useStore.getState().navigate(subscriptions);
+    useStore.getState().navigate(asked);
+    useStore.getState().setFilter("rent");
+    useStore.getState().noteScroll(90);
+    const before = useStore.getState();
+
+    useStore.getState().navigate(asked);
+
+    const after = useStore.getState();
+    expect(after.route).toEqual(shown);
+    expect(after.back).toEqual(before.back);
+    expect(after.forward).toEqual(before.forward);
+    expect(after.filter).toBe("rent");
+    expect(after.scroll).toBe(before.scroll);
+  });
+
+  it("shows another tab when it is named, and then remembers it", () => {
+    useStore.setState({ documentsTab: "payslips" });
+
+    useStore.getState().navigate({ page: "documents", tab: "other" });
+    useStore.getState().navigate(subscriptions);
+    useStore.getState().navigate({ page: "documents" });
+
+    expect(useStore.getState().route).toEqual({ page: "documents", tab: "other" });
+  });
+});
+
+describe("the subscriptions page with a panel open", () => {
+  it("is shown without the panel when asked for again, keeping history, filter and scroll", () => {
+    useStore.getState().navigate({ page: "subscriptions", subscriptionId: "sub-1" });
+    useStore.getState().setFilter("lumen");
+    useStore.getState().noteScroll(140);
+    const { back } = useStore.getState();
+
+    useStore.getState().navigate(subscriptions);
+
+    expect(useStore.getState()).toMatchObject({ route: subscriptions, back, filter: "lumen", scroll: 140 });
+    expect(useStore.getState().route).not.toHaveProperty("subscriptionId");
+  });
+});
+
+describe("the tax year's chosen list", () => {
+  const months: Route = { page: "year", year: 2026, view: "months" };
+  const invoice: Route = { page: "document", documentId: "doc-1", year: 2026 };
+
+  it.each<[string, Route]>([
+    ["with the same view", months],
+    ["without a view", { page: "year", year: 2026 }],
+  ])("is a no-op when the same year is asked for %s", (_name, asked) => {
+    useStore.setState({ route: months, filter: "rent" });
+
+    useStore.getState().navigate(asked);
+
+    expect(useStore.getState()).toMatchObject({ route: months, back: [], filter: "rent" });
+  });
+
+  it("is dropped when another year is asked for", () => {
+    useStore.setState({ route: months });
+
+    useStore.getState().navigate({ page: "year", year: 2025 });
+
+    expect(useStore.getState().route).toEqual({ page: "year", year: 2025 });
+  });
+
+  it("is chosen by replacing the route, with no Back step", () => {
+    useStore.getState().navigate({ page: "year", year: 2026 });
+
+    useStore.getState().replaceRoute(months);
+
+    expect(useStore.getState().route).toEqual(months);
+    expect(useStore.getState().back.map((v) => v.route)).toEqual([HOME]);
+  });
+
+  it("is still shown after leaving the year for a document and coming Back", () => {
+    useStore.getState().navigate({ page: "year", year: 2026 });
+    useStore.getState().replaceRoute(months);
+    useStore.getState().navigate(invoice);
+
+    useStore.getState().goBack();
+
+    expect(useStore.getState().route).toEqual(months);
+  });
+});
+
+describe("the focused row", () => {
+  const showRows = () => {
+    document.body.innerHTML = `<section class="page"><button data-row="row-2">Second</button></section><button data-row="outside">Outside</button>`;
+    return (id: string) => document.querySelector<HTMLElement>(`[data-row="${id}"]`)!.focus();
+  };
+
+  it("is brought back with the visit it was left with, on Back", () => {
+    const focus = showRows();
+    focus("row-2");
+    useStore.getState().navigate(subscriptions);
+    expect(useStore.getState().focusRow).toBeNull();
+
+    useStore.getState().goBack();
+
+    expect(useStore.getState().focusRow).toBe("row-2");
+  });
+
+  it("is brought back on Forward as well", () => {
+    useStore.getState().navigate(subscriptions);
+    const focus = showRows();
+    focus("row-2");
+    useStore.getState().goBack();
+
+    useStore.getState().goForward();
+
+    expect(useStore.getState().focusRow).toBe("row-2");
+  });
+
+  it("is none when the focus was outside the page", () => {
+    const focus = showRows();
+    focus("outside");
+    useStore.getState().navigate(subscriptions);
+
+    useStore.getState().goBack();
+
+    expect(useStore.getState().focusRow).toBeNull();
+  });
 });
 
 describe("remembered tab and year", () => {
@@ -358,6 +547,8 @@ describe("leaveProfile", () => {
       addKind: "payslip",
       documentsTab: "payslips",
       statementsYear: 2024,
+      endedOpen: true,
+      toasts: [{ id: 1, kind: "info", message: "Added Demo Cloud Ltd", count: 1 }],
       subscriptionSheet: { kind: "edit", id: "s1", form: {} as never },
       menu: { id: 1, entries: [], at: { x: 0, y: 0 }, label: "Menu", opener: null },
     });
@@ -378,6 +569,8 @@ describe("leaveProfile", () => {
     expect(s.addKind).toBe("invoice");
     expect(s.documentsTab).toBe("invoices");
     expect(s.statementsYear).toBeNull();
+    expect(s.endedOpen).toBe(false);
+    expect(s.toasts).toEqual([]);
     expect(s.subscriptionSheet).toBeNull();
     expect(s.menu).toBeNull();
   });

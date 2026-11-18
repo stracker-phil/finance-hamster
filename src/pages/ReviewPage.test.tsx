@@ -6,7 +6,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { useEvents } from "../queries/useEvents";
-import { HOME } from "../state/route";
+import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { choose as choosePopUp, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
@@ -16,9 +16,11 @@ import { ReviewPage } from "./ReviewPage";
 
 const mocked = vi.mocked(api, true);
 
+/** The page as the shell shows it: the line shown is the route's. */
 function Page() {
   useEvents();
-  return <ReviewPage />;
+  const route = useStore((s) => s.route);
+  return <ReviewPage lineId={route.page === "review" ? route.lineId : undefined} />;
 }
 
 const render = () => renderWithQuery(withMenus(<Page />));
@@ -842,6 +844,31 @@ describe("ReviewPage", () => {
       expect(mocked.reviewDecide).toHaveBeenCalledWith("line-2", "ignore", null, null, false, null);
     });
 
+    it("shows the line the route names", async () => {
+      useStore.setState({ route: { page: "review", lineId: "line-2" } });
+
+      render();
+
+      expect(await screen.findByRole("heading", { name: "Example Cinema" })).toBeTruthy();
+    });
+
+    it("names the line shown in the route, and Skip and Previous replace it without a Back step", async () => {
+      const visit = { route: HOME, filter: "", scroll: 0 };
+      useStore.setState({ back: [visit] });
+      render();
+      await waitForLine();
+      await waitFor(() => expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Skip →" }));
+      await screen.findByRole("heading", { name: "Example Cinema" });
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-2" });
+
+      await userEvent.click(screen.getByRole("button", { name: "← Previous" }));
+      await waitForLine();
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" });
+      expect(useStore.getState().back).toEqual([visit]);
+    });
+
     it("disables Skip when only one line is left", async () => {
       mocked.reviewQueue.mockResolvedValue(reviewQueue());
 
@@ -897,6 +924,38 @@ describe("ReviewPage", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Back to Accounts" }));
 
       expect(useStore.getState().route).toEqual({ page: "statements" });
+    });
+
+    const openedFrom = (...pages: Route[]) => {
+      useStore.setState({ route: HOME, back: [], forward: [] });
+      for (const page of [...pages, { page: "review" } as const]) useStore.getState().navigate(page);
+    };
+    const backRoutes = () => useStore.getState().back.map((v) => v.route);
+
+    it.each([
+      ["Back to Accounts", { page: "statements" }],
+      ["Back to Today", { page: "today" }],
+    ] as const)("takes no Back step for %s when Review was opened from another page, so Back skips the empty Review", async (button, shown) => {
+      openedFrom({ page: "subscriptions" });
+      render();
+
+      await userEvent.click(await screen.findByRole("button", { name: button }));
+
+      expect(useStore.getState().route).toEqual(shown);
+      expect(backRoutes()).toEqual([HOME, { page: "subscriptions" }]);
+    });
+
+    it.each([
+      ["Back to Accounts", { page: "statements" }, [HOME]],
+      ["Back to Today", { page: "today" }, []],
+    ] as const)("goes Back for %s when Review was opened from there", async (button, shown, before) => {
+      openedFrom(...(shown.page === "today" ? [] : [shown]));
+      render();
+
+      await userEvent.click(await screen.findByRole("button", { name: button }));
+
+      expect(useStore.getState().route).toEqual(shown);
+      expect(backRoutes()).toEqual(before);
     });
 
     it("goes back to Today", async () => {

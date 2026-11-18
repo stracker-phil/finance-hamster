@@ -4,6 +4,7 @@ import { PopUpButton } from "../../components/menu";
 import { Modal } from "../../components/Modal";
 import { t, useT } from "../../i18n";
 import { useVendors } from "../../queries/documents";
+import { undoToast } from "../../lib/undoToast";
 import { useStore } from "../../state/store";
 import { Group, Row } from "../controls";
 
@@ -15,14 +16,6 @@ interface VendorSheetProps {
   onClose: () => void;
 }
 
-/** The changes that turn `vendor` into the typed name and chosen default item. */
-function vendorChanges(vendor: VendorView, name: string, item: string): VendorChange[] {
-  const changes: VendorChange[] = [];
-  if (name.trim() !== vendor.name) changes.push({ kind: "rename", name: name.trim() });
-  if (item !== (vendor.defaultItemKey ?? "")) changes.push({ kind: "defaultItem", key: item || null });
-  return changes;
-}
-
 /** Renames a vendor, sets its default item, merges it into another or deletes it when unused. */
 function VendorSheet({ vendor, others, items, onClose }: VendorSheetProps) {
   const id = useId();
@@ -31,28 +24,26 @@ function VendorSheet({ vendor, others, items, onClose }: VendorSheetProps) {
   const [item, setItem] = useState(vendor.defaultItemKey ?? "");
   const [into, setInto] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const run = async (changes: VendorChange[]) => {
-    try {
-      const labels: string[] = [];
-      for (const change of changes) labels.push(await api.vendorChange(vendor.id, change));
-      useStore.getState().showToast("success", labels.join(" · "));
-      onClose();
-    } catch (e) {
-      const failure = toAppError(e);
-      setError(failure.field?.message ?? failure.message);
-    }
+  /** One change, one undo step: the name and the default item are saved together. */
+  const run = (change: VendorChange) => {
+    api
+      .vendorChange(vendor.id, change)
+      .then((label) => {
+        if (label) undoToast(label);
+        onClose();
+      })
+      .catch((e: unknown) => {
+        const failure = toAppError(e);
+        setError(failure.field?.message ?? failure.message);
+      });
   };
-  const save = () => {
-    const changes = vendorChanges(vendor, name, item);
-    if (changes.length === 0) onClose();
-    else void run(changes);
-  };
+  const save = () => run({ kind: "save", name, key: item || null });
   const merge = async () => {
     const target = others.find((o) => o.id === into);
     if (!target) return;
     const words = t().settings.vendors;
     const confirmed = await useStore.getState().confirm({ title: words.mergeTitle(vendor.name, target.name), text: words.mergeText(vendor.name, target.name), action: words.mergeAction });
-    if (confirmed) void run([{ kind: "mergeInto", into }]);
+    if (confirmed) run({ kind: "mergeInto", into });
   };
   return (
     <Modal labelledBy={id} className="sheet--narrow" onClose={onClose}>
@@ -93,7 +84,7 @@ function VendorSheet({ vendor, others, items, onClose }: VendorSheetProps) {
         </div>
         <div className="actions">
           {vendor.unused && (
-            <button type="button" className="btn btn--danger-text rule-form__delete" onClick={() => void run([{ kind: "delete" }])}>
+            <button type="button" className="btn btn--danger-text rule-form__delete" onClick={() => run({ kind: "delete" })}>
               {common.delete}
             </button>
           )}

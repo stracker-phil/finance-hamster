@@ -1,7 +1,7 @@
 {
   "$schema": "./rules.schema.json",
   "schemaVersion": 1,
-  "ruleset": "2026 v4",
+  "ruleset": "2026 v5",
   "year": 2026,
   "basedOn": "2025 v3",
   "notes": "Checked 2026-11-15 against EStG § 16 (version 24.12.2025 to 31.12.2026), the BMF L1 field list for 2026 and the Kilometergeldverordnung. usefulLife.furniture is an estimate: Austria has no official table. From 2027 the Telearbeitspauschale and the 26-day rule for KZ 158 are gone (BGBl. I Nr. 62/2026, 88/2026). The year check is retired: items carry plain labels and examples, and KZ 169's reduction is worked out from the home office days.",
@@ -37,7 +37,7 @@
     ]
   },
   "questions": [
-    {"id": "telearbeitstage", "label": "Home office days", "help": "The Telearbeitstage on your payslip (Lohnzettel)", "type": "integer", "unit": "days", "de": {"label": "Homeoffice-Tage", "help": "Die Telearbeitstage laut Lohnzettel", "unit": "Tage"}}
+    {"id": "telearbeitstage", "label": "Home office days", "help": "From the annual payslip (L16), or the sum of the monthly “Homeoffice-Tage” among the pay", "type": "integer", "unit": "days", "de": {"label": "Homeoffice-Tage", "help": "Vom Jahreslohnzettel (L16) oder die Summe der monatlichen „Homeoffice-Tage“ bei den Bezügen", "unit": "Tage"}}
   ],
   "sections": [
     {"id": "werbungskosten", "name": "Werbungskosten"}
@@ -48,7 +48,7 @@
     {"key": "ergonomic-furniture", "kz": "158", "name": "Ergonomisches Mobiliar", "label": "Home office furniture", "examples": "Desk, office chair, desk lamp, laptop stand", "section": "werbungskosten", "kind": "documents", "estimate": [{"type": "requires", "question": "telearbeitstage", "min": 26}, {"type": "cap", "amount": 300.00, "carryOver": true}], "note": "Enter the full amount. The tax office counts up to €300 per year and the rest in later years.", "de": {"label": "Möbel fürs Homeoffice", "examples": "Schreibtisch, Bürostuhl, Schreibtischlampe, Laptopständer", "note": "Trag den vollen Betrag ein. Das Finanzamt zählt bis zu 300 € pro Jahr und den Rest in späteren Jahren."}},
     {"key": "training", "kz": "722", "name": "Fortbildung", "label": "Courses & training", "examples": "Conference tickets, online courses, certification fees", "section": "werbungskosten", "kind": "documents", "de": {"label": "Kurse & Weiterbildung", "examples": "Konferenztickets, Onlinekurse, Zertifizierungsgebühren"}},
     {"key": "literature", "kz": "720", "name": "Fachliteratur", "label": "Books & magazines", "examples": "Technical books, e-books, magazine subscriptions", "section": "werbungskosten", "kind": "documents", "de": {"label": "Fachbücher & Zeitschriften", "examples": "Fachbücher, E-Books, Zeitschriften-Abos"}},
-    {"key": "union-dues", "kz": "717", "name": "Gewerkschaftsbeiträge", "label": "Union dues", "examples": "Often already on your payslip", "section": "werbungskosten", "kind": "amount", "evidence": "optional", "de": {"label": "Gewerkschaftsbeiträge", "examples": "Stehen oft schon auf dem Lohnzettel"}},
+    {"key": "union-dues", "kz": "717", "name": "Gewerkschaftsbeiträge", "label": "Union dues", "examples": "Only dues you pay yourself; dues your employer withholds are already counted.", "section": "werbungskosten", "kind": "amount", "evidence": "optional", "de": {"label": "Gewerkschaftsbeiträge", "examples": "Nur Beiträge, die du selbst zahlst; vom Arbeitgeber einbehaltene sind schon berücksichtigt."}},
     {"key": "work-equipment", "kz": "719", "name": "Arbeitsmittel", "label": "Work tools & supplies", "examples": "Work clothing, bags, stationery, tools", "section": "werbungskosten", "kind": "documents", "depreciation": {"assetClass": "furniture"}, "de": {"label": "Arbeitsmittel & Werkzeug", "examples": "Arbeitskleidung, Taschen, Büromaterial, Werkzeug"}},
     {"key": "other", "kz": "724", "name": "Sonstige Werbungskosten", "label": "Other work costs", "examples": "Coworking rent, professional memberships, job applications", "section": "werbungskosten", "kind": "documents", "de": {"label": "Andere berufliche Ausgaben", "examples": "Coworking-Miete, Berufsverbände, Bewerbungen"}},
     {"key": "commuting", "kz": "718/916", "name": "Pendlerpauschale", "label": "Commuting allowance", "section": "werbungskosten", "kind": "amount", "visible": false, "evidence": "optional", "de": {"label": "Pendlerpauschale"}},

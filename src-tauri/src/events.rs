@@ -4,6 +4,8 @@
 pub const LAUNCH_EVENT: &str = "launch";
 /// No payload; the hidden main window was shown again.
 pub const WINDOW_OPENED_EVENT: &str = "window_opened";
+/// No payload; the local date changed while the app ran, so every view that counts days is stale.
+pub const DAY_CHANGED_EVENT: &str = "day_changed";
 /// Payload: the command id; the main window carries out a page command (`commands::run`).
 pub const RUN_COMMAND_EVENT: &str = "run_command";
 /// Payload: the Settings page or row id to show.

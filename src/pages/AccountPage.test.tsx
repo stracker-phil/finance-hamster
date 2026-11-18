@@ -17,7 +17,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], filter: "" });
+  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], filter: "", scroll: 0 });
   mocked.accountLines.mockResolvedValue(accountLines());
   mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [] }));
 });
@@ -99,6 +99,14 @@ describe("AccountPage", () => {
 
       const older = await screen.findByRole("region", { name: "Nr. 009/2026" });
       await waitFor(() => expect(scrolled).toEqual([older]));
+    });
+
+    it("scrolls nowhere on a return visit, which keeps where the page was left", async () => {
+      useStore.setState({ scroll: 320 });
+      render(<AccountPage accountId="acc-1" statementId="st-1" />);
+
+      await screen.findByRole("region", { name: "Nr. 010/2026" });
+      expect(scrolled).toEqual([]);
     });
 
     it("scrolls nowhere when no statement was asked for", async () => {
@@ -224,7 +232,7 @@ describe("AccountPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
 
-      expect(useStore.getState().route).toEqual({ page: "review" });
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" });
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 

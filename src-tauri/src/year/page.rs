@@ -24,9 +24,14 @@ pub struct QuestionView {
     pub unit: Option<String>,
     /// The answer as the field shows it; empty while unanswered.
     pub value: String,
+    /// What the empty field shows: what the payslips give so far; empty where nothing does.
+    pub placeholder: String,
     pub answered: bool,
-    /// Where an answer the owner doesn't type comes from (`From the July payslip`); the field is then read-only.
+    /// Where the value or the placeholder comes from (`Payslips so far: 80 through March; April missing`). The
+    /// field stays editable: a typed answer always wins (ADR 0063).
     pub source: Option<String>,
+    /// A count: whole numbers only, 0 to 366.
+    pub whole_number: bool,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
@@ -172,9 +177,13 @@ pub fn page(
     })?;
     let ruleset: Ruleset = serde_json::from_str(&row.rules)?;
     let mut given = answers::answers(db, year)?;
-    let home_office = db.read(|c| payslips::home_office_days(c, year))?;
-    if let Some((_, days)) = home_office {
-        given.insert(payslips::TELEWORK_QUESTION.to_string(), days);
+    let typed_home_office = given.contains_key(payslips::TELEWORK_QUESTION);
+    let home_office = db.read(|c| payslips::home_office(c, year))?;
+    // Without a typed answer, the payslips answer once every month has its days (ADR 0063).
+    if let Some(office) = home_office.as_ref().filter(|o| o.complete())
+        && !typed_home_office
+    {
+        given.insert(payslips::TELEWORK_QUESTION.to_string(), office.days);
     }
     let facts = facts::gather(db, year, &ruleset, format, order)?;
     let needle = query.trim().to_lowercase();
@@ -196,16 +205,12 @@ pub fn page(
         .filter(|p| ruleset.items.iter().any(|i| i.key == p.item && shown(p, i)))
         .collect();
     let mut questions = summary::question_views(&ruleset, &given, format);
-    if let Some((month, _)) = home_office {
+    if let Some(office) = &home_office {
         for q in questions
             .iter_mut()
             .filter(|q| q.id == payslips::TELEWORK_QUESTION)
         {
-            q.source = Some(crate::tr!(
-                "Sum of the payslips through {}",
-                "Summe der Lohnzettel bis {}",
-                crate::date::month_name(month)
-            ));
+            summary::home_office_source(q, office, typed_home_office);
         }
     }
     let unanswered = questions.iter().filter(|q| !q.answered).count();

@@ -79,7 +79,7 @@ pub async fn payslip_view(state: State<'_, AppState>, id: String) -> AppResult<P
     view::payslip_view(&state.db(), &id, state.settings.get().number_format)
 }
 
-/// A new payslip's id and the label of the change.
+/// A new payslip's, document's or other document's id and the label of the change.
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct PayslipAdded {

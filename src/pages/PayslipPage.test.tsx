@@ -179,7 +179,9 @@ describe("PayslipPage", () => {
       await userEvent.tab();
 
       expect((await screen.findByRole("alert")).textContent).toBe("Enter an amount");
-      expect(gross().closest("div")?.contains(screen.getByRole("alert"))).toBe(true);
+      const cell = gross().parentElement?.parentElement;
+      expect(cell?.contains(screen.getByRole("alert"))).toBe(true);
+      expect(cell?.querySelectorAll("input")).toHaveLength(1);
       expect(toastMessages()).toEqual([]);
     });
 

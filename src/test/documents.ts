@@ -13,6 +13,7 @@ export function documentView(patch: Partial<DocumentView> = {}): DocumentView {
     paid: "€121.23",
     paidFromLines: true,
     paidText: null,
+    paidPlaceholder: "0.00",
     vendor: "Demo Cloud Ltd",
     vendors: [
       { name: "Demo Cloud Ltd", detail: "2 documents" },

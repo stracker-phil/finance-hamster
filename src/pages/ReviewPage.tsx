@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { api, toAppError, type Action, type ReviewLine } from "../api";
 import { usePageKeys } from "../commands/pageKeys";
 import { useReviewQueue } from "../queries/review";
 import { lineChoices, planChoices, type Choice } from "../review/choices";
 import { NEW_SUBSCRIPTION, ReviewCard } from "../review/ReviewCard";
+import type { Route } from "../state/route";
 import { useStore } from "../state/store";
 import { useT } from "../i18n";
 import { changePlan, newSubscriptionFrom } from "../subscriptions/flow";
@@ -12,8 +13,14 @@ import { undoToast } from "../lib/undoToast";
 
 const SKIP_KEY = "J";
 
+/** Leaves the finished Review for `to` in its place, so Back skips the empty page; Back itself when it came from there. */
+function finish(to: Route) {
+  const { back, goBack, replaceRoute } = useStore.getState();
+  if (back.at(-1)?.route.page === to.page) goBack();
+  else replaceRoute(to, { top: true });
+}
+
 function AllReviewed({ decided, rules }: { decided: number; rules: number }) {
-  const navigate = useStore((s) => s.navigate);
   const text = useT().pages.review;
   const line = decided === 0 ? text.noneWaiting : text.decided(decided, rules);
   return (
@@ -24,10 +31,10 @@ function AllReviewed({ decided, rules }: { decided: number; rules: number }) {
       <div className="empty-page__title">{text.allReviewed}</div>
       <div>{line}</div>
       <div className="review-done__actions">
-        <button className="btn" onClick={() => navigate({ page: "statements" })}>
+        <button className="btn" onClick={() => finish({ page: "statements" })}>
           {text.backToStatements}
         </button>
-        <button className="btn btn--primary" onClick={() => navigate({ page: "today" })}>
+        <button className="btn btn--primary" onClick={() => finish({ page: "today" })}>
           {text.backToToday}
         </button>
       </div>
@@ -35,9 +42,14 @@ function AllReviewed({ decided, rules }: { decided: number; rules: number }) {
   );
 }
 
-export function ReviewPage() {
+/** Shows `lineId` in place of the current line: a choice within the page, so Back and a return find it again. */
+const show = (lineId: string) => useStore.getState().replaceRoute({ page: "review", lineId });
+
+/** One waiting line at a time: the route's, else the one at the place of the line just decided. */
+export function ReviewPage({ lineId }: { lineId?: string }) {
   const { data } = useReviewQueue();
-  const [position, setPosition] = useState(0);
+  /** Where the current line stood, for when it leaves the queue. */
+  const lastIndex = useRef(0);
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [items, setItems] = useState<Record<string, string>>({});
   const [always, setAlways] = useState<Record<string, boolean>>({});
@@ -51,8 +63,13 @@ export function ReviewPage() {
   const itemSelect = useRef<HTMLButtonElement>(null);
   const text = useT().pages.review;
   const lines = data?.lines ?? [];
-  const index = Math.min(position, Math.max(lines.length - 1, 0));
+  const found = lines.findIndex((l) => l.id === lineId);
+  const index = found >= 0 ? found : Math.min(lastIndex.current, Math.max(lines.length - 1, 0));
   const line = lines[index] as ReviewLine | undefined;
+  useEffect(() => {
+    lastIndex.current = index;
+    if (line && line.id !== lineId) show(line.id);
+  }, [index, line, lineId]);
   const current: ReviewLine | undefined = line && notThis[line.id] ? { ...line, planChanged: null } : line;
 
   const itemOf = (line: ReviewLine) => items[line.id] ?? line.itemKey ?? "";
@@ -126,10 +143,10 @@ export function ReviewPage() {
     if (chosen && !chosen.blocked && !busy) chosen.run();
   };
   const skip = () => {
-    if (lines.length > 0) setPosition((index + 1) % lines.length);
+    if (lines.length > 0) show(lines[(index + 1) % lines.length].id);
   };
   const previous = () => {
-    if (index > 0) setPosition(index - 1);
+    if (index > 0) show(lines[index - 1].id);
   };
 
   usePageKeys({ ...Object.fromEntries(shown.map((c) => [c.key.toLowerCase(), () => pick(c.key)])), enter: confirm, [SKIP_KEY.toLowerCase()]: skip });

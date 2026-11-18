@@ -295,8 +295,10 @@ mod tests {
                     help: None,
                     unit: None,
                     value: String::new(),
+                    placeholder: String::new(),
                     answered: *answered,
                     source: None,
+                    whole_number: false,
                 })
                 .collect(),
             attention: attention

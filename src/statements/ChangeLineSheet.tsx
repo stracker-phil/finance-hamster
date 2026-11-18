@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
-import { api, type Action, type LineView } from "../api";
+import { api, toAppError, type Action, type LineView } from "../api";
 import { Modal } from "../components/Modal";
 import { PopUpButton } from "../components/menu";
 import { useT } from "../i18n";
+import { FieldError } from "../lib/fieldSave";
 import { showError, undoToast } from "../lib/undoToast";
 import { useReviewQueue } from "../queries/review";
 import { Segmented } from "../settings/controls";
@@ -21,7 +22,8 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
   const [subscriptionId, setSubscriptionId] = useState(line.subscriptionId);
   const items = data?.items ?? [];
   const subscriptions = data?.subscriptions ?? [];
-  const ready = action === "ignore" || (action === "anv" ? itemKey !== null : subscriptionId !== null);
+  // Rust decides what is missing and says it under the choice.
+  const [error, setError] = useState<string | undefined>();
   const save = () => {
     api
       .reviewDecide(line.id, action, action === "anv" ? itemKey : null, action === "subscription" ? subscriptionId : null, false)
@@ -29,7 +31,11 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
         undoToast(label);
         onClose();
       })
-      .catch(showError);
+      .catch((e: unknown) => {
+        const field = toAppError(e).field;
+        if (field) setError(field.message);
+        else showError(e);
+      });
   };
   return (
     <Modal labelledBy={id} className="sheet--narrow change-line" onClose={onClose}>
@@ -37,7 +43,12 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
       <p>
         {line.title} · {line.amount}
       </p>
-      <Segmented label={text.changeTitle} options={ACTIONS.map((a) => ({ value: a, label: choices[a].label }))} value={action} onChange={setAction} />
+      <Segmented label={text.changeTitle} options={ACTIONS.map((a) => ({ value: a, label: choices[a].label }))} value={action}
+        onChange={(next) => {
+          setAction(next);
+          setError(undefined);
+        }}
+      />
       <div className="change-line__detail">
         {action === "anv" && (
           <PopUpButton
@@ -56,12 +67,13 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
           />
         )}
       </div>
+      <FieldError message={error} />
       <p className="add-doc__hint">{text.changeHint}</p>
       <div className="actions">
         <button type="button" className="btn" onClick={onClose}>
           {text.cancel}
         </button>
-        <button type="button" className="btn btn--primary" disabled={!ready} onClick={save}>
+        <button type="button" className="btn btn--primary" onClick={save}>
           {text.save}
         </button>
       </div>

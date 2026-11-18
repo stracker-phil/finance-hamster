@@ -26,6 +26,7 @@ export const statements = both(
       ownDescription: "Transfers between your own accounts show as Transfer.",
       statementName: "Name on other statements",
       statementNameHint: "How your other accounts' statements name this one. Many bank statements print no IBAN for a transfer, so the name tells it.",
+      statementNamePlaceholder: "Household account",
     },
   },
   {
@@ -53,6 +54,7 @@ export const statements = both(
       ownDescription: "Überweisungen zwischen deinen eigenen Konten erscheinen als Umbuchung.",
       statementName: "Name auf anderen Kontoauszügen",
       statementNameHint: "Wie die Kontoauszüge deiner anderen Konten dieses nennen. Viele Kontoauszüge drucken bei einer Überweisung keine IBAN, daher verrät es der Name.",
+      statementNamePlaceholder: "Haushaltskonto",
     },
   },
 );

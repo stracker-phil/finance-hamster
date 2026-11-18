@@ -11,6 +11,9 @@ use crate::taxrules::model::{Question, QuestionType, Ruleset};
 
 pub const ANSWERS: &str = "answers";
 
+/// A count question counts days of one year.
+pub const MAX_COUNT: i64 = 366;
+
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct AnswerRow {
     /// `2026:telearbeitstage`.
@@ -55,8 +58,14 @@ fn row(db: &Db, year: i32, question: &str) -> AppResult<Option<AnswerRow>> {
 fn parse(question: &Question, text: &str) -> AppResult<i64> {
     let (value, message) = match question.kind {
         QuestionType::Integer => (
-            text.trim().parse::<i64>().ok().filter(|n| *n >= 0),
-            crate::tr!("A whole number", "Eine ganze Zahl"),
+            text.trim()
+                .parse::<i64>()
+                .ok()
+                .filter(|n| (0..=MAX_COUNT).contains(n)),
+            crate::tr!(
+                "A whole number from 0 to {MAX_COUNT}",
+                "Eine ganze Zahl von 0 bis {MAX_COUNT}"
+            ),
         ),
         QuestionType::Amount => (
             parse_cents(text).map(i64::abs),

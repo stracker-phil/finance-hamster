@@ -89,9 +89,7 @@ fn invalid(message: String) -> AppError {
     }
 }
 
-/// Renames a vendor; drafts' files follow on the next relocate, finished ones keep their names.
-pub fn rename(db: &Db, id: &str, name: &str, source: Source) -> AppResult<Written> {
-    let before = vendor(db, id)?;
+fn checked_name(db: &Db, id: &str, name: &str) -> AppResult<String> {
     let name = name.trim();
     if name.is_empty() {
         return Err(invalid(tr!(
@@ -109,25 +107,11 @@ pub fn rename(db: &Db, id: &str, name: &str, source: Source) -> AppResult<Writte
             "Ein anderer Händler hat diesen Namen; führe sie stattdessen zusammen"
         )));
     }
-    let after = VendorRow {
-        name: name.to_string(),
-        ..before.clone()
-    };
-    let op = Op::new(
-        tr!("Rename Vendor {}", "Händler umbenennen: {}", before.name),
-        vec![Change::update(store::VENDORS, &before, &after)?],
-    );
-    db.write(op, source)
+    Ok(name.to_string())
 }
 
-pub fn set_default_item(
-    db: &Db,
-    id: &str,
-    item_key: Option<String>,
-    source: Source,
-) -> AppResult<Written> {
-    let before = vendor(db, id)?;
-    if let Some(key) = &item_key
+fn checked_item(db: &Db, item_key: &Option<String>) -> AppResult<()> {
+    if let Some(key) = item_key
         && !rules::items(db)?.iter().any(|i| &i.key == key)
     {
         return Err(AppError::InvalidField {
@@ -138,19 +122,63 @@ pub fn set_default_item(
             ),
         });
     }
+    Ok(())
+}
+
+/// Renames a vendor and sets its default item as one undoable op; None when both stay as they are. Drafts'
+/// files follow the new name on the next relocate, finished ones keep theirs.
+pub fn save(
+    db: &Db,
+    id: &str,
+    name: &str,
+    item_key: Option<String>,
+    source: Source,
+) -> AppResult<Option<Written>> {
+    let before = vendor(db, id)?;
+    let name = checked_name(db, id, name)?;
+    checked_item(db, &item_key)?;
+    let renamed = name != before.name;
     let after = VendorRow {
+        name,
         default_item_key: item_key,
         ..before.clone()
     };
-    let op = Op::new(
-        tr!(
+    let label = match (renamed, after.default_item_key != before.default_item_key) {
+        (false, false) => return Ok(None),
+        (true, false) => tr!("Rename Vendor {}", "Händler umbenennen: {}", before.name),
+        (false, true) => tr!(
             "Set Default Item of {}",
             "Standardposten festlegen: {}",
             before.name
         ),
+        (true, true) => tr!("Change Vendor {}", "Händler ändern: {}", before.name),
+    };
+    let op = Op::new(
+        label,
         vec![Change::update(store::VENDORS, &before, &after)?],
     );
-    db.write(op, source)
+    db.write(op, source).map(Some)
+}
+
+/// Renames a vendor, keeping its default item.
+pub fn rename(db: &Db, id: &str, name: &str, source: Source) -> AppResult<Written> {
+    let before = vendor(db, id)?;
+    save(db, id, name, before.default_item_key.clone(), source)?
+        .ok_or_else(|| invalid(tr!("The name is unchanged", "Der Name ist unverändert")))
+}
+
+/// Sets a vendor's default item, keeping its name.
+pub fn set_default_item(
+    db: &Db,
+    id: &str,
+    item_key: Option<String>,
+    source: Source,
+) -> AppResult<Written> {
+    let before = vendor(db, id)?;
+    save(db, id, &before.name, item_key, source)?.ok_or_else(|| AppError::InvalidField {
+        field: "vendor.item".into(),
+        message: tr!("The item is unchanged", "Der Posten ist unverändert"),
+    })
 }
 
 /// Moves every document of `from` to `into` and removes `from`.

@@ -36,6 +36,17 @@ describe("StatementsYear", () => {
     expect(useStore.getState().statementsYear).toBe(2025);
   });
 
+  it("keeps the filter and adds no Back step when a year is stepped to", async () => {
+    useStore.getState().navigate({ page: "statements" });
+    useStore.getState().setFilter("rent");
+    renderWithQuery(<StatementsYear />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Previous Year" }));
+
+    expect(useStore.getState().filter).toBe("rent");
+    expect(useStore.getState().back.map((v) => v.route)).toEqual([HOME]);
+  });
+
   it("steps to the previous year on the left arrow key like its button does", async () => {
     renderWithQuery(<StatementsYear />);
     await screen.findByText("2026");

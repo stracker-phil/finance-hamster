@@ -13,7 +13,7 @@ import { SubscriptionsPage } from "./SubscriptionsPage";
 import { TodayPage } from "./TodayPage";
 import { YearPage } from "./YearPage";
 
-/** The body of the current page; a document's page starts fresh for each document. */
+/** The body of the current page; a document's page and a tax year's start fresh for each document or year. */
 export function PageBody({ route }: { route: Route }) {
   switch (route.page) {
     case "today":
@@ -25,11 +25,11 @@ export function PageBody({ route }: { route: Route }) {
     case "documents":
       return <DocumentsPage tab={route.tab} />;
     case "review":
-      return <ReviewPage />;
+      return <ReviewPage lineId={route.lineId} />;
     case "account":
       return <AccountPage accountId={route.accountId} statementId={route.statementId} />;
     case "year":
-      return <YearPage year={route.year} attention={route.attention} />;
+      return <YearPage key={route.year} year={route.year} attention={route.attention} view={route.view} />;
     case "document":
       return <DocumentPage key={route.documentId} documentId={route.documentId} />;
     case "statement":

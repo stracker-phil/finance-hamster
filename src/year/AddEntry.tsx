@@ -65,7 +65,7 @@ export function AddEntry({ year, item, onDone, onAdded }: { year: number; item: 
           autoFocus
           onChange={(e) => setText(e.target.value)}
         />
-        <input className="field entry-add__value" aria-label={trip ? words.km : words.amount} placeholder={trip ? words.kmPlaceholder : "€"} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+        <input className="field entry-add__value" aria-label={trip ? words.km : words.amount} placeholder={trip ? words.kmPlaceholder : "€"} inputMode={trip ? "numeric" : "decimal"} value={value} onChange={(e) => setValue(e.target.value)} />
         {trip ? (
           <span className="add-doc__hint entry-add__rate">{item.rate}</span>
         ) : (

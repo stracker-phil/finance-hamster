@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { partialMatchKey, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, type EventName } from "../api";
 import { useStore } from "../state/store";
 import { ACCOUNTS_KEY } from "./accounts";
@@ -17,6 +17,9 @@ import { RULES_KEY, TAX_YEARS_KEY } from "./taxYears";
 import { PAYSLIP_KEY, PAYSLIPS_KEY } from "./payslips";
 import { PROFILES_KEY } from "./profiles";
 
+/** The views that depend on today's date. */
+const DATE_KEYS: QueryKey[] = [TODAY_KEY, COVERAGE_KEY, SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, ARCHIVE_KEY, YEAR_KEY, TAX_YEARS_KEY, STATUS_KEY];
+
 /** The query keys each Rust event makes stale; a feature adds its event here, or its table to `TABLE_KEYS`. */
 export const INVALIDATIONS: Partial<Record<EventName, QueryKey[]>> = {
   // Every view Rust formats follows the number format and the language.
@@ -24,31 +27,36 @@ export const INVALIDATIONS: Partial<Record<EventName, QueryKey[]>> = {
   files_checked: [FILE_CHECK_KEY, STATUS_KEY],
   commands_changed: [COMMANDS_KEY],
   profiles_changed: [PROFILES_KEY],
+  // The views that count days or follow the calendar; the window may have slept through midnight.
+  day_changed: DATE_KEYS,
+  window_opened: DATE_KEYS,
 };
 
-/** The query keys a `data_changed` for each table makes stale. */
+/** The query keys a `data_changed` for each table makes stale; `STATUS_KEY` (the journal count) always is. */
 export const TABLE_KEYS: Record<string, QueryKey[]> = {
-  accounts: [ACCOUNTS_KEY, COVERAGE_KEY, ACCOUNT_LINES_KEY, STATEMENTS_LIST_KEY, STATEMENT_KEY, LINE_RULES_KEY, REVIEW_KEY, TODAY_KEY, STATUS_KEY],
-  statements: [COVERAGE_KEY, ACCOUNT_LINES_KEY, STATEMENTS_LIST_KEY, STATEMENT_KEY, TODAY_KEY, STATUS_KEY],
-  others: [OTHERS_KEY, OTHER_KEY],
-  transactions: [STATEMENTS_LIST_KEY, STATEMENT_KEY, MATCH_COUNT_KEY, SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, ACCOUNT_LINES_KEY, LINE_RULES_KEY, COVERAGE_KEY, REVIEW_KEY, DOCUMENT_LINES_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY, STATUS_KEY],
-  rules: [LINE_RULES_KEY, TODAY_KEY, STATUS_KEY],
-  decisions: [LINE_RULES_KEY, COVERAGE_KEY, ACCOUNT_LINES_KEY, REVIEW_KEY, YEAR_KEY, ELSEWHERE_KEY, SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, MATCH_COUNT_KEY, TODAY_KEY, STATUS_KEY],
-  documents: [DOCUMENT_KEY, DOCUMENT_LINES_KEY, DOCUMENTS_KEY, VENDORS_KEY, HISTORY_KEY, LOG_KEY, ARCHIVE_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY, STATUS_KEY],
-  vendors: [DOCUMENT_KEY, DOCUMENTS_KEY, VENDORS_KEY, HISTORY_KEY, LOG_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY, STATUS_KEY],
-  document_links: [DOCUMENT_KEY, DOCUMENT_LINES_KEY, DOCUMENTS_KEY, HISTORY_KEY, LOG_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY, STATUS_KEY],
-  deletions: [DELETIONS_KEY, LOG_KEY, ARCHIVE_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY, STATUS_KEY],
-  answers: [YEAR_KEY, TODAY_KEY, STATUS_KEY],
-  hidden_items: [YEAR_KEY, YEAR_CATEGORIES_KEY],
-  entries: [YEAR_KEY, TODAY_KEY, STATUS_KEY],
-  payslips: [PAYSLIPS_KEY, PAYSLIP_KEY, YEAR_KEY, TODAY_KEY, STATUS_KEY],
-  subscriptions: [SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, MATCH_COUNT_KEY, REVIEW_KEY, ACCOUNT_LINES_KEY, YEAR_KEY, TODAY_KEY, STATUS_KEY],
-  plans: [SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, MATCH_COUNT_KEY, REVIEW_KEY, ACCOUNT_LINES_KEY, TODAY_KEY, STATUS_KEY],
-  tax_years: [YEAR_CATEGORIES_KEY, TAX_YEARS_KEY, RULES_KEY, LINE_RULES_KEY, REVIEW_KEY, ACCOUNT_LINES_KEY, DOCUMENT_KEY, DOCUMENTS_KEY, VENDORS_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY, STATUS_KEY],
+  accounts: [ACCOUNTS_KEY, COVERAGE_KEY, ACCOUNT_LINES_KEY, STATEMENTS_LIST_KEY, STATEMENT_KEY, LINE_RULES_KEY, REVIEW_KEY, SUBSCRIPTION_KEY, DOCUMENT_KEY, DOCUMENT_LINES_KEY, ELSEWHERE_KEY, TODAY_KEY],
+  statements: [COVERAGE_KEY, ACCOUNT_LINES_KEY, STATEMENTS_LIST_KEY, STATEMENT_KEY, ELSEWHERE_KEY, TODAY_KEY],
+  others: [OTHERS_KEY, OTHER_KEY, COVERAGE_KEY, ELSEWHERE_KEY],
+  transactions: [STATEMENTS_LIST_KEY, STATEMENT_KEY, MATCH_COUNT_KEY, SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, ACCOUNT_LINES_KEY, LINE_RULES_KEY, COVERAGE_KEY, REVIEW_KEY, DOCUMENT_LINES_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY],
+  rules: [LINE_RULES_KEY, TODAY_KEY],
+  decisions: [LINE_RULES_KEY, COVERAGE_KEY, ACCOUNT_LINES_KEY, REVIEW_KEY, YEAR_KEY, ELSEWHERE_KEY, SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, MATCH_COUNT_KEY, TODAY_KEY],
+  documents: [DOCUMENT_KEY, DOCUMENT_LINES_KEY, DOCUMENTS_KEY, VENDORS_KEY, HISTORY_KEY, LOG_KEY, ARCHIVE_KEY, COVERAGE_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY],
+  vendors: [DOCUMENT_KEY, DOCUMENTS_KEY, VENDORS_KEY, HISTORY_KEY, LOG_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY],
+  document_links: [DOCUMENT_KEY, DOCUMENT_LINES_KEY, DOCUMENTS_KEY, HISTORY_KEY, LOG_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY],
+  deletions: [DELETIONS_KEY, LOG_KEY, ARCHIVE_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY],
+  answers: [YEAR_KEY, TODAY_KEY],
+  hidden_items: [YEAR_KEY, YEAR_CATEGORIES_KEY, TODAY_KEY],
+  entries: [YEAR_KEY, COVERAGE_KEY, TODAY_KEY],
+  payslips: [PAYSLIPS_KEY, PAYSLIP_KEY, COVERAGE_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY],
+  subscriptions: [SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, MATCH_COUNT_KEY, REVIEW_KEY, ACCOUNT_LINES_KEY, YEAR_KEY, TODAY_KEY],
+  plans: [SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, MATCH_COUNT_KEY, REVIEW_KEY, ACCOUNT_LINES_KEY, TODAY_KEY],
+  tax_years: [YEAR_CATEGORIES_KEY, TAX_YEARS_KEY, RULES_KEY, LINE_RULES_KEY, REVIEW_KEY, ACCOUNT_LINES_KEY, COVERAGE_KEY, DOCUMENT_KEY, DOCUMENTS_KEY, VENDORS_KEY, HISTORY_KEY, LOG_KEY, PAYSLIPS_KEY, PAYSLIP_KEY, SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, YEAR_KEY, ELSEWHERE_KEY, TODAY_KEY],
 };
 
+/** Marks every query under one of `keys` stale once and refetches the shown ones. A refetch already running
+ *  restarts, as it may have read the data before this change. */
 function invalidate(client: QueryClient, keys: QueryKey[]) {
-  for (const queryKey of keys) void client.invalidateQueries({ queryKey }, { cancelRefetch: false });
+  void client.invalidateQueries({ predicate: (query) => keys.some((key) => partialMatchKey(query.queryKey, key)) }, { cancelRefetch: true });
 }
 
 /** Subscribes to the invalidation events and `data_changed` while mounted; refetches the queries they name.
@@ -58,7 +66,7 @@ export function useEvents() {
   useEffect(() => {
     const unlisten = [
       ...Object.entries(INVALIDATIONS).map(([event, keys]) => api.listen(event as EventName, () => invalidate(client, keys))),
-      api.listen("data_changed", ({ tables }) => invalidate(client, tables.flatMap((t) => TABLE_KEYS[t] ?? []))),
+      api.listen("data_changed", ({ tables }) => invalidate(client, [STATUS_KEY, ...tables.flatMap((t) => TABLE_KEYS[t] ?? [])])),
       api.listen("profile_switched", () => {
         useStore.getState().leaveProfile();
         void client.resetQueries();

@@ -98,6 +98,27 @@ describe("Header crumb", () => {
   });
 });
 
+describe("Header trailing control", () => {
+  const follows = (first: HTMLElement, second: HTMLElement) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it("sits before the filter field and the New button, after the title", () => {
+    renderWithQuery(<Header route={YEAR} title={{ title: "Header" }} trailing={<div role="group" aria-label="Steps" />} />);
+
+    const steps = screen.getByRole("group", { name: "Steps" });
+    expect(follows(screen.getByRole("heading", { level: 1 }), steps)).toBe(true);
+    expect(follows(steps, field("Filter this tax year"))).toBe(true);
+    expect(follows(steps, screen.getByRole("button", { name: /New/ }))).toBe(true);
+  });
+
+  it("leaves the filter field and the New button in the header without one", () => {
+    renderHeader();
+
+    expect(field("Filter this tax year")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /New/ })).toBeTruthy();
+    expect(screen.queryByRole("group")).toBeNull();
+  });
+});
+
 describe("Header New menu", () => {
   const newButton = () => screen.getByRole("button", { name: /New/ });
   const openNew = async () => {

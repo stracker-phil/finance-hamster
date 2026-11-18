@@ -50,7 +50,7 @@ fn a_minimal_file_reads_back_as_typed_rules() {
 fn the_shipped_seed_is_valid_with_twelve_items_all_verified() {
     let ruleset = read(SEED, &no_keys()).unwrap();
     assert_eq!(ruleset.year, 2026);
-    assert_eq!(ruleset.ruleset, "2026 v4");
+    assert_eq!(ruleset.ruleset, "2026 v5");
     assert_eq!(ruleset.items.len(), 12);
     assert_eq!(ruleset.unverified_count(), 0);
 }
@@ -59,7 +59,7 @@ fn the_shipped_seed_is_valid_with_twelve_items_all_verified() {
 fn the_shipped_2025_seed_is_valid_with_twelve_items_all_verified() {
     let ruleset = read(SEED_2025, &no_keys()).unwrap();
     assert_eq!(ruleset.year, 2025);
-    assert_eq!(ruleset.ruleset, "2025 v3");
+    assert_eq!(ruleset.ruleset, "2025 v4");
     assert_eq!(ruleset.items.len(), 12);
     assert_eq!(ruleset.unverified_count(), 0);
 }

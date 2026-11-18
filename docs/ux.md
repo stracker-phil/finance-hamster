@@ -24,7 +24,8 @@ field (200px, ⌘F, Esc clears; filters the current list as you type; when the t
 small menu lists those matches plus Search everywhere ⌘↩; on pages without a list it reads Search everywhere;
 on Documents it and the big search field are one search)
 · the **+ New** menu: Import Statement… ⌘I, Add Invoice… ⌘O, Add Payslip…, Add Other Document…, New
-Subscription ⌘N.
+Subscription ⌘N. A page's trailing control (the tax year's sidebar toggle, a document's stepper) sits right
+before the filter field, so the field and + New keep their place on every page.
 
 ### Pages
 | Page | Shows |
@@ -34,9 +35,9 @@ Subscription ⌘N.
 | Subscriptions | grouped by next charge (next 7 days · next 30 days · later, Ended collapsed); header: active count and cost per month; a detail panel with a 12-month plan timeline |
 | Accounts (Konten) | one coverage bar per account over one calendar year, January to December, with a year stepper in the header (ADR 0059) (imported, partly, missing, before the first statement) and a status tag per account (Up to date, N to review, Statement missing, N days behind) |
 | Account | the account's lines grouped by statement, with a note where a statement is missing between two groups; clicking a decided line changes it (ANV with its item, Subscription, Ignore; one undoable change), a waiting line opens Review, transfers are fixed; each statement's number opens its PDF |
-| Tax year | recording first, filing last (ADR 0052). Hero with the total and progress ("Work costs 2026"; the FinanzOnline view says "Total to enter in FinanzOnline" with the rules version); **Your year** (number fields such as Home office days; empty = unanswered); Needs attention (missing invoices, drafts, undated scans); Categories / Months / FinanzOnline. Categories (default while open): each item by its plain label with examples (categories hidden for the year, ADR 0053, stay out unless they have an entry; "N hidden categories · Show" at the end; Show lists them below that line, so nothing above it moves), its rows (documents, amounts, trips, slices with a "From 2025" pill; row amounts only when it has several rows), its total and "+ Add" (Document, Amount or Trip); no Kennzahl and no rules text. Months: Whole year (amounts and earlier slices), then each month. FinanzOnline (default once closed): the Werbungskostenpauschale note, then every Kennzahl in number order, like the form (0,00 where nothing counts), its legal name, a copy button, the item's note and one worked-out line from its estimate rules ("About €928.40 counts: …"); A toggle at the toolbar's trailing edge (and View → Show or Hide Payslips, ⌥⌘L) opens the year's sidebar, a full-height column on the right like a macOS inspector: the year's payslip sums and "10 of 12 payslips" with Show in Documents (ADR 0056); while a payslip prints home office days, "Your year" shows them read-only with their month; … menu: Choose Categories…, Log, Archive, Export Summary PDF, Tax Rules… (Settings); Close Year… / Open Snapshot PDF |
+| Tax year | recording first, filing last (ADR 0052). Hero with the total and progress ("Work costs 2026"; the FinanzOnline view says "Total to enter in FinanzOnline" with the rules version); **Your year** (number fields such as Home office days; empty = unanswered); Needs attention (missing invoices, drafts, undated scans); Categories / Months / FinanzOnline. Categories (default while open): each item by its plain label with examples (categories hidden for the year, ADR 0053, stay out unless they have an entry; "N hidden categories · Show" at the end; Show lists them below that line, so nothing above it moves), its rows (documents, amounts, trips, slices with a "From 2025" pill; row amounts only when it has several rows), its total and "+ Add" (Document, Amount or Trip); no Kennzahl and no rules text. Months: Whole year (amounts and earlier slices), then each month. FinanzOnline (default once closed): the Werbungskostenpauschale note, then every Kennzahl in number order, like the form (0,00 where nothing counts), its legal name, a copy button, the item's note and one worked-out line from its estimate rules ("About €928.40 counts: …"); A toggle in the header before the filter field (and View → Show or Hide Payslips, ⌥⌘L) opens the year's sidebar, a full-height column on the right like a macOS inspector: the year's payslip sums and "10 of 12 payslips" with Show in Documents (ADR 0056); "Your year" stays editable and a typed answer always wins; without one, the payslips' home office days answer only once all twelve months have them, else their sum so far is the field's placeholder with "Payslips so far: 80 through March; April missing" (ADR 0063); … menu: Choose Categories…, Log, Archive, Export Summary PDF, Tax Rules… (Settings); Close Year… / Open Snapshot PDF |
 | Document (invoice) | `DetailLayout` (ADR 0056): the PDF over most of the page; on the right the edit form (Payment → Classification with the item picker and work share → Result → Notes → More), a GWG line or the Depreciation block, and History as a disclosure; breadcrumb "Documents /" or the tax year it was opened from |
-| Payslip | `DetailLayout`: the PDF (or Attach PDF… in its place); on the right the tax year and month pickers (a move is one undoable change), "This month" (Gross, Social insurance, Income tax, Net, Payout, Home office days; each is the month's own value and says where on the payslip it is printed, social insurance and income tax as the sum of their running and special-payment lines; an empty Net shows Gross − Social insurance − Income tax as its placeholder and an empty Payout shows Net, and the list and sums use those defaults; the home office days show the year so far beside them, to compare with the payslip's annual sum), Replace PDF… and Delete Payslip; breadcrumb Documents |
+| Payslip | `DetailLayout`: the PDF (or Attach PDF… in its place); on the right the tax year and month pickers (a move is one undoable change), "This month" (Home office days first, as on the paper among the pay lines, then Gross, Social insurance, Income tax, Net, Payout; each is the month's own value and says where on the payslip it is printed, social insurance and income tax as the sum of their running and special-payment lines, typed as `a + b`; an empty Net shows Gross − Social insurance − Income tax as its placeholder and an empty Payout shows Net, and the list and sums use those defaults; Brutto, SV and LSt carry a mark against the two payslips before (✓ same, ↑/↓ with Brutto, ⚠ not fitting Brutto; ADR 0064); the home office days show the year so far beside them, to compare with the payslip's annual sum), Replace PDF… and Delete Payslip; breadcrumb Documents |
 | Statement | `DetailLayout`: the PDF; on the right its facts (account, number, period, balances, credits, debits, lines, pages, imported on), nothing editable, and Show the Lines (the account page at that statement) |
 | Other document | `DetailLayout`: the PDF; on the right title, date and note, Delete Document |
 | Documents (Dokumente) | sidebar entry; every PDF Hamster keeps (ADR 0056): the kinds Invoices · Statements · Payslips · Other as a segmented control in the toolbar beside the title (kept for the session), and a large "Is it already here?" field filtering the open kind. Invoices by tax year plus Inbox; statements by account, newest first; payslips per year with all twelve months (a missing month offers Enter and Add PDF…); other documents by the year of their date |
@@ -46,14 +47,17 @@ Subscription ⌘N.
 - List rows are 44px with 14px text (the mockup's body size); amounts right-aligned in tabular figures,
   credits in the success hue, foreign amounts as muted meta beside the EUR amount.
 - The detail panel (document preview, subscription details) is 520px on the right, over the list.
-- A finished document shows a blue banner and read-only fields; Unlock… asks first. A closed year shows a lock.
+- A document's state heads its sidebar, beside the one step it offers in the same slot: Finish on a draft,
+  Unlock… (asks first) once finished, with read-only fields, Restore once excluded. A closed year's payslip shows
+  its lock note there too. Nothing appears above the PDF, so its frame never moves.
 - The ANV amount is computed text with its formula as a hint, never an input. Work share is pre-filled from
   the item's private share (169: 60 %) and editable per document.
 - Each Kennzahl shows one amount, the copy value. Rules the tax office applies only add one plain note line;
   the €132 Werbungskostenpauschale note appears only when the total is below it.
 - Copy buttons put the plain number on the clipboard (`1228,40`) and confirm with a toast.
 - The mascot from the app icon appears only in empty and success states.
-- A missing or changed PDF shows a red banner at the top of the content until resolved.
+- A missing or changed PDF shows a red banner at the top of the content until resolved; the preview of a missing or
+  unreadable PDF says it can't be shown.
 
 ## Language (ADR 0050)
 - English or German (Settings → Appearance). German is de-DE, addresses the owner as du, and uses macOS's
@@ -131,7 +135,9 @@ binding.
 
 ## Overlays inside a window
 Toasts bottom right, self-dismissing (success 2.5s, info 4s, error 8s, with an action such as Undo 10s);
-errors read "Something went wrong" with Details. Sheets over `--scrim` (Import, Add document, Edit/New
+errors read "Something went wrong" with Details. Every saved change that can be undone says what changed,
+with Undo; a field error waits under its field with the text kept as typed, and only an error for something
+the form doesn't show becomes a toast (`useFieldSave`, ADR 0063). Sheets over `--scrim` (Import, Add document, Edit/New
 subscription, Change Plan, confirms) take Esc first, trap Tab and return focus. A click beside a sheet
 does nothing (only the palette closes on it), and the scrim over the toolbar still drags the window. A sheet
 grows to the window's height; a long one keeps its head and buttons and scrolls only its body. A sheet opened
@@ -164,23 +170,39 @@ its tax years, newest first (⌘5–⌘9); Help holds Open Log Folder and Show D
 Every way to do one thing runs the same function, so a click, a key, a menu item and the palette have the same
 effect: the menu bar, the palette, the CLI, the + New menu and the sidebar's pages run the command by id
 (`runPageCommand`); a key only calls what the matching control calls. Return and Space on a focused button press
-that button, never a page key. A sheet, a menu or the palette takes the keys first (`keysCovered`).
+that button, never a page key. A sheet, a menu or the palette takes the keys first (`keysCovered`), and Go commands
+wait while a sheet is open (`sheetOpen`).
+
+Navigation never loses the place. Every history entry names exactly what it shows: a sidebar row or Go command
+fills in the Documents tab and Accounts year shown last, and the current year page's view, so clicking the row of the
+page already shown does nothing. A choice within a page replaces the route instead of adding a Back step and keeps
+the filter (`replaceRoute`): the open subscription (also when reached from the sidebar or the palette), the Documents
+tab and the Accounts year (those two start at the top; the search stays, so "Is it already here?" asks every kind),
+the tax year's view and Review's current line. Back, Forward and Esc bring back the filter, the scroll and the
+focused row (each `data-row` names its row); a one-shot scroll on arrival (an account's statement, a tax year's
+attention focus) stays out of their way. Subscriptions' Ended section stays open for the session and opens for a
+selected ended subscription. Review's done state leaves in place of the empty Review.
 
 Window keys, fixed like page keys and never in text fields:
 - **Esc** leaves a nested page (a document, payslip, statement, account, Review, Log, Archive) exactly like the
   header's crumb: both run the store's `leave`, which goes back to the page it was opened from, with that page's
   filter and scroll, else to the page it belongs to (`parentOf` in `state/route.ts`). The crumb names that page.
-  In a field, Esc first leaves the field. The native PDF preview passes Esc on to the page. After a delete, the page
+  In a field, Esc first leaves the field. The native PDF preview passes Esc and the page's letter keys (H J K L N P,
+  without a modifier) on to the page; the arrows stay with the PDF. After a delete, the page
   leaves the same way and drops out of the history.
 - **⌥1–⌥9** pick that option of the page's main switch (`Segmented` with `optionKeys`: Documents' tabs, the tax
   year's views), through the same `onChange` as a click. Their tooltips name the key.
-- **↓/J** and **↑/K** walk the rows of the page's list (buttons marked `data-row`); Return opens the focused row.
+- **↓/J** and **↑/K** walk the rows of the page's list (buttons marked `data-row`); the first press takes the first
+  row in view, so the list keeps its place. Return opens the focused row.
 - **←/H/P** and **→/L/N** step to the previous or next item of the page's stepper (`components/Stepper`): the year on
   Accounts and on a tax year page, the document on a document's page (invoice, statement, payslip, other).
 
-A document's page has `‹ 3 of 12 ›` at the header's end: it steps through the list of its Documents tab in that
-list's order (a document opened from a tax year: that year's documents), in place, so Esc and the crumb still return
-to the list it came from. The stepper shows from the start, its arrows disabled until the neighbours are known.
+A document's page has `‹ 3 of 12 ›` before the filter field: it steps through the list it was opened from, in that
+list's order and with that list's filter (a document opened from a tax year: the documents that year's page shows,
+Needs attention first, then its Categories or Months rows, carried slices included; opened from elsewhere, its
+Documents tab unfiltered), in place, so Esc and the crumb still return to that list. The list is read once on
+entering and kept while stepping: a document edited meanwhile (a new pay date, another year) keeps its place. The
+stepper shows from the start, its arrows disabled until the list is known; the neighbours' pages load ahead.
 
 ## Palette checks
 `src/styles/colors.test.ts` keeps literals inside `src/styles/palettes/` and the two palettes' token sets

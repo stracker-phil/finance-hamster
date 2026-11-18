@@ -1,6 +1,21 @@
 import type { EndedRowView, PlanChanged, SubscriptionDetail, SubscriptionForm, SubscriptionGroup, SubscriptionRowView, SubscriptionsView } from "../api";
 import { ITEMS } from "./review";
 
+/** The interval choices as Rust sends them, in English. */
+export const INTERVALS: SubscriptionsView["intervals"] = [
+  { value: "monthly", label: "Monthly" },
+  { value: "quarterly", label: "Quarterly" },
+  { value: "yearly", label: "Yearly" },
+];
+
+/** The reminder choices as Rust sends them, in English. */
+export const REMINDERS: SubscriptionsView["reminders"] = [
+  { value: "off", label: "Off" },
+  { value: "one_day", label: "1 day before" },
+  { value: "three_days", label: "3 days before" },
+  { value: "one_week", label: "1 week before" },
+];
+
 /** A demo subscription form, with `patch` applied. */
 export function subscriptionForm(patch: Partial<SubscriptionForm> = {}): SubscriptionForm {
   return {
@@ -38,7 +53,7 @@ export function endedRow(patch: Partial<EndedRowView> = {}): EndedRowView {
 
 /** A demo subscriptions view, with `patch` applied. */
 export function subscriptionsView(patch: Partial<SubscriptionsView> = {}): SubscriptionsView {
-  return { summary: "1 active · €20.00 a month", groups: [subscriptionGroup()], ended: [], empty: false, categories: ["AI & Software", "Media"], items: ITEMS, ...patch };
+  return { summary: "1 active · €20.00 a month", groups: [subscriptionGroup()], ended: [], empty: false, categories: ["AI & Software", "Media"], items: ITEMS, intervals: INTERVALS, reminders: REMINDERS, ...patch };
 }
 
 /** A demo detail, with `patch` applied. */

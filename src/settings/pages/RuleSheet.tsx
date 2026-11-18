@@ -5,6 +5,7 @@ import { api, toAppError, type ItemOption, type RuleForm, type RuleView } from "
 import { Modal } from "../../components/Modal";
 import { t, useT } from "../../i18n";
 import { useAccounts } from "../../queries/accounts";
+import { undoToast } from "../../lib/undoToast";
 import { useStore } from "../../state/store";
 import { Segmented } from "../controls";
 
@@ -28,12 +29,12 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
   const set = (patch: Partial<RuleForm>) => setForm((f) => ({ ...f, ...patch }));
   const text = (value: string) => (value.trim() === "" ? null : value);
 
-  /** Closes with a toast when `call` succeeds; shows its error under the field it names otherwise. */
-  const run = (call: Promise<string>, done: string) => {
+  /** Closes with the change's Undo toast when `call` succeeds; shows its error under the field it names otherwise. */
+  const run = (call: Promise<string>) => {
     setBusy(true);
     call
-      .then(() => {
-        useStore.getState().showToast("success", done);
+      .then((label) => {
+        undoToast(label);
         onClose();
       })
       .catch((err: unknown) => {
@@ -45,14 +46,14 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    run(api.ruleSave(rule?.id ?? null, { ...form, contains: contains.split(",") }), rule ? s.saved : s.added);
+    run(api.ruleSave(rule?.id ?? null, { ...form, contains: contains.split(",") }));
   };
 
   const remove = async () => {
     if (!rule) return;
     const text = t().settings;
     const confirmed = await useStore.getState().confirm({ title: text.ruleSheet.deleteTitle, text: text.ruleSheet.deleteText, action: text.common.delete });
-    if (confirmed) run(api.ruleDelete(rule.id), text.ruleSheet.deleted);
+    if (confirmed) run(api.ruleDelete(rule.id));
   };
 
   const fieldError = (key: string): string | undefined => errors[`rule.${key}`];
@@ -83,7 +84,7 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
           <div className="form-field">
             <label htmlFor={`${id}-tolerance`}>{s.tolerance}</label>
             <div className="rule-form__unit">
-              <input id={`${id}-tolerance`} className="field" value={form.tolerance ?? ""} placeholder="0.00" inputMode="decimal" aria-invalid={!!fieldError("tolerance")} onChange={(e) => set({ tolerance: text(e.target.value) })} />
+              <input id={`${id}-tolerance`} className="field" value={form.tolerance ?? ""} placeholder="0" inputMode="decimal" aria-invalid={!!fieldError("tolerance")} onChange={(e) => set({ tolerance: text(e.target.value) })} />
               <span>€</span>
             </div>
             {error("tolerance")}

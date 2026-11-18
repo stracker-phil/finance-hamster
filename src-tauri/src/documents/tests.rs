@@ -1302,6 +1302,7 @@ fn the_page_of_a_dated_document_shows_its_lines_amount_vendor_items_and_estimate
             paid: Some("€56.90".into()),
             paid_from_lines: true,
             paid_text: None,
+            paid_placeholder: "46.90".into(),
             vendor: Some("Pixelforge Ltd.".into()),
             vendors: vec![
                 VendorOption {
@@ -1336,7 +1337,8 @@ fn the_page_of_a_dated_document_shows_its_lines_amount_vendor_items_and_estimate
 }
 
 #[test]
-fn an_empty_document_lists_every_missing_fact_in_order_and_has_no_items_or_estimate() {
+fn an_empty_document_lists_every_missing_fact_in_order_offers_this_years_items_and_has_no_estimate()
+{
     let (_dir, db) = setup();
     draft(&db, "doc-b", |_| {});
 
@@ -1348,7 +1350,7 @@ fn an_empty_document_lists_every_missing_fact_in_order_and_has_no_items_or_estim
     );
     assert_eq!(page.title, "doc-b");
     assert_eq!(page.year, None);
-    assert_eq!(page.items, vec![]);
+    assert_eq!(page.items, items_of_setup());
     assert_eq!(page.estimate, None);
     assert_eq!(page.paid, None);
     assert!(!page.paid_from_lines);
@@ -1551,9 +1553,13 @@ fn a_document_page_travels_in_camel_case() {
             "paid": null,
             "paidFromLines": false,
             "paidText": null,
+            "paidPlaceholder": "0.00",
             "vendor": null,
             "vendors": [],
-            "items": [],
+            "items": [
+                { "key": "books", "label": "Books", "kz": "720" },
+                { "key": "phone", "label": "Phone", "kz": "721" }
+            ],
             "itemKey": null,
             "workShare": 100,
             "estimate": null,
@@ -1851,7 +1857,7 @@ fn a_new_vendor_name_creates_the_vendor_in_the_same_op_and_undo_removes_both() {
     .unwrap()
     .unwrap();
 
-    assert_eq!(written.label, "Edit doc-a");
+    assert_eq!(written.label, "Change Vendor of doc-a");
     let vendors = db.read(store::vendors).unwrap();
     assert_eq!(
         vendors,
@@ -1897,7 +1903,7 @@ fn an_existing_vendor_is_reused_ignoring_case_and_the_edit_is_labelled_by_the_do
     )
     .unwrap();
 
-    assert_eq!(first.label, "Edit doc-a");
+    assert_eq!(first.label, "Change Vendor of doc-a");
     assert_eq!(second, None);
     assert_eq!(count(&db, store::VENDORS), 1);
     assert_eq!(
@@ -1907,7 +1913,7 @@ fn an_existing_vendor_is_reused_ignoring_case_and_the_edit_is_labelled_by_the_do
     let again = apply(&db, "doc-a", DocumentEdit::Note { text: "x".into() })
         .unwrap()
         .unwrap();
-    assert_eq!(again.label, "Edit Pixelforge Ltd. invoice");
+    assert_eq!(again.label, "Change Note of Pixelforge Ltd. invoice");
 }
 
 #[test]
@@ -1953,18 +1959,96 @@ fn choosing_an_item_sets_its_default_work_share_and_a_blank_clears_the_item() {
 }
 
 #[test]
-fn an_item_needs_a_payment_date_and_must_be_one_of_the_years_items() {
+fn changing_the_item_keeps_a_hand_typed_work_share_and_moves_a_default_one() {
+    let (_dir, db) = setup();
+    draft(&db, "typed", |d| {
+        d.pay_date = Some("2026-10-14".into());
+        d.item_key = Some("phone".into());
+        d.work_share = 80;
+    });
+    draft(&db, "default", |d| {
+        d.pay_date = Some("2026-10-14".into());
+        d.item_key = Some("phone".into());
+        d.work_share = 60;
+    });
+    let books = || DocumentEdit::Item {
+        key: Some("books".into()),
+    };
+
+    apply(&db, "typed", books()).unwrap();
+    apply(&db, "default", books()).unwrap();
+
+    assert_eq!(document(&db, "typed").work_share, 80);
+    assert_eq!(document(&db, "default").work_share, 100);
+}
+
+#[test]
+fn an_item_can_be_set_without_a_payment_date() {
     let (_dir, db) = setup();
     draft(&db, "undated", |_| {});
+
+    apply(
+        &db,
+        "undated",
+        DocumentEdit::Item {
+            key: Some("phone".into()),
+        },
+    )
+    .unwrap();
+
+    let doc = document(&db, "undated");
+    assert_eq!(
+        (doc.item_key.as_deref(), doc.work_share),
+        (Some("phone"), 60)
+    );
+}
+
+#[test]
+fn without_a_payment_date_the_items_come_from_the_invoice_dates_year() {
+    let (_dir, db) = setup();
+    let mut rules = minimal_rules(2025);
+    set(&mut rules, "/items/0/name", json!("Old Books"));
+    insert(
+        &db,
+        taxyears::TABLE,
+        &TaxYearRow::new(2025, "2025 v1".into(), rules_text(&rules), 1),
+    );
+    draft(&db, "invoiced", |d| {
+        d.invoice_date = Some("2025-06-01".into())
+    });
+    draft(&db, "plain", |_| {});
+
+    let from_invoice = page(&db, "invoiced").items;
+    let from_this_year = page(&db, "plain").items;
+
+    assert_eq!(
+        from_invoice,
+        vec![ItemOption {
+            key: "books".into(),
+            label: "Old Books".into(),
+            kz: "720".into(),
+        }]
+    );
+    assert_eq!(from_this_year, items_of_setup());
+    apply(
+        &db,
+        "invoiced",
+        DocumentEdit::Item {
+            key: Some("books".into()),
+        },
+    )
+    .unwrap();
+    assert_eq!(document(&db, "invoiced").item_key.as_deref(), Some("books"));
+}
+
+#[test]
+fn an_item_must_be_one_of_the_years_items() {
+    let (_dir, db) = setup();
     draft(&db, "dated", |d| d.pay_date = Some("2026-10-14".into()));
     let choose = |key: &str| DocumentEdit::Item {
         key: Some(key.into()),
     };
 
-    assert_eq!(
-        rejected(apply(&db, "undated", choose("books"))),
-        ("document.item".into(), "Set the payment date first".into())
-    );
     assert_eq!(
         rejected(apply(&db, "dated", choose("nope"))),
         (
@@ -2018,7 +2102,7 @@ fn the_work_share_is_a_percent_between_zero_and_one_hundred() {
 }
 
 #[test]
-fn the_note_is_stored_as_typed() {
+fn the_note_is_trimmed_and_keeps_its_inner_line_breaks() {
     let (_dir, db) = setup();
     draft(&db, "doc-a", |_| {});
 
@@ -2031,7 +2115,94 @@ fn the_note_is_stored_as_typed() {
     )
     .unwrap();
 
-    assert_eq!(document(&db, "doc-a").note, " Seminar fee\nreceipt ");
+    assert_eq!(document(&db, "doc-a").note, "Seminar fee\nreceipt");
+}
+
+#[test]
+fn a_note_that_is_only_blanks_changes_nothing() {
+    let (_dir, db) = setup();
+    draft(&db, "doc-a", |_| {});
+
+    let written = apply(
+        &db,
+        "doc-a",
+        DocumentEdit::Note {
+            text: " \n ".into(),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(written, None);
+}
+
+#[test]
+fn each_edit_is_labelled_by_the_field_it_changes_in_both_languages() {
+    use crate::i18n::with_lang;
+    use crate::settings::Language;
+    let (_dir, db) = setup();
+    draft(&db, "doc-a", |_| {});
+    let label = |change: DocumentEdit| apply(&db, "doc-a", change).unwrap().unwrap().label;
+
+    assert_eq!(
+        label(pay_date_edit("2026-10-14")),
+        "Change Payment Date of doc-a"
+    );
+    assert_eq!(
+        label(DocumentEdit::Paid {
+            value: Some("5".into())
+        }),
+        "Change Amount Paid of doc-a"
+    );
+    assert_eq!(
+        label(DocumentEdit::Item {
+            key: Some("phone".into())
+        }),
+        "Change Item of doc-a"
+    );
+    assert_eq!(
+        label(DocumentEdit::WorkShare { value: "50".into() }),
+        "Change Work Share of doc-a"
+    );
+    assert_eq!(
+        label(DocumentEdit::Invoice {
+            amount: Some("9".into()),
+            currency: "EUR".into()
+        }),
+        "Change Invoice Amount of doc-a"
+    );
+    assert_eq!(
+        label(DocumentEdit::UsefulLife { years: Some(4) }),
+        "Change Useful Life of doc-a"
+    );
+    let german = with_lang(Language::De, || {
+        label(DocumentEdit::Note { text: "x".into() })
+    });
+    assert_eq!(german, "Notiz von doc-a ändern");
+    let german_date = with_lang(Language::De, || label(pay_date_edit("2026-10-15")));
+    assert_eq!(german_date, "Zahlungsdatum von doc-a ändern");
+}
+
+#[test]
+fn linking_and_unlinking_a_line_speak_german() {
+    use crate::i18n::with_lang;
+    use crate::settings::Language;
+    let (_dir, db) = setup();
+    two_october_lines(&db);
+    draft(&db, "doc-a", |_| {});
+
+    let linked = with_lang(Language::De, || {
+        apply(&db, "doc-a", DocumentEdit::Link { line: "l-1".into() })
+            .unwrap()
+            .unwrap()
+    });
+    let unlinked = with_lang(Language::De, || {
+        apply(&db, "doc-a", DocumentEdit::Unlink { line: "l-1".into() })
+            .unwrap()
+            .unwrap()
+    });
+
+    assert_eq!(linked.label, "Buchung mit doc-a verknüpfen");
+    assert_eq!(unlinked.label, "Buchung von doc-a lösen");
 }
 
 #[test]
@@ -2068,6 +2239,62 @@ fn the_invoice_amount_and_currency_are_stored_together_in_upper_case() {
         (cleared.invoice_cents, cleared.invoice_currency),
         (None, None)
     );
+}
+
+#[test]
+fn a_currency_typed_before_the_amount_is_kept_and_euro_without_an_amount_stays_empty() {
+    for (amount, currency, expected) in [
+        (None, "usd", Some("USD")),
+        (Some(" "), "USD", Some("USD")),
+        (None, "eur", None),
+        (Some("5"), "eur", Some("EUR")),
+    ] {
+        let (_dir, db) = setup();
+        draft(&db, "doc-a", |_| {});
+
+        apply(
+            &db,
+            "doc-a",
+            DocumentEdit::Invoice {
+                amount: amount.map(String::from),
+                currency: currency.into(),
+            },
+        )
+        .unwrap();
+
+        let doc = document(&db, "doc-a");
+        assert_eq!(
+            doc.invoice_currency.as_deref(),
+            expected,
+            "{amount:?} {currency}"
+        );
+        assert_eq!(
+            page(&db, "doc-a").invoice_amount.is_some(),
+            amount == Some("5")
+        );
+    }
+}
+
+#[test]
+fn the_paid_placeholder_is_the_euro_invoice_amount_else_zero() {
+    let (_dir, db) = setup();
+    draft(&db, "euro", |d| d.invoice_cents = Some(12_900));
+    draft(&db, "explicit-euro", |d| {
+        d.invoice_cents = Some(4_690);
+        d.invoice_currency = Some("EUR".into());
+    });
+    draft(&db, "dollar", |d| {
+        d.invoice_cents = Some(12_900);
+        d.invoice_currency = Some("USD".into());
+    });
+    draft(&db, "none", |_| {});
+
+    let placeholders: Vec<String> = ["euro", "explicit-euro", "dollar", "none"]
+        .iter()
+        .map(|id| page(&db, id).paid_placeholder)
+        .collect();
+
+    assert_eq!(placeholders, ["129.00", "46.90", "0.00", "0.00"]);
 }
 
 #[test]
@@ -2108,7 +2335,7 @@ fn linking_a_line_adds_the_link_dates_an_undated_document_and_drops_a_typed_amou
         .unwrap();
     apply(&db, "doc-a", DocumentEdit::Link { line: "l-2".into() }).unwrap();
 
-    assert_eq!(written.label, "Edit doc-a");
+    assert_eq!(written.label, "Link Bank Line to doc-a");
     let doc = document(&db, "doc-a");
     assert_eq!(doc.pay_date.as_deref(), Some("2026-10-14"));
     assert_eq!(doc.paid_cents, None);
@@ -2306,7 +2533,7 @@ fn unlinking_deletes_the_link_and_a_line_that_is_not_linked_is_not_found() {
         .unwrap()
         .unwrap();
 
-    assert_eq!(written.label, "Edit doc-a");
+    assert_eq!(written.label, "Unlink Bank Line from doc-a");
     assert_eq!(count(&db, store::LINKS), 0);
     assert_eq!(
         document(&db, "doc-a").pay_date.as_deref(),
@@ -2808,6 +3035,82 @@ fn a_default_item_is_set_cleared_and_must_be_one_of_the_items() {
         other => panic!("expected a refusal, got {other:?}"),
     }
     assert_eq!(default_of(&db, "v-unused"), None);
+}
+
+#[test]
+fn saving_a_vendor_changes_name_and_default_item_in_one_undo_step() {
+    let (_dir, db) = setup();
+    with_vendors_and_documents(&db);
+    let before = db.read(store::vendors).unwrap();
+
+    let written = vendors::save(
+        &db,
+        "v-unused",
+        " Used Co ",
+        Some("phone".into()),
+        Source::Ui,
+    )
+    .unwrap()
+    .unwrap();
+
+    assert_eq!(written.label, "Change Vendor Unused Co");
+    let row = |db: &Db| {
+        db.read(store::vendors)
+            .unwrap()
+            .into_iter()
+            .find(|v| v.id == "v-unused")
+            .unwrap()
+    };
+    assert_eq!(
+        (row(&db).name.as_str(), row(&db).default_item_key.as_deref()),
+        ("Used Co", Some("phone"))
+    );
+    db.undo().unwrap();
+    assert_eq!(db.read(store::vendors).unwrap(), before);
+}
+
+#[test]
+fn saving_a_vendor_without_a_change_writes_nothing() {
+    let (_dir, db) = setup();
+    with_vendors_and_documents(&db);
+
+    let written = vendors::save(&db, "v-unused", "Unused Co", None, Source::Ui).unwrap();
+
+    assert!(written.is_none());
+}
+
+#[test]
+fn saving_only_the_name_or_only_the_item_is_labelled_by_what_changed() {
+    let (_dir, db) = setup();
+    with_vendors_and_documents(&db);
+
+    let renamed = vendors::save(&db, "v-unused", "Used Co", None, Source::Ui)
+        .unwrap()
+        .unwrap();
+    let item = vendors::save(&db, "v-unused", "Used Co", Some("phone".into()), Source::Ui)
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(renamed.label, "Rename Vendor Unused Co");
+    assert_eq!(item.label, "Set Default Item of Used Co");
+}
+
+#[test]
+fn the_rename_and_default_item_wrappers_refuse_when_nothing_changes() {
+    let (_dir, db) = setup();
+    with_vendors_and_documents(&db);
+
+    let renamed = vendors::rename(&db, "v-unused", "Unused Co", Source::Ui);
+    let item = vendors::set_default_item(&db, "v-unused", None, Source::Ui);
+
+    assert!(
+        matches!(&renamed, Err(AppError::InvalidField { field, .. }) if field == "vendor.name"),
+        "{renamed:?}"
+    );
+    assert!(
+        matches!(&item, Err(AppError::InvalidField { field, .. }) if field == "vendor.item"),
+        "{item:?}"
+    );
 }
 
 #[test]
@@ -4247,20 +4550,18 @@ fn vendor_changes_are_read_from_the_pages_tagged_json() {
 
     for (wire, expected) in [
         (
-            json!({ "kind": "rename", "name": "Nordbook" }),
-            VendorChange::Rename {
+            json!({ "kind": "save", "name": "Nordbook", "key": "books" }),
+            VendorChange::Save {
                 name: "Nordbook".into(),
-            },
-        ),
-        (
-            json!({ "kind": "defaultItem", "key": "books" }),
-            VendorChange::DefaultItem {
                 key: Some("books".into()),
             },
         ),
         (
-            json!({ "kind": "defaultItem", "key": null }),
-            VendorChange::DefaultItem { key: None },
+            json!({ "kind": "save", "name": "Nordbook", "key": null }),
+            VendorChange::Save {
+                name: "Nordbook".into(),
+                key: None,
+            },
         ),
         (
             json!({ "kind": "mergeInto", "into": "v-2" }),

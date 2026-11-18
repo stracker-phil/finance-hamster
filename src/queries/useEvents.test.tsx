@@ -312,6 +312,7 @@ describe("useEvents", () => {
       ["vendors", ["document", "list", "vendors"]],
       ["document_links", ["document", "list", "options"]],
       ["tax_years", ["document", "list", "vendors"]],
+      ["accounts", ["document", "options"]],
       ["transactions", ["options"]],
     ] as const)("when data_changed names the %s table, refetches %j and keeps the rest", async (table, refreshed) => {
       renderWithQuery(<DocumentsProbe />);
@@ -366,6 +367,7 @@ describe("useEvents", () => {
       ["vendors", ["history", "log"]],
       ["document_links", ["history", "log"]],
       ["deletions", ["deletions", "log", "archive"]],
+      ["tax_years", ["history", "log"]],
       ["accounts", []],
     ] as const)("when data_changed names the %s table, refetches %j and keeps the rest", async (table, refreshed) => {
       renderWithQuery(<LifecycleProbe />);
@@ -417,7 +419,11 @@ describe("useEvents", () => {
       ["transactions", ["year", "elsewhere"]],
       ["deletions", ["year", "elsewhere"]],
       ["tax_years", ["year", "elsewhere"]],
-      ["accounts", []],
+      ["payslips", ["year", "elsewhere"]],
+      ["accounts", ["elsewhere"]],
+      ["statements", ["elsewhere"]],
+      ["others", ["elsewhere"]],
+      ["rules", []],
     ] as const)("when data_changed names the %s table, refetches %j and keeps the rest", async (table, refreshed) => {
       renderWithQuery(<YearProbe />);
       for (const [old] of Object.values(shown)) await screen.findByText(old);
@@ -462,7 +468,7 @@ describe("useEvents", () => {
 
     it.each([
       ["payslips", ["panel", "payslip", "year"]],
-      ["tax_years", ["year"]],
+      ["tax_years", ["panel", "payslip", "year"]],
       ["accounts", []],
     ] as const)("when data_changed names the %s table, refetches %j and keeps the rest", async (table, refreshed) => {
       renderWithQuery(<PayslipsProbe />);
@@ -534,7 +540,7 @@ describe("useEvents", () => {
       mocked.todayView.mockResolvedValue(todayView({ next: step({ title: "Old step" }) }));
     });
 
-    it.each(["answers", "tax_years", "accounts", "vendors"])("refetches the next step when data_changed names the %s table", async (table) => {
+    it.each(["answers", "tax_years", "accounts", "vendors", "hidden_items"])("refetches the next step when data_changed names the %s table", async (table) => {
       renderWithQuery(<TodayProbe />);
       await screen.findByText("Today: Old step");
       mocked.todayView.mockResolvedValue(todayView({ next: step({ title: "New step" }) }));
@@ -584,12 +590,38 @@ describe("useEvents", () => {
       for (const [, fresh] of Object.values(shown)) expect(await screen.findByText(fresh)).toBeTruthy();
     });
 
+    it("refetches the list and the detail but keeps the match count when data_changed names the tax_years table", async () => {
+      renderWithQuery(<SubscriptionsProbe />);
+      for (const [old] of Object.values(shown)) await screen.findByText(old);
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
+      mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "New Name" }));
+      mocked.subscriptionMatchCount.mockResolvedValue({ text: "New count", count: 2 });
+
+      await emitDataChanged(["tax_years"]);
+
+      expect(await screen.findByText("List: New summary")).toBeTruthy();
+      expect(await screen.findByText("Detail: New Name")).toBeTruthy();
+      expect(screen.getByText("Count: Old count")).toBeTruthy();
+    });
+
+    it("refetches the detail but keeps the list when data_changed names the accounts table", async () => {
+      renderWithQuery(<SubscriptionsProbe />);
+      for (const [old] of Object.values(shown)) await screen.findByText(old);
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
+      mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "New Name" }));
+
+      await emitDataChanged(["accounts"]);
+
+      expect(await screen.findByText("Detail: New Name")).toBeTruthy();
+      expect(screen.getByText("List: Old summary")).toBeTruthy();
+    });
+
     it("keeps the subscriptions when data_changed names an unrelated table", async () => {
       renderWithQuery(<SubscriptionsProbe />);
       for (const [old] of Object.values(shown)) await screen.findByText(old);
       mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
 
-      await emitDataChanged(["accounts"]);
+      await emitDataChanged(["vendors"]);
 
       expect(screen.getByText("List: Old summary")).toBeTruthy();
     });
@@ -774,6 +806,186 @@ describe("useEvents", () => {
       await emitDataChanged(["documents"]);
 
       expect(await screen.findByText("Status: New group")).toBeTruthy();
+    });
+  });
+
+  describe("coverage", () => {
+    function CoverageProbe() {
+      useEvents();
+      const { data } = useCoverage();
+      return <p>Coverage: {data?.accounts.map((a) => a.last).join(", ")}</p>;
+    }
+
+    it.each(["tax_years", "documents", "entries", "others", "payslips"])("refetches the coverage when data_changed names the %s table", async (table) => {
+      mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ last: "Old coverage" })] }));
+      renderWithQuery(<CoverageProbe />);
+      await screen.findByText("Coverage: Old coverage");
+      mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ last: "New coverage" })] }));
+
+      await emitDataChanged([table]);
+
+      expect(await screen.findByText("Coverage: New coverage")).toBeTruthy();
+    });
+  });
+
+  describe("status", () => {
+    function StatusProbe() {
+      useEvents();
+      const { data } = useStatus();
+      const { data: accounts } = useAccounts();
+      return (
+        <>
+          <p>Status: {data?.map((g) => g.title).join(", ")}</p>
+          <p>Accounts: {accounts?.map((a) => a.name).join(", ")}</p>
+        </>
+      );
+    }
+
+    it.each([[["documents"]], [["entries"]], [["no_such_table"]], [["no_such_table", "other_unknown"]], [[]]])("refetches the status when data_changed names %j", async (tables) => {
+      mocked.statusView.mockResolvedValue([statusGroup({ title: "Old group" })]);
+      renderWithQuery(<StatusProbe />);
+      await screen.findByText("Status: Old group");
+      mocked.statusView.mockResolvedValue([statusGroup({ title: "New group" })]);
+
+      await emitDataChanged(tables);
+
+      expect(await screen.findByText("Status: New group")).toBeTruthy();
+    });
+
+    it("keeps the queries of known tables when data_changed names only an unknown table", async () => {
+      renderWithQuery(<StatusProbe />);
+      await screen.findByText("Accounts: Private");
+      mocked.listAccounts.mockResolvedValue([]);
+      mocked.statusView.mockResolvedValue([statusGroup({ title: "New group" })]);
+
+      await emitDataChanged(["no_such_table"]);
+
+      expect(await screen.findByText("Status: New group")).toBeTruthy();
+      expect(screen.getByText("Accounts: Private")).toBeTruthy();
+    });
+  });
+
+  describe("a change arriving while a refetch runs", () => {
+    function AccountsProbe() {
+      useEvents();
+      const { data } = useAccounts();
+      return <p>Accounts: {data?.map((a) => a.name).join(", ")}</p>;
+    }
+
+    it("ends with the data of the second change when the first refetch answers late with older data", async () => {
+      renderWithQuery(<AccountsProbe />);
+      await screen.findByText("Accounts: Private");
+      let answerLate!: (accounts: ReturnType<typeof account>[]) => void;
+      mocked.listAccounts.mockResolvedValue([account({ name: "Private" }), account({ id: "acc-2", name: "Savings" })]);
+      mocked.listAccounts.mockImplementationOnce(() => new Promise((resolve) => (answerLate = resolve)));
+
+      await emitDataChanged(["accounts"]);
+      await emitDataChanged(["accounts"]);
+      await act(async () => answerLate([account({ name: "Private" })]));
+
+      expect(await screen.findByText("Accounts: Private, Savings")).toBeTruthy();
+      await waitFor(() => expect(screen.getByText("Accounts: Private, Savings")).toBeTruthy());
+    });
+  });
+
+  describe("one event naming several tables", () => {
+    function SeveralProbe() {
+      useEvents();
+      const { data: doc } = useDocument("doc-1");
+      const { data: vendors } = useVendors();
+      const { data: options } = useDocumentLineOptions("doc-1", "", true);
+      const { data: page } = useYearPage(2026, "");
+      return (
+        <>
+          <p>Document: {doc?.title}</p>
+          <p>Vendors: {vendors?.vendors.map((v) => v.name).join(", ")}</p>
+          <p>Options: {options?.map((o) => o.title).join(", ")}</p>
+          <p>Year: {page?.total}</p>
+        </>
+      );
+    }
+
+    it("refetches every query that any of the tables names, though they share keys", async () => {
+      mocked.documentView.mockResolvedValue(documentView({ title: "Old Invoice" }));
+      mocked.vendorsView.mockResolvedValue(vendorsView({ vendors: [vendorView({ name: "Old Vendor" })] }));
+      mocked.documentLineOptions.mockResolvedValue([lineChoice({ title: "Old Line" })]);
+      mocked.yearPage.mockResolvedValue(yearPage({ total: "€100.00" }));
+      renderWithQuery(<SeveralProbe />);
+      for (const old of ["Document: Old Invoice", "Vendors: Old Vendor", "Options: Old Line", "Year: €100.00"]) await screen.findByText(old);
+      mocked.documentView.mockResolvedValue(documentView({ title: "New Invoice" }));
+      mocked.vendorsView.mockResolvedValue(vendorsView({ vendors: [vendorView({ name: "New Vendor" })] }));
+      mocked.documentLineOptions.mockResolvedValue([lineChoice({ title: "New Line" })]);
+      mocked.yearPage.mockResolvedValue(yearPage({ total: "€200.00" }));
+
+      await emitDataChanged(["documents", "vendors"]);
+
+      expect(await screen.findByText("Document: New Invoice")).toBeTruthy();
+      expect(await screen.findByText("Vendors: New Vendor")).toBeTruthy();
+      expect(await screen.findByText("Options: New Line")).toBeTruthy();
+      expect(await screen.findByText("Year: €200.00")).toBeTruthy();
+    });
+  });
+
+  describe.each(["day_changed", "window_opened"] as const)("%s", (event) => {
+    function DateProbe() {
+      useEvents();
+      const { data: today } = useToday();
+      const { data: cov } = useCoverage();
+      const { data: subscriptions } = useSubscriptions("");
+      const { data: detail } = useSubscription("sub-1");
+      const { data: archive } = useArchive(2026);
+      const { data: page } = useYearPage(2026, "");
+      const { data: years } = useTaxYears();
+      const { data: status } = useStatus();
+      const { data: vendors } = useVendors();
+      const { data: rules } = useLineRules();
+      return (
+        <>
+          <p>Today: {today?.next?.title}</p>
+          <p>Coverage: {cov?.accounts.map((a) => a.last).join(", ")}</p>
+          <p>Subscriptions: {subscriptions?.summary}</p>
+          <p>Detail: {detail?.name}</p>
+          <p>Archive: {archive?.map((a) => a.title).join(", ")}</p>
+          <p>Year: {page?.total}</p>
+          <p>Years: {years?.map((y) => y.ruleset).join(", ")}</p>
+          <p>Status: {status?.map((g) => g.title).join(", ")}</p>
+          <p>Vendors: {vendors?.vendors.map((v) => v.name).join(", ")}</p>
+          <p>Rules: {rules?.groups.flatMap((g) => g.rules.map((r) => r.label)).join(", ")}</p>
+        </>
+      );
+    }
+
+    const setUp = (tag: "Old" | "New") => {
+      mocked.todayView.mockResolvedValue(todayView({ next: step({ title: `${tag} step` }) }));
+      mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ last: `${tag} coverage` })] }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: `${tag} summary` }));
+      mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: `${tag} Name` }));
+      mocked.archiveList.mockResolvedValue([archivedDocument({ title: `${tag} Archived` })]);
+      mocked.yearPage.mockResolvedValue(yearPage({ total: tag === "Old" ? "€100.00" : "€200.00" }));
+      mocked.listTaxYears.mockResolvedValue([{ year: 2026, state: "open", ruleset: `${tag} ruleset` }]);
+      mocked.statusView.mockResolvedValue([statusGroup({ title: `${tag} group` })]);
+      mocked.vendorsView.mockResolvedValue(vendorsView({ vendors: [vendorView({ name: `${tag} Vendor` })] }));
+      mocked.rulesView.mockResolvedValue(rulesView({ groups: [{ title: "Ignore", rules: [ruleView({ label: `${tag} rule` })] }] }));
+    };
+
+    it("refetches the views that follow the calendar and leaves the others alone", async () => {
+      setUp("Old");
+      renderWithQuery(<DateProbe />);
+      await screen.findByText("Rules: Old rule");
+      await screen.findByText("Vendors: Old Vendor");
+      await screen.findByText("Status: Old group");
+      await screen.findByText("Years: Old ruleset");
+      setUp("New");
+      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === event)).toBe(true));
+      const handler = mocked.listen.mock.calls.find(([name]) => name === event)![1] as (payload: null) => void;
+
+      await act(async () => handler(null));
+
+      for (const fresh of ["Today: New step", "Coverage: New coverage", "Subscriptions: New summary", "Detail: New Name", "Archive: New Archived", "Year: €200.00", "Years: New ruleset", "Status: New group"]) {
+        expect(await screen.findByText(fresh)).toBeTruthy();
+      }
+      expect(screen.getByText("Vendors: Old Vendor")).toBeTruthy();
+      expect(screen.getByText("Rules: Old rule")).toBeTruthy();
     });
   });
 

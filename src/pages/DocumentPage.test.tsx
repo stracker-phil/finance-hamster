@@ -47,10 +47,20 @@ describe("DocumentPage", () => {
       mocked.documentView.mockResolvedValue(documentView({ state: "finished", finishedOn: "12 Nov 2026" }));
     });
 
-    it("shows the locked banner", async () => {
+    it("tells in the sidebar that it is locked, with Unlock… and no Mark Finished", async () => {
       renderWithQuery(<DocumentPage documentId="doc-1" />);
 
-      expect((await screen.findByRole("status")).textContent).toContain("Finished on 12 Nov 2026. Details are locked");
+      const side = screen.getByRole("complementary");
+      expect((await within(side).findByRole("status")).textContent).toContain("Finished on 12 Nov 2026. Details are locked");
+      expect(within(side).getByRole("button", { name: "Unlock…" })).toBeTruthy();
+      expect(within(side).queryByRole("button", { name: "Mark Finished" })).toBeNull();
+    });
+
+    it("puts nothing above the PDF and the sidebar, so the PDF's frame stays put", async () => {
+      const { container } = renderWithQuery(<DocumentPage documentId="doc-1" />);
+      await screen.findByRole("status");
+
+      expect(container.querySelector(".detail")?.firstElementChild).toBe(container.querySelector(".detail__body"));
     });
 
     it("unlocks after the owner confirms", async () => {
@@ -75,14 +85,23 @@ describe("DocumentPage", () => {
   });
 
   describe("excluded document", () => {
-    it("shows the excluded banner with the reason and restores", async () => {
+    it("tells in the sidebar when and why it was excluded and restores", async () => {
       mocked.documentView.mockResolvedValue(documentView({ state: "excluded", excludedOn: "2 Nov 2026", excludeReason: "Duplicate" }));
       renderWithQuery(<DocumentPage documentId="doc-1" />);
 
-      expect((await screen.findByRole("status")).textContent).toContain("Excluded on 2 Nov 2026: Duplicate.");
-      await userEvent.click(screen.getByRole("button", { name: "Restore" }));
+      const side = screen.getByRole("complementary");
+      expect((await within(side).findByRole("status")).textContent).toContain("Excluded on 2 Nov 2026: Duplicate.");
+      await userEvent.click(within(side).getByRole("button", { name: "Restore" }));
 
       expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "restore" });
+    });
+
+    it("puts nothing above the PDF and the sidebar", async () => {
+      mocked.documentView.mockResolvedValue(documentView({ state: "excluded", excludedOn: "2 Nov 2026", excludeReason: null }));
+      const { container } = renderWithQuery(<DocumentPage documentId="doc-1" />);
+      await screen.findByRole("status");
+
+      expect(container.querySelector(".detail")?.firstElementChild).toBe(container.querySelector(".detail__body"));
     });
 
     it("leaves out the reason when there is none", async () => {
@@ -93,12 +112,25 @@ describe("DocumentPage", () => {
     });
   });
 
-  it("shows no banner for a draft", async () => {
-    mocked.documentView.mockResolvedValue(documentView());
-    renderWithQuery(<DocumentPage documentId="doc-1" />);
+  describe("draft document", () => {
+    it("shows its status and Mark Finished at the top of the sidebar, without a lock note", async () => {
+      mocked.documentView.mockResolvedValue(documentView({ missing: ["vendor"] }));
+      renderWithQuery(<DocumentPage documentId="doc-1" />);
 
-    await screen.findByText("Every required fact is set");
-    expect(screen.queryByRole("status")).toBeNull();
+      const side = screen.getByRole("complementary");
+      expect(await within(side).findByText("Missing: vendor")).toBeTruthy();
+      expect(within(side).getByRole("button", { name: "Mark Finished" })).toBeDisabled();
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("finishes from the sidebar once nothing is missing", async () => {
+      mocked.documentView.mockResolvedValue(documentView());
+      renderWithQuery(<DocumentPage documentId="doc-1" />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Mark Finished" }));
+
+      expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "finish" });
+    });
   });
 
   describe("history", () => {

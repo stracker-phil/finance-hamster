@@ -11,6 +11,7 @@ use super::notes;
 use super::page::{AddKind, KennzahlView, MonthView, QuestionView};
 use crate::date;
 use crate::money::{copy_value, format_plain};
+use crate::payslips::HomeOffice;
 use crate::settings::NumberFormat;
 use crate::taxrules::model::{Item, ItemKind, QuestionType, Ruleset};
 
@@ -34,10 +35,37 @@ pub fn question_views(
                 unit: q.display_unit().map(str::to_string),
                 answered: value.is_some(),
                 source: None,
+                placeholder: String::new(),
+                whole_number: q.kind == QuestionType::Integer,
                 value: value.unwrap_or_default(),
             }
         })
         .collect()
+}
+
+/// What the payslips say about the home office question: the sum of all twelve months as its answer, a
+/// partial sum as the placeholder, beside a typed answer only for comparison.
+pub fn home_office_source(question: &mut QuestionView, office: &HomeOffice, typed: bool) {
+    let days = office.days;
+    question.source = Some(if typed {
+        crate::tr!(
+            "Typed; the payslips say {days}",
+            "Getippt; die Lohnzettel sagen {days}"
+        )
+    } else if office.complete() {
+        crate::tr!(
+            "Sum of the 12 payslips; type to change it",
+            "Summe der 12 Lohnzettel; tipp, um sie zu ändern"
+        )
+    } else {
+        let through = office.months.last().map_or("", |m| date::month_name(*m));
+        let missing = office.first_missing().map_or("", date::month_name);
+        question.placeholder = days.to_string();
+        crate::tr!(
+            "Payslips so far: {days} through {through}; {missing} missing",
+            "Lohnzettel bisher: {days} bis {through}; {missing} fehlt"
+        )
+    });
 }
 
 /// `2 drafts to finish · 1 invoice and 2 answers missing`, with the share of done facts in percent.

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,11 +17,18 @@ import { YearPage } from "./YearPage";
 
 const mocked = vi.mocked(api, true);
 
+/** The page as the shell shows it: the year and its chosen list are the route's. */
+function Routed() {
+  const route = useStore((s) => s.route);
+  return route.page === "year" ? <YearPage year={route.year} attention={route.attention} view={route.view} /> : null;
+}
+
 const show = async (patch: Parameters<typeof yearPage>[0] = {}) => {
   mocked.yearPage.mockResolvedValue(yearPage(patch));
+  useStore.setState({ route: { page: "year", year: 2026 } });
   renderWithQuery(
     <>
-      <YearPage year={2026} />
+      <Routed />
       <MenuHost />
     </>,
   );
@@ -174,21 +181,15 @@ describe("YearPage", () => {
       expect(section.queryByText("Count whole days")).toBeNull();
     });
 
-    it("shows the value in a read-only field that saves nothing", async () => {
+    it("shows the value in a field that stays editable and saves a typed answer", async () => {
       await show({ questions: [fromPayslips()] });
       const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Days worked from home" });
+      expect(input.readOnly).toBe(false);
+      expect(input.value).toBe("122");
 
       await userEvent.type(input, "5{Enter}");
 
-      expect(input.readOnly).toBe(true);
-      expect(input.value).toBe("122");
-      expect(mocked.yearAnswer).not.toHaveBeenCalled();
-    });
-
-    it("keeps the field of a question without a source editable", async () => {
-      await show({ questions: [questionView()] });
-
-      expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Days worked from home" }).readOnly).toBe(false);
+      expect(mocked.yearAnswer).toHaveBeenCalledWith(2026, "commute", "1225");
     });
   });
 
@@ -369,6 +370,28 @@ describe("YearPage", () => {
       expect(pressed("Months")).toBe("true");
     });
 
+    it("names the chosen view in the route, with no Back step", async () => {
+      useStore.setState({ back: [{ route: HOME, filter: "", scroll: 0 }] });
+      await show();
+
+      await showView("Months");
+
+      expect(useStore.getState().route).toEqual({ page: "year", year: 2026, view: "months" });
+      expect(useStore.getState().back).toHaveLength(1);
+    });
+
+    it("shows the chosen view again after Back from a document opened from the year", async () => {
+      await show();
+      await showView("FinanzOnline");
+      act(() => useStore.getState().navigate({ page: "document", documentId: "doc-1", year: 2026 }));
+      expect(screen.queryByRole("button", { name: "Months" })).toBeNull();
+
+      act(() => useStore.getState().goBack());
+
+      expect((await screen.findByRole("button", { name: "FinanzOnline" })).getAttribute("aria-pressed")).toBe("true");
+      expect(pressed("Categories")).toBe("false");
+    });
+
     it("names the key of each view in its tooltip", async () => {
       await show();
 
@@ -410,11 +433,11 @@ describe("YearPage", () => {
         await userEvent.keyboard("{ArrowLeft}");
         expect(useStore.getState().route).toEqual({ page: "year", year: 2025 });
       });
-      useStore.setState({ route: HOME });
+      useStore.setState({ route: { page: "year", year: 2026 } });
 
       await userEvent.keyboard("{ArrowRight}");
 
-      expect(useStore.getState().route).toEqual(HOME);
+      expect(useStore.getState().route).toEqual({ page: "year", year: 2026 });
     });
   });
 
@@ -1086,7 +1109,7 @@ describe("YearPage", () => {
       await userEvent.keyboard("{Escape}");
 
       expect(screen.queryByRole("menu")).toBeNull();
-      expect(useStore.getState().route).toEqual(HOME);
+      expect(useStore.getState().route).toEqual({ page: "year", year: 2026 });
     });
 
     it("closes on a press outside the menu", async () => {

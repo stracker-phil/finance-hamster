@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api } from "../api";
+import { api, type PayslipCheck } from "../api";
 import { useStore } from "../state/store";
 import { payslipField, payslipView } from "../test/payslips";
 import { PayslipForm } from "./PayslipForm";
@@ -12,6 +12,7 @@ import { PayslipForm } from "./PayslipForm";
 beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ toasts: [] });
+  vi.mocked(api, true).payslipEdit.mockResolvedValue(null);
 });
 
 describe("PayslipForm", () => {
@@ -52,6 +53,84 @@ describe("PayslipForm", () => {
       await userEvent.tab();
 
       expect(vi.mocked(api, true).payslipEdit).toHaveBeenCalledWith("ps-7", { field: "homeOfficeDays", value: "8" });
+    });
+  });
+
+  describe("field order", () => {
+    it("puts the home office days before the amounts", () => {
+      render(<PayslipForm payslip={payslipView()} />);
+
+      const inputs = screen.getAllByRole("textbox");
+      expect(inputs[0]).toBe(screen.getByLabelText(/^Home office days/));
+      expect(inputs[1]).toBe(screen.getByLabelText(/Gross pay/));
+    });
+  });
+
+  describe("check mark", () => {
+    const withCheck = (check: PayslipCheck | null, checkNote = "") => payslipView({ amounts: [payslipField({ name: "gross", label: "Gross pay", hint: "", value: "3.000,00", check, checkNote })] });
+
+    it.each([
+      ["same", "Same as before"],
+      ["up", "Higher than before"],
+      ["down", "Lower than before"],
+      ["odd", "Doesn't fit Brutto"],
+    ] as const)("shows the %s mark with the note as its label and tooltip", (check, meaning) => {
+      render(<PayslipForm payslip={withCheck(check, "May 3.000,00 · June 3.000,00")} />);
+
+      const mark = screen.getByRole("img", { name: `${meaning}: May 3.000,00 · June 3.000,00` });
+      expect(mark.getAttribute("title")).toBe("May 3.000,00 · June 3.000,00");
+    });
+
+    it("shows no mark when there is nothing to compare with", () => {
+      render(<PayslipForm payslip={withCheck(null)} />);
+
+      expect(screen.queryByRole("img")).toBeNull();
+    });
+
+    it.each([
+      ["a check", "up" as const],
+      ["no check", null],
+    ])("keeps the slot beside the input with %s, so the input does not move", (_name, check) => {
+      render(<PayslipForm payslip={withCheck(check, "note")} />);
+
+      const wrapper = screen.getByLabelText(/Gross pay/).parentElement;
+      expect(wrapper?.querySelector(".payslip-check")).not.toBeNull();
+    });
+  });
+
+  describe("saving an amount", () => {
+    it("sends the typed value as an amount edit on blur and offers Undo with the change's label", async () => {
+      vi.mocked(api, true).payslipEdit.mockResolvedValue("Edit Payslip July 2026");
+      render(<PayslipForm payslip={payslipView({ amounts: [payslipField({ name: "gross", label: "Gross pay", hint: "" })] })} />);
+
+      await userEvent.type(screen.getByLabelText("Gross pay"), "3000");
+      await userEvent.tab();
+
+      expect(vi.mocked(api, true).payslipEdit).toHaveBeenCalledWith("ps-7", { field: "amount", name: "gross", value: "3000" });
+      await vi.waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success", message: "Edit Payslip July 2026", action: { label: "Undo" } }));
+    });
+
+    it("shows a refusal that names the field under it and keeps the typed text", async () => {
+      vi.mocked(api, true).payslipEdit.mockRejectedValue({ kind: "invalid_input", message: "Invalid input", code: null, field: { path: "payslip.gross", message: "Enter an amount" } });
+      render(<PayslipForm payslip={payslipView({ amounts: [payslipField({ name: "gross", label: "Gross pay", hint: "" })] })} />);
+
+      await userEvent.type(screen.getByLabelText("Gross pay"), "abc");
+      await userEvent.tab();
+
+      expect((await screen.findByRole("alert")).textContent).toBe("Enter an amount");
+      expect(screen.getByLabelText<HTMLInputElement>("Gross pay").value).toBe("abc");
+      expect(useStore.getState().toasts).toEqual([]);
+    });
+
+    it("toasts an error that names no field", async () => {
+      vi.mocked(api, true).payslipEdit.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      render(<PayslipForm payslip={payslipView({ amounts: [payslipField({ name: "gross", label: "Gross pay", hint: "" })] })} />);
+
+      await userEvent.type(screen.getByLabelText("Gross pay"), "3000");
+      await userEvent.tab();
+
+      await vi.waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
+      expect(screen.queryByRole("alert")).toBeNull();
     });
   });
 

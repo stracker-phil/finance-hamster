@@ -11,11 +11,12 @@ export type Route =
   | { page: "documents"; tab?: DocumentsTab }
   | { page: "statement"; statementId: string }
   | { page: "other"; otherId: string }
-  | { page: "review" }
+  /** `lineId` is the line Review shows; without it, the first waiting line. */
+  | { page: "review"; lineId?: string }
   /** `statementId` scrolls to that statement's lines. */
   | { page: "account"; accountId: string; statementId?: string }
-  /** `attention` shows only what needs attention of that kind. */
-  | { page: "year"; year: number; attention?: AttentionKind }
+  /** `attention` shows only what needs attention of that kind; `view` is the chosen list, else the state's default. */
+  | { page: "year"; year: number; attention?: AttentionKind; view?: YearView }
   /** `year` is the tax year it was opened from; null when opened from Documents. */
   | { page: "document"; documentId: string; year: number | null }
   | { page: "payslip"; payslipId: string; year: number }
@@ -23,6 +24,9 @@ export type Route =
   | { page: "archive"; year: number };
 
 export type PageId = Route["page"];
+
+/** The lists a tax year page shows its entries in. */
+export type YearView = "categories" | "months" | "finanzonline";
 
 /** The kept PDF a document's page shows; null for other pages. */
 export function pdfSourceOf(route: Route): PdfSource | null {
@@ -52,23 +56,9 @@ export const SIDEBAR_PAGES = {
 
 /** The sidebar row a page belongs to: a nested page keeps its parent's row selected. */
 export function sidebarKey(route: Route): string {
-  switch (route.page) {
-    case "review":
-    case "account":
-      return "statements";
-    case "document":
-      return route.year === null ? "documents" : `year:${route.year}`;
-    case "statement":
-    case "other":
-    case "payslip":
-      return "documents";
-    case "log":
-    case "archive":
-    case "year":
-      return `year:${route.year}`;
-    default:
-      return route.page;
-  }
+  const parent = parentOf(route);
+  if (parent) return sidebarKey(parent);
+  return route.page === "year" ? `year:${route.year}` : route.page;
 }
 
 /** Routes are flat objects; equal when they hold the same keys with the same values, in any order. Absent and

@@ -1,7 +1,8 @@
-//! Monthly payslips (ADR 0055, ADR 0062): what the salary line on the bank statement doesn't show, typed from
-//! the PDF. One per year and month; every value is the month's own, and the year's home office days are their
-//! sum.
+//! Monthly payslips (ADR 0055, ADR 0062, ADR 0063): what the salary line on the bank statement doesn't show,
+//! typed from the PDF. One per year and month; every value is the month's own. The sum of the home office days
+//! answers the year's question only once all twelve months have them, and never over a typed answer.
 
+pub mod check;
 pub mod commands;
 pub mod edit;
 pub mod guess;
@@ -105,6 +106,39 @@ pub fn home_office_days_through(
 /// None while no payslip has home office days.
 fn sum_home_office_days<'a>(rows: impl Iterator<Item = &'a PayslipRow>) -> Option<i64> {
     rows.filter_map(|p| p.home_office_days).reduce(|a, b| a + b)
+}
+
+/// The year's home office days as its payslips give them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HomeOffice {
+    pub days: i64,
+    /// The months whose payslip has days, in order.
+    pub months: Vec<u32>,
+}
+
+impl HomeOffice {
+    /// Every month from January to December has a payslip with days, so the sum is the year's.
+    pub fn complete(&self) -> bool {
+        self.months.len() == 12
+    }
+
+    /// The first month without days.
+    pub fn first_missing(&self) -> Option<u32> {
+        (1..=12).find(|m| !self.months.contains(m))
+    }
+}
+
+/// None while no payslip of `year` has home office days.
+pub fn home_office(conn: &Connection, year: i32) -> AppResult<Option<HomeOffice>> {
+    let rows = payslips(conn, year)?;
+    Ok(sum_home_office_days(rows.iter()).map(|days| HomeOffice {
+        days,
+        months: rows
+            .iter()
+            .filter(|p| p.home_office_days.is_some())
+            .map(|p| p.month)
+            .collect(),
+    }))
 }
 
 /// The home office days of `year`, summed over its payslips, with the latest month that has them.

@@ -10,8 +10,8 @@ use super::matcher::{Matchers, charged_in, plan_on};
 use super::schedule::Running;
 use super::store::{self, Interval, PlanRow, Reminder, SubscriptionRow};
 use super::view::{
-    EndedRowView, Format, MatchCount, SubscriptionGroup, SubscriptionRowView, letter, match_count,
-    prefill, subscriptions as page,
+    EndedRowView, Format, MatchCount, SubscriptionGroup, SubscriptionRowView, interval_of, letter,
+    match_count, plan_ends, prefill, subscriptions as page,
 };
 use crate::accounts;
 use crate::date::DateOrder;
@@ -1226,18 +1226,43 @@ fn a_plan_change_needs_a_start_after_the_current_plans_start() {
 }
 
 #[test]
-fn a_plan_change_needs_a_name_an_amount_and_a_currency() {
+fn a_plan_change_without_a_name_keeps_the_current_plans_name() {
+    let (_dir, db) = imported(&[month(9), month(10)]);
+    let id = add(&db, &streamflix());
+    edit::change_plan(
+        &db,
+        &id,
+        &plan_form("Premium", "15.99", "2026-09-01"),
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+
+    edit::change_plan(
+        &db,
+        &id,
+        &plan_form("  ", "17.99", "2026-10-01"),
+        NOW + 1,
+        Source::Ui,
+    )
+    .unwrap();
+
+    assert_eq!(
+        rows(&db)
+            .1
+            .iter()
+            .map(|p| (p.name.as_str(), p.cents))
+            .collect::<Vec<_>>(),
+        [("Standard", 1_299), ("Premium", 1_599), ("Premium", 1_799)]
+    );
+}
+
+#[test]
+fn a_plan_change_needs_an_amount_and_a_currency() {
     let (_dir, db) = imported(&[]);
     let id = add(&db, &streamflix());
     let base = plan_form("Premium", "15.99", "2026-10-01");
     let cases = [
-        (
-            "subscription.planName",
-            PlanForm {
-                name: " ".into(),
-                ..base.clone()
-            },
-        ),
         (
             "subscription.amount",
             PlanForm {
@@ -1732,9 +1757,11 @@ fn a_new_sheet_starts_from_a_bank_line() {
     let lumen = line_dated(&db, "2026-10-10", "LUMEN AI");
 
     let from_streaming = db
-        .read(|c| prefill(c, &streaming.id, None, &fmt()))
+        .read(|c| prefill(c, &streaming.id, None, Reminder::Off, &fmt()))
         .unwrap();
-    let from_lumen = db.read(|c| prefill(c, &lumen.id, None, &fmt())).unwrap();
+    let from_lumen = db
+        .read(|c| prefill(c, &lumen.id, None, Reminder::Off, &fmt()))
+        .unwrap();
 
     assert_eq!(
         from_streaming,
@@ -1769,7 +1796,9 @@ fn a_new_sheet_starts_at_the_oldest_line_of_the_account_with_the_match_text() {
     let (_dir, db) = imported(&[month(8), month(9), month(10)]);
     let october = line_dated(&db, "2026-10-07", "STREAMFLIX");
 
-    let form = db.read(|c| prefill(c, &october.id, None, &fmt())).unwrap();
+    let form = db
+        .read(|c| prefill(c, &october.id, None, Reminder::Off, &fmt()))
+        .unwrap();
 
     assert_eq!(form.start, "2026-08-07");
 }
@@ -1783,7 +1812,9 @@ fn a_new_sheet_ignores_matching_lines_of_another_account() {
     let in_other_account = line_dated(&db, "2026-07-07", "STREAMFLIX");
     assert_ne!(in_other_account.account_id, october.account_id);
 
-    let form = db.read(|c| prefill(c, &october.id, None, &fmt())).unwrap();
+    let form = db
+        .read(|c| prefill(c, &october.id, None, Reminder::Off, &fmt()))
+        .unwrap();
 
     assert_eq!(form.start, "2026-09-07");
 }
@@ -1793,9 +1824,11 @@ fn a_selected_term_narrows_which_lines_set_the_start() {
     let (_dir, db) = imported(&[month(9), month(10)]);
     let october = line_dated(&db, "2026-10-07", "STREAMFLIX");
 
-    let whole = db.read(|c| prefill(c, &october.id, None, &fmt())).unwrap();
+    let whole = db
+        .read(|c| prefill(c, &october.id, None, Reminder::Off, &fmt()))
+        .unwrap();
     let narrowed = db
-        .read(|c| prefill(c, &october.id, Some("06.10."), &fmt()))
+        .read(|c| prefill(c, &october.id, Some("06.10."), Reminder::Off, &fmt()))
         .unwrap();
 
     assert_eq!(
@@ -1814,7 +1847,7 @@ fn a_new_sheet_types_the_amount_the_way_the_number_format_reads() {
     };
 
     let form = db
-        .read(|c| prefill(c, &streaming.id, None, &comma))
+        .read(|c| prefill(c, &streaming.id, None, Reminder::Off, &comma))
         .unwrap();
 
     assert_eq!((form.amount.as_str(), form.exact_only), ("12,99", false));
@@ -1824,7 +1857,7 @@ fn a_new_sheet_types_the_amount_the_way_the_number_format_reads() {
 fn a_new_sheet_for_an_unknown_line_is_not_found() {
     let (_dir, db) = imported(&[]);
 
-    let result = db.read(|c| prefill(c, "no-such-line", None, &fmt()));
+    let result = db.read(|c| prefill(c, "no-such-line", None, Reminder::Off, &fmt()));
 
     assert!(matches!(result, Err(AppError::NotFound(_))), "{result:?}");
 }
@@ -1835,7 +1868,15 @@ fn a_new_sheet_matches_on_the_text_selected_in_the_line() {
     let streaming = line_dated(&db, "2026-10-07", "STREAMFLIX");
 
     let form = db
-        .read(|c| prefill(c, &streaming.id, Some("  wien   1010 "), &fmt()))
+        .read(|c| {
+            prefill(
+                c,
+                &streaming.id,
+                Some("  wien   1010 "),
+                Reminder::Off,
+                &fmt(),
+            )
+        })
         .unwrap();
 
     assert_eq!(form.match_text, "WIEN 1010");
@@ -1847,13 +1888,135 @@ fn a_new_sheet_refuses_a_selection_that_is_not_in_the_line() {
     let streaming = line_dated(&db, "2026-10-07", "STREAMFLIX");
 
     for term in ["LUMEN", "WI"] {
-        let result = db.read(|c| prefill(c, &streaming.id, Some(term), &fmt()));
+        let result = db.read(|c| prefill(c, &streaming.id, Some(term), Reminder::Off, &fmt()));
 
         assert!(
             matches!(&result, Err(AppError::InvalidField { field, .. }) if field == "review.term"),
             "{term}: {result:?}"
         );
     }
+}
+
+#[test]
+fn a_new_sheet_starts_with_the_default_reminder_from_settings() {
+    let (_dir, db) = imported(&[month(10)]);
+    let streaming = line_dated(&db, "2026-10-07", "STREAMFLIX");
+
+    for reminder in Reminder::ALL {
+        let form = db
+            .read(|c| prefill(c, &streaming.id, None, reminder, &fmt()))
+            .unwrap();
+
+        assert_eq!(form.reminder, reminder);
+    }
+}
+
+#[test]
+fn a_new_sheet_takes_its_interval_from_the_gaps_between_the_matching_lines() {
+    for (months, expected) in [
+        (vec![10], Interval::Monthly),
+        (vec![8, 9, 10], Interval::Monthly),
+        (vec![4, 7, 10], Interval::Quarterly),
+    ] {
+        let statements: Vec<Statement> = months.iter().map(|m| month(*m)).collect();
+        let (_dir, db) = imported(&statements);
+        let newest = line_dated(&db, "2026-10-07", "STREAMFLIX");
+
+        let form = db
+            .read(|c| prefill(c, &newest.id, None, Reminder::Off, &fmt()))
+            .unwrap();
+
+        assert_eq!(form.interval, expected, "{months:?}");
+    }
+}
+
+#[test]
+fn the_interval_of_charges_is_the_median_gap_between_them() {
+    let dates = |days: &[&str]| -> Vec<NaiveDate> {
+        days.iter()
+            .map(|d| crate::date::parse(d).unwrap())
+            .collect()
+    };
+
+    for (charges, expected) in [
+        (vec![], Interval::Monthly),
+        (vec!["2026-01-05"], Interval::Monthly),
+        (vec!["2026-01-05", "2026-02-05"], Interval::Monthly),
+        (vec!["2026-01-05", "2026-04-05"], Interval::Quarterly),
+        (vec!["2026-01-05", "2027-01-05"], Interval::Yearly),
+        (
+            vec!["2026-01-05", "2026-02-05", "2026-03-05", "2026-06-05"],
+            Interval::Monthly,
+        ),
+        (
+            vec!["2025-01-05", "2025-04-05", "2025-07-05", "2025-08-05"],
+            Interval::Quarterly,
+        ),
+    ] {
+        assert_eq!(interval_of(&dates(&charges)), expected, "{charges:?}");
+    }
+}
+
+#[test]
+fn a_gap_between_charges_picks_the_nearest_interval() {
+    for (days, expected) in [
+        (1, Interval::Monthly),
+        (45, Interval::Monthly),
+        (46, Interval::Quarterly),
+        (135, Interval::Quarterly),
+        (136, Interval::Yearly),
+        (400, Interval::Yearly),
+    ] {
+        assert_eq!(Interval::from_gap(days), expected, "{days}");
+    }
+}
+
+#[test]
+fn a_plan_change_names_the_last_day_of_the_current_plan_in_the_system_date_order() {
+    let month_first = Format {
+        number: NumberFormat::DotDecimal,
+        order: DateOrder::MonthFirst,
+    };
+
+    assert_eq!(
+        plan_ends("2026-04-01", &fmt()).as_deref(),
+        Some("31 Mar 2026")
+    );
+    assert_eq!(
+        plan_ends("2026-04-01", &month_first).as_deref(),
+        Some("Mar 31, 2026")
+    );
+    assert_eq!(
+        plan_ends("2026-01-01", &fmt()).as_deref(),
+        Some("31 Dec 2025")
+    );
+    assert_eq!(plan_ends("soon", &fmt()), None);
+    assert_eq!(plan_ends("", &fmt()), None);
+}
+
+#[test]
+fn the_page_offers_the_intervals_and_reminders_with_their_labels() {
+    let (_dir, db) = imported(&[]);
+
+    let view = page(&book(&db), vec![], "", today(), &fmt());
+
+    assert_eq!(
+        serde_json::to_value(&view.intervals).unwrap(),
+        json!([
+            { "value": "monthly", "label": "Monthly" },
+            { "value": "quarterly", "label": "Quarterly" },
+            { "value": "yearly", "label": "Yearly" },
+        ])
+    );
+    assert_eq!(
+        serde_json::to_value(&view.reminders).unwrap(),
+        json!([
+            { "value": "off", "label": "Off" },
+            { "value": "one_day", "label": "1 day before" },
+            { "value": "three_days", "label": "3 days before" },
+            { "value": "one_week", "label": "1 week before" },
+        ])
+    );
 }
 
 // detail

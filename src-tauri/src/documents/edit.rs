@@ -4,7 +4,7 @@ use serde::Deserialize;
 use ts_rs::TS;
 
 use super::store::{self, DocumentRow, LinkRow, VendorRow};
-use super::view::{editable, linked_lines};
+use super::view::{editable, linked_lines, rules_year};
 use super::{amounts, title_of};
 use crate::date;
 use crate::db::{Change, Db, Op, Source, Written};
@@ -79,8 +79,35 @@ fn amount_cents(value: &Option<String>, field: &str) -> AppResult<Option<i64>> {
         .transpose()
 }
 
-fn year_of(date: &str) -> Option<i32> {
-    date.get(..4)?.parse().ok()
+/// The field's name in the change's label: `Change Payment Date of …`.
+fn field_name(change: &DocumentEdit) -> String {
+    match change {
+        DocumentEdit::PayDate { .. } => tr!("Payment Date", "Zahlungsdatum"),
+        DocumentEdit::Paid { .. } => tr!("Amount Paid", "Bezahlten Betrag"),
+        DocumentEdit::Vendor { .. } => tr!("Vendor", "Händler"),
+        DocumentEdit::Item { .. } => tr!("Item", "Posten"),
+        DocumentEdit::WorkShare { .. } => tr!("Work Share", "Beruflichen Anteil"),
+        DocumentEdit::Note { .. } => tr!("Note", "Notiz"),
+        DocumentEdit::Invoice { .. } => tr!("Invoice Amount", "Rechnungsbetrag"),
+        DocumentEdit::UsefulLife { .. } => tr!("Useful Life", "Nutzungsdauer"),
+        DocumentEdit::Link { .. } | DocumentEdit::Unlink { .. } => tr!("Bank Line", "Buchung"),
+    }
+}
+
+fn label(change: &DocumentEdit, title: &str) -> String {
+    match change {
+        DocumentEdit::Link { .. } => tr!(
+            "Link Bank Line to {title}",
+            "Buchung mit {title} verknüpfen"
+        ),
+        DocumentEdit::Unlink { .. } => {
+            tr!("Unlink Bank Line from {title}", "Buchung von {title} lösen")
+        }
+        _ => {
+            let field = field_name(change);
+            tr!("Change {field} of {title}", "{field} von {title} ändern")
+        }
+    }
 }
 
 /// Changes one field; None when the value is the one already stored.
@@ -147,16 +174,7 @@ pub fn edit(
         DocumentEdit::Item { key } => match key.as_deref().filter(|k| !k.is_empty()) {
             None => after.item_key = None,
             Some(key) => {
-                let year = doc.pay_date.as_deref().and_then(year_of).ok_or_else(|| {
-                    invalid(
-                        "item",
-                        tr!(
-                            "Set the payment date first",
-                            "Setze zuerst das Zahlungsdatum"
-                        ),
-                    )
-                })?;
-                let ruleset = rules::ruleset_for_year(db, year)?;
+                let ruleset = rules::ruleset_for_year(db, rules_year(&doc))?;
                 if !ruleset
                     .as_ref()
                     .is_some_and(|r| r.items.iter().any(|i| i.key == key && i.visible))
@@ -170,7 +188,12 @@ pub fn edit(
                     ));
                 }
                 after.item_key = Some(key.to_string());
-                after.work_share = amounts::default_work_share(ruleset.as_ref(), Some(key));
+                // A share typed by hand stays; one still at the old item's default follows the new item.
+                let old_default =
+                    amounts::default_work_share(ruleset.as_ref(), doc.item_key.as_deref());
+                if doc.work_share == old_default {
+                    after.work_share = amounts::default_work_share(ruleset.as_ref(), Some(key));
+                }
             }
         },
         DocumentEdit::WorkShare { value } => {
@@ -191,7 +214,7 @@ pub fn edit(
                     )
                 })?;
         }
-        DocumentEdit::Note { text } => after.note = text.clone(),
+        DocumentEdit::Note { text } => after.note = text.trim().to_string(),
         DocumentEdit::Invoice { amount, currency } => {
             let code = currency.trim().to_uppercase();
             if code.len() != 3 || !code.chars().all(|c| c.is_ascii_alphabetic()) {
@@ -204,7 +227,9 @@ pub fn edit(
                 ));
             }
             after.invoice_cents = amount_cents(amount, "invoice")?;
-            after.invoice_currency = after.invoice_cents.map(|_| code);
+            // A code typed before the amount stays; euro without an amount is the default.
+            after.invoice_currency =
+                (after.invoice_cents.is_some() || code != "EUR").then_some(code);
         }
         DocumentEdit::UsefulLife { years } => {
             if years.is_some_and(|y| !(1..=50).contains(&y)) {
@@ -261,7 +286,7 @@ pub fn edit(
             changes.push(Change::delete(store::LINKS, &link)?);
         }
     }
-    write(db, &doc, after, changes, &title, source)
+    write(db, &doc, after, changes, label(change, &title), source)
 }
 
 fn write(
@@ -269,7 +294,7 @@ fn write(
     before: &DocumentRow,
     after: DocumentRow,
     mut changes: Vec<Change>,
-    title: &str,
+    label: String,
     source: Source,
 ) -> AppResult<Option<Written>> {
     if &after != before {
@@ -282,9 +307,5 @@ fn write(
     if changes.is_empty() {
         return Ok(None);
     }
-    db.write(
-        Op::new(tr!("Edit {title}", "Bearbeiten: {title}"), changes),
-        source,
-    )
-    .map(Some)
+    db.write(Op::new(label, changes), source).map(Some)
 }

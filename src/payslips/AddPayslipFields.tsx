@@ -14,7 +14,7 @@ export function AddPayslipFields({ token, onCancel }: { token: string; onCancel:
   const cancel = useT().documents.add.cancel;
   const open = (useTaxYears().data ?? []).filter((y) => y.state === "open").map((y) => y.year);
   const [year, setYear] = useState<number | null>(null);
-  const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
+  const [month, setMonth] = useState<number | null>(null);
   const [guessed, setGuessed] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -31,10 +31,13 @@ export function AddPayslipFields({ token, onCancel }: { token: string; onCancel:
   // Tax years come newest first.
   const chosenYear = year ?? open[0] ?? new Date().getFullYear();
   const { data } = usePayslipsYear(chosenYear, open.includes(chosenYear));
-  const taken = data?.months.find((m) => m.month === month)?.id != null;
+  // Unless the PDF names it, the first month still without a payslip.
+  const chosenMonth = month ?? data?.months.find((m) => m.id === null)?.month ?? 1;
+  const chosen = data?.months.find((m) => m.month === chosenMonth);
+  const taken = chosen?.id != null;
   const add = () => {
     setBusy(true);
-    addWaitingPayslip(token, chosenYear, month).catch((e: unknown) => {
+    addWaitingPayslip(token, chosenYear, chosenMonth).catch((e: unknown) => {
       showError(e);
       setBusy(false);
     });
@@ -48,13 +51,16 @@ export function AddPayslipFields({ token, onCancel }: { token: string; onCancel:
         <div className="add-doc__field">
           <PopUpButton
             id={`${id}-month`}
-            value={month}
+            value={chosenMonth}
             options={(data?.months ?? []).map((m) => ({ value: m.month, label: m.id ? `${m.name} · ${text.taken}` : m.name }))}
             onChange={setMonth}
           />
           {guessed && <span className="add-doc__hint">{text.fromPdf}</span>}
         </div>
       </div>
+      <p className="add-doc__hint" role={taken ? "alert" : undefined}>
+        {taken && chosen ? text.monthTaken(chosen.name, chosenYear) : " "}
+      </p>
       <div className="actions">
         <button type="button" className="btn" onClick={onCancel}>
           {cancel}

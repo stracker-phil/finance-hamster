@@ -7,10 +7,13 @@ export function isTypingTarget(target: EventTarget | null): target is HTMLElemen
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
+/** Whether a sheet covers the page. */
+export const sheetOpen = () => document.querySelector(".overlay") !== null;
+
 /** A sheet, a menu or the palette over the page takes the keys first. */
 export function keysCovered() {
   const { menu, paletteOpen } = useStore.getState();
-  return menu !== null || paletteOpen || document.querySelector(".overlay") !== null;
+  return menu !== null || paletteOpen || sheetOpen();
 }
 
 /** Return and Space on a focused control press that control, never a page key. */

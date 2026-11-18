@@ -8,10 +8,7 @@ import { CommandPalette } from "../palette/CommandPalette";
 import { FirstRun } from "../pages/FirstRun";
 import { PageBody } from "../pages/PageBody";
 import { useAccounts } from "../queries/accounts";
-import { useDocument } from "../queries/documents";
-import { usePayslip } from "../queries/payslips";
-import { useOther } from "../queries/others";
-import { useStatement } from "../queries/statements";
+import { useDetailTitle } from "../queries/neighbours";
 import { useTaxYears } from "../queries/taxYears";
 import { AddDocumentSheet } from "../documents/AddDocumentSheet";
 import { ImportSheet } from "../statements/ImportSheet";
@@ -30,8 +27,6 @@ import { usePageScroll } from "./usePageScroll";
 import { useWindowKeys } from "./useWindowKeys";
 import { titleFor } from "./titles";
 
-/** The main window: sidebar, and the panel with the header over the current page; the first run while no
- *  account exists. */
 /** The page's own controls beside the title. */
 function headerControls(route: Route) {
   if (route.page === "documents") return <DocumentsTabs tab={route.tab} />;
@@ -39,26 +34,21 @@ function headerControls(route: Route) {
   return undefined;
 }
 
-/** At the header's end, where it never moves with the title: the panel toggle, or the steps between documents. */
+/** Before the filter field, where it never moves with the title: the panel toggle, or the steps between documents. */
 function headerTrailing(route: Route) {
   if (route.page === "year") return <YearSidebarToggle />;
-  const source = pdfSourceOf(route);
-  return source ? <DocumentStepper source={source} year={route.page === "document" ? route.year : null} /> : undefined;
+  return pdfSourceOf(route) ? <DocumentStepper route={route} /> : undefined;
 }
 
+/** The main window: sidebar, and the panel with the header over the current page; the first run while no
+ *  account exists. */
 export function Window() {
   const route = useStore((s) => s.route);
   const { data: accounts } = useAccounts();
   const { data: years = [] } = useTaxYears();
   const importPreview = useStore((s) => s.importPreview);
   const addPreview = useStore((s) => s.addPreview);
-  const { data: openDocument } = useDocument(route.page === "document" ? route.documentId : "", route.page === "document");
-  const documentTitle = route.page === "document" ? openDocument?.title : undefined;
-  const { data: openPayslip } = usePayslip(route.page === "payslip" ? route.payslipId : "", route.page === "payslip");
-  const payslipTitle = route.page === "payslip" ? openPayslip?.title : undefined;
-  const { data: openStatement } = useStatement(route.page === "statement" ? route.statementId : "", route.page === "statement");
-  const { data: openOther } = useOther(route.page === "other" ? route.otherId : "", route.page === "other");
-  const detailTitle = payslipTitle ?? (route.page === "statement" ? openStatement?.title : undefined) ?? (route.page === "other" ? openOther?.title : undefined);
+  const detailTitle = useDetailTitle(pdfSourceOf(route));
   // Tax rules taken on before the window opened (a newer built-in version) are told once.
   useEffect(() => {
     api
@@ -83,7 +73,7 @@ export function Window() {
     );
   }
   const accountName = route.page === "account" ? accounts?.find((a) => a.id === route.accountId)?.name : undefined;
-  const pageName = accountName ?? documentTitle ?? detailTitle;
+  const pageName = accountName ?? detailTitle;
   const title = pageName ? { ...titleFor(route), title: pageName } : titleFor(route);
   return (
     <div className="window">

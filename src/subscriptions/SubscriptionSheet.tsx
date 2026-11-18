@@ -33,19 +33,6 @@ const empty = (): SubscriptionForm => ({
 
 type SheetText = Messages["subscriptions"]["sheet"];
 
-export const intervals = (text: SheetText): { value: Interval; label: string }[] => [
-  { value: "monthly", label: text.monthly },
-  { value: "quarterly", label: text.quarterly },
-  { value: "yearly", label: text.yearly },
-];
-
-const reminders = (text: SheetText): { value: Reminder; label: string }[] => [
-  { value: "off", label: text.reminderOff },
-  { value: "one_day", label: text.oneDay },
-  { value: "three_days", label: text.threeDays },
-  { value: "one_week", label: text.oneWeek },
-];
-
 const otherAmounts = (text: SheetText) => [
   { value: "ask" as const, label: text.ask },
   { value: "exact" as const, label: text.exact },
@@ -128,7 +115,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
             </div>
             <span>{text.repeats}</span>
             <div>
-              <Segmented label={text.repeats} options={intervals(text)} value={form.interval} onChange={(interval) => set({ interval })} />
+              <Segmented<Interval> label={text.repeats} options={view?.intervals ?? []} value={form.interval} onChange={(interval) => set({ interval })} />
               <div className="form-field__error" />
             </div>
             {!editing && (
@@ -159,7 +146,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
               </datalist>
             </div>
             <label htmlFor={field("reminder")}>{text.reminder}</label>
-            <PopUpButton id={field("reminder")} value={form.reminder} options={reminders(text)} onChange={(reminder: Reminder) => set({ reminder })} />
+            <PopUpButton id={field("reminder")} value={form.reminder} options={view?.reminders ?? []} onChange={(reminder: Reminder) => set({ reminder })} />
           </div>
 
           <h3 className="sub-sheet__heading">{text.anv}</h3>

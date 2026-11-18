@@ -249,6 +249,18 @@ pub fn commit(
     now: i64,
     source: Source,
 ) -> AppResult<Written> {
+    commit_new(db, config_dir, pending, input, now, source).map(|(written, _)| written)
+}
+
+/// `commit`, also returning the new document's id.
+pub fn commit_new(
+    db: &Db,
+    config_dir: &Path,
+    pending: AddPending,
+    input: &AddInput,
+    now: i64,
+    source: Source,
+) -> AppResult<(Written, String)> {
     let name = input.vendor.trim();
     if name.is_empty() {
         return Err(AppError::InvalidField {
@@ -332,11 +344,38 @@ pub fn commit(
         };
         changes.push(Change::insert(store::LINKS, &link)?);
     }
-    db.write(
+    let written = db.write(
         Op::new(
             tr!("Add Document {name}", "Beleg hinzufügen: {name}"),
             changes,
         ),
         source,
-    )
+    )?;
+    Ok((written, doc.id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::temp_config_dir;
+
+    #[test]
+    fn commit_new_returns_the_id_of_the_stored_document() {
+        let dir = temp_config_dir();
+        let db = Db::open(dir.path()).unwrap();
+        let pending = prepare(&db, b"%PDF demo".to_vec(), "invoice.pdf".into()).unwrap();
+        let input = AddInput {
+            token: "token-1".into(),
+            vendor: "Pixelforge Ltd.".into(),
+            item_key: None,
+            line_id: None,
+        };
+
+        let (_, id) = commit_new(&db, dir.path(), pending, &input, 1, Source::Ui).unwrap();
+
+        let stored = db.read(store::documents).unwrap();
+        assert_eq!(stored.len(), 1);
+        assert_eq!(stored[0].id, id);
+        assert_eq!(stored[0].original_name, "invoice.pdf");
+    }
 }

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSEvent, NSResponder, NSView, NSWindowOrderingMode};
+use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSResponder, NSView, NSWindowOrderingMode};
 use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSURL};
 use objc2_pdf_kit::{PDFDisplayMode, PDFDocument, PDFView, PDFViewDelegate};
@@ -119,10 +119,11 @@ define_class!(
             }
         }
 
-        /// Esc belongs to the page (`useWindowKeys` leaves the document), so it goes to the webview below with the focus.
+        /// Esc and the page's letter keys (`useStepKeys`, `useWindowKeys`) belong to the page, so they go to the
+        /// webview below with the focus; arrows stay with the PDF.
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
-            if event.keyCode() == ESCAPE_KEY_CODE
+            if is_page_key(event)
                 && let Some(webview) = view_below(self)
             {
                 if let Some(window) = self.window() {
@@ -140,6 +141,25 @@ define_class!(
 
 /// Carbon's `kVK_Escape`.
 const ESCAPE_KEY_CODE: u16 = 53;
+
+/// Single letters the page binds, typed without a modifier.
+const PAGE_LETTERS: [&str; 6] = ["h", "j", "k", "l", "n", "p"];
+
+fn is_page_key(event: &NSEvent) -> bool {
+    if event.keyCode() == ESCAPE_KEY_CODE {
+        return true;
+    }
+    let modifiers = NSEventModifierFlags::Shift
+        | NSEventModifierFlags::Control
+        | NSEventModifierFlags::Option
+        | NSEventModifierFlags::Command;
+    if event.modifierFlags().intersects(modifiers) {
+        return false;
+    }
+    event
+        .charactersIgnoringModifiers()
+        .is_some_and(|typed| PAGE_LETTERS.contains(&typed.to_string().as_str()))
+}
 
 /// The sibling the view is placed right above: the webview.
 fn view_below(view: &NSView) -> Option<Retained<NSView>> {
@@ -167,6 +187,8 @@ struct Preview {
     native: Option<NativeView>,
     frame: Frame,
     shown: bool,
+    /// A document just set: PDFKit fits it to the first real frame before the zoom is compared.
+    fresh: bool,
     covers: Covers,
 }
 
@@ -215,6 +237,7 @@ impl Preview {
                 }
                 self.frame = frame;
                 self.shown = true;
+                self.fresh = true;
             }
             Change::Move(frame) => self.frame = frame,
             Change::Hide => {
@@ -229,7 +252,7 @@ impl Preview {
         self.layout(webview);
     }
 
-    fn layout(&self, webview: &NSView) {
+    fn layout(&mut self, webview: &NSView) {
         let Some(NativeView { view, .. }) = &self.native else {
             return;
         };
@@ -239,8 +262,15 @@ impl Preview {
         if !visible {
             return;
         }
-        keep_zoom(view);
+        if !self.fresh {
+            keep_zoom(view);
+        }
         view.setFrame(native_frame(webview, self.frame));
+        if self.fresh {
+            // SAFETY: a setter, called on the main thread; fits the new document to its first frame.
+            unsafe { view.setAutoScales(true) };
+            self.fresh = false;
+        }
         self.apply_covers(view, webview);
     }
 
@@ -261,8 +291,8 @@ impl Preview {
 }
 
 /// A pinch zooms without turning auto scale off, so the next frame change, even to the same size, would snap the
-/// page back to fit; once zoomed, the view keeps its scale until the next document. Before its first frame the view
-/// has no fit to compare with, so its scale only looks zoomed.
+/// page back to fit; once zoomed, the view keeps its scale until the next document. A fresh document and a view
+/// without a frame have no fit to compare with yet, so their scale only looks zoomed.
 fn keep_zoom(view: &PDFView) {
     let size = view.frame().size;
     if size.width < 1.0 || size.height < 1.0 {

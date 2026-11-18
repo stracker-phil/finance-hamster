@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { isTypingTarget, keysCovered } from "../commands/pageKeys";
 import { useStore } from "../state/store";
+import { SCROLLER } from "./usePageScroll";
 
 /** Esc leaves a nested page like the header's crumb does; Esc in a field leaves the field first. */
 function leave(e: KeyboardEvent) {
@@ -9,15 +10,23 @@ function leave(e: KeyboardEvent) {
   return true;
 }
 
-/** ↓/J and ↑/K move the focus to the next or previous row of the page's list; the first press takes the first row. */
+/** The first row that shows in its list's scrolled area; the first row when none does. */
+function firstInView(rows: HTMLButtonElement[]) {
+  const scroller = rows[0].closest(SCROLLER);
+  if (!scroller) return rows[0];
+  const area = scroller.getBoundingClientRect();
+  return rows.find((r) => r.getBoundingClientRect().bottom > area.top) ?? rows[0];
+}
+
+/** ↓/J and ↑/K move the focus to the next or previous row of the page's list; the first press takes the first row in
+ *  view, so the list stays where it is. */
 function stepRow(e: KeyboardEvent) {
   const step = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[e.key];
   if (!step || isTypingTarget(e.target)) return false;
   const rows = [...document.querySelectorAll<HTMLButtonElement>(".page button[data-row]")].filter((r) => !r.disabled);
   if (rows.length === 0) return false;
   const at = rows.indexOf(document.activeElement as HTMLButtonElement);
-  const target = at < 0 ? 0 : Math.min(Math.max(at + step, 0), rows.length - 1);
-  const next = rows[target];
+  const next = at < 0 ? firstInView(rows) : rows[Math.min(Math.max(at + step, 0), rows.length - 1)];
   next.focus();
   next.scrollIntoView({ block: "nearest" });
   return true;

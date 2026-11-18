@@ -9,7 +9,7 @@ use super::Book;
 use super::edit::SubscriptionForm;
 use super::matcher::Matchers;
 use super::schedule::Running;
-use super::store::{Interval, PlanRow, Reminder, SubscriptionRow};
+use super::store::{Interval, IntervalOption, PlanRow, Reminder, ReminderOption, SubscriptionRow};
 use crate::date::{self, DateOrder};
 use crate::error::{AppError, AppResult};
 use crate::i18n::Text;
@@ -74,6 +74,9 @@ pub struct SubscriptionsView {
     pub categories: Vec<String>,
     /// The items an ANV subscription can count on.
     pub items: Vec<ItemOption>,
+    /// The sheets' choices with their labels; Settings → Reminders uses the reminders too.
+    pub intervals: Vec<IntervalOption>,
+    pub reminders: Vec<ReminderOption>,
 }
 
 pub struct Format {
@@ -280,6 +283,8 @@ pub fn subscriptions(
         empty: book.subscriptions.is_empty(),
         categories,
         items,
+        intervals: Interval::options(),
+        reminders: Reminder::options(),
     }
 }
 
@@ -355,35 +360,56 @@ pub fn match_count(
     MatchCount { text, count }
 }
 
-/// The New sheet's starting values for a bank line.
-/// A New Subscription form from a bank line; `term` (text of the line) becomes its match text.
+/// A New Subscription form from a bank line; `term` (text of the line) becomes its match text. The lines of
+/// the account with that text give the first charge and, by their gaps, the interval; `reminder` is the
+/// default from Settings.
 pub fn prefill(
     conn: &rusqlite::Connection,
     line_id: &str,
     term: Option<&str>,
+    reminder: Reminder,
     format: &Format,
 ) -> AppResult<SubscriptionForm> {
     let line = statements::transaction_by_id(conn, line_id)?
         .ok_or_else(|| AppError::NotFound(tr!("No line {line_id}", "Keine Buchung {line_id}")))?;
     let match_text = crate::review::rule_term(&line, term)?;
-    // The first charge is the oldest line of the account with that text, not the one being reviewed.
-    let start = statements::all_transactions(conn)?
+    let mut dates: Vec<NaiveDate> = statements::all_transactions(conn)?
         .into_iter()
         .filter(|t| {
             t.account_id == line.account_id
                 && crate::rules::engine::line_text(t).contains(&match_text)
         })
-        .map(|t| t.value_date)
-        .min()
-        .unwrap_or_else(|| line.value_date.clone());
+        .filter_map(|t| date::parse(&t.value_date))
+        .collect();
+    dates.sort_unstable();
+    dates.dedup();
     Ok(SubscriptionForm {
         match_text,
-        start,
-        ..prefill_from(&line, format)
+        // The first charge is the oldest matching line, not the one being reviewed.
+        start: dates
+            .first()
+            .map_or_else(|| line.value_date.clone(), |d| date::iso(*d)),
+        interval: interval_of(&dates),
+        ..prefill_from(&line, reminder, format)
     })
 }
 
-pub fn prefill_from(line: &TransactionRow, format: &Format) -> SubscriptionForm {
+/// The interval of charges on `dates` (sorted): the median gap between them; monthly with fewer than two.
+pub fn interval_of(dates: &[NaiveDate]) -> Interval {
+    let mut gaps: Vec<i64> = dates
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]).num_days())
+        .collect();
+    gaps.sort_unstable();
+    gaps.get(gaps.len() / 2)
+        .map_or(Interval::Monthly, |gap| Interval::from_gap(*gap))
+}
+
+pub fn prefill_from(
+    line: &TransactionRow,
+    reminder: Reminder,
+    format: &Format,
+) -> SubscriptionForm {
     let title = title_of(line);
     let (cents, currency) = match (&line.original_currency, line.original_cents) {
         (Some(code), Some(cents)) => (cents.abs(), code.clone()),
@@ -399,9 +425,16 @@ pub fn prefill_from(line: &TransactionRow, format: &Format) -> SubscriptionForm 
         currency,
         interval: Interval::Monthly,
         start: line.value_date.clone(),
-        reminder: Reminder::Off,
+        reminder,
         item_key: None,
         match_text: key_of(&title),
         exact_only: false,
     }
+}
+
+/// The last day of the current plan when the next starts on `start`: `31 Mar 2026`; None for no date.
+pub fn plan_ends(start: &str, format: &Format) -> Option<String> {
+    date::parse(start)?
+        .pred_opt()
+        .map(|day| date::day_month_year(day, format.order))
 }

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { api } from "../api";
-import { isTypingTarget } from "./pageKeys";
+import { isTypingTarget, sheetOpen } from "./pageKeys";
 import { FILTER_FIELD_ID } from "../pages/pages";
 import { SIDEBAR_PAGES } from "../state/route";
 import { startAddDocument, startAddOther, startAddPayslip } from "../documents/addFlow";
@@ -57,7 +57,9 @@ const HANDLERS: Record<string, Handler> = {
   "view:payslips": togglePayslipPanel,
 };
 
+/** Runs a page command; Go commands wait while a sheet is open, which would vanish or stay over another page. */
 export function runPageCommand(id: string) {
+  if (id.startsWith("go:") && sheetOpen()) return;
   HANDLERS[id]?.();
 }
 

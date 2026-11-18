@@ -19,7 +19,43 @@ pub enum Interval {
     Yearly,
 }
 
+/// One choice of a sheet's interval or reminder control, with its label.
+#[derive(Serialize, Clone, Debug, PartialEq, TS)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub struct IntervalOption {
+    pub value: Interval,
+    pub label: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, TS)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub struct ReminderOption {
+    pub value: Reminder,
+    pub label: String,
+}
+
 impl Interval {
+    pub const ALL: [Interval; 3] = [Interval::Monthly, Interval::Quarterly, Interval::Yearly];
+
+    pub fn options() -> Vec<IntervalOption> {
+        Self::ALL
+            .iter()
+            .map(|&value| IntervalOption {
+                value,
+                label: value.label().into(),
+            })
+            .collect()
+    }
+
+    /// The interval whose length is closest to `days` between charges.
+    pub fn from_gap(days: i64) -> Interval {
+        match days {
+            ..=45 => Interval::Monthly,
+            46..=135 => Interval::Quarterly,
+            _ => Interval::Yearly,
+        }
+    }
+
     fn parse(text: &str) -> Interval {
         match text {
             "quarterly" => Interval::Quarterly,
@@ -58,6 +94,23 @@ pub enum Reminder {
 }
 
 impl Reminder {
+    pub const ALL: [Reminder; 4] = [
+        Reminder::Off,
+        Reminder::OneDay,
+        Reminder::ThreeDays,
+        Reminder::OneWeek,
+    ];
+
+    pub fn options() -> Vec<ReminderOption> {
+        Self::ALL
+            .iter()
+            .map(|&value| ReminderOption {
+                value,
+                label: value.label().into(),
+            })
+            .collect()
+    }
+
     fn parse(text: &str) -> Reminder {
         match text {
             "one_day" => Reminder::OneDay,

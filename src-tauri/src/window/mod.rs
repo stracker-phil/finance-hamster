@@ -35,6 +35,7 @@ pub fn show_main(app: &AppHandle) {
 /// hidden.
 pub fn show_main_in_background(app: &AppHandle) {
     let opening = !main_visible(app);
+    crate::app::check_day(app);
     if let Some(window) = app.get_webview_window(MAIN)
         && let Err(e) = window.show()
     {

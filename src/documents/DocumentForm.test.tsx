@@ -125,6 +125,18 @@ describe("DocumentForm", () => {
       expect(screen.getByRole("button", { name: "Link Another Payment…" })).toBeTruthy();
     });
 
+    it("shows a refused link under the lines, with no toast", async () => {
+      mocked.documentEdit.mockRejectedValue({ kind: "invalid_input", message: "x", code: null, field: { path: "document.lines", message: "This line is linked to another document" } });
+      renderForm();
+
+      await userEvent.click(screen.getByRole("button", { name: "Unlink Demo Cloud Ltd" }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toBe("This line is linked to another document");
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+      expect(useStore.getState().toasts).toEqual([]);
+    });
+
     it("links the chosen line from the picker and closes it", async () => {
       mocked.documentLineOptions.mockResolvedValue([lineChoice({ id: "line-9", title: "Example Market" })]);
       renderForm({ lines: [] });
@@ -134,6 +146,32 @@ describe("DocumentForm", () => {
 
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "link", line: "line-9" });
       expect(screen.queryByRole("dialog", { name: "Link a bank line" })).toBeNull();
+    });
+  });
+
+  describe("every save", () => {
+    it.each([
+      ["a changed vendor", async () => typeInto("Vendor", "Example Market").then(() => userEvent.tab())],
+      ["an unlinked line", () => userEvent.click(screen.getByRole("button", { name: "Unlink Demo Cloud Ltd" }))],
+      ["a chosen item", () => choose(userEvent, "Item", "KZ 720 · Training")],
+      ["a typed note", async () => userEvent.type(screen.getByRole("textbox", { name: "Note" }), "Training").then(() => userEvent.tab())],
+    ])("says what changed with Undo after %s", async (_name, act) => {
+      mocked.documentEdit.mockResolvedValue("Change Demo Cloud Ltd");
+      renderForm();
+
+      await act();
+
+      await waitFor(() => expect(useStore.getState().toasts).toHaveLength(1));
+      expect(useStore.getState().toasts[0]).toMatchObject({ kind: "success", message: "Change Demo Cloud Ltd", action: { label: "Undo" } });
+    });
+
+    it("shows no toast when Rust returns no label", async () => {
+      renderForm();
+
+      await userEvent.click(screen.getByRole("button", { name: "Unlink Demo Cloud Ltd" }));
+
+      await waitFor(() => expect(mocked.documentEdit).toHaveBeenCalled());
+      expect(useStore.getState().toasts).toEqual([]);
     });
   });
 
@@ -150,6 +188,24 @@ describe("DocumentForm", () => {
       renderForm({ lines: [lineChoice(), lineChoice({ id: "line-2" })] });
 
       expect(screen.getByText("from the bank lines")).toBeTruthy();
+    });
+
+    it("shows what Rust says an empty field stands for", () => {
+      renderForm({ ...unpaid, paidPlaceholder: "129.00" });
+
+      expect(screen.getByLabelText<HTMLInputElement>("Paid").placeholder).toBe("129.00");
+    });
+
+    it("shows the field error under the amount and keeps the typed text", async () => {
+      mocked.documentEdit.mockRejectedValue({ kind: "invalid_input", message: "x", code: null, field: { path: "document.paid", message: "Not an amount" } });
+      renderForm(unpaid);
+
+      await userEvent.type(screen.getByLabelText("Paid"), "abc");
+      await userEvent.tab();
+
+      expect((await screen.findByRole("alert")).textContent).toBe("Not an amount");
+      expect(screen.getByLabelText<HTMLInputElement>("Paid").value).toBe("abc");
+      expect(useStore.getState().toasts).toEqual([]);
     });
 
     it("saves the typed amount when the field loses focus", async () => {
@@ -242,11 +298,18 @@ describe("DocumentForm", () => {
   });
 
   describe("item", () => {
-    it("is disabled and asks for the payment date first while there is none", () => {
-      renderForm({ payDate: null, year: null, items: [], itemKey: null, estimate: null });
+    it("is disabled and says there are no rules while the year has no items", () => {
+      renderForm({ items: [], itemKey: null, estimate: null });
 
       expect(screen.getByRole("button", { name: "Item" })).toBeDisabled();
-      expect(popUpValue("Item")).toBe("Set the payment date first");
+      expect(popUpValue("Item")).toBe("No rules for this year yet");
+    });
+
+    it("is enabled without a payment date when there are items to choose from", () => {
+      renderForm({ payDate: null, year: null, itemKey: null, estimate: null });
+
+      expect(screen.getByRole("button", { name: "Item" })).toBeEnabled();
+      expect(popUpValue("Item")).toBe("Choose an item");
     });
 
     it("shows the current item, and the empty choice as Choose an item", () => {
@@ -473,32 +536,6 @@ describe("DocumentForm", () => {
       await userEvent.tab();
 
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "invoice", amount: "129.00", currency: "USD" });
-    });
-  });
-
-  describe("Mark Finished", () => {
-    it("finishes the draft and toasts the result", async () => {
-      mocked.documentStep.mockResolvedValue("Finished Demo Cloud Ltd");
-      renderForm();
-
-      await userEvent.click(screen.getByRole("button", { name: "Mark Finished" }));
-
-      expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "finish" });
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["success", "Finished Demo Cloud Ltd"]]));
-    });
-
-    it("is disabled and names the missing facts while some are missing", () => {
-      renderForm({ missing: ["payment date", "vendor"] });
-
-      const button = screen.getByRole("button", { name: "Mark Finished" });
-      expect(button).toBeDisabled();
-      expect(button.getAttribute("title")).toBe("Set the payment date, vendor first");
-    });
-
-    it.each(["finished", "excluded"] as const)("is absent when the document is %s", (state) => {
-      renderForm({ state });
-
-      expect(screen.queryByRole("button", { name: "Mark Finished" })).toBeNull();
     });
   });
 

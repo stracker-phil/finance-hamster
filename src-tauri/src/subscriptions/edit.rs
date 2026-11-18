@@ -41,6 +41,7 @@ pub struct SubscriptionForm {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct PlanForm {
+    /// Empty keeps the current plan's name.
     pub name: String,
     pub amount: String,
     pub currency: String,
@@ -79,6 +80,11 @@ fn currency(text: &str) -> AppResult<String> {
 
 fn day(field: &str, text: &str) -> AppResult<NaiveDate> {
     date::parse(text).ok_or_else(|| invalid(field, tr!("This isn't a date", "Das ist kein Datum")))
+}
+
+/// The first plan's name, the same in both languages.
+fn standard() -> String {
+    "Standard".into()
 }
 
 /// The subscription row a form describes, keeping `id` and `created_at`.
@@ -187,7 +193,7 @@ pub fn create(
     let plan = PlanRow {
         id: uuid::Uuid::new_v4().to_string(),
         subscription_id: sub.id.clone(),
-        name: "Standard".into(),
+        name: standard(),
         cents: amount(&form.amount)?,
         currency: currency(&form.currency)?,
         interval: form.interval,
@@ -249,14 +255,16 @@ pub fn change_plan(
     let (subscriptions, mut plans) = current_state(db)?;
     let sub = existing(&subscriptions, id)?;
     let start = day("start", &form.start)?;
-    let name = form.name.trim();
-    if name.is_empty() {
-        return Err(invalid(
-            "planName",
-            tr!("Name the plan", "Gib dem Tarif einen Namen"),
-        ));
-    }
     let mut changes = Vec::new();
+    // Without a name, a price change keeps the current plan's.
+    let name = match form.name.trim() {
+        "" => plans
+            .iter()
+            .rev()
+            .find(|p| p.subscription_id == id)
+            .map_or_else(standard, |p| p.name.clone()),
+        typed => typed.to_string(),
+    };
     if let Some(current) = plans.iter_mut().rev().find(|p| p.subscription_id == id) {
         if date::iso(start) <= current.start {
             return Err(invalid(
@@ -277,7 +285,7 @@ pub fn change_plan(
     let plan = PlanRow {
         id: uuid::Uuid::new_v4().to_string(),
         subscription_id: id.to_string(),
-        name: name.to_string(),
+        name,
         cents: amount(&form.amount)?,
         currency: currency(&form.currency)?,
         interval: form.interval,

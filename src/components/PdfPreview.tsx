@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Frame, type PdfSource } from "../api";
 import { useT } from "../i18n";
 
+/** The box inside the placeholder's border, so the native view leaves the rounded border showing. */
 function frameOf(element: HTMLElement): Frame {
   const r = element.getBoundingClientRect();
-  return { x: r.left, y: r.top, width: r.width, height: r.height };
+  return { x: r.left + element.clientLeft, y: r.top + element.clientTop, width: element.clientWidth, height: element.clientHeight };
 }
 
 /** The place the native PDF preview shows in (ADR 0037): Rust lays a PDFView over this box and moves it along
- *  while the page scrolls or resizes. */
+ *  while the page scrolls or resizes. A missing or unreadable PDF shows a note instead. */
 export function PdfPreview({ source }: { source: PdfSource }) {
   const ref = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
@@ -17,27 +18,33 @@ export function PdfPreview({ source }: { source: PdfSource }) {
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
+    // A show answered after the page moved on must not place the view again.
+    let cancelled = false;
     let shown = false;
     let pending = 0;
     const report = () => {
       cancelAnimationFrame(pending);
       pending = requestAnimationFrame(() => {
-        if (shown) void api.pdfViewMove(frameOf(element)).catch(() => {});
+        if (shown && !cancelled && element.isConnected) void api.pdfViewMove(frameOf(element)).catch(() => {});
       });
     };
     setFailed(false);
     api
       .pdfViewShow({ kind, id }, frameOf(element))
       .then(() => {
+        if (cancelled) return;
         shown = true;
         report();
       })
-      .catch(() => setFailed(true));
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(report);
     observer?.observe(element);
     window.addEventListener("resize", report);
     document.addEventListener("scroll", report, true);
     return () => {
+      cancelled = true;
       cancelAnimationFrame(pending);
       observer?.disconnect();
       window.removeEventListener("resize", report);

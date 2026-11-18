@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -14,8 +14,12 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], addPreview: null, addKind: "invoice" });
+  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], addPreview: null, addKind: "invoice", documentsTab: "invoices", statementsYear: null, paletteOpen: false });
   mocked.updateSettings.mockResolvedValue(settings());
+});
+
+afterEach(() => {
+  document.body.innerHTML = "";
 });
 
 describe("runPageCommand", () => {
@@ -29,13 +33,40 @@ describe("runPageCommand", () => {
     ["go:today", { page: "today" }],
     ["go:subscriptions", { page: "subscriptions" }],
     ["go:statements", { page: "statements" }],
-    ["go:documents", { page: "documents" }],
+    ["go:documents", { page: "documents", tab: "invoices" }],
   ] as const)("lands on the sidebar page for %s", (id, route) => {
     useStore.setState({ route: { page: "review" } });
 
     runPageCommand(id);
 
     expect(useStore.getState().route).toEqual(route);
+  });
+
+  it("lands on the tab Documents showed last for go:documents", () => {
+    useStore.setState({ documentsTab: "payslips" });
+
+    runPageCommand("go:documents");
+
+    expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" });
+  });
+
+  describe("while a sheet is open", () => {
+    beforeEach(() => {
+      document.body.innerHTML = `<div class="overlay"></div>`;
+      useStore.setState({ route: { page: "review" } });
+    });
+
+    it("does nothing for go:today", () => {
+      runPageCommand("go:today");
+
+      expect(useStore.getState().route).toEqual({ page: "review" });
+    });
+
+    it("still runs commands that are not Go commands", () => {
+      runPageCommand("palette:open");
+
+      expect(useStore.getState().paletteOpen).toBe(true);
+    });
   });
 
   describe("edit:undo outside a text field", () => {

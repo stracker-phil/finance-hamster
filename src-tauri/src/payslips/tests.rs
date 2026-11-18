@@ -4,9 +4,11 @@
 use serde_json::json;
 use tempfile::TempDir;
 
+use super::check::PayslipCheck;
 use super::edit::{self, PayslipAmount, PayslipEdit};
 use super::{
-    PayslipRow, guess, home_office_days, home_office_days_through, payslip, payslips, view,
+    HomeOffice, PayslipRow, guess, home_office, home_office_days, home_office_days_through,
+    payslip, payslips, view,
 };
 use crate::db::{Change, Db, Op, Source};
 use crate::error::AppError;
@@ -340,6 +342,10 @@ mod editing {
             ("  345 ", 34_500),
             ("0", 0),
             ("-12,50", 1_250),
+            ("120.50 + 80", 20_050),
+            ("120,50+80", 20_050),
+            ("1.234,56 + 0,44 + 10", 124_500),
+            (" 10 + 20 + 30 ", 6_000),
         ] {
             let (dir, db) = open();
             let id = add(&db, &dir, 7);
@@ -406,6 +412,63 @@ mod editing {
         }
 
         assert_eq!(stored(&db, &id), before);
+    }
+
+    #[test]
+    fn a_sum_with_a_part_that_is_no_amount_is_refused_naming_the_sum() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+        change(&db, &id, amount(PayslipAmount::Social, "100"));
+
+        for text in ["10 + abc", "10 + 20 EUR", "abc + 10"] {
+            let err = edit::edit(&db, &id, &amount(PayslipAmount::Social, text)).unwrap_err();
+
+            match err {
+                AppError::InvalidField { field, message } => {
+                    assert_eq!(field, "payslip.social", "{text}");
+                    assert_eq!(
+                        message, "This isn't an amount or a sum like 120.50 + 80",
+                        "{text}"
+                    );
+                }
+                other => panic!("expected an invalid field for {text:?}, got {other:?}"),
+            }
+        }
+        assert_eq!(stored(&db, &id).social, Some(10_000));
+    }
+
+    #[test]
+    fn the_amount_error_reads_in_german() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+
+        let err = with_lang(Language::De, || {
+            edit::edit(&db, &id, &amount(PayslipAmount::Tax, "abc"))
+        })
+        .unwrap_err();
+
+        assert!(
+            matches!(&err, AppError::InvalidField { message, .. } if message == "Das ist kein Betrag und keine Summe wie 120,50 + 80"),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn the_home_office_days_error_names_the_range_in_both_languages() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, 7);
+
+        let english = edit::edit(&db, &id, &days("32")).unwrap_err();
+        let german = with_lang(Language::De, || edit::edit(&db, &id, &days("32"))).unwrap_err();
+
+        assert!(
+            matches!(&english, AppError::InvalidField { message, .. } if message == "A whole number from 0 to 31"),
+            "{english:?}"
+        );
+        assert!(
+            matches!(&german, AppError::InvalidField { message, .. } if message == "Eine ganze Zahl von 0 bis 31"),
+            "{german:?}"
+        );
     }
 
     #[test]
@@ -860,6 +923,67 @@ mod reading {
             db.read(|c| home_office_days(c, 2026)).unwrap(),
             Some((4, 8))
         );
+    }
+
+    #[test]
+    fn the_year_is_complete_only_when_every_month_has_a_payslip_with_days() {
+        let (dir, db) = open();
+        for month in 1..=11 {
+            let id = add(&db, &dir, month);
+            change(&db, &id, days("0"));
+        }
+        let december = add(&db, &dir, 12);
+
+        let before = db.read(|c| home_office(c, 2026)).unwrap().unwrap();
+        change(&db, &december, days("5"));
+        let after = db.read(|c| home_office(c, 2026)).unwrap().unwrap();
+
+        assert_eq!(
+            before,
+            HomeOffice {
+                days: 0,
+                months: (1..=11).collect()
+            }
+        );
+        assert_eq!(
+            (before.complete(), before.first_missing()),
+            (false, Some(12))
+        );
+        assert_eq!(
+            (after.days, after.complete(), after.first_missing()),
+            (5, true, None)
+        );
+    }
+
+    #[test]
+    fn the_first_missing_month_is_the_earliest_without_days() {
+        let (dir, db) = open();
+        for month in [2, 3, 5] {
+            let id = add(&db, &dir, month);
+            change(&db, &id, days("4"));
+        }
+        let without_days = add(&db, &dir, 1);
+        assert_eq!(stored(&db, &without_days).home_office_days, None);
+
+        let office = db.read(|c| home_office(c, 2026)).unwrap().unwrap();
+
+        assert_eq!(
+            office,
+            HomeOffice {
+                days: 12,
+                months: vec![2, 3, 5]
+            }
+        );
+        assert_eq!(office.first_missing(), Some(1));
+    }
+
+    #[test]
+    fn no_home_office_without_days_in_the_year() {
+        let (dir, db) = open();
+        add(&db, &dir, 3);
+
+        assert_eq!(db.read(|c| home_office(c, 2026)).unwrap(), None);
+        assert_eq!(db.read(|c| home_office(c, 2025)).unwrap(), None);
     }
 
     #[test]
@@ -1536,8 +1660,8 @@ mod views {
             hints,
             [
                 "",
-                "„SV Beitrag lfd“ plus „SV Beitrag SZ“",
-                "„LSt Beitrag lfd“ plus „LSt Beitrag SZ“",
+                "„SV Beitrag lfd“ + „SV Beitrag SZ“; tipp beide mit + dazwischen",
+                "„LSt Beitrag lfd“ + „LSt Beitrag SZ“; tipp beide mit + dazwischen",
                 "",
                 "Der Betrag auf dem Kontoauszug"
             ]
@@ -1560,8 +1684,14 @@ mod views {
             fields,
             [
                 ("Gross", "“Brutto”"),
-                ("Social insurance", "“SV Beitrag lfd” plus “SV Beitrag SZ”"),
-                ("Income tax", "“LSt Beitrag lfd” plus “LSt Beitrag SZ”"),
+                (
+                    "Social insurance",
+                    "“SV Beitrag lfd” + “SV Beitrag SZ”; type both with + between"
+                ),
+                (
+                    "Income tax",
+                    "“LSt Beitrag lfd” + “LSt Beitrag SZ”; type both with + between"
+                ),
                 ("Net", "“Netto”"),
                 ("Payout", "“Auszahlung”, the amount on your bank statement"),
             ]
@@ -1824,9 +1954,120 @@ mod views {
                 "label": "Net",
                 "hint": "“Netto”",
                 "value": "",
-                "placeholder": "2,100.00"
+                "placeholder": "2,100.00",
+                "check": null,
+                "checkNote": ""
             })
         );
+    }
+
+    fn add_in(db: &Db, dir: &TempDir, year: i32, month: u32, values: [&str; 3]) -> String {
+        let id = edit::add(db, dir.path(), year, month, None, NOW).unwrap().1;
+        fill(db, &id, [values[0], values[1], values[2], "", ""]);
+        id
+    }
+
+    fn checks(db: &Db, id: &str) -> Vec<(PayslipAmount, Option<PayslipCheck>, String)> {
+        view::payslip_view(db, id, DOT)
+            .unwrap()
+            .amounts
+            .into_iter()
+            .map(|a| (a.name, a.check, a.check_note))
+            .collect()
+    }
+
+    #[test]
+    fn social_insurance_that_moves_with_brutto_unchanged_is_marked_odd_with_the_earlier_months() {
+        let (dir, db) = open();
+        add_in(&db, &dir, 2026, 1, ["3450", "504", "400"]);
+        add_in(&db, &dir, 2026, 2, ["3450", "504", "400"]);
+        let march = add_in(&db, &dir, 2026, 3, ["3450", "540", "400"]);
+
+        assert_eq!(
+            checks(&db, &march),
+            [
+                (
+                    PayslipAmount::Gross,
+                    Some(PayslipCheck::Same),
+                    "January 3,450.00 · February 3,450.00".to_string()
+                ),
+                (
+                    PayslipAmount::Social,
+                    Some(PayslipCheck::Odd),
+                    "Brutto unchanged · January 504.00 · February 504.00".to_string()
+                ),
+                (
+                    PayslipAmount::Tax,
+                    Some(PayslipCheck::Same),
+                    "January 400.00 · February 400.00".to_string()
+                ),
+                (PayslipAmount::Net, None, String::new()),
+                (PayslipAmount::Payout, None, String::new()),
+            ]
+        );
+    }
+
+    #[test]
+    fn january_compares_with_the_previous_years_last_two_payslips() {
+        let (dir, db) = open();
+        add_in(&db, &dir, 2025, 10, ["3450", "540", "400"]);
+        add_in(&db, &dir, 2025, 11, ["3450", "504", "400"]);
+        add_in(&db, &dir, 2025, 12, ["3450", "504", "400"]);
+        let january = add_in(&db, &dir, 2026, 1, ["3450", "540", "450"]);
+        add_in(&db, &dir, 2026, 2, ["3450", "540", "450"]);
+
+        let social = checks(&db, &january)
+            .into_iter()
+            .find(|(name, _, _)| *name == PayslipAmount::Social)
+            .unwrap();
+
+        assert_eq!(
+            (social.1, social.2.as_str()),
+            (Some(PayslipCheck::Up), "November 504.00 · December 504.00")
+        );
+    }
+
+    #[test]
+    fn the_first_payslip_has_no_marks() {
+        let (dir, db) = open();
+        let first = add_in(&db, &dir, 2026, 1, ["3450", "504", "400"]);
+
+        assert!(
+            checks(&db, &first)
+                .iter()
+                .all(|(_, check, note)| check.is_none() && note.is_empty())
+        );
+    }
+
+    #[test]
+    fn a_payslip_is_only_compared_with_the_ones_before_it_in_time() {
+        let (dir, db) = open();
+        let march = add_in(&db, &dir, 2026, 3, ["3450", "504", "400"]);
+        add_in(&db, &dir, 2026, 4, ["3450", "999", "400"]);
+        add_in(&db, &dir, 2027, 1, ["3450", "999", "400"]);
+
+        assert!(
+            checks(&db, &march)
+                .iter()
+                .all(|(_, check, _)| check.is_none())
+        );
+    }
+
+    #[test]
+    fn the_check_travels_in_camel_case() {
+        let (dir, db) = open();
+        add_in(&db, &dir, 2026, 1, ["3450", "504", "400"]);
+        add_in(&db, &dir, 2026, 2, ["3450", "504", "400"]);
+        let march = add_in(&db, &dir, 2026, 3, ["3450", "540", "400"]);
+
+        let value = serde_json::to_value(view::payslip_view(&db, &march, DOT).unwrap()).unwrap();
+
+        assert_eq!(value["amounts"][1]["check"], json!("odd"));
+        assert_eq!(
+            value["amounts"][1]["checkNote"],
+            json!("Brutto unchanged · January 504.00 · February 504.00")
+        );
+        assert_eq!(value["amounts"][3]["check"], json!(null));
     }
 
     #[test]

@@ -3,6 +3,7 @@
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::check::{PayslipCheck, check};
 use super::edit::PayslipAmount;
 use super::{PAYSLIPS, PayslipRow, home_office_days, home_office_days_through, payslip, payslips};
 use crate::date::month_name;
@@ -63,6 +64,10 @@ pub struct PayslipField {
     pub value: String,
     /// What an empty field stands for; empty where it has no default.
     pub placeholder: String,
+    /// Against the two payslips before; None for net, payout, an empty field or no earlier value.
+    pub check: Option<PayslipCheck>,
+    /// The check's tooltip: the earlier values it compared with.
+    pub check_note: String,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -128,12 +133,12 @@ fn hint(name: PayslipAmount) -> String {
     match name {
         PayslipAmount::Gross => crate::tr!("“Brutto”", ""),
         PayslipAmount::Social => crate::tr!(
-            "“SV Beitrag lfd” plus “SV Beitrag SZ”",
-            "„SV Beitrag lfd“ plus „SV Beitrag SZ“"
+            "“SV Beitrag lfd” + “SV Beitrag SZ”; type both with + between",
+            "„SV Beitrag lfd“ + „SV Beitrag SZ“; tipp beide mit + dazwischen"
         ),
         PayslipAmount::Tax => crate::tr!(
-            "“LSt Beitrag lfd” plus “LSt Beitrag SZ”",
-            "„LSt Beitrag lfd“ plus „LSt Beitrag SZ“"
+            "“LSt Beitrag lfd” + “LSt Beitrag SZ”; type both with + between",
+            "„LSt Beitrag lfd“ + „LSt Beitrag SZ“; tipp beide mit + dazwischen"
         ),
         PayslipAmount::Net => crate::tr!("“Netto”", ""),
         PayslipAmount::Payout => crate::tr!(
@@ -243,6 +248,17 @@ pub fn list(db: &Db, query: &str, format: NumberFormat) -> AppResult<Vec<Payslip
     Ok(views)
 }
 
+/// The payslips before `row`, newest first, from its year and the one before.
+fn earlier_payslips(conn: &rusqlite::Connection, row: &PayslipRow) -> AppResult<Vec<PayslipRow>> {
+    let mut earlier: Vec<PayslipRow> = payslips(conn, row.year - 1)?
+        .into_iter()
+        .chain(payslips(conn, row.year)?)
+        .filter(|p| (p.year, p.month) < (row.year, row.month))
+        .collect();
+    earlier.reverse();
+    Ok(earlier)
+}
+
 pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<PayslipView> {
     let row = db.read(|c| payslip(c, id))?.ok_or_else(|| {
         AppError::NotFound(crate::tr!(
@@ -250,19 +266,28 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
             "Diesen Lohnzettel gibt es nicht"
         ))
     })?;
+    let earlier = db.read(|c| earlier_payslips(c, &row))?;
     let amounts = AMOUNTS
         .iter()
-        .map(|name| PayslipField {
-            name: *name,
-            label: label(*name),
-            hint: hint(*name),
-            value: value(&row, *name)
-                .map(|c| format_plain(c, format))
-                .unwrap_or_default(),
-            placeholder: value_or_default(&row, *name)
-                .filter(|_| value(&row, *name).is_none())
-                .map(|c| format_plain(c, format))
-                .unwrap_or_default(),
+        .map(|name| {
+            let (check, check_note) = match check(&row, &earlier, *name, format) {
+                Some((check, note)) => (Some(check), note),
+                None => (None, String::new()),
+            };
+            PayslipField {
+                name: *name,
+                label: label(*name),
+                hint: hint(*name),
+                value: value(&row, *name)
+                    .map(|c| format_plain(c, format))
+                    .unwrap_or_default(),
+                placeholder: value_or_default(&row, *name)
+                    .filter(|_| value(&row, *name).is_none())
+                    .map(|c| format_plain(c, format))
+                    .unwrap_or_default(),
+                check,
+                check_note,
+            }
         })
         .collect();
     Ok(PayslipView {

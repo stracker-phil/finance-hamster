@@ -8,6 +8,7 @@ import { useStore, type AddKind } from "../state/store";
 import { useT } from "../i18n";
 import { AddOtherFields, AddPayslipFields } from "../payslips/AddPayslipFields";
 import { Segmented } from "../settings/controls";
+import { undoToast } from "../lib/undoToast";
 
 function AddDocumentFile({ preview }: { preview: AddPreview }) {
   const text = useT().documents.add;
@@ -81,11 +82,12 @@ export function AddDocumentSheet({ preview }: { preview: AddPreview }) {
     setBusy(true);
     api
       .documentAddCommit({ token: preview.token, vendor, itemKey: itemKey || null, lineId })
-      .then((label) => {
-        const { addOnAdded, setAddPreview, showToast } = useStore.getState();
+      .then(({ id, label }) => {
+        const { addOnAdded, setAddPreview, navigate } = useStore.getState();
         setAddPreview(null);
-        showToast("success", label);
+        undoToast(label);
         addOnAdded?.(label);
+        navigate({ page: "document", documentId: id, year: null });
       })
       .catch((e: unknown) => {
         const failure = toAppError(e);

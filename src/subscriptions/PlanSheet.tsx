@@ -1,20 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
-import { api, toAppError, type PlanForm, type ReviewLine } from "../api";
+import { api, toAppError, type Interval, type PlanForm, type ReviewLine } from "../api";
 import { Modal } from "../components/Modal";
-import { dayMonthYear } from "../lib/date";
 import { undoToast } from "../lib/undoToast";
+import { useSubscriptions } from "../queries/subscriptions";
 import { Segmented } from "../settings/controls";
 import { useStore } from "../state/store";
 import { SourceLine } from "./SourceLine";
-import { intervals } from "./SubscriptionSheet";
 import { useT } from "../i18n";
-
-const dayBefore = (iso: string) => {
-  const day = new Date(`${iso}T12:00:00`);
-  if (Number.isNaN(day.getTime())) return "";
-  day.setDate(day.getDate() - 1);
-  return dayMonthYear(day);
-};
 
 /** Change Plan: the current plan ends the day before the new one starts; its charges stay with it. */
 export function PlanSheet({ id, name, currentPlan, initial, source, onClose }: { id: string; name: string; currentPlan: string; initial: PlanForm; source?: ReviewLine; onClose: () => void }) {
@@ -23,8 +16,7 @@ export function PlanSheet({ id, name, currentPlan, initial, source, onClose }: {
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const all = useT().subscriptions;
-  const text = all.plan;
+  const text = useT().subscriptions.plan;
   const set = (patch: Partial<PlanForm>) => setForm((f) => ({ ...f, ...patch }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -50,7 +42,9 @@ export function PlanSheet({ id, name, currentPlan, initial, source, onClose }: {
       </div>
     );
   };
-  const ends = dayBefore(form.start);
+  const { data: view } = useSubscriptions("");
+  // Rust formats the day before the start, in the system's date order.
+  const { data: ends } = useQuery({ queryKey: ["subscription-plan-ends", form.start], queryFn: () => api.subscriptionPlanEnds(form.start), placeholderData: (previous) => previous });
   return (
     <Modal labelledBy={titleId} onClose={onClose}>
       <form onSubmit={submit} className="plan-sheet">
@@ -75,7 +69,7 @@ export function PlanSheet({ id, name, currentPlan, initial, source, onClose }: {
           </div>
           <span>{text.repeats}</span>
           <div>
-              <Segmented label={text.repeats} options={intervals(all.sheet)} value={form.interval} onChange={(interval) => set({ interval })} />
+              <Segmented<Interval> label={text.repeats} options={view?.intervals ?? []} value={form.interval} onChange={(interval) => set({ interval })} />
               <div className="form-field__error" />
             </div>
           <label htmlFor={field("start")}>{text.starts}</label>

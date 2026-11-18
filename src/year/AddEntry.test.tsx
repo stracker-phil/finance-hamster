@@ -28,6 +28,17 @@ describe("AddEntry", () => {
     expect(screen.getByRole("group", { name })).toBeTruthy();
   });
 
+  describe("the value field", () => {
+    it.each([
+      ["amount", "Amount", "decimal"],
+      ["trip", "Kilometres", "numeric"],
+    ] as const)("asks the %s for the matching keyboard", (add, name, mode) => {
+      render(<AddEntry year={2026} item={{ ...item, add, rate: "€0.50 per km" }} onDone={() => {}} />);
+
+      expect(screen.getByRole("textbox", { name }).getAttribute("inputmode")).toBe(mode);
+    });
+  });
+
   describe("onAdded", () => {
     it("gets the typed text after a successful add", async () => {
       const onAdded = vi.fn();

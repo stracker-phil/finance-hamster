@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api } from "../api";
+import { api, type Target } from "../api";
 import { useEvents } from "../queries/useEvents";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { account } from "../test/accounts";
 import { renderWithQuery as render } from "../test/renderWithQuery";
 import { addPreview, documentView, otherGroup, otherView, statementView } from "../test/documents";
+import { payslipView } from "../test/payslips";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
 import { settings } from "../test/settings";
 import { accountLines, coverage, importPreview } from "../test/statements";
@@ -335,7 +336,7 @@ describe("Accounts year stepper", () => {
     await userEvent.click(row("Today"));
     await userEvent.click(row("Accounts"));
 
-    expect(useStore.getState().route).toEqual({ page: "statements" });
+    expect(useStore.getState().route).toEqual({ page: "statements", year: 2025 });
     expect((await stepper()).getByText("2025")).toBeTruthy();
   });
 
@@ -370,19 +371,19 @@ describe("document page", () => {
 describe("document stepper", () => {
   const stepper = () => screen.queryByRole("group", { name: "Documents" });
 
-  it.each<[string, Route]>([
-    ["a document", { page: "document", documentId: "doc-1", year: 2026 }],
-    ["a statement", { page: "statement", statementId: "st-10" }],
-    ["a payslip", { page: "payslip", payslipId: "ps-7", year: 2026 }],
-    ["an other document", { page: "other", otherId: "other-1" }],
-  ])("sits in the header on the page of %s with its position", async (_name, route) => {
+  it.each<[string, Route, Target[]]>([
+    ["a document", { page: "document", documentId: "doc-1", year: 2026 }, [{ page: "document", documentId: "doc-0", year: 2026 }, { page: "document", documentId: "doc-1", year: 2026 }]],
+    ["a statement", { page: "statement", statementId: "st-10" }, [{ page: "statement", statementId: "st-9" }, { page: "statement", statementId: "st-10" }]],
+    ["a payslip", { page: "payslip", payslipId: "ps-7", year: 2026 }, [{ page: "payslip", payslipId: "ps-6", year: 2026 }, { page: "payslip", payslipId: "ps-7", year: 2026 }]],
+    ["an other document", { page: "other", otherId: "other-1" }, [{ page: "other", otherId: "other-0" }, { page: "other", otherId: "other-1" }]],
+  ])("sits in the header on the page of %s with its position", async (_name, route, sequence) => {
     useStore.setState({ route });
-    mocked.pdfNeighbours.mockResolvedValue({ previous: null, next: null, position: "2 of 5" });
+    mocked.pdfSequence.mockResolvedValue(sequence);
 
     render(<Window />);
 
     const group = within(screen.getByRole("banner")).getByRole("group", { name: "Documents" });
-    expect(await within(group).findByText("2 of 5")).toBeTruthy();
+    expect(await within(group).findByText("2 of 2")).toBeTruthy();
   });
 
   it.each<[string, Route]>([
@@ -455,6 +456,37 @@ describe("statement and other document pages", () => {
     render(<Window />);
 
     await waitFor(() => expect(title()).toBe("Demo Lease"));
+  });
+
+  it("titles the header with the loaded payslip's title", async () => {
+    useStore.setState({ route: { page: "payslip", payslipId: "ps-7", year: 2026 } });
+    mocked.payslipView.mockResolvedValue(payslipView());
+
+    render(<Window />);
+
+    await waitFor(() => expect(title()).toBe("Payslip July 2026"));
+  });
+
+  it("takes the title from the view of the route's kind, whatever other views hold", async () => {
+    useStore.setState({ route: { page: "other", otherId: "other-1" } });
+    mocked.otherView.mockResolvedValue(otherView());
+    mocked.documentView.mockResolvedValue(documentView());
+    mocked.statementView.mockResolvedValue(statementView());
+    mocked.payslipView.mockResolvedValue(payslipView());
+
+    render(<Window />);
+
+    await waitFor(() => expect(title()).toBe("Demo Lease"));
+  });
+
+  it("titles the header with the generic name when the view cannot be loaded", async () => {
+    useStore.setState({ route: { page: "payslip", payslipId: "ps-gone", year: 2026 } });
+    mocked.payslipView.mockRejectedValue({ kind: "not_found", message: "No such payslip", code: null });
+
+    render(<Window />);
+
+    await waitFor(() => expect(mocked.payslipView).toHaveBeenCalledWith("ps-gone"));
+    expect(title()).toBe("Payslip");
   });
 
   it("titles the header with the generic name until the page loads", () => {

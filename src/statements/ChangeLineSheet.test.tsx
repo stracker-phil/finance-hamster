@@ -67,28 +67,20 @@ describe("ChangeLineSheet", () => {
   });
 
   describe("the Save button", () => {
-    it("is disabled for an ANV line without an item until one is chosen", async () => {
-      renderSheet({ status: "anv" });
-      expect(save().disabled).toBe(true);
-
-      await choose(userEvent, "Counts as", "KZ 169 · Digital work equipment");
+    it.each([
+      ["an ANV line without an item", { status: "anv" }],
+      ["a subscription line without a subscription", { status: "subscription" }],
+      ["an ignored line", { status: "ignored" }],
+    ] as const)("is enabled for %s", (_name, patch) => {
+      renderSheet(patch);
 
       expect(save().disabled).toBe(false);
     });
 
-    it("is disabled after switching to Subscription until a subscription is chosen", async () => {
+    it("is enabled after switching to Subscription before one is chosen", async () => {
       renderSheet({ status: "anv", itemKey: "kz-169" });
-      expect(save().disabled).toBe(false);
 
       await userEvent.click(screen.getByRole("button", { name: "Subscription" }));
-      expect(save().disabled).toBe(true);
-
-      await choose(userEvent, "Choose a subscription", "Lumen AI");
-      expect(save().disabled).toBe(false);
-    });
-
-    it("is always ready for Ignore", () => {
-      renderSheet({ status: "ignored" });
 
       expect(save().disabled).toBe(false);
     });
@@ -134,6 +126,33 @@ describe("ChangeLineSheet", () => {
 
       await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
       expect(onClose).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a refusal from Rust that names a field", () => {
+    const refuse = () => mocked.reviewDecide.mockRejectedValue({ kind: "invalid_input", message: "x", code: null, field: { path: "review.item", message: "Choose the item it counts for." } });
+
+    it("shows its message inline, keeps the sheet open and raises no toast", async () => {
+      refuse();
+      const onClose = renderSheet({ status: "anv" });
+
+      await userEvent.click(save());
+
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toBe("Choose the item it counts for.");
+      expect(onClose).not.toHaveBeenCalled();
+      expect(useStore.getState().toasts).toEqual([]);
+    });
+
+    it("goes away when the action is switched", async () => {
+      refuse();
+      renderSheet({ status: "anv" });
+      await userEvent.click(save());
+      await screen.findByRole("alert");
+
+      await userEvent.click(screen.getByRole("button", { name: "Ignore" }));
+
+      expect(screen.queryByRole("alert")).toBeNull();
     });
   });
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-18). Hamster's own. Supersedes the home office clause of 0055.
+Accepted (2026-11-18). Hamster's own. Supersedes the home office clause of 0055. Home office answer superseded by 0063.
 
 ## Context
 

@@ -17,7 +17,7 @@ function AccountRow({ account, index }: { account: AccountCoverage; index: numbe
   const text = useT().pages.statements;
   return (
     <div className="cov-row">
-      <button data-row className="cov-row__open" onClick={() => navigate({ page: "account", accountId: account.id })} aria-label={text.open(account.name)} />
+      <button data-row={account.id} className="cov-row__open" onClick={() => navigate({ page: "account", accountId: account.id })} aria-label={text.open(account.name)} />
       <div className="cov-row__main">
         <div className="cov-row__name">
           <span className={`tile ${tone}`}>{account.name.slice(0, 1).toUpperCase()}</span>

@@ -174,8 +174,10 @@ mod tests {
             help: None,
             unit: unit.map(String::from),
             value: value.into(),
+            placeholder: String::new(),
             answered,
             source: None,
+            whole_number: false,
         }
     }
 

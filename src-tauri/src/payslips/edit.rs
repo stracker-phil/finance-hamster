@@ -182,18 +182,26 @@ pub fn attach(db: &Db, config_dir: &Path, id: &str, bytes: &[u8]) -> AppResult<W
     )
 }
 
+/// The amount typed, or the sum of several typed as `a + b` (the running and the special payment's line).
 fn amount(name: PayslipAmount, text: &str) -> AppResult<Option<i64>> {
     if text.trim().is_empty() {
         return Ok(None);
     }
-    parse_cents(text)
-        .map(i64::abs)
+    text.split('+')
+        .map(|part| parse_cents(part).map(i64::abs))
+        .sum::<Option<i64>>()
         .map(Some)
         .ok_or_else(|| AppError::InvalidField {
             field: name.field().into(),
-            message: crate::tr!("This isn't an amount", "Das ist kein Betrag"),
+            message: crate::tr!(
+                "This isn't an amount or a sum like 120.50 + 80",
+                "Das ist kein Betrag und keine Summe wie 120,50 + 80"
+            ),
         })
 }
+
+/// Days in one month.
+const MAX_DAYS: i64 = 31;
 
 fn days(text: &str) -> AppResult<Option<i64>> {
     if text.trim().is_empty() {
@@ -202,11 +210,14 @@ fn days(text: &str) -> AppResult<Option<i64>> {
     text.trim()
         .parse::<i64>()
         .ok()
-        .filter(|n| (0..=31).contains(n))
+        .filter(|n| (0..=MAX_DAYS).contains(n))
         .map(Some)
         .ok_or_else(|| AppError::InvalidField {
             field: "payslip.homeOfficeDays".into(),
-            message: crate::tr!("A whole number of days", "Eine ganze Zahl von Tagen"),
+            message: crate::tr!(
+                "A whole number from 0 to {MAX_DAYS}",
+                "Eine ganze Zahl von 0 bis {MAX_DAYS}"
+            ),
         })
 }
 

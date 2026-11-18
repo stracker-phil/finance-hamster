@@ -87,7 +87,7 @@ export function AccountForm({ account, submitLabel, onCancel, onSaved }: Props) 
         </span>
       </label>
       {field("statementName", text.statementName, {
-        placeholder: "Haushaltskonto",
+        placeholder: text.statementNamePlaceholder,
         disabled: !values.own,
         hint: text.statementNameHint,
       })}

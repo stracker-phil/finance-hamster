@@ -18,7 +18,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], addPreview: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], addPreview: null, documentsTab: "invoices", statementsYear: null });
   mocked.statementsCoverage.mockResolvedValue(coverage());
 });
 
@@ -54,7 +54,7 @@ describe("Sidebar", () => {
     ["Today", { page: "today" }],
     ["Subscriptions", { page: "subscriptions" }],
     ["Accounts", { page: "statements" }],
-    ["Documents", { page: "documents" }],
+    ["Documents", { page: "documents", tab: "invoices" }],
   ])("opens the %s page when its row is clicked, as its Go command does", async (name, route) => {
     useStore.setState({ route: { page: "review" } });
     render(<Sidebar years={[]} />);

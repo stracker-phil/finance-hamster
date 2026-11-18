@@ -126,7 +126,18 @@ pub async fn subscription_prefill(
     term: Option<String>,
 ) -> AppResult<SubscriptionForm> {
     let format = format(&state);
+    let reminder = state.settings.get().default_reminder;
     state
         .db()
-        .read(|c| view::prefill(c, &line_id, term.as_deref(), &format))
+        .read(|c| view::prefill(c, &line_id, term.as_deref(), reminder, &format))
+}
+
+/// The day the current plan ends when the next starts on `start`, as the Change Plan sheet says it; null
+/// while `start` isn't a date.
+#[tauri::command]
+pub async fn subscription_plan_ends(
+    state: State<'_, AppState>,
+    start: String,
+) -> AppResult<Option<String>> {
+    Ok(view::plan_ends(&start, &format(&state)))
 }

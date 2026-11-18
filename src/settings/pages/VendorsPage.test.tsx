@@ -81,19 +81,8 @@ describe("VendorsPage", () => {
       expect(popUpValue("Default item")).toBe("The item of its last document");
     });
 
-    it("saves nothing when the current default item is chosen again", async () => {
-      mocked.vendorsView.mockResolvedValue(vendorsView({ vendors: [vendorView({ defaultItemKey: "kz-720" })] }));
-      renderPage();
-      await openSheet();
-
-      await choose(userEvent, "Default item", ITEM_720);
-      await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-      expect(mocked.vendorChange).not.toHaveBeenCalled();
-    });
-
-    it("saves a rename and a new default item as two changes in order, and toasts both labels", async () => {
-      mocked.vendorChange.mockResolvedValueOnce("Renamed vendor").mockResolvedValueOnce("Set default item");
+    it("saves a rename and a new default item in one change, and offers Undo", async () => {
+      mocked.vendorChange.mockResolvedValue("Edit vendor");
       renderPage();
       await openSheet();
 
@@ -102,12 +91,9 @@ describe("VendorsPage", () => {
       await choose(userEvent, "Default item", ITEM_720);
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      expect(mocked.vendorChange.mock.calls).toEqual([
-        ["ven-1", { kind: "rename", name: "Demo Cloud" }],
-        ["ven-1", { kind: "defaultItem", key: "kz-720" }],
-      ]);
-      expect(toasts()).toEqual([["success", "Renamed vendor · Set default item"]]);
-      expect(screen.queryByRole("dialog", { name: "Edit Vendor" })).toBeNull();
+      await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Vendor" })).toBeNull());
+      expect(mocked.vendorChange.mock.calls).toEqual([["ven-1", { kind: "save", name: "Demo Cloud", key: "kz-720" }]]);
+      expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success", message: "Edit vendor", action: { label: "Undo" } });
     });
 
     it("saves the empty default item as null", async () => {
@@ -118,18 +104,19 @@ describe("VendorsPage", () => {
       await choose(userEvent, "Default item", "The item of its last document");
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      expect(mocked.vendorChange).toHaveBeenCalledWith("ven-1", { kind: "defaultItem", key: null });
+      await vi.waitFor(() => expect(mocked.vendorChange).toHaveBeenCalledWith("ven-1", { kind: "save", name: "Demo Cloud Ltd", key: null }));
     });
 
-    it("just closes when nothing changed", async () => {
+    it("closes without a toast when Rust reports nothing changed", async () => {
+      mocked.vendorChange.mockResolvedValue(null);
       renderPage();
       await openSheet();
 
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      expect(mocked.vendorChange).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Vendor" })).toBeNull());
+      expect(mocked.vendorChange.mock.calls).toEqual([["ven-1", { kind: "save", name: "Demo Cloud Ltd", key: null }]]);
       expect(toasts()).toEqual([]);
-      expect(screen.queryByRole("dialog", { name: "Edit Vendor" })).toBeNull();
     });
 
     it("closes on Cancel without saving", async () => {

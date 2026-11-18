@@ -14,6 +14,8 @@ export interface EventPayloads {
   launch: null;
   /** The hidden main window was shown again. */
   window_opened: null;
+  /** The local date changed while the app ran. */
+  day_changed: null;
   /** The main window carries out this page command (menu, shortcut, palette, CLI). */
   run_command: string;
   /** The Settings window shows this page or row. */

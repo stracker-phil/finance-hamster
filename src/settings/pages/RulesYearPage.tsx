@@ -2,42 +2,41 @@ import { useEffect, useId, useState } from "react";
 import { api, type JsonPreview, type RulesField } from "../../api";
 import { Modal } from "../../components/Modal";
 import { useT } from "../../i18n";
+import { useDraftText } from "../../components/SavedInput";
+import { useFieldSave } from "../../lib/fieldSave";
 import { showError, undoToast } from "../../lib/undoToast";
 import { useRulesOverview, useRulesYear } from "../../queries/taxYears";
 import { CategorySwitches } from "../../year/CategorySwitches";
 import { Group, Row } from "../controls";
 import { describeYear } from "./TaxRulesPage";
 
-/** One value; saved when it loses focus or on Return, only when it changed. */
+/** One value; saved when it loses focus or on Return, only when it changed; a refused value stays as typed. */
 function FieldRow({ year, field, editable }: { year: number; field: RulesField; editable: boolean }) {
-  const [value, setValue] = useState(field.value);
-  useEffect(() => setValue(field.value), [field.value]);
+  const path = `rules.${field.path}`;
+  const { errors, save } = useFieldSave((value: string) => api.rulesSetValue(year, field.path, value.trim()), [path]);
+  const { text, setText, commit } = useDraftText(field.value, save);
   const id = useId();
-  const save = () => {
-    const next = value.trim();
-    if (next === field.value) return;
-    api
-      .rulesSetValue(year, field.path, next)
-      .then(undoToast)
-      .catch((e: unknown) => {
-        setValue(field.value);
-        showError(e);
-      });
-  };
   return (
     <div className="settings-row">
       <div className="settings-row__text">
         <label htmlFor={id}>{field.label}</label>
+        {errors[path] && (
+          <div className="settings-row__desc form-field__error" role="alert">
+            {errors[path]}
+          </div>
+        )}
       </div>
       <div className="settings-row__control">
         <input
           id={id}
           className="settings-number rules-field"
-          value={value}
+          value={text}
           readOnly={!editable}
           inputMode={field.kind === "amount" ? "decimal" : "numeric"}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={save}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => {
+            if (text.trim() !== field.value) commit();
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
           }}

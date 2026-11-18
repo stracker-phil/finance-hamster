@@ -17,12 +17,12 @@ export function AccountPage({ accountId, statementId }: { accountId: string; sta
   const [changing, setChanging] = useState<LineView | null>(null);
   const text = useT().pages.account;
   const loaded = data !== undefined;
-  // Opened from a statement: its lines come into view once they're there.
+  // Opened from a statement: its lines come into view once they're there; Back keeps where it was left.
   useEffect(() => {
-    if (loaded && statementId) document.getElementById(`statement-${statementId}`)?.scrollIntoView?.({ block: "start" });
+    if (loaded && statementId && useStore.getState().scroll === 0) document.getElementById(`statement-${statementId}`)?.scrollIntoView?.({ block: "start" });
   }, [loaded, statementId]);
   // A transfer between own accounts is decided by the app; a line still waiting goes to Review.
-  const open = (line: LineView) => (line.status === "review" ? navigate({ page: "review" }) : setChanging(line));
+  const open = (line: LineView) => (line.status === "review" ? navigate({ page: "review", lineId: line.id }) : setChanging(line));
   if (error) return <EmptyPage title={text.missingTitle} text={text.missingText} />;
   if (data && data.groups.length === 0) return <EmptyPage title={text.emptyTitle} text={text.emptyText} />;
   return (
@@ -41,7 +41,7 @@ export function AccountPage({ accountId, statementId }: { accountId: string; sta
             <button
               key={line.id}
               type="button"
-              data-row
+              data-row={line.id}
               className={MUTED.includes(line.status) ? "line-row line-row--muted" : "line-row"}
               disabled={line.status === "transfer"}
               aria-label={text.change(line.title)}

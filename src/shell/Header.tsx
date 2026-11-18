@@ -131,7 +131,8 @@ function Crumb() {
   );
 }
 
-/** The page header: crumb, title, page controls, filter field, New menu and the page's trailing toggle. */
+/** The page header: crumb, title, page controls, the page's trailing control, filter field and New menu. The
+ *  trailing control sits before the filter field, so the field and New stay in place on every page. */
 export function Header({ route, title, controls, trailing }: { route: Route; title: HeaderTitle; controls?: ReactNode; trailing?: ReactNode }) {
   return (
     <header className="header" data-tauri-drag-region>
@@ -140,9 +141,9 @@ export function Header({ route, title, controls, trailing }: { route: Route; tit
       {title.sub && <span className="header__sub">{title.sub}</span>}
       {controls && <div className="header__slot">{controls}</div>}
       <div className="header__spacer" data-tauri-drag-region />
+      {trailing}
       <FilterField page={route.page} />
       <NewMenu />
-      {trailing}
     </header>
   );
 }

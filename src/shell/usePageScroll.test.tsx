@@ -9,8 +9,11 @@ function Page() {
   const page = useRef<HTMLElement>(null);
   usePageScroll(page);
   return (
-    <section ref={page}>
-      <div className="page-scroll" role="region" aria-label="Content" />
+    <section ref={page} className="page">
+      <div className="page-scroll" role="region" aria-label="Content">
+        <button data-row="row-1">First</button>
+        <button data-row="row-2">Second</button>
+      </div>
       <div role="region" aria-label="Sidebar" />
     </section>
   );
@@ -26,7 +29,7 @@ const scrollTo = (name: string, top: number) => {
 };
 
 beforeEach(() => {
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0 });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, focusRow: null });
   useStore.getState().noteScroll(0);
 });
 
@@ -37,7 +40,7 @@ describe("usePageScroll", () => {
     scrollTo("Content", 250);
     act(() => useStore.getState().navigate(subscriptions));
 
-    expect(useStore.getState().back).toEqual([{ route: HOME, filter: "", scroll: 250 }]);
+    expect(useStore.getState().back).toMatchObject([{ route: HOME, filter: "", scroll: 250 }]);
   });
 
   it("ignores the scrolling of anything but the page's scroller", () => {
@@ -59,5 +62,27 @@ describe("usePageScroll", () => {
 
     expect(useStore.getState().scroll).toBe(250);
     expect(content.scrollTop).toBe(250);
+  });
+
+  it("focuses the row that had the focus when Back returns to the page", () => {
+    render(<Page />);
+    screen.getByRole("button", { name: "Second" }).focus();
+    act(() => useStore.getState().navigate(subscriptions));
+    (document.activeElement as HTMLElement).blur();
+
+    act(() => useStore.getState().goBack());
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Second" }));
+  });
+
+  it("focuses no row on a new visit", () => {
+    render(<Page />);
+    screen.getByRole("button", { name: "Second" }).focus();
+    act(() => useStore.getState().navigate(subscriptions));
+    (document.activeElement as HTMLElement).blur();
+
+    act(() => useStore.getState().navigate({ page: "statements" }));
+
+    expect(document.activeElement).toBe(document.body);
   });
 });

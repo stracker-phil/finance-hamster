@@ -31,6 +31,12 @@ describe("AccountForm statement name", () => {
     expect(screen.getByLabelText<HTMLInputElement>(STATEMENT_NAME).value).toBe("");
   });
 
+  it("suggests an English example name in English", () => {
+    render(<AccountForm submitLabel="Add Account" onSaved={() => {}} />);
+
+    expect(screen.getByLabelText<HTMLInputElement>(STATEMENT_NAME).placeholder).toBe("Household account");
+  });
+
   it("explains the field with a hint", () => {
     render(<AccountForm submitLabel="Add Account" onSaved={() => {}} />);
 

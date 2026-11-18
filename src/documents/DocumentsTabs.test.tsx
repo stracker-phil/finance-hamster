@@ -8,7 +8,7 @@ import { DocumentsTabs, useDocumentsTab } from "./DocumentsTabs";
 const tabButton = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
-  useStore.setState({ route: HOME, back: [], forward: [], documentsTab: "invoices" });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", documentsTab: "invoices" });
 });
 
 describe("DocumentsTabs", () => {
@@ -46,6 +46,17 @@ describe("DocumentsTabs", () => {
 
     expect(useStore.getState().documentsTab).toBe(tab);
     expect(useStore.getState().route).toEqual({ page: "documents", tab });
+  });
+
+  it("keeps the filter and adds no Back step when a segment is clicked", async () => {
+    useStore.getState().navigate({ page: "documents", tab: "invoices" });
+    useStore.getState().setFilter("rent");
+    render(<DocumentsTabs tab="invoices" />);
+
+    await userEvent.click(tabButton("Payslips"));
+
+    expect(useStore.getState().filter).toBe("rent");
+    expect(useStore.getState().back.map((v) => v.route)).toEqual([HOME]);
   });
 
   it.each([

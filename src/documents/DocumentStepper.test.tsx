@@ -1,131 +1,315 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api, type Neighbours, type PdfSource, type Target } from "../api";
-import { HOME, type Route } from "../state/route";
-import { useStore } from "../state/store";
+import { api, type Target } from "../api";
+import { useDetailTitle } from "../queries/neighbours";
+import { useEvents } from "../queries/useEvents";
+import { pdfSourceOf, type Route } from "../state/route";
+import { useStore, type Visit } from "../state/store";
+import { documentView, otherView } from "../test/documents";
 import { renderWithQuery as render } from "../test/renderWithQuery";
-import { DocumentStepper } from "./DocumentStepper";
+import { DocumentStepper, originOf } from "./DocumentStepper";
 
 const mocked = vi.mocked(api, true);
 
-const payslip: Target = { page: "payslip", payslipId: "ps-2", year: 2025 };
-const invoice: Target = { page: "document", documentId: "doc-2", year: 2026 };
-const statement: Target = { page: "statement", statementId: "st-2" };
-const other: Target = { page: "other", otherId: "other-2" };
+const doc = (id: string, year = 2026): Target => ({ page: "document", documentId: id, year });
+const docs = (...ids: string[]) => ids.map((id) => doc(id));
+const visit = (route: Route, filter = "jan"): Visit => ({ route, filter, scroll: 0 });
 
-const neighbours = (patch: Partial<Neighbours> = {}): Neighbours => ({ previous: null, next: null, position: "3 of 12", ...patch });
-
-const current: Route = { page: "document", documentId: "doc-1", year: 2026 };
+const current: Route = { page: "document", documentId: "doc-2", year: 2026 };
+const list = visit({ page: "year", year: 2026 }, "");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: current, back: [{ route: HOME, filter: "", scroll: 0 }], forward: [] });
-  mocked.pdfNeighbours.mockResolvedValue(neighbours());
+  useStore.setState({ route: current, back: [list], forward: [] });
+  mocked.pdfSequence.mockResolvedValue(docs("doc-1", "doc-2", "doc-3"));
+  mocked.documentView.mockImplementation(async (id) => documentView({ id, title: `Title of ${id}` }));
 });
 
 const previous = () => screen.getByRole<HTMLButtonElement>("button", { name: "Previous Document" });
 const next = () => screen.getByRole<HTMLButtonElement>("button", { name: "Next Document" });
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-function show(source: PdfSource = { kind: "document", id: "doc-1" }, year: number | null = 2026) {
-  render(<DocumentStepper source={source} year={year} />);
+function Host() {
+  const route = useStore((s) => s.route);
+  const title = useDetailTitle(pdfSourceOf(route));
+  useEvents();
+  return (
+    <>
+      <DocumentStepper route={route} />
+      <h2>{title}</h2>
+    </>
+  );
 }
 
+const show = () => render(<Host />);
+
+const dataChanged = async () => {
+  const handler = mocked.listen.mock.calls.find(([name]) => name === "data_changed")![1] as (payload: unknown) => void;
+  await act(async () => handler({ tables: ["documents"] }));
+  await settle();
+};
+
+describe("originOf", () => {
+  it.each<[string, Route, Visit, { year: number | null; query: string; byMonth: boolean }]>([
+    ["a document from Documents", { page: "document", documentId: "d", year: null }, visit({ page: "documents" }), { year: null, query: "jan", byMonth: false }],
+    ["a payslip from Documents", { page: "payslip", payslipId: "p", year: 2026 }, visit({ page: "documents", tab: "payslips" }), { year: null, query: "jan", byMonth: false }],
+    ["a statement from Documents", { page: "statement", statementId: "s" }, visit({ page: "documents", tab: "statements" }), { year: null, query: "jan", byMonth: false }],
+    ["an other document from Documents", { page: "other", otherId: "o" }, visit({ page: "documents", tab: "other" }), { year: null, query: "jan", byMonth: false }],
+    ["a document of a year from that year's page", { page: "document", documentId: "d", year: 2026 }, visit({ page: "year", year: 2026 }), { year: 2026, query: "jan", byMonth: false }],
+    ["a document of a year from that year's categories", { page: "document", documentId: "d", year: 2026 }, visit({ page: "year", year: 2026, view: "categories" }), { year: 2026, query: "jan", byMonth: false }],
+    ["a document of a year from that year's months", { page: "document", documentId: "d", year: 2026 }, visit({ page: "year", year: 2026, view: "months" }), { year: 2026, query: "jan", byMonth: true }],
+  ])("keeps the filter of the list %s", (_name, route, from, origin) => {
+    expect(originOf(route, from)).toEqual(origin);
+  });
+
+  it.each<[string, Route, Visit | undefined, { year: number | null }]>([
+    ["there is no visit before", { page: "document", documentId: "d", year: 2026 }, undefined, { year: 2026 }],
+    ["the visit before is Today", { page: "payslip", payslipId: "p", year: 2026 }, visit({ page: "today" }), { year: null }],
+    ["a document of a year follows another year's page", { page: "document", documentId: "d", year: 2026 }, visit({ page: "year", year: 2025, view: "months" }), { year: 2026 }],
+    ["a document of a year follows Documents", { page: "document", documentId: "d", year: 2026 }, visit({ page: "documents" }), { year: 2026 }],
+    ["a document without a year follows a year page", { page: "document", documentId: "d", year: null }, visit({ page: "year", year: 2026, view: "months" }), { year: null }],
+  ])("drops the filter and the month order when %s", (_name, route, from, origin) => {
+    expect(originOf(route, from)).toEqual({ ...origin, query: "", byMonth: false });
+  });
+});
+
 describe("DocumentStepper", () => {
-  it("shows the position once it is known", async () => {
+  it("asks for the sequence of its kind, in the year and with the filter and order of the list it was opened from", async () => {
+    useStore.setState({ back: [visit({ page: "year", year: 2026, view: "months" }, "cloud")] });
+
     show();
 
-    expect(await screen.findByText("3 of 12")).toBeTruthy();
+    await waitFor(() => expect(mocked.pdfSequence).toHaveBeenCalledWith("document", 2026, "cloud", true));
+  });
+
+  it("asks for an unfiltered sequence of a payslip opened from the Documents tab without a filter", async () => {
+    useStore.setState({ route: { page: "payslip", payslipId: "ps-1", year: 2026 }, back: [visit({ page: "documents", tab: "payslips" }, "")] });
+
+    show();
+
+    await waitFor(() => expect(mocked.pdfSequence).toHaveBeenCalledWith("payslip", null, "", false));
+  });
+
+  it("shows the position in the sequence once it is known", async () => {
+    show();
+
+    expect(await screen.findByText("2 of 3")).toBeTruthy();
     expect(screen.getByRole("group", { name: "Documents" })).toBeTruthy();
+    expect(previous().disabled).toBe(false);
+    expect(next().disabled).toBe(false);
   });
 
-  it("asks for the neighbours of its source in its year", async () => {
-    show({ kind: "payslip", id: "ps-1" }, null);
-
-    await screen.findByRole("group", { name: "Documents" });
-    await waitFor(() => expect(mocked.pdfNeighbours).toHaveBeenCalledWith({ kind: "payslip", id: "ps-1" }, null));
-  });
-
-  it("shows both arrows disabled while the neighbours are loading", () => {
-    mocked.pdfNeighbours.mockReturnValue(new Promise(() => {}));
+  it("shows both arrows disabled and no position while the sequence is loading", () => {
+    mocked.pdfSequence.mockReturnValue(new Promise(() => {}));
 
     show();
 
     expect(previous().disabled).toBe(true);
     expect(next().disabled).toBe(true);
+    expect(screen.getByRole("group", { name: "Documents" }).textContent).toBe("");
   });
 
-  it.each<[string, PdfSource, number | null, Target, Route]>([
-    ["a payslip, with its year", { kind: "payslip", id: "ps-1" }, null, payslip, { page: "payslip", payslipId: "ps-2", year: 2025 }],
-    ["a document, keeping the year", { kind: "document", id: "doc-1" }, 2026, invoice, { page: "document", documentId: "doc-2", year: 2026 }],
-    ["a statement", { kind: "statement", id: "st-1" }, null, statement, { page: "statement", statementId: "st-2" }],
-    ["an other document", { kind: "other", id: "other-1" }, null, other, { page: "other", otherId: "other-2" }],
-  ])("replaces the route with the next neighbour's page for %s", async (_name, source, year, target, route) => {
-    mocked.pdfNeighbours.mockResolvedValue(neighbours({ next: target }));
-    show(source, year);
+  it("shows no position and both arrows disabled when the document is not in the sequence", async () => {
+    mocked.pdfSequence.mockResolvedValue(docs("doc-8", "doc-9"));
+
+    show();
+
+    await settle();
+    expect(previous().disabled).toBe(true);
+    expect(next().disabled).toBe(true);
+    expect(screen.getByRole("group", { name: "Documents" }).textContent).toBe("");
+  });
+
+  it.each<[string, Route, Target[], Route]>([
+    ["a document, keeping its year", { page: "document", documentId: "doc-1", year: 2026 }, [doc("doc-1"), doc("doc-2")], { page: "document", documentId: "doc-2", year: 2026 }],
+    [
+      "a payslip, with its year",
+      { page: "payslip", payslipId: "ps-1", year: 2025 },
+      [
+        { page: "payslip", payslipId: "ps-1", year: 2025 },
+        { page: "payslip", payslipId: "ps-2", year: 2024 },
+      ],
+      { page: "payslip", payslipId: "ps-2", year: 2024 },
+    ],
+    [
+      "a statement",
+      { page: "statement", statementId: "st-1" },
+      [
+        { page: "statement", statementId: "st-1" },
+        { page: "statement", statementId: "st-2" },
+      ],
+      { page: "statement", statementId: "st-2" },
+    ],
+    [
+      "an other document",
+      { page: "other", otherId: "other-1" },
+      [
+        { page: "other", otherId: "other-1" },
+        { page: "other", otherId: "other-2" },
+      ],
+      { page: "other", otherId: "other-2" },
+    ],
+  ])("replaces the route with the next neighbour's page for %s", async (_name, route, sequence, expected) => {
+    useStore.setState({ route });
+    mocked.pdfSequence.mockResolvedValue(sequence);
+    show();
     await waitFor(() => expect(next().disabled).toBe(false));
 
     await userEvent.click(next());
 
-    expect(useStore.getState().route).toEqual(route);
+    expect(useStore.getState().route).toEqual(expected);
   });
 
   it("replaces the route with the previous neighbour's page when its arrow is clicked", async () => {
-    mocked.pdfNeighbours.mockResolvedValue(neighbours({ previous: invoice }));
     show();
     await waitFor(() => expect(previous().disabled).toBe(false));
 
     await userEvent.click(previous());
 
-    expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-2", year: 2026 });
+    expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-1", year: 2026 });
+    expect(await screen.findByText("1 of 3")).toBeTruthy();
   });
 
   it("keeps the history unchanged so leaving still returns to the list", async () => {
-    mocked.pdfNeighbours.mockResolvedValue(neighbours({ next: statement }));
     show();
     await waitFor(() => expect(next().disabled).toBe(false));
-    const back = useStore.getState().back;
 
     await userEvent.click(next());
 
-    expect(useStore.getState().back).toEqual(back);
+    expect(useStore.getState().back).toEqual([list]);
     expect(useStore.getState().forward).toEqual([]);
   });
 
-  it("steps to the next neighbour on → and the previous on ←", async () => {
-    mocked.pdfNeighbours.mockResolvedValue(neighbours({ previous: payslip, next: other }));
-    show();
-    await waitFor(() => expect(next().disabled).toBe(false));
+  describe("keys", () => {
+    it.each(["h", "p", "{ArrowLeft}"])("steps to the previous document on %s", async (key) => {
+      show();
+      await waitFor(() => expect(previous().disabled).toBe(false));
 
-    await userEvent.keyboard("{ArrowRight}");
-    expect(useStore.getState().route).toEqual({ page: "other", otherId: "other-2" });
+      await userEvent.keyboard(key);
 
-    await userEvent.keyboard("{ArrowLeft}");
-    expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-2", year: 2025 });
+      expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-1", year: 2026 });
+    });
+
+    it.each(["l", "n", "{ArrowRight}"])("steps to the next document on %s", async (key) => {
+      show();
+      await waitFor(() => expect(next().disabled).toBe(false));
+
+      await userEvent.keyboard(key);
+
+      expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-3", year: 2026 });
+    });
+
+    it("leaves the previous keys alone at the first document", async () => {
+      useStore.setState({ route: { page: "document", documentId: "doc-1", year: 2026 } });
+      show();
+      await waitFor(() => expect(next().disabled).toBe(false));
+
+      await userEvent.keyboard("h{ArrowLeft}");
+
+      expect(previous().disabled).toBe(true);
+      expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-1", year: 2026 });
+    });
+
+    it("leaves the next keys alone at the last document", async () => {
+      useStore.setState({ route: { page: "document", documentId: "doc-3", year: 2026 } });
+      show();
+      await waitFor(() => expect(previous().disabled).toBe(false));
+
+      await userEvent.keyboard("l{ArrowRight}");
+
+      expect(next().disabled).toBe(true);
+      expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-3", year: 2026 });
+    });
   });
 
-  it("disables the previous arrow at the first document and leaves ← alone", async () => {
-    mocked.pdfNeighbours.mockResolvedValue(neighbours({ next: other }));
-    show();
-    await waitFor(() => expect(next().disabled).toBe(false));
+  describe("stepping on", () => {
+    it("moves two places on two quick steps", async () => {
+      useStore.setState({ route: { page: "document", documentId: "doc-1", year: 2026 } });
+      mocked.pdfSequence.mockResolvedValue(docs("doc-1", "doc-2", "doc-3", "doc-4"));
+      show();
+      await waitFor(() => expect(next().disabled).toBe(false));
+      const button = next();
 
-    await userEvent.keyboard("{ArrowLeft}");
+      act(() => {
+        button.click();
+        button.click();
+      });
 
-    expect(previous().disabled).toBe(true);
-    expect(useStore.getState().route).toEqual(current);
-  });
+      expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-3", year: 2026 });
+      expect(await screen.findByText("3 of 4")).toBeTruthy();
+    });
 
-  it("disables the next arrow at the last document and leaves → alone", async () => {
-    mocked.pdfNeighbours.mockResolvedValue(neighbours({ previous: other }));
-    show();
-    await waitFor(() => expect(previous().disabled).toBe(false));
+    it("does not read the sequence again after a step", async () => {
+      show();
+      await waitFor(() => expect(next().disabled).toBe(false));
+      mocked.pdfSequence.mockResolvedValue(docs("doc-2"));
 
-    await userEvent.keyboard("{ArrowRight}");
+      await userEvent.click(next());
+      await settle();
 
-    expect(next().disabled).toBe(true);
-    expect(useStore.getState().route).toEqual(current);
+      expect(screen.getByText("3 of 3")).toBeTruthy();
+      expect(next().disabled).toBe(true);
+      expect(previous().disabled).toBe(false);
+    });
+
+    it("keeps its place when a document leaves the list after a data change", async () => {
+      show();
+      await waitFor(() => expect(next().disabled).toBe(false));
+      await userEvent.click(next());
+      expect(await screen.findByText("3 of 3")).toBeTruthy();
+      mocked.pdfSequence.mockResolvedValue(docs("doc-1", "doc-3"));
+
+      await dataChanged();
+
+      expect(screen.getByText("3 of 3")).toBeTruthy();
+      await userEvent.click(previous());
+      expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-2", year: 2026 });
+      expect(await screen.findByText("2 of 3")).toBeTruthy();
+    });
+
+    it("keeps the sequence the page was entered with when the list changes meanwhile", async () => {
+      show();
+      expect(await screen.findByText("2 of 3")).toBeTruthy();
+      mocked.pdfSequence.mockResolvedValue(docs("doc-9", "doc-2"));
+
+      await dataChanged();
+
+      expect(screen.getByText("2 of 3")).toBeTruthy();
+      expect(next().disabled).toBe(false);
+    });
+
+    it("has the neighbours' detail views loaded, so their title shows at once when stepped to", async () => {
+      useStore.setState({ route: { page: "document", documentId: "doc-1", year: 2026 } });
+      show();
+      expect(await screen.findByText("1 of 3")).toBeTruthy();
+      await settle();
+
+      fireEvent.click(next());
+      expect(screen.getByRole("heading", { name: "Title of doc-2" })).toBeTruthy();
+      await settle();
+      fireEvent.click(next());
+
+      expect(screen.getByRole("heading", { name: "Title of doc-3" })).toBeTruthy();
+    });
+
+    it("loads the next neighbour's detail view of another kind of PDF as well", async () => {
+      useStore.setState({ route: { page: "other", otherId: "other-1" } });
+      mocked.pdfSequence.mockResolvedValue([
+        { page: "other", otherId: "other-1" },
+        { page: "other", otherId: "other-2" },
+      ]);
+      mocked.otherView.mockImplementation(async (id) => otherView({ id, title: `Lease ${id}` }));
+      show();
+      expect(await screen.findByText("1 of 2")).toBeTruthy();
+      await settle();
+
+      fireEvent.click(next());
+
+      expect(screen.getByRole("heading", { name: "Lease other-2" })).toBeTruthy();
+    });
   });
 });

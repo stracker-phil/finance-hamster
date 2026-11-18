@@ -34,6 +34,7 @@ pub fn pdf_view_show(
 ) -> AppResult<()> {
     let db = state.db();
     let path = super::resolve(&db, db.dir(), &source)?;
+    super::check_pdf(&path)?;
     change(&app, Change::Show { path, frame })
 }
 
@@ -51,17 +52,25 @@ pub fn hide(app: &AppHandle) -> AppResult<()> {
     change(app, Change::Hide)
 }
 
-/// The PDFs before and after `source` in its tab's list; `year` is the tax year a document was opened from.
+/// Every PDF of `kind` in the order of the list it was opened from, filtered by that list's `query`; `year` is
+/// the tax year a document was opened from, `by_month` whether that page listed its rows by month.
 #[tauri::command]
-pub async fn pdf_neighbours(
+pub async fn pdf_sequence(
     state: State<'_, AppState>,
-    source: PdfSource,
+    kind: super::SourceKind,
     year: Option<i32>,
-) -> AppResult<super::sequence::Neighbours> {
-    super::sequence::neighbours(
-        &state.db(),
-        &source,
+    query: String,
+    by_month: bool,
+) -> AppResult<Vec<crate::search::Target>> {
+    let origin = super::sequence::Origin {
         year,
+        query: &query,
+        by_month,
+    };
+    super::sequence::sequence(
+        &state.db(),
+        kind,
+        origin,
         state.settings.get().number_format,
         crate::date::DateOrder::system(),
     )

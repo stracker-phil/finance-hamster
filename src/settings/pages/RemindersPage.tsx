@@ -1,18 +1,16 @@
 import type { Reminder } from "../../api";
+import { SavedInput } from "../../components/SavedInput";
 import { useT } from "../../i18n";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
+import { useSubscriptions } from "../../queries/subscriptions";
 import { Group, Row, Segmented, Switch } from "../controls";
 
 export function RemindersPage() {
   const { data: settings } = useSettings();
   const { mutate } = useUpdateSettings();
   const text = useT().settings.reminders;
-  const reminders: { value: Reminder; label: string }[] = [
-    { value: "off", label: text.off },
-    { value: "one_day", label: text.oneDay },
-    { value: "three_days", label: text.threeDays },
-    { value: "one_week", label: text.oneWeek },
-  ];
+  // The same choices and words as the subscription sheet, from Rust.
+  const reminders = useSubscriptions("").data?.reminders ?? [];
   return (
     <>
       <Group title={text.subscriptions} anchor="reminders-subscriptions">
@@ -29,15 +27,14 @@ export function RemindersPage() {
       </Group>
       <Group title={text.statements} anchor="reminders-statements">
         <Row label={text.importAfter} description={text.importAfterDescription} htmlFor="import-after" anchor="import-after">
-          <input
+          <SavedInput
             id="import-after"
-            className="field settings-number"
-            type="number"
-            min={1}
-            value={settings?.importAfterDays ?? 30}
-            onChange={(e) => {
-              const days = Number(e.target.value);
-              if (days >= 1) mutate({ importAfterDays: days });
+            className="settings-number"
+            inputMode="numeric"
+            value={String(settings?.importAfterDays ?? 30)}
+            onSave={(text) => {
+              const days = Number(text.trim());
+              if (Number.isInteger(days) && days >= 1) mutate({ importAfterDays: days });
             }}
           />
           <span className="settings-value">{text.days}</span>

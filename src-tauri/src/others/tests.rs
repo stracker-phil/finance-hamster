@@ -108,6 +108,27 @@ mod adding {
     }
 
     #[test]
+    fn a_pdf_is_dated_by_the_first_date_in_its_text() {
+        use crate::platform::pdf::write::{self, Font, Run};
+        let (dir, db) = open();
+        let page: Vec<Run> = ["Home Policy", "Date: 2026-11-09", "Valid until 2027-11-08"]
+            .iter()
+            .enumerate()
+            .map(|(i, text)| Run {
+                x: 50.0,
+                y: 780.0 - i as f32 * 14.0,
+                size: 10.0,
+                font: Font::Courier,
+                text: (*text).to_string(),
+            })
+            .collect();
+
+        let (_, id) = edit::add(&db, dir.path(), "Policy.pdf", &write::write(&[page]), 1).unwrap();
+
+        assert_eq!(stored(&db, &id).date.as_deref(), Some("2026-11-09"));
+    }
+
+    #[test]
     fn the_pdf_is_copied_unchanged_into_the_other_folder() {
         let (dir, db) = open();
 

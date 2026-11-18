@@ -134,7 +134,7 @@ describe("RulesYearPage", () => {
       expect(toasts()).toEqual([]);
     });
 
-    it("puts the old value back and shows the error when saving fails", async () => {
+    it("keeps the refused text as typed and shows the error as a toast when saving fails", async () => {
       mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "Not an amount", code: null });
       await renderSheet();
       const field = await limit();
@@ -144,7 +144,21 @@ describe("RulesYearPage", () => {
       await userEvent.tab();
 
       await waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Not an amount" }]));
-      expect(field.value).toBe("300");
+      expect(field.value).toBe("abc");
+    });
+
+    it("shows a refusal that names the field under it, without a toast", async () => {
+      mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "Invalid input", code: null, field: { path: "rules.homeOffice/limit", message: "Enter a whole amount" } });
+      await renderSheet();
+      const field = await limit();
+
+      await userEvent.clear(field);
+      await userEvent.type(field, "abc");
+      await userEvent.tab();
+
+      expect((await screen.findByRole("alert")).textContent).toBe("Enter a whole amount");
+      expect(field.value).toBe("abc");
+      expect(toasts()).toEqual([]);
     });
   });
 

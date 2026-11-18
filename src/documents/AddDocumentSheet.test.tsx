@@ -20,7 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ addPreview: preview, addKind: "invoice", toasts: [] });
   mocked.documentEstimate.mockResolvedValue(estimate());
-  mocked.documentAddCommit.mockResolvedValue("Added Demo Cloud Ltd");
+  mocked.documentAddCommit.mockResolvedValue({ id: "doc-new", label: "Added Demo Cloud Ltd" });
 });
 
 const renderSheet = (shown = preview) =>
@@ -211,6 +211,16 @@ describe("AddDocumentSheet", () => {
       expect((await screen.findByRole("status")).textContent).toContain("Added Demo Cloud Ltd");
       expect(mocked.documentAddCommit).toHaveBeenCalledWith({ token: "add-1", vendor: "Demo Cloud Ltd", itemKey: "kz-169", lineId: "line-1" });
       expect(useStore.getState().addPreview).toBeNull();
+    });
+
+    it("offers Undo in the toast and opens the added document's page", async () => {
+      useStore.setState({ route: { page: "today" }, back: [], forward: [] });
+      renderSheet();
+
+      await userEvent.click(addButton());
+
+      expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
+      expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-new", year: null });
     });
 
     it("commits the edited vendor, no item and the line chosen", async () => {

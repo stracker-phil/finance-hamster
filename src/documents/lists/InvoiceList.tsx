@@ -46,7 +46,7 @@ export function InvoiceList({ query, empty }: { query: string; empty: React.Reac
             )}
           </div>
           {group.documents.map((doc) => (
-            <button key={doc.id} data-row className="docs-row" onClick={() => navigate({ page: "document", documentId: doc.id, year: null })}>
+            <button key={doc.id} data-row={doc.id} className="docs-row" onClick={() => navigate({ page: "document", documentId: doc.id, year: null })}>
               <FileText size={17} strokeWidth={1.8} className="docs-row__icon" />
               <span className="docs-row__text">
                 <span className="docs-row__title">{doc.title}</span>

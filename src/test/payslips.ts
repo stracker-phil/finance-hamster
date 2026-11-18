@@ -22,7 +22,7 @@ export function payslipsYear(patch: Partial<PayslipsYear> & { filled?: Record<nu
 
 /** A demo amount field of the payslip form, with `patch` applied. */
 export function payslipField(patch: Partial<PayslipField> = {}): PayslipField {
-  return { name: "gross", label: "Gross pay", hint: "Line 210", value: "", placeholder: "", ...patch };
+  return { name: "gross", label: "Gross pay", hint: "Line 210", value: "", placeholder: "", check: null, checkNote: "", ...patch };
 }
 
 /** A demo payslip of July 2026 in an open year, with `patch` applied. */

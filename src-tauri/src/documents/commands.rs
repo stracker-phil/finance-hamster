@@ -84,7 +84,7 @@ pub async fn document_add_commit(
     app: AppHandle,
     state: State<'_, AppState>,
     input: AddInput,
-) -> AppResult<String> {
+) -> AppResult<crate::payslips::commands::PayslipAdded> {
     let pending = state.adds.get(&input.token).ok_or_else(|| {
         AppError::NotFound(tr!(
             "This document is no longer waiting to be added",
@@ -92,11 +92,14 @@ pub async fn document_add_commit(
         ))
     })?;
     let db = state.db();
-    let written = add::commit(&db, db.dir(), pending, &input, now(), Source::Ui)?;
+    let (written, id) = add::commit_new(&db, db.dir(), pending, &input, now(), Source::Ui)?;
     state.adds.take(&input.token);
     announce(&app, &written);
     relocate(&app, &state);
-    Ok(written.label)
+    Ok(crate::payslips::commands::PayslipAdded {
+        id,
+        label: written.label,
+    })
 }
 
 /// A bank line as the Add document sheet's picker shows it, for an invoice added from that line.
@@ -244,14 +247,19 @@ pub async fn vendors_view(state: State<'_, AppState>) -> AppResult<VendorsView> 
     vendors::view(&state.db())
 }
 
-/// One change to a vendor (Settings → Vendors); returns the label of the change.
+/// One change to a vendor (Settings → Vendors); returns the label of the change, null when nothing changed.
 #[derive(serde::Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub enum VendorChange {
-    Rename { name: String },
-    DefaultItem { key: Option<String> },
-    MergeInto { into: String },
+    /// The name and the default item together, as one undoable change.
+    Save {
+        name: String,
+        key: Option<String>,
+    },
+    MergeInto {
+        into: String,
+    },
     Delete,
 }
 
@@ -261,18 +269,21 @@ pub async fn vendor_change(
     state: State<'_, AppState>,
     id: String,
     change: VendorChange,
-) -> AppResult<String> {
+) -> AppResult<Option<String>> {
     let written = match change {
-        VendorChange::Rename { name } => vendors::rename(&state.db(), &id, &name, Source::Ui)?,
-        VendorChange::DefaultItem { key } => {
-            vendors::set_default_item(&state.db(), &id, key, Source::Ui)?
+        VendorChange::Save { name, key } => {
+            vendors::save(&state.db(), &id, &name, key, Source::Ui)?
         }
-        VendorChange::MergeInto { into } => vendors::merge(&state.db(), &id, &into, Source::Ui)?,
-        VendorChange::Delete => vendors::delete(&state.db(), &id, Source::Ui)?,
+        VendorChange::MergeInto { into } => {
+            Some(vendors::merge(&state.db(), &id, &into, Source::Ui)?)
+        }
+        VendorChange::Delete => Some(vendors::delete(&state.db(), &id, Source::Ui)?),
     };
-    announce(&app, &written);
-    relocate(&app, &state);
-    Ok(written.label)
+    if let Some(written) = &written {
+        announce(&app, written);
+        relocate(&app, &state);
+    }
+    Ok(written.map(|w| w.label))
 }
 
 /// A step in a document's life; returns the label of the change.

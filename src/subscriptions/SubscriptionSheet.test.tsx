@@ -9,7 +9,7 @@ import { api, type SubscriptionForm } from "../api";
 import { createQueryClient } from "../queries/queryClient";
 import { SETTINGS_KEY } from "../queries/settings";
 import { useStore } from "../state/store";
-import { choose, popUpValue, withMenus } from "../test/popup";
+import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { reviewLine } from "../test/review";
 import { settings } from "../test/settings";
@@ -85,7 +85,7 @@ describe("SubscriptionSheet", () => {
       await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
       await userEvent.type(screen.getByLabelText("Amount"), "5");
 
-      await userEvent.click(screen.getByRole("button", { name: "Yearly" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Yearly" }));
       await choose(userEvent, "Reminder", "1 week before");
       await userEvent.type(screen.getByLabelText("Category"), "Media");
       await userEvent.clear(screen.getByLabelText("Currency"));
@@ -98,7 +98,7 @@ describe("SubscriptionSheet", () => {
 
     it("shows the standard reminder and keeps it when chosen again", async () => {
       renderSheet();
-      expect(popUpValue("Reminder")).toBe("3 days before");
+      await waitFor(() => expect(popUpValue("Reminder")).toBe("3 days before"));
       await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
       await userEvent.type(screen.getByLabelText("Amount"), "20.00");
 
@@ -128,10 +128,31 @@ describe("SubscriptionSheet", () => {
     it("marks the chosen repeat interval pressed", async () => {
       renderSheet();
 
-      await userEvent.click(screen.getByRole("button", { name: "Quarterly" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Quarterly" }));
 
       expect(screen.getByRole("button", { name: "Quarterly" }).getAttribute("aria-pressed")).toBe("true");
       expect(screen.getByRole("button", { name: "Monthly" }).getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("offers the intervals and reminders Rust sends, with its labels", async () => {
+      mocked.subscriptionsView.mockResolvedValue(
+        subscriptionsView({
+          intervals: [
+            { value: "monthly", label: "Monatlich" },
+            { value: "yearly", label: "Jährlich" },
+          ],
+          reminders: [
+            { value: "off", label: "Aus" },
+            { value: "three_days", label: "3 Tage vorher" },
+          ],
+        }),
+      );
+      renderSheet();
+
+      expect(await screen.findByRole("button", { name: "Jährlich" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Quarterly" })).toBeNull();
+      await waitFor(() => expect(popUpValue("Reminder")).toBe("3 Tage vorher"));
+      expect(await popUpOptions(userEvent, "Reminder")).toEqual(["Aus", "3 Tage vorher"]);
     });
 
     it("calls onClose and saves nothing with Cancel", async () => {

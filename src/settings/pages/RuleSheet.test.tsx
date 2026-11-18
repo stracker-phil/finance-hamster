@@ -15,6 +15,7 @@ import { RuleSheet } from "./RuleSheet";
 
 const mocked = vi.mocked(api, true);
 const messages = () => useStore.getState().toasts.map((t) => t.message);
+const lastToast = () => useStore.getState().toasts.at(-1);
 const onClose = vi.fn();
 
 const renderSheet = (rule?: ReturnType<typeof ruleView>) =>
@@ -60,15 +61,22 @@ describe("RuleSheet", () => {
 
       expect(mocked.ruleSave).toHaveBeenCalledWith(null, ruleForm({ contains: [" ALPENMARKT ", " billa", ""] }));
       await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(messages()).toEqual(["Added the rule"]);
+      expect(lastToast()).toMatchObject({ kind: "success", message: "Added rule", action: { label: "Undo" } });
+    });
+
+    it("labels the amount and tolerance without a currency sign and hints the tolerance as 0", () => {
+      renderSheet();
+
+      expect(screen.getByLabelText<HTMLInputElement>("Amount").placeholder).toBe("Any");
+      expect(screen.getByLabelText<HTMLInputElement>("Within ±").placeholder).toBe("0");
     });
 
     it("saves an assign-item rule with the amount, tolerance, account and own-counterparty flag", async () => {
       renderSheet();
       await userEvent.type(contains(), "CLOUDBOX");
       await accountsLoaded();
-      await userEvent.type(screen.getByLabelText("Amount in €"), "25.95");
-      await userEvent.type(screen.getByLabelText("Within ± €"), "0.50");
+      await userEvent.type(screen.getByLabelText("Amount"), "25.95");
+      await userEvent.type(screen.getByLabelText("Within ±"), "0.50");
       await choose(userEvent, "Account", "Savings");
       await userEvent.click(screen.getByRole("switch", { name: "Counterparty is one of my accounts" }));
       await userEvent.click(screen.getByRole("button", { name: "Assign item" }));
@@ -108,8 +116,8 @@ describe("RuleSheet", () => {
 
       expect(screen.getByRole("dialog", { name: "Edit Rule" })).toBeTruthy();
       expect(contains().value).toBe("BILLA, SPAR");
-      expect(screen.getByLabelText<HTMLInputElement>("Amount in €").value).toBe("12.00");
-      expect(screen.getByLabelText<HTMLInputElement>("Within ± €").value).toBe("1.00");
+      expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("12.00");
+      expect(screen.getByLabelText<HTMLInputElement>("Within ±").value).toBe("1.00");
       await waitFor(() => expect(popUpValue("Account")).toBe("Savings"));
       expect(screen.getByRole("switch", { name: "Counterparty is one of my accounts" })).toBeChecked();
       expect(screen.getByRole("button", { name: "Assign item" }).getAttribute("aria-pressed")).toBe("true");
@@ -127,7 +135,8 @@ describe("RuleSheet", () => {
       expect(mocked.ruleSave).toHaveBeenCalledWith("rule-1", expect.objectContaining({ accountId: "acc-2", itemKey: "books" }));
     });
 
-    it("saves under the rule's id, then toasts Saved and closes", async () => {
+    it("saves under the rule's id, then closes with an Undo toast", async () => {
+      mocked.ruleSave.mockResolvedValue("Edit rule");
       renderSheet(stored);
       await userEvent.clear(contains());
       await userEvent.type(contains(), "COOP");
@@ -136,7 +145,7 @@ describe("RuleSheet", () => {
 
       expect(mocked.ruleSave).toHaveBeenCalledWith("rule-1", { ...stored.form, contains: ["COOP"] });
       await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(messages()).toEqual(["Saved the rule"]);
+      expect(lastToast()).toMatchObject({ kind: "success", message: "Edit rule", action: { label: "Undo" } });
     });
 
     it("offers Delete… for a rule the user made but not for a built-in one", () => {
@@ -150,7 +159,7 @@ describe("RuleSheet", () => {
   });
 
   describe("delete", () => {
-    it("asks first, then deletes the rule, toasts and closes", async () => {
+    it("asks first, then deletes the rule, closes and offers Undo", async () => {
       renderSheet(ruleView());
       await userEvent.click(screen.getByRole("button", { name: "Delete…" }));
       expect(mocked.ruleDelete).not.toHaveBeenCalled();
@@ -160,7 +169,7 @@ describe("RuleSheet", () => {
 
       await vi.waitFor(() => expect(mocked.ruleDelete).toHaveBeenCalledWith("rule-1"));
       await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(messages()).toEqual(["Deleted the rule"]);
+      expect(lastToast()).toMatchObject({ kind: "success", message: "Deleted rule", action: { label: "Undo" } });
     });
 
     it("keeps the rule when the question is cancelled", async () => {

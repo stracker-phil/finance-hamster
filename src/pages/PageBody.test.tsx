@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -11,13 +12,21 @@ import { accountLines } from "../test/statements";
 import { reviewQueue } from "../test/review";
 import { subscriptionsView } from "../test/subscriptions";
 import { step, todayView } from "../test/today";
-import { yearPage } from "../test/year";
+import { kennzahlView, yearPage } from "../test/year";
+import { HOME } from "../state/route";
+import { useStore } from "../state/store";
 import { PageBody } from "./PageBody";
 
 const mocked = vi.mocked(api, true);
 
+/** The body as the shell shows it: the route comes from the store. */
+function Routed() {
+  return <PageBody route={useStore((s) => s.route)} />;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  useStore.setState({ route: HOME, back: [], forward: [] });
   mocked.documentsList.mockResolvedValue([]);
   mocked.yearLog.mockResolvedValue([]);
   mocked.archiveList.mockResolvedValue([]);
@@ -125,6 +134,23 @@ describe("PageBody", () => {
 
     expect(await screen.findByText("€1,228.40")).toBeTruthy();
     expect(screen.getByText("Work costs 2026")).toBeTruthy();
+  });
+
+  it("starts another tax year with its hidden categories folded and its default list", async () => {
+    const union = kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", label: "Union dues", examples: null, rows: [], total: "€0.00", shown: false });
+    mocked.yearPage.mockResolvedValue(yearPage({ kennzahlen: [kennzahlView(), union] }));
+    useStore.setState({ route: { page: "year", year: 2026 } });
+    renderWithQuery(<Routed />);
+    await userEvent.click(await screen.findByRole("button", { name: "Show" }));
+    expect(screen.getByRole("region", { name: "Union dues" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Months" }));
+    expect(screen.getByRole("button", { name: "Months" }).getAttribute("aria-pressed")).toBe("true");
+
+    act(() => useStore.getState().navigate({ page: "year", year: 2025 }));
+
+    expect(await screen.findByRole("button", { name: "Show" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Union dues" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Categories" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows the Archive of the year on the archive route", async () => {
