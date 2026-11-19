@@ -224,7 +224,7 @@ pub fn delete(
     let mut changes = Vec::new();
     for link in db.read(store::links)? {
         if link.document_id == doc.id {
-            changes.push(Change::delete(store::LINKS, &link)?);
+            changes.extend(super::links::unlink(db, &link)?);
         }
     }
     changes.push(Change::delete(store::DOCUMENTS, &doc)?);

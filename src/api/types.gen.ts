@@ -670,12 +670,22 @@ note: string | null,
  * What the line was decided as, for changing it: the action (Ignore while undecided), the item of an ANV
  * line, the subscription of a charge.
  */
-action: Action, itemKey: string | null, subscriptionId: string | null, };
+action: Action, itemKey: string | null, subscriptionId: string | null, 
+/**
+ * The documents linked to the line as their payment.
+ */
+documents: Array<LinkedDocument>, };
 
 /**
  * `12 lines`, `+€34,200.00` in, `−€410.00` out, and the net; a direction without lines is None.
  */
 export type LinesSummary = { count: string, credits: string | null, debits: string | null, total: string, };
+
+export type LinkedDocument = { id: string, 
+/**
+ * `Pixelforge Ltd. invoice`.
+ */
+title: string, };
 
 export type MatchCount = { 
 /**

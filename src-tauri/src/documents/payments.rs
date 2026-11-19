@@ -1,4 +1,4 @@
-//! The bank lines that may have paid an invoice, and how a line shows as a choice.
+//! The bank lines that may have paid an invoice, how a line shows as a choice, and the documents a line pays.
 
 use std::collections::HashMap;
 
@@ -161,4 +161,33 @@ pub fn account_names(db: &Db) -> AppResult<HashMap<String, String>> {
         .into_iter()
         .map(|a| (a.id, a.name))
         .collect())
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub struct LinkedDocument {
+    pub id: String,
+    /// `Pixelforge Ltd. invoice`.
+    pub title: String,
+}
+
+/// The documents each line pays, by line id.
+pub fn by_line(db: &Db) -> AppResult<HashMap<String, Vec<LinkedDocument>>> {
+    let documents = db.read(store::documents)?;
+    let vendors = db.read(store::vendors)?;
+    let by_id: HashMap<&str, &store::DocumentRow> =
+        documents.iter().map(|d| (d.id.as_str(), d)).collect();
+    let mut out: HashMap<String, Vec<LinkedDocument>> = HashMap::new();
+    for link in db.read(store::links)? {
+        if let Some(doc) = by_id.get(link.document_id.as_str()) {
+            out.entry(link.transaction_id)
+                .or_default()
+                .push(LinkedDocument {
+                    id: doc.id.clone(),
+                    title: super::title_of(doc, &vendors),
+                });
+        }
+    }
+    Ok(out)
 }

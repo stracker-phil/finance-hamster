@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use ts_rs::TS;
 
-use super::store::{self, DocumentRow, LinkRow, VendorRow};
+use super::store::{self, DocumentRow, VendorRow};
 use super::view::{editable, linked_lines, rules_year};
 use super::{amounts, title_of};
 use crate::date;
@@ -258,19 +258,11 @@ pub fn edit(
                 ));
             }
             super::refuse_paid_elsewhere(db, line, &doc.id)?;
-            changes.push(Change::insert(
-                store::LINKS,
-                &LinkRow {
-                    id: uuid::Uuid::new_v4().to_string(),
-                    document_id: doc.id.clone(),
-                    transaction_id: row.id.clone(),
-                    created_at: now,
-                },
-            )?);
             if after.pay_date.is_none() {
                 after.pay_date = Some(row.value_date.clone());
             }
             after.paid_cents = None;
+            changes.extend(super::links::link(db, &after, &row.id, now)?);
         }
         DocumentEdit::Unlink { line } => {
             let link = db
@@ -283,7 +275,7 @@ pub fn edit(
                         "Buchung {line} ist nicht verknüpft"
                     ))
                 })?;
-            changes.push(Change::delete(store::LINKS, &link)?);
+            changes.extend(super::links::unlink(db, &link)?);
         }
     }
     write(db, &doc, after, changes, label(change, &title), source)
@@ -297,6 +289,13 @@ fn write(
     label: String,
     source: Source,
 ) -> AppResult<Option<Written>> {
+    if after.item_key != before.item_key {
+        changes.extend(super::links::follow_item(
+            db,
+            &before.id,
+            after.item_key.as_deref(),
+        )?);
+    }
     if &after != before {
         crate::taxyears::refuse_closed(
             db,

@@ -3,7 +3,9 @@ use chrono::NaiveDate;
 use super::model::{Card, CardKind, Fx, ParsedLine, ParsedStatement};
 use super::{ParseError, george, parse};
 use crate::statements::check::check;
-use crate::test_support::statements::{Statement, demo_month, notice_statement as notice_statement_of};
+use crate::test_support::statements::{
+    Statement, demo_month, notice_statement as notice_statement_of,
+};
 
 const IBAN_LINE: &str = "                                              IBAN:  AT241999900000000001";
 const NUMBER_LINE: &str =

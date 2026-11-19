@@ -89,3 +89,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0077](0077-a-batch-copy-is-checked-as-a-statement.md) | A batch copy is checked as a statement | Accepted (2026-11-19) |
 | [0078](0078-nr-001-covers-from-january-1.md) | Nr. 001 covers from January 1 | Accepted (2026-11-19) |
 | [0079](0079-a-notice-statement-runs-on-its-footer-day.md) | A notice statement runs on its footer's day | Accepted (2026-11-19) |
+| [0080](0080-linking-an-invoice-decides-its-line.md) | Linking an invoice decides its line | Accepted (2026-11-19) |

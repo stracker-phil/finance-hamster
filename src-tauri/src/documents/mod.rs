@@ -10,6 +10,7 @@ pub mod files;
 pub mod guess;
 pub mod history;
 pub mod lifecycle;
+pub mod links;
 pub mod list;
 pub mod payments;
 pub mod store;

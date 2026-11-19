@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Paperclip } from "lucide-react";
 import type { LineStatus, LineView } from "../api";
 import { ChangeLineSheet } from "../statements/ChangeLineSheet";
 import { useAccountLines } from "../queries/statements";
@@ -74,6 +75,11 @@ export function AccountPage({ accountId, statementId }: { accountId: string | nu
               {line.transfer && <span className="chip">{text.transfer}</span>}
               {line.note && <span className="line-row__note">{line.note}</span>}
               {line.original && <span className="line-row__fx">{line.original}</span>}
+              {line.documents.length > 0 && (
+                <span className="line-row__doc" title={text.linked(line.documents.map((d) => d.title).join(", "))}>
+                  <Paperclip size={13} />
+                </span>
+              )}
               <span className={line.credit ? "line-row__amount line-row__amount--in" : "line-row__amount"}>{line.amount}</span>
             </button>
           ))}

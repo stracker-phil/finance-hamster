@@ -11,7 +11,7 @@ use ts_rs::TS;
 
 use super::guess::{self, Guess};
 use super::payments::{self, days_apart};
-use super::store::{self, DocState, DocumentRow, LinkRow, VendorRow};
+use super::store::{self, DocState, DocumentRow, VendorRow};
 use super::{amounts, files, title_of};
 use crate::date::{self, DateOrder};
 use crate::db::{Change, Db, Op, Source, Written};
@@ -354,13 +354,7 @@ pub fn commit_new(
     changes.push(Change::insert(store::DOCUMENTS, &doc)?);
     if let Some(line) = &line {
         super::refuse_paid_elsewhere(db, &line.id, &doc.id)?;
-        let link = LinkRow {
-            id: uuid::Uuid::new_v4().to_string(),
-            document_id: doc.id.clone(),
-            transaction_id: line.id.clone(),
-            created_at: now,
-        };
-        changes.push(Change::insert(store::LINKS, &link)?);
+        changes.extend(super::links::link(db, &doc, &line.id, now)?);
     }
     let written = db.write(
         Op::new(

@@ -13,7 +13,7 @@ use super::edit::{self, DocumentEdit};
 use super::history::{self, HistoryKind};
 use super::lifecycle::{self, ArchivedDocument, DeletionRow, DeletionView};
 use super::list::{DocumentGroup, DocumentRowView};
-use super::payments::{self, LineChoice};
+use super::payments::{self, LineChoice, LinkedDocument};
 use super::store::{self, DocState, DocumentRow, LinkRow, VendorRow};
 use super::vendors::{self, VendorView, VendorsView};
 use super::view::{self, DepreciationView, DocumentView, SliceView, VendorOption};
@@ -23,9 +23,12 @@ use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
 use crate::platform::pdf::write::{self, Font, Run};
 use crate::rules::ItemOption;
+use crate::rules::store::{self as decisions, Action, DecisionRow};
 use crate::settings::NumberFormat;
 use crate::statements::file_hash;
 use crate::statements::import_tests::open_with_accounts;
+use crate::statements::line_filter::LineFilter;
+use crate::statements::lines::{LineStatus, LineView, account_lines};
 use crate::statements::store::{self as statements, StatementRow, TransactionRow};
 use crate::taxyears::{self, TaxYearRow};
 use crate::test_support::rules::{minimal_rules, rules_text, set};
@@ -5070,4 +5073,403 @@ fn a_finished_document_refuses_a_useful_life_change() {
         "{result:?}"
     );
     assert_eq!(document(&db, "pc").useful_life, None);
+}
+
+fn decision_of(db: &Db, line_id: &str) -> Option<DecisionRow> {
+    db.read(decisions::decisions).unwrap().remove(line_id)
+}
+
+fn line_view(db: &Db, line_id: &str) -> LineView {
+    let page = account_lines(
+        db,
+        Some("account-1"),
+        "",
+        &LineFilter::default(),
+        FORMAT,
+        ORDER,
+        chrono::NaiveDate::from_ymd_opt(2026, 11, 13).unwrap(),
+    )
+    .unwrap();
+    page.groups
+        .into_iter()
+        .flat_map(|g| g.lines)
+        .find(|l| l.id == line_id)
+        .unwrap_or_else(|| panic!("no line {line_id}"))
+}
+
+fn link_decision(document_id: &str, item: &str) -> DecisionRow {
+    DecisionRow {
+        id: "l-1".into(),
+        kind: Action::Anv,
+        item_key: Some(item.into()),
+        subscription_id: None,
+        document_id: Some(document_id.into()),
+        rule_id: None,
+        decided_at: NOW,
+    }
+}
+
+fn link_edit(line: &str) -> DocumentEdit {
+    DocumentEdit::Link { line: line.into() }
+}
+
+fn unlink_edit(line: &str) -> DocumentEdit {
+    DocumentEdit::Unlink { line: line.into() }
+}
+
+/// Two October lines and a draft `doc-a` on the item `books`.
+fn books_draft_with_lines() -> (TempDir, Db) {
+    let (dir, db) = setup_with_vendor();
+    two_october_lines(&db);
+    draft(&db, "doc-a", |d| {
+        d.vendor_id = Some("vendor-1".into());
+        d.item_key = Some("books".into());
+    });
+    (dir, db)
+}
+
+#[test]
+fn adding_a_document_on_a_line_decides_the_line_as_anv_on_the_documents_item() {
+    let (dir, db) = setup();
+    add_lines(&db, &[dollar_debit("l-fx", "2026-11-10", -11_871)]);
+    let pending = pixelforge_pending(&db);
+
+    let (_, id) = add::commit_new(
+        &db,
+        dir.path(),
+        pending,
+        &input("Pixelforge Ltd.", Some("phone"), Some("l-fx")),
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+
+    assert_eq!(
+        decision_of(&db, "l-fx"),
+        Some(DecisionRow {
+            id: "l-fx".into(),
+            kind: Action::Anv,
+            item_key: Some("phone".into()),
+            subscription_id: None,
+            document_id: Some(id.clone()),
+            rule_id: None,
+            decided_at: NOW,
+        })
+    );
+    let line = line_view(&db, "l-fx");
+    assert_eq!(line.status, LineStatus::Anv);
+    assert_eq!(line.item_key.as_deref(), Some("phone"));
+    assert_eq!(
+        line.documents,
+        vec![LinkedDocument {
+            id,
+            title: "Pixelforge Ltd. invoice".into()
+        }]
+    );
+}
+
+#[test]
+fn adding_a_document_without_an_item_on_a_line_leaves_the_line_waiting_for_review() {
+    let (dir, db) = setup();
+    add_lines(&db, &[dollar_debit("l-fx", "2026-11-10", -11_871)]);
+    let pending = pixelforge_pending(&db);
+
+    let (_, id) = add::commit_new(
+        &db,
+        dir.path(),
+        pending,
+        &input("Pixelforge Ltd.", None, Some("l-fx")),
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+
+    assert_eq!(decision_of(&db, "l-fx"), None);
+    let line = line_view(&db, "l-fx");
+    assert_eq!(line.status, LineStatus::Review);
+    assert_eq!(line.documents.len(), 1);
+    assert_eq!(line.documents[0].id, id);
+}
+
+#[test]
+fn linking_a_line_in_review_decides_it_as_anv_on_the_documents_item() {
+    let (_dir, db) = books_draft_with_lines();
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    assert_eq!(
+        decision_of(&db, "l-1"),
+        Some(link_decision("doc-a", "books"))
+    );
+    let line = line_view(&db, "l-1");
+    assert_eq!(line.status, LineStatus::Anv);
+    assert_eq!(line.note.as_deref(), Some("Books"));
+    assert_eq!(
+        line.documents,
+        vec![LinkedDocument {
+            id: "doc-a".into(),
+            title: "Pixelforge Ltd. invoice".into()
+        }]
+    );
+}
+
+#[test]
+fn linking_a_document_without_an_item_decides_nothing() {
+    let (_dir, db) = setup_with_vendor();
+    two_october_lines(&db);
+    draft(&db, "doc-a", |d| d.vendor_id = Some("vendor-1".into()));
+
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), None);
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+    assert_eq!(count(&db, store::LINKS), 1);
+}
+
+#[test]
+fn linking_a_line_that_is_decided_already_keeps_its_decision() {
+    use crate::test_support::subscriptions::{add as add_subscription, form};
+    let (_dir, db) = books_draft_with_lines();
+    let subscription_id = add_subscription(&db, &form("Streamflix", "NO SUCH TEXT", "12.99"));
+    crate::review::decide(
+        &db,
+        "l-1",
+        Action::Subscription,
+        None,
+        Some(subscription_id.clone()),
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+    let before = decision_of(&db, "l-1");
+
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), before);
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Subscription);
+    assert_eq!(line_view(&db, "l-1").subscription_id, Some(subscription_id));
+}
+
+#[test]
+fn a_line_chosen_as_anv_in_review_keeps_its_item_when_a_document_on_another_item_is_linked() {
+    let (_dir, db) = books_draft_with_lines();
+    crate::review::decide(
+        &db,
+        "l-1",
+        Action::Anv,
+        Some("phone".into()),
+        None,
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+    let before = decision_of(&db, "l-1");
+
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), before);
+    assert_eq!(before.unwrap().document_id, None);
+}
+
+#[test]
+fn unlinking_takes_back_the_decision_the_link_made() {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    apply(&db, "doc-a", unlink_edit("l-1")).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), None);
+    let line = line_view(&db, "l-1");
+    assert_eq!(line.status, LineStatus::Review);
+    assert_eq!(line.documents, vec![]);
+}
+
+#[test]
+fn unlinking_keeps_a_decision_that_was_made_before_the_link() {
+    let (_dir, db) = books_draft_with_lines();
+    crate::review::decide(
+        &db,
+        "l-1",
+        Action::Anv,
+        Some("phone".into()),
+        None,
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+    let before = decision_of(&db, "l-1");
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    apply(&db, "doc-a", unlink_edit("l-1")).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), before);
+    assert_eq!(count(&db, store::LINKS), 0);
+}
+
+#[test]
+fn changing_the_item_of_a_linked_draft_moves_the_decision_its_link_made() {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    apply(&db, "doc-a", link_edit("l-2")).unwrap();
+
+    apply(
+        &db,
+        "doc-a",
+        DocumentEdit::Item {
+            key: Some("phone".into()),
+        },
+    )
+    .unwrap();
+
+    for line in ["l-1", "l-2"] {
+        let decision = decision_of(&db, line).unwrap();
+        assert_eq!(decision.item_key.as_deref(), Some("phone"), "{line}");
+        assert_eq!(decision.document_id.as_deref(), Some("doc-a"), "{line}");
+    }
+    assert_eq!(line_view(&db, "l-1").note.as_deref(), Some("Phone"));
+}
+
+#[test]
+fn an_item_change_leaves_a_decision_the_document_did_not_make_alone() {
+    let (_dir, db) = books_draft_with_lines();
+    crate::review::decide(
+        &db,
+        "l-1",
+        Action::Anv,
+        Some("books".into()),
+        None,
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    let before = decision_of(&db, "l-1");
+
+    apply(
+        &db,
+        "doc-a",
+        DocumentEdit::Item {
+            key: Some("phone".into()),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), before);
+}
+
+#[test]
+fn clearing_the_item_of_a_linked_draft_removes_the_decision_its_link_made() {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    apply(&db, "doc-a", DocumentEdit::Item { key: None }).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), None);
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+    assert_eq!(count(&db, store::LINKS), 1);
+}
+
+#[test]
+fn undoing_a_link_returns_the_line_to_review() {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Anv);
+
+    db.undo().unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), None);
+    assert_eq!(count(&db, store::LINKS), 0);
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+}
+
+#[test]
+fn undoing_an_unlink_brings_the_link_and_its_decision_back() {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    apply(&db, "doc-a", unlink_edit("l-1")).unwrap();
+
+    db.undo().unwrap();
+
+    assert_eq!(
+        decision_of(&db, "l-1"),
+        Some(link_decision("doc-a", "books"))
+    );
+    assert_eq!(count(&db, store::LINKS), 1);
+}
+
+#[test]
+fn a_linked_line_decided_by_the_link_counts_once_in_the_year_total() {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    let page = crate::year::page::page(&db, 2026, "", FORMAT, ORDER).unwrap();
+
+    assert_eq!(page.total, "€46.90");
+    let rows: Vec<_> = page
+        .kennzahlen
+        .iter()
+        .flat_map(|k| &k.rows)
+        .map(|r| (r.id.as_str(), r.kind))
+        .collect();
+    assert_eq!(rows, [("doc-a", crate::year::page::RowKind::Document)]);
+}
+
+#[test]
+fn deleting_a_document_removes_the_decisions_its_links_made() {
+    let (dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    apply(&db, "doc-a", link_edit("l-2")).unwrap();
+    let excluded_at = noon(2026, 11, 2);
+    lifecycle::exclude(&db, "doc-a", "Duplicate", excluded_at, Source::Ui).unwrap();
+
+    erase(
+        &db,
+        dir.path(),
+        "doc-a",
+        "Duplicate",
+        true,
+        noon(2026, 11, 20),
+    )
+    .unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), None);
+    assert_eq!(decision_of(&db, "l-2"), None);
+    assert_eq!(count(&db, store::LINKS), 0);
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+}
+
+#[test]
+fn deleting_a_document_keeps_a_decision_that_was_made_before_its_link() {
+    let (dir, db) = books_draft_with_lines();
+    crate::review::decide(
+        &db,
+        "l-1",
+        Action::Anv,
+        Some("phone".into()),
+        None,
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+    let before = decision_of(&db, "l-1");
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    lifecycle::exclude(&db, "doc-a", "Duplicate", noon(2026, 11, 2), Source::Ui).unwrap();
+
+    erase(
+        &db,
+        dir.path(),
+        "doc-a",
+        "Duplicate",
+        true,
+        noon(2026, 11, 20),
+    )
+    .unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), before);
 }

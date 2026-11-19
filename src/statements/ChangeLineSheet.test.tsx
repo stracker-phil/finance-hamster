@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { choose, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
@@ -40,6 +41,32 @@ describe("ChangeLineSheet", () => {
 
     expect(screen.getByRole("dialog", { name: "What is this line?" })).toBeTruthy();
     expect(screen.getByText("Example Market · −€22.48")).toBeTruthy();
+  });
+
+  describe("linked documents", () => {
+    it("lists each as a Document row with a link button named after its title", () => {
+      renderSheet({ documents: [{ id: "doc-1", title: "Demo Desk Lamp" }, { id: "doc-2", title: "Demo Monitor Stand" }] });
+
+      expect(screen.getByRole("button", { name: "Demo Desk Lamp" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Demo Monitor Stand" })).toBeTruthy();
+      expect(screen.getAllByText(/^Document:/)).toHaveLength(2);
+    });
+
+    it("opens the document's page and closes the sheet when its link is clicked", async () => {
+      useStore.setState({ route: HOME });
+      const onClose = renderSheet({ documents: [{ id: "doc-1", title: "Demo Desk Lamp" }] });
+
+      await userEvent.click(screen.getByRole("button", { name: "Demo Desk Lamp" }));
+
+      expect(onClose).toHaveBeenCalled();
+      expect(useStore.getState().route).toEqual({ page: "document", documentId: "doc-1", year: null });
+    });
+
+    it("shows no Document row for a line without documents", () => {
+      renderSheet();
+
+      expect(screen.queryByText(/^Document:/)).toBeNull();
+    });
   });
 
   describe("preselection", () => {

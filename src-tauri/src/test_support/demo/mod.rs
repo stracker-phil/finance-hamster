@@ -107,14 +107,18 @@ pub fn seed_if_empty(db: &Db, config_dir: &Path, today: chrono::NaiveDate) -> Ap
             count += 1;
         }
     }
-    count += statements::seed(db, config_dir, today)?;
-    count += documents::seed(db, config_dir, today)?;
     let now = today
         .and_hms_opt(12, 0, 0)
         .map(|t| t.and_utc().timestamp_millis())
         .unwrap_or_default();
-    count += entries::seed(db, config_dir, chrono::Datelike::year(&today), now)?;
+    count += statements::seed(db, config_dir, today)?;
+    if crate::taxyears::start_builtin(db, chrono::Datelike::year(&today), now)?.is_some() {
+        count += 1;
+    }
+    // Subscriptions claim their charges before invoices are linked to them, as on a real import.
     count += subscriptions::seed(db, today, now)?;
+    count += documents::seed(db, config_dir, today)?;
+    count += entries::seed(db, config_dir, chrono::Datelike::year(&today), now)?;
     count += payslips::seed(db, chrono::Datelike::year(&today), now)?;
     Ok(count)
 }

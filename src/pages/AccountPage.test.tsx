@@ -261,6 +261,33 @@ describe("AccountPage", () => {
     expect(within(group).queryByText(/KZ|rule|review/)).toBeNull();
   });
 
+  describe("a line paid for a document", () => {
+    it("shows a paperclip titled with the document's title", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ groups: [statementGroup({ lines: [lineView({ documents: [{ id: "doc-1", title: "Demo Desk Lamp" }] })] })] }));
+
+      render(<AccountPage accountId="acc-1" />);
+
+      expect(await screen.findByTitle("Paid document: Demo Desk Lamp")).toBeTruthy();
+    });
+
+    it("lists every linked title in the tooltip", async () => {
+      mocked.accountLines.mockResolvedValue(
+        accountLines({ groups: [statementGroup({ lines: [lineView({ documents: [{ id: "doc-1", title: "Demo Desk Lamp" }, { id: "doc-2", title: "Demo Monitor Stand" }] })] })] }),
+      );
+
+      render(<AccountPage accountId="acc-1" />);
+
+      expect(await screen.findByTitle("Paid document: Demo Desk Lamp, Demo Monitor Stand")).toBeTruthy();
+    });
+
+    it("shows no paperclip on a line without documents", async () => {
+      render(<AccountPage accountId="acc-1" />);
+
+      await screen.findByRole("region", { name: "Nr. 010/2026" });
+      expect(screen.queryByTitle(/Paid document/)).toBeNull();
+    });
+  });
+
   it("shows a credit with its plus sign", async () => {
     mocked.accountLines.mockResolvedValue(accountLines({ groups: [statementGroup({ lines: [lineView({ title: "Example Employer", amount: "+€2,850.00", credit: true })] })] }));
 

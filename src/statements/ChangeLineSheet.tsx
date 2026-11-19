@@ -8,6 +8,7 @@ import { undoToast } from "../lib/undoToast";
 import { useReviewQueue } from "../queries/review";
 import { decideError, decideLine } from "../review/decide";
 import { Segmented } from "../settings/controls";
+import { useStore } from "../state/store";
 
 /** Decides an already decided line again: ANV with its item, a subscription, or Ignore. */
 export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: () => void }) {
@@ -24,6 +25,10 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
   const actions = data?.actions ?? [];
   // Rust says what is missing; it shows under the choice, as in Review.
   const [error, setError] = useState<string | undefined>();
+  const openDocument = (documentId: string) => {
+    onClose();
+    useStore.getState().navigate({ page: "document", documentId, year: null });
+  };
   const save = () => {
     decideLine({ lineId: line.id, action, itemKey: action === "anv" ? itemKey : null, subscriptionId: action === "subscription" ? subscriptionId : null, always: false, term: null })
       .then((label) => {
@@ -38,6 +43,14 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
       <p>
         {line.title} · {line.amount}
       </p>
+      {line.documents.map((doc) => (
+        <p key={doc.id} className="change-line__doc">
+          {text.document}:{" "}
+          <button type="button" className="link-btn" onClick={() => openDocument(doc.id)}>
+            {doc.title}
+          </button>
+        </p>
+      ))}
       <Segmented label={text.changeTitle} options={actions.map((a) => ({ value: a.action, label: a.label }))} value={action}
         onChange={(next) => {
           setAction(next);
