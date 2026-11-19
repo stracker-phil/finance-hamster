@@ -1153,7 +1153,8 @@ fn the_frontend_sends_a_filter_as_camel_case_with_the_condition_field_as_tag() {
             {"field":"date","op":"lastDays","value":"30"},
             {"field":"account","ids":["account-1"]},
             {"field":"direction","value":"incoming"},
-            {"field":"countsAs","value":"item:literature"},
+            {"field":"anvItem","value":"literature"},
+            {"field":"subscription","value":"sub-1"},
             {"field":"noReceipt"},
             {"field":"notIgnored"}]}"#,
     )
@@ -1172,7 +1173,8 @@ fn the_frontend_sends_a_filter_as_camel_case_with_the_condition_field_as_tag() {
                 LineCondition::Direction {
                     value: Direction::Incoming
                 },
-                counts_as("item:literature"),
+                anv_item("literature"),
+                subscription("sub-1"),
                 LineCondition::NoReceipt,
                 LineCondition::NotIgnored,
             ],
@@ -1193,10 +1195,24 @@ fn an_empty_filter_with_the_open_toggle_serializes_as_the_frontend_sends_it() {
         .unwrap(),
         serde_json::json!({"field": "direction", "value": "outgoing"})
     );
+    assert_eq!(
+        serde_json::to_value(anv_item("books")).unwrap(),
+        serde_json::json!({"field": "anvItem", "value": "books"})
+    );
+    assert_eq!(
+        serde_json::to_value(subscription("sub-1")).unwrap(),
+        serde_json::json!({"field": "subscription", "value": "sub-1"})
+    );
 }
 
-fn counts_as(value: &str) -> LineCondition {
-    LineCondition::CountsAs {
+fn anv_item(value: &str) -> LineCondition {
+    LineCondition::AnvItem {
+        value: value.into(),
+    }
+}
+
+fn subscription(value: &str) -> LineCondition {
+    LineCondition::Subscription {
         value: value.into(),
     }
 }
@@ -1234,56 +1250,53 @@ fn direction_keeps_credits_or_debits() {
 }
 
 #[test]
-fn counts_as_an_item_keeps_the_lines_decided_as_that_item() {
+fn an_anv_item_condition_keeps_the_lines_decided_as_that_item() {
     let (_dir, db) = decided_october();
 
     assert_eq!(
-        titles_with(&db, &only(counts_as("item:books"))),
+        titles_with(&db, &only(anv_item("books"))),
         ["BUCHHANDLUNG SEITENWEISE"]
     );
     assert_eq!(
-        titles_with(&db, &only(counts_as("item:no-such-item"))),
+        titles_with(&db, &only(anv_item("no-such-item"))),
         Vec::<String>::new()
     );
 }
 
 #[test]
-fn counts_as_an_item_also_keeps_lines_of_a_subscription_that_counts_as_it() {
+fn an_anv_item_condition_also_keeps_lines_of_a_subscription_that_counts_as_it() {
     let (_dir, db) = decided_october();
     streamflix_decided(&db, Some("books"));
 
-    let kept = titles_with(&db, &only(counts_as("item:books")));
+    let kept = titles_with(&db, &only(anv_item("books")));
 
     assert_eq!(kept, ["STREAMFLIX WIEN 1010", "BUCHHANDLUNG SEITENWEISE"]);
 }
 
 #[test]
-fn counts_as_a_subscription_keeps_only_that_subscriptions_lines() {
+fn a_subscription_condition_keeps_only_that_subscriptions_lines() {
     let (_dir, db) = decided_october();
     let subscription_id = streamflix_decided(&db, Some("books"));
 
     assert_eq!(
-        titles_with(
-            &db,
-            &only(counts_as(&format!("subscription:{subscription_id}")))
-        ),
+        titles_with(&db, &only(subscription(&subscription_id))),
         ["STREAMFLIX WIEN 1010"]
     );
     assert_eq!(
-        titles_with(&db, &only(counts_as("subscription:other"))),
+        titles_with(&db, &only(subscription("other"))),
         Vec::<String>::new()
     );
 }
 
 #[test]
-fn counts_as_without_a_choice_keeps_every_line() {
+fn anv_item_and_subscription_conditions_without_a_choice_keep_every_line() {
     let (_dir, db) = decided_october();
 
-    for value in ["", "item", "unknown:books", "books"] {
+    for condition in [anv_item(""), subscription("")] {
         assert_eq!(
-            titles_with(&db, &only(counts_as(value))).len(),
+            titles_with(&db, &only(condition.clone())).len(),
             8,
-            "{value:?}"
+            "{condition:?}"
         );
     }
 }
@@ -1350,59 +1363,58 @@ fn no_receipt_drops_an_anv_line_once_a_document_is_linked() {
 }
 
 #[test]
-fn counts_as_choices_list_the_items_then_the_subscriptions() {
+fn item_choices_list_the_items_by_key_with_their_plain_labels() {
+    let (_dir, db) = decided_october();
+
+    let page = lines_of(&db, "account-1");
+
+    let items = crate::rules::items(&db).unwrap();
+    assert!(!items.is_empty());
+    assert_eq!(
+        page.items[0],
+        FilterChoice {
+            value: "books".into(),
+            label: "Books".into(),
+        }
+    );
+    assert_eq!(
+        page.items
+            .iter()
+            .map(|c| (c.value.clone(), c.label.clone()))
+            .collect::<Vec<_>>(),
+        items
+            .iter()
+            .map(|i| (i.key.clone(), i.label.clone()))
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn subscription_choices_list_the_subscriptions_by_id_with_their_names() {
     let (_dir, db) = decided_october();
     let subscription_id = streamflix_decided(&db, None);
 
     let page = lines_of(&db, "account-1");
 
-    let item_count = crate::rules::items(&db).unwrap().len();
-    assert!(item_count > 0);
     assert_eq!(
-        page.counts_as[0],
-        FilterChoice {
-            value: "item:books".into(),
-            label: "ANV · Books".into(),
-        }
-    );
-    assert!(
-        page.counts_as[..item_count]
-            .iter()
-            .all(|c| c.value.starts_with("item:") && c.label.starts_with("ANV · "))
-    );
-    assert_eq!(
-        page.counts_as[item_count..],
+        page.subscriptions,
         [FilterChoice {
-            value: format!("subscription:{subscription_id}"),
-            label: "Subscription · Streamflix".into(),
+            value: subscription_id,
+            label: "Streamflix".into(),
         }]
     );
 }
 
 #[test]
-fn subscription_choices_read_abo_in_german() {
-    let (_dir, db) = decided_october();
-    let subscription_id = streamflix_decided(&db, None);
-
-    let page = with_lang(Language::De, || lines_of(&db, "account-1"));
-
-    assert_eq!(
-        page.counts_as.last(),
-        Some(&FilterChoice {
-            value: format!("subscription:{subscription_id}"),
-            label: "Abo · Streamflix".into(),
-        })
-    );
-}
-
-#[test]
-fn the_all_accounts_page_offers_the_same_counts_as_choices() {
+fn the_all_accounts_page_offers_the_same_item_and_subscription_choices() {
     let (_dir, db) = decided_october();
     streamflix_decided(&db, None);
 
     let all = page_of(&db, None, "", &LineFilter::default());
+    let one = lines_of(&db, "account-1");
 
-    assert_eq!(all.counts_as, lines_of(&db, "account-1").counts_as);
+    assert_eq!(all.items, one.items);
+    assert_eq!(all.subscriptions, one.subscriptions);
 }
 
 #[test]

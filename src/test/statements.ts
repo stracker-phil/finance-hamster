@@ -67,5 +67,5 @@ export function statementGroup(patch: Partial<StatementGroup> = {}): StatementGr
 
 /** A demo account's lines, with `patch` applied. */
 export function accountLines(patch: Partial<AccountLines> = {}): AccountLines {
-  return { id: "acc-1", name: "Private", ibanMasked: "AT•• •••• 0001", months: [], countsAs: [], summary: null, groups: [statementGroup()], ...patch };
+  return { id: "acc-1", name: "Private", ibanMasked: "AT•• •••• 0001", months: [], items: [], subscriptions: [], summary: null, groups: [statementGroup()], ...patch };
 }

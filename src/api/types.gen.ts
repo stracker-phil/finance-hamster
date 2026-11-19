@@ -52,9 +52,9 @@ ibanMasked: string, groups: Array<StatementGroup>,
  */
 months: Array<FilterChoice>, 
 /**
- * The ANV items and subscriptions, for the filter's "counts as".
+ * The ANV items and the subscriptions, for the filter's conditions on them.
  */
-countsAs: Array<FilterChoice>, 
+items: Array<FilterChoice>, subscriptions: Array<FilterChoice>, 
 /**
  * The listed lines summed while anything narrows them (ADR 0071); None otherwise.
  */
@@ -438,11 +438,11 @@ export type FileTrouble = "missing" | "changed";
 
 export type FilterChoice = { 
 /**
- * `2026-01`, `item:literature`, `subscription:<id>`.
+ * `2026-01`, an item key, a subscription id.
  */
 value: string, 
 /**
- * `January 2026`, `ANV · Books & magazines`, `Subscription · Streamflix`.
+ * `January 2026`, `Books & magazines`, `Streamflix`.
  */
 label: string, };
 
@@ -601,7 +601,7 @@ detail: string, amount: string, };
 /**
  * One condition; amounts compare without sign, so `above 10` keeps a payment of €12 and a credit of €12.
  */
-export type LineCondition = { "field": "account", ids: Array<string>, } | { "field": "amount", op: AmountOp, value: string, } | { "field": "date", op: DateOp, value: string, } | { "field": "direction", value: Direction, } | { "field": "countsAs", value: string, } | { "field": "noReceipt" } | { "field": "notIgnored" };
+export type LineCondition = { "field": "account", ids: Array<string>, } | { "field": "amount", op: AmountOp, value: string, } | { "field": "date", op: DateOp, value: string, } | { "field": "direction", value: Direction, } | { "field": "anvItem", value: string, } | { "field": "subscription", value: string, } | { "field": "noReceipt" } | { "field": "notIgnored" };
 
 export type LineFilter = { 
 /**

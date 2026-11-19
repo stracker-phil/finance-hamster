@@ -30,7 +30,7 @@ const renderList = (accountId: string | null) =>
 
 const openFilter = async () => {
   await userEvent.click(screen.getByRole("button", { name: /^Filter/ }));
-  return screen.findByRole("dialog", { name: "Show lines where" });
+  return screen.findByRole("dialog", { name: "Conditions" });
 };
 
 beforeEach(() => {
@@ -134,31 +134,53 @@ describe("LineFilterBar", () => {
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "direction", value: "outgoing" }] }));
     });
 
-    it("asks for the lines counting as the item chosen in a Counts as condition", async () => {
-      mocked.accountLines.mockResolvedValue(accountLines({ countsAs: [{ value: "item:literature", label: "Literature" }] }));
+    it("asks for the lines of the item chosen in an ANV item condition", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ items: [{ value: "literature", label: "Literature" }] }));
       renderList("acc-1");
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "Counts as");
+      await choose(userEvent, "Field", "ANV item");
 
-      await choose(userEvent, "Counts as", "Literature");
+      await choose(userEvent, "ANV item", "Literature");
 
-      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "countsAs", value: "item:literature" }] }));
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "anvItem", value: "literature" }] }));
     });
 
-    it("offers the choices of the list in a Counts as condition after the prompt", async () => {
-      mocked.accountLines.mockResolvedValue(accountLines({ countsAs: [{ value: "item:literature", label: "Literature" }] }));
+    it("offers the items of the list in an ANV item condition after the prompt", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ items: [{ value: "literature", label: "Literature" }] }));
       renderList("acc-1");
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "Counts as");
+      await choose(userEvent, "Field", "ANV item");
 
-      expect(await popUpOptions(userEvent, "Counts as")).toEqual(["Choose an item or subscription", "Literature"]);
+      expect(await popUpOptions(userEvent, "ANV item")).toEqual(["Choose an item", "Literature"]);
+    });
+
+    it("asks for the lines of the subscription chosen in a Belongs to subscription condition", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ subscriptions: [{ value: "sub-1", label: "Example Streaming" }] }));
+      renderList("acc-1");
+      await openFilter();
+      await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
+      await choose(userEvent, "Field", "Belongs to subscription");
+
+      await choose(userEvent, "Belongs to subscription", "Example Streaming");
+
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "subscription", value: "sub-1" }] }));
+    });
+
+    it("offers the subscriptions of the list in a Belongs to subscription condition after the prompt", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ subscriptions: [{ value: "sub-1", label: "Example Streaming" }] }));
+      renderList("acc-1");
+      await openFilter();
+      await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
+      await choose(userEvent, "Field", "Belongs to subscription");
+
+      expect(await popUpOptions(userEvent, "Belongs to subscription")).toEqual(["Choose a subscription", "Example Streaming"]);
     });
 
     it.each([
-      ["Without receipt", "noReceipt"],
-      ["Without ignored", "notIgnored"],
+      ["Has no receipt", "noReceipt"],
+      ["Is not ignored", "notIgnored"],
     ] as const)("asks for the lines with a %s condition that needs no value", async (name, field) => {
       renderList("acc-1");
       await openFilter();
@@ -219,7 +241,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      expect(await popUpOptions(userEvent, "Field")).toEqual(["Account", "Amount", "Date", "Direction", "Counts as", "Without receipt", "Without ignored"]);
+      expect(await popUpOptions(userEvent, "Field")).toEqual(["Account", "Amount", "Date", "Direction", "ANV item", "Belongs to subscription", "Has no receipt", "Is not ignored"]);
     });
 
     it("leaves out the Account field on one account's list", async () => {
@@ -227,7 +249,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      expect(await popUpOptions(userEvent, "Field")).toEqual(["Amount", "Date", "Direction", "Counts as", "Without receipt", "Without ignored"]);
+      expect(await popUpOptions(userEvent, "Field")).toEqual(["Amount", "Date", "Direction", "ANV item", "Belongs to subscription", "Has no receipt", "Is not ignored"]);
     });
 
     it("asks for the lines of the accounts ticked in an Account condition", async () => {
@@ -249,7 +271,7 @@ describe("LineFilterBar", () => {
 
     await userEvent.keyboard("{Escape}");
 
-    expect(screen.queryByRole("dialog", { name: "Show lines where" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Conditions" })).toBeNull();
     expect(screen.getByLabelText("1 condition")).toBeTruthy();
   });
 
@@ -259,6 +281,13 @@ describe("LineFilterBar", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
-    expect(screen.queryByRole("dialog", { name: "Show lines where" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Conditions" })).toBeNull();
+  });
+
+  it("tells that only the lines meeting every condition are shown", async () => {
+    renderList("acc-1");
+    await openFilter();
+
+    expect(screen.getByText("Lines that meet all of them are shown.")).toBeTruthy();
   });
 });

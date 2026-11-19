@@ -10,13 +10,14 @@ interface Props {
   fields: ConditionField[];
   accounts: Account[];
   months: FilterChoice[];
-  countsAs: FilterChoice[];
+  items: FilterChoice[];
+  subscriptions: FilterChoice[];
   onChange: (condition: LineCondition) => void;
   onRemove: () => void;
 }
 
 /** One condition as field, operator and value, with its remove button; every change applies at once. */
-export function ConditionRow({ condition, fields, accounts, months, countsAs, onChange, onRemove }: Props) {
+export function ConditionRow({ condition, fields, accounts, months, items, subscriptions, onChange, onRemove }: Props) {
   const id = useId();
   const text = useT().pages.account.filter;
   return (
@@ -31,7 +32,7 @@ export function ConditionRow({ condition, fields, accounts, months, countsAs, on
       />
       <Operator condition={condition} onChange={onChange} />
       <div className={hasOperator(condition) ? "condition-row__value" : "condition-row__value condition-row__value--wide"}>
-        <Value condition={condition} accounts={accounts} months={months} countsAs={countsAs} onChange={onChange} />
+        <Value condition={condition} accounts={accounts} months={months} items={items} subscriptions={subscriptions} onChange={onChange} />
       </div>
       <button type="button" className="icon-btn icon-btn--tiny condition-row__remove" aria-label={text.remove} onClick={onRemove}>
         <X size={13} />
@@ -52,21 +53,24 @@ function Operator({ condition, onChange }: { condition: LineCondition; onChange:
   return null;
 }
 
-function Value({ condition, accounts, months, countsAs, onChange }: { condition: LineCondition; accounts: Account[]; months: FilterChoice[]; countsAs: FilterChoice[]; onChange: (c: LineCondition) => void }) {
+function Value({ condition, accounts, months, items, subscriptions, onChange }: { condition: LineCondition; accounts: Account[]; months: FilterChoice[]; items: FilterChoice[]; subscriptions: FilterChoice[]; onChange: (c: LineCondition) => void }) {
   const text = useT().pages.account.filter;
   switch (condition.field) {
     case "direction":
       return <PopUpButton aria-label={text.fields.direction} value={condition.value} options={DIRECTIONS.map((d) => ({ value: d, label: text.directions[d] }))} onChange={(value) => onChange({ ...condition, value })} />;
-    case "countsAs":
+    case "anvItem":
+    case "subscription": {
+      const [choices, prompt] = condition.field === "anvItem" ? [items, text.chooseItem] : [subscriptions, text.chooseSubscription];
       return (
         <PopUpButton
-          aria-label={text.fields.countsAs}
+          aria-label={text.fields[condition.field]}
           className="condition-row__choice"
           value={condition.value}
-          options={[{ value: "", label: text.chooseCountsAs }, ...countsAs.map((c) => ({ value: c.value, label: c.label }))]}
+          options={[{ value: "", label: prompt }, ...choices.map((c) => ({ value: c.value, label: c.label }))]}
           onChange={(value) => onChange({ ...condition, value })}
         />
       );
+    }
     case "noReceipt":
     case "notIgnored":
       return null;

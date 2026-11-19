@@ -8,7 +8,7 @@ export const AMOUNT_OPS: AmountOp[] = ["equals", "above", "below"];
 export const DATE_OPS: DateOp[] = ["on", "before", "after", "lastDays", "inMonth"];
 export const DIRECTIONS: Direction[] = ["incoming", "outgoing"];
 
-const FIELDS: ConditionField[] = ["amount", "date", "direction", "countsAs", "noReceipt", "notIgnored"];
+const FIELDS: ConditionField[] = ["amount", "date", "direction", "anvItem", "subscription", "noReceipt", "notIgnored"];
 
 /** The fields a list offers: the account only where several accounts are listed; the header's filter field searches
  *  the descriptions (ADR 0071). */
@@ -25,7 +25,8 @@ export function newCondition(field: ConditionField): LineCondition {
       return { field, op: "after", value: "" };
     case "direction":
       return { field, value: "incoming" };
-    case "countsAs":
+    case "anvItem":
+    case "subscription":
       return { field, value: "" };
     case "noReceipt":
     case "notIgnored":

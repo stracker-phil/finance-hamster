@@ -81,4 +81,5 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0069](0069-a-typed-net-is-checked-like-the-income-tax.md) | A typed net is checked like the income tax | Accepted (2026-11-19) |
 | [0070](0070-the-account-page-filters-its-lines.md) | The Account page filters its lines | Accepted (2026-11-19); Description condition superseded by 0071, show control by 0072 |
 | [0071](0071-the-filtered-lines-are-summed.md) | The filtered lines are summed; descriptions stay in the header field | Accepted (2026-11-19) |
-| [0072](0072-yes-no-filters-and-one-open-toggle.md) | More line conditions, and one toggle for the open lines | Accepted (2026-11-19) |
+| [0072](0072-yes-no-filters-and-one-open-toggle.md) | More line conditions, and one toggle for the open lines | Accepted (2026-11-19); "Counts as" superseded by 0073 |
+| [0073](0073-anv-item-and-subscription-are-separate-conditions.md) | ANV item and subscription are separate conditions | Accepted (2026-11-19) |

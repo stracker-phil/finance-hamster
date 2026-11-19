@@ -60,9 +60,12 @@ pub enum LineCondition {
     Direction {
         value: Direction,
     },
-    /// What a line was decided as: `item:<key>` (an ANV item, also through its subscription) or
-    /// `subscription:<id>`; empty while none is chosen.
-    CountsAs {
+    /// ANV lines of this item key, also through a subscription that counts on it; empty while none is chosen.
+    AnvItem {
+        value: String,
+    },
+    /// Charges of this subscription id; empty while none is chosen.
+    Subscription {
         value: String,
     },
     /// ANV lines with no document linked yet.
@@ -107,11 +110,10 @@ impl LineCondition {
                 Direction::Incoming => t.cents > 0,
                 Direction::Outgoing => t.cents < 0,
             },
-            Self::CountsAs { value } => match value.split_once(':') {
-                Some(("item", key)) => facts.item_key == Some(key),
-                Some(("subscription", id)) => facts.subscription_id == Some(id),
-                _ => true,
-            },
+            Self::AnvItem { value } => value.is_empty() || facts.item_key == Some(value.as_str()),
+            Self::Subscription { value } => {
+                value.is_empty() || facts.subscription_id == Some(value.as_str())
+            }
             Self::NoReceipt => facts.status == LineStatus::Anv && !facts.has_receipt,
             Self::NotIgnored => !matches!(facts.status, LineStatus::Ignored | LineStatus::Transfer),
             Self::Account { ids } => ids.is_empty() || ids.contains(&t.account_id),

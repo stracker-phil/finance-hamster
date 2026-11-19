@@ -65,6 +65,7 @@ function FilterPopover({ accountId, anchor, onClose }: { accountId: string | nul
   return (
     <Popover label={text.title} anchor={anchor} onClose={onClose} className="filter-popover">
       <div className="filter-popover__title">{text.title}</div>
+      <p className="add-doc__hint">{text.allMustHold}</p>
       <div className="filter-popover__body">
         {conditions.length === 0 && <p className="add-doc__hint">{text.none}</p>}
         {conditions.map((condition, i) => (
@@ -74,7 +75,8 @@ function FilterPopover({ accountId, anchor, onClose }: { accountId: string | nul
             fields={fields}
             accounts={accounts}
             months={data?.months ?? []}
-            countsAs={data?.countsAs ?? []}
+            items={data?.items ?? []}
+            subscriptions={data?.subscriptions ?? []}
             onChange={(next) => setConditions(conditions.map((c, j) => (j === i ? next : c)))}
             onRemove={() => setConditions(conditions.filter((_, j) => j !== i))}
           />

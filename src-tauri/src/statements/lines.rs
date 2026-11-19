@@ -148,8 +148,9 @@ pub struct AccountLines {
     pub groups: Vec<StatementGroup>,
     /// The months with lines, newest first, for the filter's "in month".
     pub months: Vec<FilterChoice>,
-    /// The ANV items and subscriptions, for the filter's "counts as".
-    pub counts_as: Vec<FilterChoice>,
+    /// The ANV items and the subscriptions, for the filter's conditions on them.
+    pub items: Vec<FilterChoice>,
+    pub subscriptions: Vec<FilterChoice>,
     /// The listed lines summed while anything narrows them (ADR 0071); None otherwise.
     pub summary: Option<LinesSummary>,
 }
@@ -182,23 +183,30 @@ fn summary(cents: &[i64], format: NumberFormat) -> LinesSummary {
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct FilterChoice {
-    /// `2026-01`, `item:literature`, `subscription:<id>`.
+    /// `2026-01`, an item key, a subscription id.
     pub value: String,
-    /// `January 2026`, `ANV · Books & magazines`, `Subscription · Streamflix`.
+    /// `January 2026`, `Books & magazines`, `Streamflix`.
     pub label: String,
 }
 
-/// The items, then the subscriptions, a line can count as.
-fn counts_as(items: &[ItemOption], subscriptions: &[SubscriptionRow]) -> Vec<FilterChoice> {
-    let items = items.iter().map(|i| FilterChoice {
-        value: format!("item:{}", i.key),
-        label: format!("ANV · {}", i.label),
-    });
-    let subscriptions = subscriptions.iter().map(|s| FilterChoice {
-        value: format!("subscription:{}", s.id),
-        label: tr!("Subscription · {}", "Abo · {}", s.name),
-    });
-    items.chain(subscriptions).collect()
+fn item_choices(items: &[ItemOption]) -> Vec<FilterChoice> {
+    items
+        .iter()
+        .map(|i| FilterChoice {
+            value: i.key.clone(),
+            label: i.label.clone(),
+        })
+        .collect()
+}
+
+fn subscription_choices(subscriptions: &[SubscriptionRow]) -> Vec<FilterChoice> {
+    subscriptions
+        .iter()
+        .map(|s| FilterChoice {
+            value: s.id.clone(),
+            label: s.name.clone(),
+        })
+        .collect()
 }
 
 /// `10 Nov` from a stored `YYYY-MM-DD`; empty when unreadable.
@@ -362,7 +370,8 @@ pub fn account_lines(
             name: account.name.clone(),
             groups,
             months,
-            counts_as: counts_as(&items, &subscriptions),
+            items: item_choices(&items),
+            subscriptions: subscription_choices(&subscriptions),
             summary,
         },
         _ => AccountLines {
@@ -371,7 +380,8 @@ pub fn account_lines(
             iban_masked: String::new(),
             groups,
             months,
-            counts_as: counts_as(&items, &subscriptions),
+            items: item_choices(&items),
+            subscriptions: subscription_choices(&subscriptions),
             summary,
         },
     })
