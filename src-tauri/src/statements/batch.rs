@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::check::{self, Chain, Previous};
 use super::import::{self, DecisionInputs, Pending, Prepared, number_label};
-use super::parse;
+use super::parse::{self, model::ParsedStatement};
 use super::preview::{self, ChainKind, ImportPreview};
 use crate::accounts::{self, AccountRow};
 use crate::date::{self, DateOrder};
@@ -46,7 +46,7 @@ pub fn prepare(db: &Db, config_dir: &Path, bytes: Vec<u8>) -> AppResult<Prepared
             skipped.push(number_label(parsed.number, parsed.year));
             continue;
         }
-        let bytes = copy_checked(&pdf, &pages, range.clone())?;
+        let (bytes, parsed) = copy_checked(&pdf, range.clone(), &parsed)?;
         let hash = super::file_hash(&bytes);
         let file = import::free_file(config_dir, &account, &parsed, &hash);
         statements.push(Pending {
@@ -72,18 +72,32 @@ pub fn prepare(db: &Db, config_dir: &Path, bytes: Vec<u8>) -> AppResult<Prepared
     })
 }
 
-/// The pages in `range` as a PDF of their own. PDFKit writes them anew, so a copy that reads differently from
-/// the batch is refused.
-fn copy_checked(pdf: &Pdf, pages: &[Vec<String>], range: Range<usize>) -> AppResult<Vec<u8>> {
+/// The pages in `range` as a PDF of their own, and the statement read from that copy: it is the file Hamster
+/// keeps, so line references point into it. PDFKit writes the pages anew and may break a line in two; a copy that
+/// reads as anything but the same statement is refused.
+fn copy_checked(
+    pdf: &Pdf,
+    range: Range<usize>,
+    batch: &ParsedStatement,
+) -> AppResult<(Vec<u8>, ParsedStatement)> {
     let first = range.start + 1;
-    let bytes = pdf.extract(range.clone())?;
-    if Pdf::from_bytes(&bytes)?.text_pages()? != pages[range] {
-        return Err(AppError::Internal(tr!(
+    let bytes = pdf.extract(range)?;
+    let copy = import::parse_checked(&Pdf::from_bytes(&bytes)?.text_pages()?).ok();
+    match copy {
+        Some(copy) if without_rows(&copy) == without_rows(batch) => Ok((bytes, copy)),
+        _ => Err(AppError::Internal(tr!(
             "The statement from page {first} didn't copy cleanly; nothing was imported",
             "Der Kontoauszug ab Seite {first} ließ sich nicht sauber kopieren; nichts wurde importiert"
-        )));
+        ))),
     }
-    Ok(bytes)
+}
+
+fn without_rows(statement: &ParsedStatement) -> ParsedStatement {
+    let mut out = statement.clone();
+    for line in &mut out.lines {
+        line.row = 0;
+    }
+    out
 }
 
 /// Names the statement a batch's error is about by its first page.
