@@ -707,7 +707,11 @@ export type PayslipMonth = { month: number, name: string,
 /**
  * None while the month has no payslip.
  */
-id: string | null, payout: string | null, hasPdf: boolean, };
+id: string | null, 
+/**
+ * None without a payslip and for the L16, which prints none.
+ */
+payout: string | null, hasPdf: boolean, };
 
 /**
  * A labelled value of the year: the L16's when it has one, else the months' sum.
@@ -723,6 +727,10 @@ export type PayslipView = { id: string, year: number, month: number,
  * `Payslip July 2026`, `Annual payslip (L16) 2025`.
  */
 title: string, open: boolean, 
+/**
+ * Above the fields: `This month`, `This year` for the L16.
+ */
+heading: string, 
 /**
  * The PDF's hash, None without one; a replaced PDF changes it.
  */

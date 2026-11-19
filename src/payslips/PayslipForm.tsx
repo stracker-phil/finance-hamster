@@ -31,7 +31,7 @@ export function PayslipForm({ payslip }: { payslip: PayslipView }) {
   const text = useT().payslips;
   return (
     <fieldset className="payslip-form" disabled={!payslip.open}>
-      <h3 className="doc-form__heading">{text.thisMonth}</h3>
+      <h3 className="doc-form__heading">{payslip.heading}</h3>
       <div className="payslip-form__grid">
         <Field id={`${id}-days`} label={text.homeOfficeDays} hint={payslip.homeOfficeHint} error={errors["payslip.homeOfficeDays"]}>
           <SavedInput id={`${id}-days`} value={payslip.homeOfficeDays} inputMode="numeric" className="doc-form__money" onSave={(value) => save({ field: "homeOfficeDays", value })} />

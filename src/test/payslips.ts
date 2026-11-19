@@ -43,6 +43,7 @@ export function payslipView(patch: Partial<PayslipView> = {}): PayslipView {
     year: 2026,
     month: 7,
     title: "Payslip July 2026",
+    heading: "This month",
     open: true,
     pdf: "hash-1",
     amounts: [payslipField(), payslipField({ name: "tax", label: "Income tax", hint: "Line 260", value: "480,00" })],

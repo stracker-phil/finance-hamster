@@ -31,6 +31,35 @@ describe("PayslipForm", () => {
     expect(label.childElementCount).toBe(0);
   });
 
+  describe("heading", () => {
+    it("shows the view's heading above the fields", () => {
+      render(<PayslipForm payslip={payslipView({ heading: "Custom heading" })} />);
+
+      expect(screen.getByRole("heading", { name: "Custom heading" })).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "This month" })).toBeNull();
+    });
+
+    it("renders an annual payslip's three amounts under This year, with no Net or Payout field", () => {
+      const annual = payslipView({
+        month: 13,
+        heading: "This year",
+        amounts: [
+          payslipField({ name: "gross", label: "Gross pay" }),
+          payslipField({ name: "social", label: "Social security" }),
+          payslipField({ name: "tax", label: "Income tax" }),
+        ],
+      });
+      render(<PayslipForm payslip={annual} />);
+
+      expect(screen.getByRole("heading", { name: "This year" })).toBeTruthy();
+      expect(screen.getByLabelText(/Gross pay/)).toBeTruthy();
+      expect(screen.getByLabelText(/Social security/)).toBeTruthy();
+      expect(screen.getByLabelText(/Income tax/)).toBeTruthy();
+      expect(screen.queryByLabelText(/Net pay/)).toBeNull();
+      expect(screen.queryByLabelText(/Payout/)).toBeNull();
+    });
+  });
+
   describe("home office days", () => {
     it("shows the hint from the view next to the field's label", () => {
       render(<PayslipForm payslip={payslipView({ homeOfficeDays: "12", homeOfficeHint: "Printed in the footer" })} />);

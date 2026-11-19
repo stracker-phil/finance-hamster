@@ -27,6 +27,7 @@ pub struct PayslipMonth {
     pub name: String,
     /// None while the month has no payslip.
     pub id: Option<String>,
+    /// None without a payslip and for the L16, which prints none.
     pub payout: Option<String>,
     pub has_pdf: bool,
 }
@@ -87,6 +88,8 @@ pub struct PayslipView {
     /// `Payslip July 2026`, `Annual payslip (L16) 2025`.
     pub title: String,
     pub open: bool,
+    /// Above the fields: `This month`, `This year` for the L16.
+    pub heading: String,
     /// The PDF's hash, None without one; a replaced PDF changes it.
     pub pdf: Option<String>,
     pub amounts: Vec<PayslipField>,
@@ -125,15 +128,19 @@ fn value_or_default(row: &PayslipRow, name: PayslipAmount) -> Option<i64> {
     }
 }
 
-/// The L16's value for the year's sidebar; its net only once Brutto, SV and LSt are all typed, so a half-typed
-/// L16 never mixes into a net.
+/// The L16's value for the year's sidebar. It prints no net, so the net is Brutto − SV − LSt once all three are
+/// typed; a half-typed L16 never mixes into a net.
 fn annual_value(annual: &PayslipRow, name: PayslipAmount) -> Option<i64> {
     match name {
-        PayslipAmount::Net => annual
-            .net
-            .or_else(|| Some(annual.gross? - annual.social? - annual.tax?)),
+        PayslipAmount::Net => Some(annual.gross? - annual.social? - annual.tax?),
+        PayslipAmount::Payout => None,
         _ => value(annual, name),
     }
+}
+
+/// The L16 prints neither a net nor a payout.
+fn on_form(name: PayslipAmount, annual: bool) -> bool {
+    !annual || !matches!(name, PayslipAmount::Net | PayslipAmount::Payout)
 }
 
 pub(super) fn label(name: PayslipAmount) -> String {
@@ -169,7 +176,7 @@ fn hint(name: PayslipAmount, annual: bool) -> String {
     }
 }
 
-/// Where the L16 prints the value; net and payout aren't on it.
+/// Where the L16 prints the value.
 fn annual_hint(name: PayslipAmount) -> String {
     match name {
         PayslipAmount::Gross => crate::tr!("“Bruttobezüge” (210)", "„Bruttobezüge“ (210)"),
@@ -181,14 +188,7 @@ fn annual_hint(name: PayslipAmount) -> String {
             "“Insgesamt einbehaltene Lohnsteuer”",
             "„Insgesamt einbehaltene Lohnsteuer“"
         ),
-        PayslipAmount::Net => crate::tr!(
-            "Not on the L16; leave it empty for Brutto − SV − LSt",
-            "Nicht am L16; leer bleibt Brutto − SV − LSt"
-        ),
-        PayslipAmount::Payout => crate::tr!(
-            "Not on the L16; leave it empty for the net",
-            "Nicht am L16; leer bleibt das Netto"
-        ),
+        PayslipAmount::Net | PayslipAmount::Payout => String::new(),
     }
 }
 
@@ -237,6 +237,7 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
                 name: period_name(month),
                 id: row.map(|p| p.id.clone()),
                 payout: row
+                    .filter(|p| !p.is_annual())
                     .and_then(PayslipRow::payout_or_default)
                     .map(|c| eur(c, format)),
                 has_pdf: row.is_some_and(|p| p.file.is_some()),
@@ -361,6 +362,7 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
     };
     let amounts = AMOUNTS
         .iter()
+        .filter(|name| on_form(**name, annual))
         .map(|name| {
             let checked = if annual {
                 annual_check(&row, &earlier, *name, format)
@@ -402,6 +404,11 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
             )
         },
         open: is_open(db, row.year)?,
+        heading: if annual {
+            crate::tr!("This year", "Dieses Jahr")
+        } else {
+            crate::tr!("This month", "Dieser Monat")
+        },
         pdf: row.file_hash.clone(),
         amounts,
         home_office_days: row

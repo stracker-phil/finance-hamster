@@ -2177,6 +2177,7 @@ mod views {
             keys,
             [
                 "amounts",
+                "heading",
                 "homeOfficeDays",
                 "homeOfficeHint",
                 "id",
@@ -2665,7 +2666,7 @@ mod annual_payslip {
             let last = year.months.last().unwrap();
             assert_eq!(
                 (last.id.as_deref(), last.payout.as_deref(), last.has_pdf),
-                (Some(l16.as_str()), Some("€25,200.00"), true)
+                (Some(l16.as_str()), None, true)
             );
         }
 
@@ -2776,12 +2777,63 @@ mod annual_payslip {
         }
 
         #[test]
-        fn a_typed_annual_net_is_the_net_total() {
+        fn a_net_stored_on_the_annual_payslip_is_ignored_by_the_net_total() {
             let (dir, db) = open();
-            let l16 = typed(&db, &dir, 2020, 13, ["36000", "6000", "4800"]);
-            change(&db, &l16, amount(PayslipAmount::Net, "25000"));
+            let id = typed(&db, &dir, 2020, 7, ["36000", "6000", "4800"]);
+            change(&db, &id, amount(PayslipAmount::Net, "20000"));
+            change(&db, &id, period(2020, 13));
 
-            assert_eq!(totals(&db, 2020)[3], total("Net", "€25,000.00", None, ""));
+            assert_eq!(stored(&db, &id).net, Some(2_000_000));
+            assert_eq!(totals(&db, 2020)[3], total("Net", "€25,200.00", None, ""));
+        }
+
+        #[test]
+        fn an_annual_payslip_lacking_brutto_social_or_tax_leaves_the_net_total_to_the_months() {
+            for missing in [
+                PayslipAmount::Gross,
+                PayslipAmount::Social,
+                PayslipAmount::Tax,
+            ] {
+                let (dir, db) = open();
+                twelve_months(&db, &dir, 2020);
+                let l16 = typed(&db, &dir, 2020, 13, ["36500", "6100", "4900"]);
+                change(&db, &l16, amount(missing, ""));
+
+                assert_eq!(
+                    totals(&db, 2020)[3],
+                    total("Net", "€25,200.00", None, ""),
+                    "{missing:?}"
+                );
+            }
+        }
+
+        #[test]
+        fn the_annual_payslips_month_row_shows_no_payout_while_a_months_row_does() {
+            let (dir, db) = open();
+            let june = typed(&db, &dir, 2020, 6, ["3000", "500", "400"]);
+            change(&db, &june, amount(PayslipAmount::Payout, "2000"));
+            typed(&db, &dir, 2020, 13, ["36000", "6000", "4800"]);
+
+            let year = view::year_view(&db, 2020, DOT).unwrap();
+            let listed = view::list(&db, "", DOT).unwrap();
+
+            assert_eq!(year.months[5].payout.as_deref(), Some("€2,000.00"));
+            assert_eq!(year.months[12].payout, None);
+            assert_eq!(listed[0].months[12].payout, None);
+        }
+
+        #[test]
+        fn a_net_and_payout_survive_a_move_to_the_annual_payslip_and_back() {
+            let (dir, db) = open();
+            let id = typed(&db, &dir, 2020, 7, ["3000", "500", "400"]);
+            change(&db, &id, amount(PayslipAmount::Net, "2000"));
+            change(&db, &id, amount(PayslipAmount::Payout, "1900"));
+
+            change(&db, &id, period(2020, 13));
+            change(&db, &id, period(2020, 7));
+
+            let row = stored(&db, &id);
+            assert_eq!((row.net, row.payout), (Some(200_000), Some(190_000)));
         }
 
         #[test]
@@ -2884,8 +2936,6 @@ mod annual_payslip {
                     "“Bruttobezüge” (210)",
                     "“Insgesamt einbehaltene SV-Beiträge”",
                     "“Insgesamt einbehaltene Lohnsteuer”",
-                    "Not on the L16; leave it empty for Brutto − SV − LSt",
-                    "Not on the L16; leave it empty for the net",
                 ]
             );
             assert_eq!(
@@ -2910,8 +2960,6 @@ mod annual_payslip {
                     "„Bruttobezüge“ (210)",
                     "„Insgesamt einbehaltene SV-Beiträge“",
                     "„Insgesamt einbehaltene Lohnsteuer“",
-                    "Nicht am L16; leer bleibt Brutto − SV − LSt",
-                    "Nicht am L16; leer bleibt das Netto",
                 ]
             );
             assert_eq!(
@@ -2919,6 +2967,23 @@ mod annual_payslip {
                 "„Telearbeitstage“, das ganze Jahr; sie beantworten die Frage des Steuerjahres"
             );
             assert_eq!(form.month_names[12], "Jahreslohnzettel (L16)");
+        }
+
+        #[test]
+        fn the_form_heading_says_this_month_for_a_month_and_this_year_for_the_l16() {
+            let (dir, db) = open();
+            let march = typed(&db, &dir, 2025, 3, ["3000", "500", "400"]);
+            let l16 = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
+
+            for (id, english, german) in [
+                (&march, "This month", "Dieser Monat"),
+                (&l16, "This year", "Dieses Jahr"),
+            ] {
+                let form = view::payslip_view(&db, id, DOT).unwrap();
+                let form_de = with_lang(Language::De, || view::payslip_view(&db, id, DOT)).unwrap();
+                assert_eq!(form.heading, english);
+                assert_eq!(form_de.heading, german);
+            }
         }
 
         #[test]
@@ -2934,18 +2999,38 @@ mod annual_payslip {
         }
 
         #[test]
-        fn empty_net_and_payout_suggest_the_default_from_the_l16s_values() {
+        fn the_l16_form_lists_only_gross_social_and_tax_while_a_monthly_form_lists_all_five() {
             let (dir, db) = open();
-            let id = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
+            let l16 = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
+            let march = typed(&db, &dir, 2025, 3, ["3000", "500", "400"]);
 
-            let form = view::payslip_view(&db, &id, DOT).unwrap();
+            let names = |id: &str| -> Vec<PayslipAmount> {
+                view::payslip_view(&db, id, DOT)
+                    .unwrap()
+                    .amounts
+                    .into_iter()
+                    .map(|a| a.name)
+                    .collect()
+            };
 
-            let placeholders: Vec<&str> = form
-                .amounts
-                .iter()
-                .map(|a| a.placeholder.as_str())
-                .collect();
-            assert_eq!(placeholders, ["", "", "", "25,200.00", "25,200.00"]);
+            assert_eq!(
+                names(&l16),
+                [
+                    PayslipAmount::Gross,
+                    PayslipAmount::Social,
+                    PayslipAmount::Tax
+                ]
+            );
+            assert_eq!(
+                names(&march),
+                [
+                    PayslipAmount::Gross,
+                    PayslipAmount::Social,
+                    PayslipAmount::Tax,
+                    PayslipAmount::Net,
+                    PayslipAmount::Payout
+                ]
+            );
         }
 
         #[test]
@@ -2980,8 +3065,6 @@ mod annual_payslip {
                         Some(PayslipCheck::Odd),
                         "The 12 payslips add up to 4,800.00".to_string()
                     ),
-                    (PayslipAmount::Net, None, String::new()),
-                    (PayslipAmount::Payout, None, String::new()),
                 ]
             );
         }
