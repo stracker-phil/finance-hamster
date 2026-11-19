@@ -11,6 +11,10 @@
   color: var(--text); font-size: 13px; animation: rise-in var(--motion-slow) var(--ease-out);
 }
 .dialog.sheet--narrow { width: min(420px, calc(100vw - 32px)); }
+/* A sheet scrolls rather than squeezes: its parts keep their height (a part with overflow hidden would otherwise
+   shrink to nothing), except a part that scrolls on its own. */
+.dialog.sheet > * { flex-shrink: 0; }
+.dialog.sheet > .categories-sheet__body { flex-shrink: 1; }
 .dialog.sheet h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .dialog.sheet p { margin: 0; line-height: 1.45; color: var(--text-tertiary); }
 .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }

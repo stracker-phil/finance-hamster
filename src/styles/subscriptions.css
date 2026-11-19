@@ -51,8 +51,9 @@ button.sub-row:hover { background: var(--fill-hover); }
 
 /* Head and buttons stay; only the body scrolls when the window is too short. */
 .dialog.sheet.sub-sheet { width: min(600px, calc(100vw - 32px)); padding: 0; gap: 0; overflow: hidden; }
-.sub-sheet > form { display: flex; flex-direction: column; min-height: 0; }
-.sub-source { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-subtle-bg); margin-bottom: 8px; user-select: text; -webkit-user-select: text; cursor: text; }
+.dialog.sheet.sub-sheet > form { display: flex; flex-direction: column; min-height: 0; flex-shrink: 1; }
+/* Stays at the top while the sheet scrolls, so its text can still be picked; the ring hides what scrolls past. */
+.sub-source { position: sticky; top: 0; z-index: 2; box-shadow: 0 0 0 8px var(--panel-bg); padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-subtle-bg); margin-bottom: 8px; user-select: text; -webkit-user-select: text; cursor: text; }
 .sub-source__head { display: flex; align-items: baseline; gap: 10px; }
 .sub-source__meta { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
 .sub-source__title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -62,6 +63,7 @@ button.sub-row:hover { background: var(--fill-hover); }
 .sub-sheet__tile { width: 40px; height: 40px; border: 0; border-radius: 11px; font-size: 17px; }
 .sub-sheet__title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .sub-sheet__body { min-height: 0; overflow: auto; padding: 16px 20px 4px; display: flex; flex-direction: column; gap: 6px; }
+.sub-sheet__body > *, .sub-panel__body > * { flex-shrink: 0; }
 .sub-sheet__heading { margin: 14px 0 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .sub-sheet__amount { width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
 .sub-sheet__currency { width: 64px; text-transform: uppercase; }
