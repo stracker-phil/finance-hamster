@@ -56,7 +56,8 @@ export const DayGrid = memo(function DayGrid({ days, lead, weeks, today, month, 
   );
 });
 
-/** The month labels over the grid's week columns; hovering one brings its days forward. */
+/** The month labels, each centered over the week columns from its first day to the next month's; hovering one
+ *  brings its days forward. */
 export function DayGridHead({ months, weeks, onMonth }: { months: MonthHead[]; weeks: number; onMonth: (month: number | null) => void }) {
   return (
     <div className="days days--head" style={{ "--weeks": weeks } as CSSProperties} onMouseLeave={() => onMonth(null)}>
@@ -64,7 +65,7 @@ export function DayGridHead({ months, weeks, onMonth }: { months: MonthHead[]; w
         <span
           key={m.column}
           className={m.january ? "days__month days__month--jan" : "days__month"}
-          style={{ gridColumn: `${m.column + 1} / span 4` }}
+          style={{ gridColumn: `${m.column + 1} / ${(months[i + 1]?.column ?? weeks) + 1}` }}
           onMouseEnter={() => onMonth(i + 1)}
         >
           {m.label}
