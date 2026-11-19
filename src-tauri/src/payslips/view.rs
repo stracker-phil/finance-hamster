@@ -1,6 +1,7 @@
 //! The payslips as the window shows them: the year's twelve months and its annual payslip (L16) with the year's
 //! sums, and one payslip's form.
 
+use chrono::Datelike;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -223,7 +224,7 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
     let (annual, monthly): (Vec<&PayslipRow>, Vec<&PayslipRow>) =
         rows.iter().partition(|p| p.is_annual());
     let annual = annual.first().copied();
-    let year_over = year < chrono::Datelike::year(&chrono::Local::now().date_naive());
+    let year_over = year < chrono::Local::now().date_naive().year();
     let last = if annual.is_some() || year_over {
         ANNUAL
     } else {
@@ -299,10 +300,13 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
     })
 }
 
-/// Every year with a payslip or an open tax year, newest first, for Dokumente → Lohnzettel. `query` keeps the
-/// months whose year, month name or payout contain each of its words, ignoring case; a year without such a
-/// month is left out.
+/// Every year with a payslip or an open tax year for Dokumente → Lohnzettel, newest first like the other
+/// document lists: years, and inside a year the L16, then December to January. A month that hasn't come yet
+/// shows only once it has a payslip; the current month counts as come, since its payslip arrives within it.
+/// `query` keeps the months whose year, month name or payout contain each of its words, ignoring case; a year
+/// without such a month is left out.
 pub fn list(db: &Db, query: &str, format: NumberFormat) -> AppResult<Vec<PayslipsYear>> {
+    let today = chrono::Local::now().date_naive();
     let mut years: Vec<i32> = db.read(|c| {
         let mut query = c.prepare(&format!("SELECT DISTINCT year FROM {PAYSLIPS}"))?;
         let rows = query.query_map([], |r| r.get(0))?;
@@ -321,7 +325,16 @@ pub fn list(db: &Db, query: &str, format: NumberFormat) -> AppResult<Vec<Payslip
     let mut views = Vec::new();
     for y in years {
         let mut view = year_view(db, y, format)?;
+        let come = match y.cmp(&today.year()) {
+            std::cmp::Ordering::Less => ANNUAL,
+            std::cmp::Ordering::Equal => today.month(),
+            std::cmp::Ordering::Greater => 0,
+        };
+        view.months.reverse();
         view.months.retain(|m| {
+            if m.id.is_none() && m.month > come {
+                return false;
+            }
             let text = crate::filter::fold(&format!(
                 "{y} {} {}",
                 m.name,

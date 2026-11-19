@@ -1375,9 +1375,9 @@ mod views {
         add(&db, &dir, 3);
         edit::add(&db, dir.path(), 2024, 5, None, NOW).unwrap();
         edit::add(&db, dir.path(), 2026, 4, None, NOW).unwrap();
-        year_state(&db, 2027, YearState::Open);
         year_state(&db, 2025, YearState::Closed);
         year_state(&db, 2026, YearState::Open);
+        year_state(&db, 2023, YearState::Open);
 
         let years = view::list(&db, "", DOT).unwrap();
 
@@ -1387,23 +1387,108 @@ mod views {
                 .map(|y| (y.year, y.open, y.count.as_str()))
                 .collect::<Vec<_>>(),
             [
-                (2027, true, "0 of 12 payslips"),
                 (2026, true, "2 of 12 payslips"),
                 (2024, false, "1 of 12 payslips"),
+                (2023, true, "0 of 12 payslips"),
             ]
         );
     }
 
     #[test]
-    fn each_year_in_the_list_is_the_full_year_view() {
+    fn a_past_year_in_the_list_is_its_year_view_with_the_months_newest_first() {
         let (dir, db) = open();
-        let id = add(&db, &dir, 7);
+        let id = edit::add(&db, dir.path(), 2020, 7, None, NOW).unwrap().1;
         fill(&db, &id, ["1000", "", "", "", "800"]);
-        year_2026(&db, YearState::Open);
+        year_state(&db, 2020, YearState::Open);
 
         let years = view::list(&db, "", COMMA).unwrap();
 
-        assert_eq!(years, vec![view::year_view(&db, 2026, COMMA).unwrap()]);
+        let mut expected = view::year_view(&db, 2020, COMMA).unwrap();
+        expected.months.reverse();
+        assert_eq!(years, vec![expected]);
+    }
+
+    #[test]
+    fn a_past_year_lists_the_annual_payslip_first_then_december_down_to_january() {
+        let (dir, db) = open();
+        let l16 = edit::add(&db, dir.path(), 2020, 13, None, NOW).unwrap().1;
+        let march = edit::add(&db, dir.path(), 2020, 3, None, NOW).unwrap().1;
+
+        let years = view::list(&db, "", DOT).unwrap();
+
+        assert_eq!(years.len(), 1);
+        let months = &years[0].months;
+        assert_eq!(
+            months.iter().map(|m| m.month).collect::<Vec<_>>(),
+            (1..=13).rev().collect::<Vec<u32>>()
+        );
+        assert_eq!(months[0].id.as_deref(), Some(l16.as_str()));
+        assert_eq!(months[10].id.as_deref(), Some(march.as_str()));
+    }
+
+    #[test]
+    fn the_current_year_lists_no_missing_month_after_the_current_month() {
+        use chrono::Datelike;
+        let today = chrono::Local::now().date_naive();
+        let (year, month) = (today.year(), today.month());
+        let (_dir, db) = open();
+        year_state(&db, year, YearState::Open);
+
+        let years = view::list(&db, "", DOT).unwrap();
+
+        assert_eq!(years.len(), 1);
+        assert_eq!(
+            years[0].months.iter().map(|m| m.month).collect::<Vec<_>>(),
+            (1..=month).rev().collect::<Vec<u32>>()
+        );
+    }
+
+    #[test]
+    fn the_current_year_still_lists_a_later_month_that_has_a_payslip() {
+        use chrono::Datelike;
+        let today = chrono::Local::now().date_naive();
+        let (year, month) = (today.year(), today.month());
+        let (dir, db) = open();
+        let later = edit::add(&db, dir.path(), year, 12, None, NOW).unwrap().1;
+        year_state(&db, year, YearState::Open);
+
+        let years = view::list(&db, "", DOT).unwrap();
+
+        let shown: Vec<u32> = years[0].months.iter().map(|m| m.month).collect();
+        let mut expected: Vec<u32> = (1..=month).rev().collect();
+        if month < 12 {
+            expected.insert(0, 12);
+        }
+        assert_eq!(shown, expected);
+        assert_eq!(years[0].months[0].id.as_deref(), Some(later.as_str()));
+    }
+
+    #[test]
+    fn a_future_open_year_without_payslips_is_left_out_of_the_list() {
+        let (_dir, db) = open();
+        year_state(&db, 2999, YearState::Open);
+
+        assert_eq!(view::list(&db, "", DOT).unwrap(), vec![]);
+        assert_eq!(
+            view::year_view(&db, 2999, DOT).unwrap().months.len(),
+            12,
+            "the year view still holds every month"
+        );
+    }
+
+    #[test]
+    fn the_year_view_lists_every_month_oldest_first_with_the_annual_payslip_last() {
+        let (dir, db) = open();
+        edit::add(&db, dir.path(), 2020, 13, None, NOW).unwrap();
+        edit::add(&db, dir.path(), 2020, 3, None, NOW).unwrap();
+
+        let shown: Vec<u32> = view::year_view(&db, 2020, DOT)
+            .unwrap()
+            .months
+            .iter()
+            .map(|m| m.month)
+            .collect();
+        assert_eq!(shown, (1..=13).collect::<Vec<u32>>());
     }
 
     #[test]
@@ -1416,10 +1501,10 @@ mod views {
 
     fn searchable_years() -> (TempDir, Db) {
         let (dir, db) = open();
-        let id = edit::add(&db, dir.path(), 2999, 7, None, NOW).unwrap().1;
+        let id = edit::add(&db, dir.path(), 2020, 7, None, NOW).unwrap().1;
         fill(&db, &id, ["", "", "", "", "1234"]);
-        year_state(&db, 2998, YearState::Open);
-        year_state(&db, 2999, YearState::Open);
+        year_state(&db, 2019, YearState::Open);
+        year_state(&db, 2020, YearState::Open);
         (dir, db)
     }
 
@@ -1432,7 +1517,7 @@ mod views {
     }
 
     #[test]
-    fn a_blank_query_keeps_every_year_with_its_twelve_months() {
+    fn a_blank_query_keeps_every_year_with_all_its_months() {
         let (_dir, db) = searchable_years();
 
         for query in ["", "   ", "\t\n"] {
@@ -1440,10 +1525,10 @@ mod views {
 
             assert_eq!(
                 years.iter().map(|y| y.year).collect::<Vec<_>>(),
-                [2999, 2998],
+                [2020, 2019],
                 "{query:?}"
             );
-            assert!(years.iter().all(|y| y.months.len() == 12), "{query:?}");
+            assert!(years.iter().all(|y| y.months.len() == 13), "{query:?}");
         }
     }
 
@@ -1451,21 +1536,24 @@ mod views {
     fn a_month_name_fragment_keeps_that_month_of_every_year_even_without_a_payslip() {
         let (_dir, db) = searchable_years();
 
-        assert_eq!(found(&db, "jan"), [(2999, vec![1]), (2998, vec![1])]);
+        assert_eq!(found(&db, "jan"), [(2020, vec![1]), (2019, vec![1])]);
     }
 
     #[test]
-    fn a_year_keeps_only_that_year_with_all_its_months() {
+    fn a_year_keeps_only_that_year_with_all_its_months_newest_first() {
         let (_dir, db) = searchable_years();
 
-        assert_eq!(found(&db, "2998"), [(2998, (1..=12).collect::<Vec<u32>>())]);
+        assert_eq!(
+            found(&db, "2019"),
+            [(2019, (1..=13).rev().collect::<Vec<u32>>())]
+        );
     }
 
     #[test]
     fn every_word_of_the_query_must_match() {
         let (_dir, db) = searchable_years();
 
-        assert_eq!(found(&db, "2998 jan"), [(2998, vec![1])]);
+        assert_eq!(found(&db, "2019 jan"), [(2019, vec![1])]);
     }
 
     #[test]
@@ -1473,7 +1561,7 @@ mod views {
         let (_dir, db) = searchable_years();
 
         assert_eq!(found(&db, "JAN"), found(&db, "jan"));
-        assert_eq!(found(&db, "2998 JaN"), [(2998, vec![1])]);
+        assert_eq!(found(&db, "2019 JaN"), [(2019, vec![1])]);
     }
 
     #[test]
@@ -1481,14 +1569,14 @@ mod views {
         let (_dir, db) = searchable_years();
 
         assert_eq!(view::list(&db, "nonsense", DOT).unwrap(), vec![]);
-        assert_eq!(view::list(&db, "2998 july 2999", DOT).unwrap(), vec![]);
+        assert_eq!(view::list(&db, "2019 july 2020", DOT).unwrap(), vec![]);
     }
 
     #[test]
     fn a_payout_fragment_keeps_the_month_with_that_payout() {
         let (_dir, db) = searchable_years();
 
-        assert_eq!(found(&db, "1,234"), [(2999, vec![7])]);
+        assert_eq!(found(&db, "1,234"), [(2020, vec![7])]);
     }
 
     #[test]
@@ -1502,7 +1590,7 @@ mod views {
                 .iter()
                 .map(|y| (y.year, y.months.len()))
                 .collect::<Vec<_>>(),
-            [(2999, 1), (2998, 1)]
+            [(2020, 1), (2019, 1)]
         );
         assert_eq!(found(&db, "märz"), vec![]);
     }
@@ -1519,7 +1607,7 @@ mod views {
                     .iter()
                     .map(|y| (y.year, y.months.len()))
                     .collect::<Vec<_>>(),
-                [(2999, 1), (2998, 1)],
+                [(2020, 1), (2019, 1)],
                 "{query}"
             );
         }
@@ -2819,7 +2907,9 @@ mod annual_payslip {
 
             assert_eq!(year.months[5].payout.as_deref(), Some("€2,000.00"));
             assert_eq!(year.months[12].payout, None);
-            assert_eq!(listed[0].months[12].payout, None);
+            assert_eq!(listed[0].months[0].month, 13);
+            assert_eq!(listed[0].months[0].payout, None);
+            assert_eq!(listed[0].months[7].payout.as_deref(), Some("€2,000.00"));
         }
 
         #[test]
@@ -2888,15 +2978,19 @@ mod annual_payslip {
         }
 
         #[test]
-        fn the_list_holds_the_annual_payslip_row() {
+        fn the_list_holds_the_annual_payslip_row_even_in_a_future_year() {
             let (dir, db) = open();
             let l16 = typed(&db, &dir, 2999, 13, ["1", "1", "1"]);
 
             let years = view::list(&db, "", DOT).unwrap();
 
             assert_eq!(years.len(), 1);
-            let last = years[0].months.last().unwrap();
-            assert_eq!((last.month, last.id.as_deref()), (13, Some(l16.as_str())));
+            let months = &years[0].months;
+            assert_eq!(months.len(), 1);
+            assert_eq!(
+                (months[0].month, months[0].id.as_deref()),
+                (13, Some(l16.as_str()))
+            );
         }
 
         #[test]

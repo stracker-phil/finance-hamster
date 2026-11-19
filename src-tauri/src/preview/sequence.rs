@@ -326,6 +326,25 @@ mod tests {
     }
 
     #[test]
+    fn payslips_step_newest_first_within_a_year_with_the_annual_payslip_first() {
+        let (_dir, db) = seeded();
+        for (id, month) in [
+            ("demo-payslip-2020-03", 3),
+            ("demo-payslip-2020-09", 9),
+            ("demo-payslip-2020-13", 13),
+        ] {
+            add_payslip_without_file(&db, id, 2020, month);
+        }
+
+        assert_eq!(
+            seq(&db, SourceKind::Payslip, None, "2020", false),
+            ["13", "09", "03"].map(|month| Target::Payslip {
+                payslip_id: format!("demo-payslip-2020-{month}"),
+            })
+        );
+    }
+
+    #[test]
     fn a_query_narrows_the_payslip_sequence_to_the_matching_months() {
         let (_dir, db) = seeded();
         add_payslip_without_file(&db, "demo-payslip-2025-12", 2025, 12);

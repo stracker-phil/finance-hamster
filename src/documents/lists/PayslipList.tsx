@@ -4,8 +4,8 @@ import { addPayslipPdf, enterPayslip } from "../../payslips/flow";
 import { usePayslipsList } from "../../queries/payslips";
 import { useStore } from "../../state/store";
 
-/** Every year with payslips or still open, newest first, each with its twelve months in their order; `query`
- *  keeps the matching months. */
+/** Every year with payslips or still open, newest first, each with its payslips newest first and the months
+ *  already come that lack one (`payslips::view::list`); `query` keeps the matching months. */
 export function PayslipList({ query, noMatch }: { query: string; noMatch: React.ReactNode }) {
   const { data } = usePayslipsList(query);
   const years = data ?? [];
