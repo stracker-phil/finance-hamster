@@ -3,12 +3,15 @@
 //! year's month 13 and, once there, gives the year's values. Without it, the sum of the home office days
 //! answers the year's question only once all twelve months have them, and never over a typed answer.
 
+pub mod bank;
 pub mod check;
 pub mod commands;
 pub mod edit;
 pub mod guess;
 pub mod view;
 
+#[cfg(test)]
+mod bank_tests;
 #[cfg(test)]
 mod tests;
 

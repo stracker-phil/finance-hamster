@@ -5,7 +5,7 @@ export const MONTH_NAMES_WITH_L16 = [...MONTH_NAMES, "Annual payslip (L16)"];
 
 /** A demo month of a year's payslips without a payslip, with `patch` applied. */
 export function payslipMonth(month: number, patch: Partial<PayslipMonth> = {}): PayslipMonth {
-  return { month, name: MONTH_NAMES[month - 1], id: null, payout: null, hasPdf: false, ...patch };
+  return { month, name: MONTH_NAMES[month - 1], id: null, payout: null, hasPdf: false, bank: null, bankNote: "", ...patch };
 }
 
 /** A demo month that has a payslip with its PDF, with `patch` applied. */

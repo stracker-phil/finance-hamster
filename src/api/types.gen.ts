@@ -692,7 +692,8 @@ value: string,
  */
 placeholder: string, 
 /**
- * Against the two payslips before; None for net, payout, an empty field or no earlier value.
+ * Against the two payslips before, the payout against the bank statements; None for net, an empty field or
+ * nothing to compare with.
  */
 check: PayslipCheck | null, 
 /**
@@ -711,7 +712,11 @@ id: string | null,
 /**
  * None without a payslip and for the L16, which prints none.
  */
-payout: string | null, hasPdf: boolean, };
+payout: string | null, 
+/**
+ * The payout against the bank statements (ADR 0068); None where there is no payout.
+ */
+bank: PayslipCheck | null, bankNote: string, hasPdf: boolean, };
 
 /**
  * A labelled value of the year: the L16's when it has one, else the months' sum.

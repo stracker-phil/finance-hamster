@@ -102,7 +102,7 @@ pub(crate) fn follows(previous: &StatementRow, s: &StatementRow) -> bool {
 
 /// Each statement's days with its label. A statement runs from its first to its last booking, so one that
 /// directly follows the previous statement also covers the quiet days since that one ended.
-fn ranges(statements: &[StatementRow]) -> Vec<(NaiveDate, NaiveDate, String)> {
+pub(crate) fn ranges(statements: &[StatementRow]) -> Vec<(NaiveDate, NaiveDate, String)> {
     let mut sorted: Vec<&StatementRow> = statements.iter().collect();
     sorted.sort_by_key(|s| (s.year, s.number));
     let mut out = Vec::new();

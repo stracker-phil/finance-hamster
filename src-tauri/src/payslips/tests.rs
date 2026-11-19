@@ -1691,7 +1691,9 @@ mod views {
         assert_eq!(value["count"], json!("1 of 12 payslips"));
         assert_eq!(
             keys(&value["months"][0]),
-            ["hasPdf", "id", "month", "name", "payout"]
+            [
+                "bank", "bankNote", "hasPdf", "id", "month", "name", "payout"
+            ]
         );
         assert_eq!(
             keys(&value["totals"][0]),
@@ -2149,6 +2151,7 @@ mod views {
             .unwrap()
             .amounts
             .into_iter()
+            .filter(|a| a.name != PayslipAmount::Payout)
             .map(|a| (a.name, a.check, a.check_note))
             .collect()
     }
@@ -2179,7 +2182,6 @@ mod views {
                     "January 400.00 · February 400.00".to_string()
                 ),
                 (PayslipAmount::Net, None, String::new()),
-                (PayslipAmount::Payout, None, String::new()),
             ]
         );
     }

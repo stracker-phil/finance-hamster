@@ -5,10 +5,10 @@ import { CheckMark } from "./CheckMark";
 
 describe("CheckMark", () => {
   it.each([
-    ["same", "Same as before"],
+    ["same", "Matches"],
     ["up", "Higher than before"],
     ["down", "Lower than before"],
-    ["odd", "Doesn't fit Brutto"],
+    ["odd", "Needs a look"],
   ] as const)("shows the %s check as an image labelled with its meaning and note, the note as tooltip", (check, meaning) => {
     render(<CheckMark check={check} note="The 12 payslips add up to 21,000.00" />);
 
@@ -30,6 +30,6 @@ describe("CheckMark", () => {
 
     render(<CheckMark check="odd" note="Summe 21.000,00" />);
 
-    expect(screen.getByRole("img", { name: "Passt nicht zum Brutto: Summe 21.000,00" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Bitte prüfen: Summe 21.000,00" })).toBeTruthy();
   });
 });

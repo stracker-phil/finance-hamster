@@ -46,7 +46,7 @@ describe("PayslipPanel", () => {
     it("shows a total's mark with its note, such as the sum of the twelve payslips when it does not fit", async () => {
       await show(payslipsYear({ totals: [payslipTotal({ check: "odd", checkNote: "The 12 payslips add up to 21,000.00" })] }));
 
-      const mark = screen.getByRole("img", { name: "Doesn't fit Brutto: The 12 payslips add up to 21,000.00" });
+      const mark = screen.getByRole("img", { name: "Needs a look: The 12 payslips add up to 21,000.00" });
       expect(mark.getAttribute("title")).toBe("The 12 payslips add up to 21,000.00");
       expect(screen.getByText("Gross").nextElementSibling?.contains(mark)).toBe(true);
     });
@@ -54,7 +54,7 @@ describe("PayslipPanel", () => {
     it("shows the mark that says the twelve payslips agree with the annual payslip", async () => {
       await show(payslipsYear({ totals: [payslipTotal({ check: "same", checkNote: "The 12 payslips add up to the same" })] }));
 
-      expect(screen.getByRole("img", { name: "Same as before: The 12 payslips add up to the same" })).toBeTruthy();
+      expect(screen.getByRole("img", { name: "Matches: The 12 payslips add up to the same" })).toBeTruthy();
     });
 
     it("shows no mark for a total without a check, and none for the home office days", async () => {

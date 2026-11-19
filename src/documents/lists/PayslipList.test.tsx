@@ -105,6 +105,21 @@ describe("PayslipList", () => {
       expect(month(2026, "July").queryByRole("button", { name: "Add PDF…" })).toBeNull();
     });
 
+    it.each([
+      ["same", "Matches"],
+      ["odd", "Needs a look"],
+    ] as const)("shows the bank check %s beside the payout, labelled with its note", async (bank, meaning) => {
+      await show(payslipsYear({ filled: { 7: { payout: "€2,431.50", bank, bankNote: "Bank paid €2,431.50 on 28 Jul" } } }));
+
+      expect(month(2026, "July").getByRole("img", { name: `${meaning}: Bank paid €2,431.50 on 28 Jul` })).toBeTruthy();
+    });
+
+    it("shows no bank mark for a payslip without a check", async () => {
+      await show(payslipsYear({ filled: { 7: {} } }));
+
+      expect(month(2026, "July").queryByRole("img")).toBeNull();
+    });
+
     it("says No PDF only for a payslip that has none", async () => {
       await show(payslipsYear({ filled: { 6: { hasPdf: false }, 7: { hasPdf: true } } }));
 
@@ -120,6 +135,12 @@ describe("PayslipList", () => {
       expect(month(2026, "March").getByText("Missing")).toBeTruthy();
       expect(month(2026, "March").getByRole("button", { name: "Enter" })).toBeTruthy();
       expect(month(2026, "March").getByRole("button", { name: "Add PDF…" })).toBeTruthy();
+    });
+
+    it("shows no bank mark", async () => {
+      await show(payslipsYear());
+
+      expect(month(2026, "March").queryByRole("img")).toBeNull();
     });
 
     it("adds the payslip on Enter, says so with Undo and opens it", async () => {

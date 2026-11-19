@@ -99,10 +99,10 @@ describe("PayslipForm", () => {
     const withCheck = (check: PayslipCheck | null, checkNote = "") => payslipView({ amounts: [payslipField({ name: "gross", label: "Gross pay", hint: "", value: "3.000,00", check, checkNote })] });
 
     it.each([
-      ["same", "Same as before"],
+      ["same", "Matches"],
       ["up", "Higher than before"],
       ["down", "Lower than before"],
-      ["odd", "Doesn't fit Brutto"],
+      ["odd", "Needs a look"],
     ] as const)("shows the %s mark with the note as its label and tooltip", (check, meaning) => {
       render(<PayslipForm payslip={withCheck(check, "May 3.000,00 · June 3.000,00")} />);
 

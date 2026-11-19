@@ -469,7 +469,10 @@ describe("useEvents", () => {
     it.each([
       ["payslips", ["panel", "payslip", "year"]],
       ["tax_years", ["panel", "payslip", "year"]],
-      ["accounts", []],
+      ["accounts", ["panel", "payslip"]],
+      ["statements", ["panel", "payslip"]],
+      ["transactions", ["panel", "payslip", "year"]],
+      ["documents", []],
     ] as const)("when data_changed names the %s table, refetches %j and keeps the rest", async (table, refreshed) => {
       renderWithQuery(<PayslipsProbe />);
       for (const [old] of Object.values(shown)) await screen.findByText(old);

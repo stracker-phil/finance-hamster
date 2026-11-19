@@ -5,6 +5,7 @@ use chrono::Datelike;
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::bank::Bank;
 use super::check::{PayslipCheck, annual_check, check};
 use super::edit::PayslipAmount;
 use super::{
@@ -30,6 +31,9 @@ pub struct PayslipMonth {
     pub id: Option<String>,
     /// None without a payslip and for the L16, which prints none.
     pub payout: Option<String>,
+    /// The payout against the bank statements (ADR 0068); None where there is no payout.
+    pub bank: Option<PayslipCheck>,
+    pub bank_note: String,
     pub has_pdf: bool,
 }
 
@@ -73,7 +77,8 @@ pub struct PayslipField {
     pub value: String,
     /// What an empty field stands for; empty where it has no default.
     pub placeholder: String,
-    /// Against the two payslips before; None for net, payout, an empty field or no earlier value.
+    /// Against the two payslips before, the payout against the bank statements; None for net, an empty field or
+    /// nothing to compare with.
     pub check: Option<PayslipCheck>,
     /// The check's tooltip: the earlier values it compared with.
     pub check_note: String,
@@ -220,6 +225,16 @@ fn is_open(db: &Db, year: i32) -> AppResult<bool> {
 }
 
 pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<PayslipsYear> {
+    let bank = db.read(Bank::load)?;
+    year_view_with(db, year, format, &bank)
+}
+
+fn year_view_with(
+    db: &Db,
+    year: i32,
+    format: NumberFormat,
+    bank: &Bank,
+) -> AppResult<PayslipsYear> {
     let rows = db.read(|c| payslips(c, year))?;
     let (annual, monthly): (Vec<&PayslipRow>, Vec<&PayslipRow>) =
         rows.iter().partition(|p| p.is_annual());
@@ -233,6 +248,9 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
     let months = (1..=last)
         .map(|month| {
             let row = rows.iter().find(|p| p.month == month);
+            let (bank, bank_note) = row
+                .and_then(|p| bank.check(p, format))
+                .map_or((None, String::new()), |(c, n)| (Some(c), n));
             PayslipMonth {
                 month,
                 name: period_name(month),
@@ -241,6 +259,8 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
                     .filter(|p| !p.is_annual())
                     .and_then(PayslipRow::payout_or_default)
                     .map(|c| eur(c, format)),
+                bank,
+                bank_note,
                 has_pdf: row.is_some_and(|p| p.file.is_some()),
             }
         })
@@ -307,6 +327,7 @@ pub fn year_view(db: &Db, year: i32, format: NumberFormat) -> AppResult<Payslips
 /// without such a month is left out.
 pub fn list(db: &Db, query: &str, format: NumberFormat) -> AppResult<Vec<PayslipsYear>> {
     let today = chrono::Local::now().date_naive();
+    let bank = db.read(Bank::load)?;
     let mut years: Vec<i32> = db.read(|c| {
         let mut query = c.prepare(&format!("SELECT DISTINCT year FROM {PAYSLIPS}"))?;
         let rows = query.query_map([], |r| r.get(0))?;
@@ -324,7 +345,7 @@ pub fn list(db: &Db, query: &str, format: NumberFormat) -> AppResult<Vec<Payslip
     let words: Vec<&str> = query.split_whitespace().collect();
     let mut views = Vec::new();
     for y in years {
-        let mut view = year_view(db, y, format)?;
+        let mut view = year_view_with(db, y, format, &bank)?;
         let come = match y.cmp(&today.year()) {
             std::cmp::Ordering::Less => ANNUAL,
             std::cmp::Ordering::Equal => today.month(),
@@ -373,11 +394,14 @@ pub fn payslip_view(db: &Db, id: &str, format: NumberFormat) -> AppResult<Paysli
     } else {
         db.read(|c| earlier_payslips(c, &row))?
     };
+    let bank = db.read(Bank::load)?;
     let amounts = AMOUNTS
         .iter()
         .filter(|name| on_form(**name, annual))
         .map(|name| {
-            let checked = if annual {
+            let checked = if *name == PayslipAmount::Payout {
+                bank.check(&row, format)
+            } else if annual {
                 annual_check(&row, &earlier, *name, format)
             } else {
                 check(&row, &earlier, *name, format)

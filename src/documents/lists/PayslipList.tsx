@@ -1,5 +1,6 @@
 import { FileText } from "lucide-react";
 import { useT } from "../../i18n";
+import { CheckMark } from "../../payslips/CheckMark";
 import { addPayslipPdf, enterPayslip } from "../../payslips/flow";
 import { usePayslipsList } from "../../queries/payslips";
 import { useStore } from "../../state/store";
@@ -32,7 +33,10 @@ export function PayslipList({ query, noMatch }: { query: string; noMatch: React.
                       <span className="docs-row__title">{m.name}</span>
                       {!m.hasPdf && <span className="add-doc__hint">{text.noPdf}</span>}
                     </span>
-                    <span className="docs-row__anv">{m.payout ?? ""}</span>
+                    <span className="docs-row__anv payslip-total__value">
+                      {m.payout ?? ""}
+                      <CheckMark check={m.bank} note={m.bankNote} />
+                    </span>
                   </button>
                 </div>
               ) : (
