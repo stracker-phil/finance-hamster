@@ -46,6 +46,40 @@ describe("AccountPage", () => {
     expect(mocked.accountLines).toHaveBeenCalledWith(null, "", EMPTY_FILTER);
   });
 
+  describe("summary line", () => {
+    const summary = { count: "3 lines", credits: "+€2,850.00", debits: "−€45.20", total: "+€2,804.80" };
+
+    it("shows the count, incoming, outgoing and total of the filtered lines", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ summary }));
+      render(<AccountPage accountId="acc-1" />);
+
+      const line = await screen.findByRole("status");
+      expect(line.textContent).toContain("3 lines");
+      expect(line.textContent).toContain("In +€2,850.00");
+      expect(line.textContent).toContain("Out −€45.20");
+      expect(line.textContent).toContain("Total +€2,804.80");
+    });
+
+    it.each([
+      ["In", { credits: null }],
+      ["Out", { debits: null }],
+    ] as const)("leaves out %s when it has no amount", async (label, patch) => {
+      mocked.accountLines.mockResolvedValue(accountLines({ summary: { ...summary, ...patch } }));
+      render(<AccountPage accountId="acc-1" />);
+
+      const line = await screen.findByRole("status");
+      expect(line.textContent).not.toContain(`${label} `);
+      expect(line.textContent).toContain("Total +€2,804.80");
+    });
+
+    it("is absent when the lines have no summary", async () => {
+      render(<AccountPage accountId="acc-1" />);
+
+      await screen.findByRole("region");
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+  });
+
   describe("while the lines are narrowed", () => {
     beforeEach(() => {
       mocked.accountLines.mockResolvedValue(accountLines({ groups: [] }));
@@ -61,7 +95,7 @@ describe("AccountPage", () => {
     });
 
     it("says nothing matches when a condition leaves no line", async () => {
-      useStore.setState({ lineFilter: { show: "all", conditions: [{ field: "description", text: "zzz" }] } });
+      useStore.setState({ lineFilter: { show: "all", conditions: [{ field: "amount", op: "above", value: "999999" }] } });
       render(<AccountPage accountId="acc-1" />);
 
       expect(await screen.findByText("No matching lines")).toBeTruthy();

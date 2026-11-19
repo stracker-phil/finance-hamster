@@ -110,3 +110,7 @@
 .condition-row__accounts { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
 .condition-row__check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .condition-row__remove { margin-top: 4px; }
+.line-summary { display: flex; align-items: baseline; gap: 18px; padding: 10px 28px; border-bottom: 1px solid var(--hairline); background: var(--panel-bg); font-size: 13px; color: var(--text-muted); }
+.line-summary__amount { font-variant-numeric: tabular-nums; color: var(--text); }
+.line-summary__total { margin-left: auto; font-weight: 600; }
+.line-summary__total .line-summary__amount { font-size: 15px; }

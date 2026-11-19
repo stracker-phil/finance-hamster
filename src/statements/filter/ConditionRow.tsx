@@ -45,15 +45,13 @@ function Operator({ condition, onChange }: { condition: LineCondition; onChange:
     return <PopUpButton aria-label={text.operator} className="condition-row__op" value={condition.op} options={AMOUNT_OPS.map((op) => ({ value: op, label: text.amountOps[op] }))} onChange={(op) => onChange({ ...condition, op })} />;
   if (condition.field === "date")
     return <PopUpButton aria-label={text.operator} className="condition-row__op" value={condition.op} options={DATE_OPS.map((op) => ({ value: op, label: text.dateOps[op] }))} onChange={(op) => onChange(withDateOp(condition, op))} />;
-  // Text and accounts have one way to match; the slot keeps the values in line.
+  // Accounts have one way to match; the slot keeps the values in line.
   return <span className="condition-row__op" />;
 }
 
 function Value({ condition, accounts, months, onChange }: { condition: LineCondition; accounts: Account[]; months: MonthOption[]; onChange: (c: LineCondition) => void }) {
   const text = useT().pages.account.filter;
   switch (condition.field) {
-    case "description":
-      return <input className="condition-row__input" aria-label={text.fields.description} placeholder={text.textPlaceholder} value={condition.text} onChange={(e) => onChange({ ...condition, text: e.target.value })} />;
     case "amount":
       return <input className="condition-row__input condition-row__input--number" aria-label={text.fields.amount} inputMode="decimal" placeholder="0.00" value={condition.value} onChange={(e) => onChange({ ...condition, value: e.target.value })} />;
     case "account":

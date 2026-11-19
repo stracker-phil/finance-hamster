@@ -67,7 +67,6 @@ describe("LineFilterBar", () => {
       await openFilter();
 
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "Amount");
       await userEvent.type(screen.getByRole("textbox", { name: "Amount" }), "50");
 
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { show: "all", conditions: [{ field: "amount", op: "above", value: "50" }] }));
@@ -78,7 +77,6 @@ describe("LineFilterBar", () => {
       await openFilter();
 
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "Amount");
       await choose(userEvent, "Operator", "<");
       await userEvent.type(screen.getByRole("textbox", { name: "Amount" }), "9");
 
@@ -121,7 +119,7 @@ describe("LineFilterBar", () => {
     });
 
     it("removes every condition with Clear and keeps the chosen show", async () => {
-      useStore.setState({ lineFilter: { show: "open", conditions: [{ field: "description", text: "market" }, { field: "amount", op: "above", value: "5" }] } });
+      useStore.setState({ lineFilter: { show: "open", conditions: [{ field: "amount", op: "below", value: "100" }, { field: "amount", op: "above", value: "5" }] } });
       renderList("acc-1");
       await openFilter();
 
@@ -146,7 +144,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      expect(await popUpOptions(userEvent, "Field")).toEqual(["Account", "Description", "Amount", "Date"]);
+      expect(await popUpOptions(userEvent, "Field")).toEqual(["Account", "Amount", "Date"]);
     });
 
     it("leaves out the Account field on one account's list", async () => {
@@ -154,7 +152,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      expect(await popUpOptions(userEvent, "Field")).toEqual(["Description", "Amount", "Date"]);
+      expect(await popUpOptions(userEvent, "Field")).toEqual(["Amount", "Date"]);
     });
 
     it("asks for the lines of the accounts ticked in an Account condition", async () => {

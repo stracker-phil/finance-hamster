@@ -75,7 +75,7 @@ function FilterPopover({ accountId, anchor, onClose }: { accountId: string | nul
             onRemove={() => setConditions(conditions.filter((_, j) => j !== i))}
           />
         ))}
-        <button type="button" className="link-btn filter-popover__add" onClick={() => setConditions([...conditions, newCondition(fields[0] === "account" ? "description" : fields[0])])}>
+        <button type="button" className="link-btn filter-popover__add" onClick={() => setConditions([...conditions, newCondition("amount")])}>
           <Plus size={13} />
           {text.add}
         </button>

@@ -7,16 +7,15 @@ export const EMPTY_FILTER: LineFilter = { show: "all", conditions: [] };
 export const AMOUNT_OPS: AmountOp[] = ["equals", "above", "below"];
 export const DATE_OPS: DateOp[] = ["on", "before", "after", "lastDays", "inMonth"];
 
-/** The fields a list offers: the account only where several accounts are listed. */
-export const fieldsFor = (allAccounts: boolean): ConditionField[] => (allAccounts ? ["account", "description", "amount", "date"] : ["description", "amount", "date"]);
+/** The fields a list offers: the account only where several accounts are listed; the header's filter field searches
+ *  the descriptions (ADR 0071). */
+export const fieldsFor = (allAccounts: boolean): ConditionField[] => (allAccounts ? ["account", "amount", "date"] : ["amount", "date"]);
 
 /** A fresh condition on `field`, empty until its value is typed. */
 export function newCondition(field: ConditionField): LineCondition {
   switch (field) {
     case "account":
       return { field, ids: [] };
-    case "description":
-      return { field, text: "" };
     case "amount":
       return { field, op: "above", value: "" };
     case "date":

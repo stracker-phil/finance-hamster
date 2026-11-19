@@ -50,7 +50,11 @@ ibanMasked: string, groups: Array<StatementGroup>,
 /**
  * The months with lines, newest first, for the filter's "in month".
  */
-months: Array<MonthOption>, };
+months: Array<MonthOption>, 
+/**
+ * The listed lines summed while anything narrows them (ADR 0071); None otherwise.
+ */
+summary: LinesSummary | null, };
 
 export type AccountState = "ok" | "behind" | "gap" | "review";
 
@@ -581,7 +585,7 @@ detail: string, amount: string, };
 /**
  * One condition; amounts compare without sign, so `above 10` keeps a payment of €12 and a credit of €12.
  */
-export type LineCondition = { "field": "account", ids: Array<string>, } | { "field": "description", text: string, } | { "field": "amount", op: AmountOp, value: string, } | { "field": "date", op: DateOp, value: string, };
+export type LineCondition = { "field": "account", ids: Array<string>, } | { "field": "amount", op: AmountOp, value: string, } | { "field": "date", op: DateOp, value: string, };
 
 export type LineFilter = { show: LineShow, conditions: Array<LineCondition>, };
 
@@ -618,6 +622,11 @@ note: string | null,
  * line, the subscription of a charge.
  */
 action: Action, itemKey: string | null, subscriptionId: string | null, };
+
+/**
+ * `12 lines`, `+€34,200.00` in, `−€410.00` out, and the net; a direction without lines is None.
+ */
+export type LinesSummary = { count: string, credits: string | null, debits: string | null, total: string, };
 
 export type MatchCount = { 
 /**

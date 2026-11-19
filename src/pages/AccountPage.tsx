@@ -29,6 +29,24 @@ export function AccountPage({ accountId, statementId }: { accountId: string | nu
   if (data && data.groups.length === 0) return narrowed ? <EmptyPage title={text.noMatchTitle} text={text.noMatchText} /> : <EmptyPage title={text.emptyTitle} text={text.emptyText} />;
   return (
     <div className="page-scroll">
+      {data?.summary && (
+        <div className="line-summary" role="status">
+          <span>{data.summary.count}</span>
+          {data.summary.credits && (
+            <span>
+              {text.incoming} <span className="line-summary__amount">{data.summary.credits}</span>
+            </span>
+          )}
+          {data.summary.debits && (
+            <span>
+              {text.outgoing} <span className="line-summary__amount">{data.summary.debits}</span>
+            </span>
+          )}
+          <span className="line-summary__total">
+            {text.total} <span className="line-summary__amount">{data.summary.total}</span>
+          </span>
+        </div>
+      )}
       {data?.groups.map((group) => (
         <section key={group.id} id={`statement-${group.id}`} aria-label={group.label}>
           <div className="line-head">

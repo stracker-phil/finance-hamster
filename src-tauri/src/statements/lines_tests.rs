@@ -1,6 +1,6 @@
 use super::import_tests::{october, open_with_accounts, open_with_accounts_and_year};
 use super::line_filter::{AmountOp, DateOp, LineCondition, LineFilter, LineShow};
-use super::lines::{AccountLines, LineStatus, LineView, account_lines};
+use super::lines::{AccountLines, LineStatus, LineView, LinesSummary, account_lines};
 use super::view_tests::{day, import_statement, seeded};
 use crate::date::DateOrder;
 use crate::db::{Db, Source};
@@ -856,20 +856,127 @@ fn a_statement_left_without_lines_is_omitted_when_narrowing_and_kept_when_not() 
 }
 
 #[test]
-fn a_description_condition_matches_merchant_counterparty_and_booking_text_ignoring_case() {
+fn the_summary_is_absent_while_nothing_narrows_the_lines() {
     let (_dir, db) = decided_october();
 
-    for (text, expected) in [
-        ("seitenweise", vec!["BUCHHANDLUNG SEITENWEISE"]),
-        ("  LINDE ", vec!["CAFE LINDE DORNBIRN 6850"]),
-        ("dauerauftrag", vec!["HOUSEHOLD"]),
-        ("RE 2026-0412", vec!["BUCHHANDLUNG SEITENWEISE"]),
-        ("no such text", vec![]),
-    ] {
-        let filter = only(LineCondition::Description { text: text.into() });
+    assert_eq!(lines_of(&db, "account-1").summary, None);
+    assert_eq!(lines_matching(&db, "account-1", "   ").summary, None);
+    assert_eq!(
+        page_of(
+            &db,
+            Some("account-1"),
+            "",
+            &LineFilter {
+                show: LineShow::All,
+                conditions: vec![]
+            }
+        )
+        .summary,
+        None
+    );
+}
 
-        assert_eq!(titles_with(&db, &filter), expected, "{text}");
-    }
+#[test]
+fn a_query_sums_the_lines_it_lists() {
+    let (_dir, db) = decided_october();
+
+    let page = lines_matching(&db, "account-1", "seitenweise");
+    let credit = lines_matching(&db, "account-1", "nordwind");
+
+    assert_eq!(
+        page.summary,
+        Some(LinesSummary {
+            count: "1 line".into(),
+            credits: None,
+            debits: Some("−€46.90".into()),
+            total: "−€46.90".into(),
+        })
+    );
+    assert_eq!(
+        credit.summary,
+        Some(LinesSummary {
+            count: "1 line".into(),
+            credits: Some("+€2,850.00".into()),
+            debits: None,
+            total: "+€2,850.00".into(),
+        })
+    );
+}
+
+#[test]
+fn a_show_choice_sums_the_lines_it_lists() {
+    let (_dir, db) = decided_october();
+
+    let page = page_of(
+        &db,
+        Some("account-1"),
+        "",
+        &LineFilter {
+            show: LineShow::Open,
+            conditions: vec![],
+        },
+    );
+
+    assert_eq!(
+        page.summary,
+        Some(LinesSummary {
+            count: "5 lines".into(),
+            credits: None,
+            debits: Some("−€1,079.98".into()),
+            total: "−€1,079.98".into(),
+        })
+    );
+}
+
+#[test]
+fn a_condition_sums_credits_and_debits_apart_and_nets_them() {
+    let (_dir, db) = decided_october();
+
+    let page = page_of(
+        &db,
+        Some("account-1"),
+        "",
+        &only(date_is(DateOp::Before, "2026-10-03")),
+    );
+
+    assert_eq!(
+        page.summary,
+        Some(LinesSummary {
+            count: "2 lines".into(),
+            credits: Some("+€2,850.00".into()),
+            debits: Some("−€500.00".into()),
+            total: "+€2,350.00".into(),
+        })
+    );
+}
+
+#[test]
+fn the_summary_counts_in_german_for_a_german_ui() {
+    let (_dir, db) = decided_october();
+
+    let (one, two) = with_lang(Language::De, || {
+        (
+            lines_matching(&db, "account-1", "seitenweise"),
+            page_of(
+                &db,
+                Some("account-1"),
+                "",
+                &only(date_is(DateOp::Before, "2026-10-03")),
+            ),
+        )
+    });
+
+    assert_eq!(one.summary.unwrap().count, "1 Buchung");
+    assert_eq!(two.summary.unwrap().count, "2 Buchungen");
+}
+
+#[test]
+fn a_description_condition_is_no_longer_accepted() {
+    let result: Result<LineFilter, _> = serde_json::from_str(
+        r#"{"show":"all","conditions":[{"field":"description","text":"linde"}]}"#,
+    );
+
+    assert!(result.is_err());
 }
 
 #[test]
@@ -908,10 +1015,7 @@ fn two_amount_conditions_form_a_range() {
     let (_dir, db) = decided_october();
     let filter = LineFilter {
         show: LineShow::All,
-        conditions: vec![
-            amount(AmountOp::Above, "10"),
-            amount(AmountOp::Below, "50"),
-        ],
+        conditions: vec![amount(AmountOp::Above, "10"), amount(AmountOp::Below, "50")],
     };
 
     assert_eq!(
@@ -946,7 +1050,11 @@ fn date_conditions_compare_the_value_date_of_a_line() {
             "2026-10-03",
             vec!["NORDWIND SOFTWARE GMBH", "HOUSEHOLD"],
         ),
-        (DateOp::After, "2026-10-14", vec!["CAFE LINDE DORNBIRN 6850"]),
+        (
+            DateOp::After,
+            "2026-10-14",
+            vec!["CAFE LINDE DORNBIRN 6850"],
+        ),
         (DateOp::On, "2026-10-15", vec![]),
     ] {
         let filter = only(date_is(op, value));
@@ -1043,12 +1151,7 @@ fn an_account_condition_keeps_only_the_listed_accounts() {
 fn an_account_condition_without_ids_keeps_every_account() {
     let (_dir, db) = two_accounts();
 
-    let page = page_of(
-        &db,
-        None,
-        "",
-        &only(LineCondition::Account { ids: vec![] }),
-    );
+    let page = page_of(&db, None, "", &only(LineCondition::Account { ids: vec![] }));
 
     assert_eq!(page.groups.len(), 3);
 }
@@ -1059,8 +1162,7 @@ fn the_frontend_sends_a_filter_as_camel_case_with_the_condition_field_as_tag() {
         r#"{"show":"hideIgnored","conditions":[
             {"field":"amount","op":"above","value":"10"},
             {"field":"date","op":"lastDays","value":"30"},
-            {"field":"account","ids":["account-1"]},
-            {"field":"description","text":"linde"}]}"#,
+            {"field":"account","ids":["account-1"]}]}"#,
     )
     .unwrap();
 
@@ -1073,9 +1175,6 @@ fn the_frontend_sends_a_filter_as_camel_case_with_the_condition_field_as_tag() {
                 date_is(DateOp::LastDays, "30"),
                 LineCondition::Account {
                     ids: vec!["account-1".into()]
-                },
-                LineCondition::Description {
-                    text: "linde".into()
                 },
             ],
         }

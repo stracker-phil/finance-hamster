@@ -1,5 +1,6 @@
-//! What narrows the Account page's lines (ADR 0070): which decisions show, then conditions that must all hold. A
-//! condition still being typed (no value or an unreadable one) keeps every line.
+//! What narrows the Account page's lines (ADR 0070, ADR 0071): which decisions show, then conditions that must all
+//! hold; the header's filter text searches the descriptions. A condition still being typed (no value or an
+//! unreadable one) keeps every line.
 
 use chrono::{Days, NaiveDate};
 use serde::{Deserialize, Serialize};
@@ -7,7 +8,6 @@ use ts_rs::TS;
 
 use super::lines::LineStatus;
 use super::store::TransactionRow;
-use crate::filter::Filter;
 
 /// Which decisions the list shows.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
@@ -53,9 +53,6 @@ pub enum LineCondition {
     Account {
         ids: Vec<String>,
     },
-    Description {
-        text: String,
-    },
     Amount {
         op: AmountOp,
         value: String,
@@ -90,7 +87,6 @@ impl LineCondition {
     fn keeps(&self, t: &TransactionRow, today: NaiveDate) -> bool {
         match self {
             Self::Account { ids } => ids.is_empty() || ids.contains(&t.account_id),
-            Self::Description { text } => Filter::new(text).keeps(texts(t)),
             Self::Amount { op, value } => crate::money::parse_cents(value).is_none_or(|cents| {
                 let amount = t.cents.abs();
                 match op {

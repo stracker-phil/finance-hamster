@@ -146,6 +146,33 @@ pub struct AccountLines {
     pub groups: Vec<StatementGroup>,
     /// The months with lines, newest first, for the filter's "in month".
     pub months: Vec<MonthOption>,
+    /// The listed lines summed while anything narrows them (ADR 0071); None otherwise.
+    pub summary: Option<LinesSummary>,
+}
+
+/// `12 lines`, `+€34,200.00` in, `−€410.00` out, and the net; a direction without lines is None.
+#[derive(Serialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub struct LinesSummary {
+    pub count: String,
+    pub credits: Option<String>,
+    pub debits: Option<String>,
+    pub total: String,
+}
+
+fn summary(cents: &[i64], format: NumberFormat) -> LinesSummary {
+    let n = cents.len();
+    let sum = |keep: fn(&i64) -> bool| {
+        let picked: Vec<i64> = cents.iter().copied().filter(keep).collect();
+        (!picked.is_empty()).then(|| format_signed(&Money::eur(picked.iter().sum()), format))
+    };
+    LinesSummary {
+        count: tr_plural!(n, "{n} line", "{n} lines", "{n} Buchung", "{n} Buchungen"),
+        credits: sum(|c| *c > 0),
+        debits: sum(|c| *c < 0),
+        total: format_signed(&Money::eur(cents.iter().sum()), format),
+    }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -219,6 +246,7 @@ pub fn account_lines(
     let text = crate::filter::Filter::new(query);
     let narrowed = !text.is_empty() || filter.narrows();
     let mut months = BTreeSet::new();
+    let mut listed: Vec<i64> = Vec::new();
     let mut groups: Vec<(String, StatementGroup)> = Vec::new();
     for account in &shown {
         // Newest first.
@@ -247,6 +275,7 @@ pub fn account_lines(
             if lines.is_empty() && narrowed {
                 continue;
             }
+            listed.extend(lines.iter().map(|t| t.cents));
             let number = format!("Nr. {:03}/{}", s.number, s.year);
             let range = format!(
                 "{} – {}",
@@ -289,6 +318,7 @@ pub fn account_lines(
         })
         .collect();
     let groups = groups.into_iter().map(|(_, g)| g).collect();
+    let summary = narrowed.then(|| summary(&listed, format));
     Ok(match (account_id, shown.first()) {
         (Some(_), Some(account)) => AccountLines {
             iban_masked: accounts::mask_iban(&account.iban),
@@ -296,6 +326,7 @@ pub fn account_lines(
             name: account.name.clone(),
             groups,
             months,
+            summary,
         },
         _ => AccountLines {
             id: None,
@@ -303,6 +334,7 @@ pub fn account_lines(
             iban_masked: String::new(),
             groups,
             months,
+            summary,
         },
     })
 }
