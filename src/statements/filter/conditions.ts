@@ -1,15 +1,18 @@
-import type { AmountOp, DateOp, LineCondition, LineFilter } from "../../api";
+import type { AmountOp, DateOp, Direction, LineCondition, LineFilter } from "../../api";
 
 export type ConditionField = LineCondition["field"];
 
-export const EMPTY_FILTER: LineFilter = { show: "all", conditions: [] };
+export const EMPTY_FILTER: LineFilter = { open: false, conditions: [] };
 
 export const AMOUNT_OPS: AmountOp[] = ["equals", "above", "below"];
 export const DATE_OPS: DateOp[] = ["on", "before", "after", "lastDays", "inMonth"];
+export const DIRECTIONS: Direction[] = ["incoming", "outgoing"];
+
+const FIELDS: ConditionField[] = ["amount", "date", "direction", "countsAs", "noReceipt", "notIgnored"];
 
 /** The fields a list offers: the account only where several accounts are listed; the header's filter field searches
  *  the descriptions (ADR 0071). */
-export const fieldsFor = (allAccounts: boolean): ConditionField[] => (allAccounts ? ["account", "amount", "date"] : ["amount", "date"]);
+export const fieldsFor = (allAccounts: boolean): ConditionField[] => (allAccounts ? ["account", ...FIELDS] : FIELDS);
 
 /** A fresh condition on `field`, empty until its value is typed. */
 export function newCondition(field: ConditionField): LineCondition {
@@ -20,6 +23,13 @@ export function newCondition(field: ConditionField): LineCondition {
       return { field, op: "above", value: "" };
     case "date":
       return { field, op: "after", value: "" };
+    case "direction":
+      return { field, value: "incoming" };
+    case "countsAs":
+      return { field, value: "" };
+    case "noReceipt":
+    case "notIgnored":
+      return { field };
   }
 }
 

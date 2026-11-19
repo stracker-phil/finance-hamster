@@ -50,7 +50,11 @@ ibanMasked: string, groups: Array<StatementGroup>,
 /**
  * The months with lines, newest first, for the filter's "in month".
  */
-months: Array<MonthOption>, 
+months: Array<FilterChoice>, 
+/**
+ * The ANV items and subscriptions, for the filter's "counts as".
+ */
+countsAs: Array<FilterChoice>, 
 /**
  * The listed lines summed while anything narrows them (ADR 0071); None otherwise.
  */
@@ -271,6 +275,8 @@ own: boolean,
  */
 why: string, slices: Array<SliceView>, };
 
+export type Direction = "incoming" | "outgoing";
+
 export type DocState = "draft" | "finished" | "excluded";
 
 /**
@@ -430,6 +436,16 @@ what: string, };
 
 export type FileTrouble = "missing" | "changed";
 
+export type FilterChoice = { 
+/**
+ * `2026-01`, `item:literature`, `subscription:<id>`.
+ */
+value: string, 
+/**
+ * `January 2026`, `ANV · Books & magazines`, `Subscription · Streamflix`.
+ */
+label: string, };
+
 /**
  * The placeholder's box in CSS pixels, relative to the webview's top left.
  */
@@ -585,14 +601,13 @@ detail: string, amount: string, };
 /**
  * One condition; amounts compare without sign, so `above 10` keeps a payment of €12 and a credit of €12.
  */
-export type LineCondition = { "field": "account", ids: Array<string>, } | { "field": "amount", op: AmountOp, value: string, } | { "field": "date", op: DateOp, value: string, };
+export type LineCondition = { "field": "account", ids: Array<string>, } | { "field": "amount", op: AmountOp, value: string, } | { "field": "date", op: DateOp, value: string, } | { "field": "direction", value: Direction, } | { "field": "countsAs", value: string, } | { "field": "noReceipt" } | { "field": "notIgnored" };
 
-export type LineFilter = { show: LineShow, conditions: Array<LineCondition>, };
-
+export type LineFilter = { 
 /**
- * Which decisions the list shows.
+ * Only the lines still waiting for a decision: the header's toggle.
  */
-export type LineShow = "all" | "hideIgnored" | "open";
+open: boolean, conditions: Array<LineCondition>, };
 
 export type LineStatus = "review" | "anv" | "subscription" | "ignored" | "transfer";
 
@@ -649,16 +664,6 @@ export type MonthHead = { label: string,
  * The first month of a year, which gets a stronger mark.
  */
 january: boolean, };
-
-export type MonthOption = { 
-/**
- * `2026-01`.
- */
-value: string, 
-/**
- * `January 2026`.
- */
-label: string, };
 
 export type MonthView = { 
 /**

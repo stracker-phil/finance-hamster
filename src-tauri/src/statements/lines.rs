@@ -1,22 +1,24 @@
 //! What the Account page shows: an account's lines, or every account's, grouped by statement, each with how it was
 //! decided, narrowed by the header's text and the page's filter (ADR 0070).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use chrono::NaiveDate;
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::line_filter::{LineFilter, texts};
+use super::line_filter::{LineFacts, LineFilter, texts};
 use super::store::{self, StatementRow, TransactionRow};
 use crate::accounts;
 use crate::date::{self, DateOrder};
 use crate::db::Db;
+use crate::documents::store as documents_store;
 use crate::error::{AppError, AppResult};
 use crate::money::{Money, format_money, format_signed};
 use crate::rules::store::{self as rules_store, Action, DecisionRow};
 use crate::rules::{self, ItemOption};
 use crate::settings::NumberFormat;
+use crate::subscriptions::store::{self as subscriptions_store, SubscriptionRow};
 use crate::{tr, tr_plural};
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -145,7 +147,9 @@ pub struct AccountLines {
     pub iban_masked: String,
     pub groups: Vec<StatementGroup>,
     /// The months with lines, newest first, for the filter's "in month".
-    pub months: Vec<MonthOption>,
+    pub months: Vec<FilterChoice>,
+    /// The ANV items and subscriptions, for the filter's "counts as".
+    pub counts_as: Vec<FilterChoice>,
     /// The listed lines summed while anything narrows them (ADR 0071); None otherwise.
     pub summary: Option<LinesSummary>,
 }
@@ -177,11 +181,24 @@ fn summary(cents: &[i64], format: NumberFormat) -> LinesSummary {
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
-pub struct MonthOption {
-    /// `2026-01`.
+pub struct FilterChoice {
+    /// `2026-01`, `item:literature`, `subscription:<id>`.
     pub value: String,
-    /// `January 2026`.
+    /// `January 2026`, `ANV · Books & magazines`, `Subscription · Streamflix`.
     pub label: String,
+}
+
+/// The items, then the subscriptions, a line can count as.
+fn counts_as(items: &[ItemOption], subscriptions: &[SubscriptionRow]) -> Vec<FilterChoice> {
+    let items = items.iter().map(|i| FilterChoice {
+        value: format!("item:{}", i.key),
+        label: format!("ANV · {}", i.label),
+    });
+    let subscriptions = subscriptions.iter().map(|s| FilterChoice {
+        value: format!("subscription:{}", s.id),
+        label: tr!("Subscription · {}", "Abo · {}", s.name),
+    });
+    items.chain(subscriptions).collect()
 }
 
 /// `10 Nov` from a stored `YYYY-MM-DD`; empty when unreadable.
@@ -243,6 +260,28 @@ pub fn account_lines(
     };
     let decisions = db.read(rules_store::decisions)?;
     let items = rules::items(db)?;
+    let subscriptions = db.read(subscriptions_store::subscriptions)?;
+    let receipts: HashSet<String> = db
+        .read(documents_store::links)?
+        .into_iter()
+        .map(|l| l.transaction_id)
+        .collect();
+    let facts = |t: &TransactionRow| {
+        let decision = decisions.get(&t.id);
+        let subscription_id = decision.and_then(|d| d.subscription_id.as_deref());
+        let subscription_item = subscription_id
+            .and_then(|id| subscriptions.iter().find(|s| s.id == id))
+            .and_then(|s| s.item_key.as_deref());
+        LineFacts {
+            status: status(t, decision, &items).0,
+            item_key: decision
+                .and_then(|d| d.item_key.as_deref())
+                .or(subscription_item),
+            subscription_id,
+            has_receipt: receipts.contains(&t.id)
+                || decision.is_some_and(|d| d.document_id.is_some()),
+        }
+    };
     let text = crate::filter::Filter::new(query);
     let narrowed = !text.is_empty() || filter.narrows();
     let mut months = BTreeSet::new();
@@ -267,10 +306,7 @@ pub fn account_lines(
             );
             let lines: Vec<TransactionRow> = all
                 .into_iter()
-                .filter(|t| {
-                    let decided = status(t, decisions.get(&t.id), &items).0;
-                    text.keeps(texts(t)) && filter.keeps(t, decided, today)
-                })
+                .filter(|t| text.keeps(texts(t)) && filter.keeps(t, &facts(t), today))
                 .collect();
             if lines.is_empty() && narrowed {
                 continue;
@@ -311,7 +347,7 @@ pub fn account_lines(
         .rev()
         .filter_map(|value| {
             let first = date::parse(&format!("{value}-01"))?;
-            Some(MonthOption {
+            Some(FilterChoice {
                 label: date::month_year(first),
                 value,
             })
@@ -326,6 +362,7 @@ pub fn account_lines(
             name: account.name.clone(),
             groups,
             months,
+            counts_as: counts_as(&items, &subscriptions),
             summary,
         },
         _ => AccountLines {
@@ -334,6 +371,7 @@ pub fn account_lines(
             iban_masked: String::new(),
             groups,
             months,
+            counts_as: counts_as(&items, &subscriptions),
             summary,
         },
     })

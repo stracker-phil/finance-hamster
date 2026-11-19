@@ -14,7 +14,7 @@ export function AccountPage({ accountId, statementId }: { accountId: string | nu
   const filter = useStore((s) => s.filter);
   const lineFilter = useStore((s) => s.lineFilter);
   const { data, error } = useAccountLines(accountId, filter, lineFilter);
-  const narrowed = filter.trim() !== "" || lineFilter.show !== "all" || lineFilter.conditions.length > 0;
+  const narrowed = filter.trim() !== "" || lineFilter.open || lineFilter.conditions.length > 0;
   const navigate = useStore((s) => s.navigate);
   const [changing, setChanging] = useState<LineView | null>(null);
   const text = useT().pages.account;

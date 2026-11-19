@@ -1,17 +1,16 @@
-import { ListFilter, Plus } from "lucide-react";
+import { ListFilter, ListTodo, Plus } from "lucide-react";
 import { useRef, useState } from "react";
-import type { LineShow } from "../../api";
 import { Popover } from "../../components/Popover";
 import { useT } from "../../i18n";
 import { useAccounts } from "../../queries/accounts";
 import { useAccountLines } from "../../queries/statements";
-import { Segmented } from "../../settings/controls";
 import { useStore } from "../../state/store";
 import { ConditionRow } from "./ConditionRow";
 import { fieldsFor, newCondition } from "./conditions";
 
-/** The Account page's filter (ADR 0070): which decisions show, and the Filter button with its conditions. The
- *  same filter holds on every account's list and on all accounts, for the rest of the session. */
+/** The Account page's filter (ADR 0070, ADR 0072): the toggle for only the lines waiting for a decision, and the
+ *  Filter button with its conditions. The same filter holds on every account's list and on all accounts, for the
+ *  rest of the session. */
 export function LineFilterBar({ accountId }: { accountId: string | null }) {
   const lineFilter = useStore((s) => s.lineFilter);
   const setLineFilter = useStore((s) => s.setLineFilter);
@@ -19,14 +18,18 @@ export function LineFilterBar({ accountId }: { accountId: string | null }) {
   const button = useRef<HTMLButtonElement>(null);
   const text = useT().pages.account.filter;
   const count = lineFilter.conditions.length;
-  const shows: { value: LineShow; label: string }[] = [
-    { value: "all", label: text.all },
-    { value: "hideIgnored", label: text.hideIgnored },
-    { value: "open", label: text.open },
-  ];
   return (
     <div className="line-filter">
-      <Segmented label={text.show} options={shows} value={lineFilter.show} onChange={(show) => setLineFilter({ ...lineFilter, show })} />
+      <button
+        type="button"
+        className="icon-btn header__toggle"
+        aria-pressed={lineFilter.open}
+        aria-label={text.onlyOpen}
+        title={text.onlyOpen}
+        onClick={() => setLineFilter({ ...lineFilter, open: !lineFilter.open })}
+      >
+        <ListTodo size={16} />
+      </button>
       <div className="line-filter__anchor">
         <button
           ref={button}
@@ -71,6 +74,7 @@ function FilterPopover({ accountId, anchor, onClose }: { accountId: string | nul
             fields={fields}
             accounts={accounts}
             months={data?.months ?? []}
+            countsAs={data?.countsAs ?? []}
             onChange={(next) => setConditions(conditions.map((c, j) => (j === i ? next : c)))}
             onRemove={() => setConditions(conditions.filter((_, j) => j !== i))}
           />

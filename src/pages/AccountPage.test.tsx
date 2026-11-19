@@ -86,7 +86,7 @@ describe("AccountPage", () => {
     });
 
     it("says nothing matches when the line filter leaves no line", async () => {
-      useStore.setState({ lineFilter: { show: "open", conditions: [] } });
+      useStore.setState({ lineFilter: { open: true, conditions: [] } });
       render(<AccountPage accountId="acc-1" />);
 
       expect(await screen.findByText("No matching lines")).toBeTruthy();
@@ -95,7 +95,7 @@ describe("AccountPage", () => {
     });
 
     it("says nothing matches when a condition leaves no line", async () => {
-      useStore.setState({ lineFilter: { show: "all", conditions: [{ field: "amount", op: "above", value: "999999" }] } });
+      useStore.setState({ lineFilter: { open: false, conditions: [{ field: "amount", op: "above", value: "999999" }] } });
       render(<AccountPage accountId="acc-1" />);
 
       expect(await screen.findByText("No matching lines")).toBeTruthy();

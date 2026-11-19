@@ -1,5 +1,5 @@
-//! What narrows the Account page's lines (ADR 0070, ADR 0071): which decisions show, then conditions that must all
-//! hold; the header's filter text searches the descriptions. A condition still being typed (no value or an
+//! What narrows the Account page's lines (ADR 0070, ADR 0071, ADR 0072): only the open ones or all, then conditions
+//! that must all hold; the header's filter text searches the descriptions. A condition still being typed (no value or an
 //! unreadable one) keeps every line.
 
 use chrono::{Days, NaiveDate};
@@ -8,19 +8,6 @@ use ts_rs::TS;
 
 use super::lines::LineStatus;
 use super::store::TransactionRow;
-
-/// Which decisions the list shows.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-pub enum LineShow {
-    #[default]
-    All,
-    /// Without ignored lines and transfers.
-    HideIgnored,
-    /// Only lines still waiting for a decision.
-    Open,
-}
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +31,14 @@ pub enum DateOp {
     InMonth,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub enum Direction {
+    Incoming,
+    Outgoing,
+}
+
 /// One condition; amounts compare without sign, so `above 10` keeps a payment of €12 and a credit of €12.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
 #[serde(tag = "field", rename_all = "camelCase")]
@@ -62,13 +57,35 @@ pub enum LineCondition {
         op: DateOp,
         value: String,
     },
+    Direction {
+        value: Direction,
+    },
+    /// What a line was decided as: `item:<key>` (an ANV item, also through its subscription) or
+    /// `subscription:<id>`; empty while none is chosen.
+    CountsAs {
+        value: String,
+    },
+    /// ANV lines with no document linked yet.
+    NoReceipt,
+    /// Without ignored lines and transfers.
+    NotIgnored,
+}
+
+/// What a line was decided as, beyond its own row, for the conditions on it.
+pub struct LineFacts<'a> {
+    pub status: LineStatus,
+    /// The ANV item: the decision's, else its subscription's.
+    pub item_key: Option<&'a str>,
+    pub subscription_id: Option<&'a str>,
+    pub has_receipt: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct LineFilter {
-    pub show: LineShow,
+    /// Only the lines still waiting for a decision: the header's toggle.
+    pub open: bool,
     pub conditions: Vec<LineCondition>,
 }
 
@@ -84,8 +101,19 @@ pub fn texts(t: &TransactionRow) -> impl Iterator<Item = &str> {
 }
 
 impl LineCondition {
-    fn keeps(&self, t: &TransactionRow, today: NaiveDate) -> bool {
+    fn keeps(&self, t: &TransactionRow, facts: &LineFacts, today: NaiveDate) -> bool {
         match self {
+            Self::Direction { value } => match value {
+                Direction::Incoming => t.cents > 0,
+                Direction::Outgoing => t.cents < 0,
+            },
+            Self::CountsAs { value } => match value.split_once(':') {
+                Some(("item", key)) => facts.item_key == Some(key),
+                Some(("subscription", id)) => facts.subscription_id == Some(id),
+                _ => true,
+            },
+            Self::NoReceipt => facts.status == LineStatus::Anv && !facts.has_receipt,
+            Self::NotIgnored => !matches!(facts.status, LineStatus::Ignored | LineStatus::Transfer),
             Self::Account { ids } => ids.is_empty() || ids.contains(&t.account_id),
             Self::Amount { op, value } => crate::money::parse_cents(value).is_none_or(|cents| {
                 let amount = t.cents.abs();
@@ -120,17 +148,13 @@ impl LineCondition {
 }
 
 impl LineFilter {
-    pub fn keeps(&self, t: &TransactionRow, status: LineStatus, today: NaiveDate) -> bool {
-        let shown = match self.show {
-            LineShow::All => true,
-            LineShow::HideIgnored => !matches!(status, LineStatus::Ignored | LineStatus::Transfer),
-            LineShow::Open => status == LineStatus::Review,
-        };
-        shown && self.conditions.iter().all(|c| c.keeps(t, today))
+    pub fn keeps(&self, t: &TransactionRow, facts: &LineFacts, today: NaiveDate) -> bool {
+        (!self.open || facts.status == LineStatus::Review)
+            && self.conditions.iter().all(|c| c.keeps(t, facts, today))
     }
 
     /// Whether anything narrows the list, so a statement without kept lines is left out.
     pub fn narrows(&self) -> bool {
-        self.show != LineShow::All || !self.conditions.is_empty()
+        self.open || !self.conditions.is_empty()
     }
 }

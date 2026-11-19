@@ -294,7 +294,7 @@ describe("account page", () => {
     render(<Window />);
 
     expect(await screen.findByRole("region", { name: "Nr. 010/2026" })).toBeTruthy();
-    expect(mocked.accountLines).toHaveBeenCalledWith("acc-2", "", { show: "all", conditions: [] });
+    expect(mocked.accountLines).toHaveBeenCalledWith("acc-2", "", { open: false, conditions: [] });
   });
 
   it("titles the header All transactions when no account is chosen", async () => {
@@ -304,7 +304,7 @@ describe("account page", () => {
     render(<Window />);
 
     await waitFor(() => expect(title()).toBe("All transactions"));
-    expect(mocked.accountLines).toHaveBeenCalledWith(null, "", { show: "all", conditions: [] });
+    expect(mocked.accountLines).toHaveBeenCalledWith(null, "", { open: false, conditions: [] });
   });
 });
 

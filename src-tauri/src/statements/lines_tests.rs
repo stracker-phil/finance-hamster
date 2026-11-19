@@ -1,9 +1,10 @@
 use super::import_tests::{october, open_with_accounts, open_with_accounts_and_year};
-use super::line_filter::{AmountOp, DateOp, LineCondition, LineFilter, LineShow};
-use super::lines::{AccountLines, LineStatus, LineView, LinesSummary, account_lines};
+use super::line_filter::{AmountOp, DateOp, Direction, LineCondition, LineFilter};
+use super::lines::{AccountLines, FilterChoice, LineStatus, LineView, LinesSummary, account_lines};
 use super::view_tests::{day, import_statement, seeded};
 use crate::date::DateOrder;
-use crate::db::{Db, Source};
+use crate::db::{Change, Db, Op, Source};
+use crate::documents::store::{self as documents_store, DocState, DocumentRow, LinkRow};
 use crate::error::AppError;
 use crate::i18n::with_lang;
 use crate::review;
@@ -639,9 +640,38 @@ fn a_line_serializes_its_item_and_subscription_in_camel_case() {
 
 fn only(condition: LineCondition) -> LineFilter {
     LineFilter {
-        show: LineShow::All,
+        open: false,
         conditions: vec![condition],
     }
+}
+
+fn open_only() -> LineFilter {
+    LineFilter {
+        open: true,
+        conditions: vec![],
+    }
+}
+
+/// Streamflix, counting as `item_key` when given, decided on the Streamflix line; returns its id.
+fn streamflix_decided(db: &Db, item_key: Option<&str>) -> String {
+    let mut form = subscription_form("Streamflix", "NO SUCH TEXT", "12.99");
+    form.item_key = item_key.map(Into::into);
+    let subscription_id = add_subscription(db, &form);
+    let line_id = line_titled(&lines_of(db, "account-1"), "STREAMFLIX WIEN 1010")
+        .id
+        .clone();
+    review::decide(
+        db,
+        &line_id,
+        Action::Subscription,
+        None,
+        Some(subscription_id.clone()),
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+    subscription_id
 }
 
 fn amount(op: AmountOp, value: &str) -> LineCondition {
@@ -763,36 +793,11 @@ fn months_are_labelled_in_german_for_a_german_ui() {
 }
 
 #[test]
-fn hiding_ignored_drops_ignored_lines_and_transfers_but_keeps_the_rest() {
+fn not_ignored_drops_ignored_lines_and_transfers_but_keeps_the_rest() {
     let (_dir, db) = decided_october();
-    let subscription_id = add_subscription(
-        &db,
-        &subscription_form("Streamflix", "NO SUCH TEXT", "12.99"),
-    );
-    let line_id = line_titled(&lines_of(&db, "account-1"), "STREAMFLIX WIEN 1010")
-        .id
-        .clone();
-    review::decide(
-        &db,
-        &line_id,
-        Action::Subscription,
-        None,
-        Some(subscription_id),
-        false,
-        NOW,
-        Source::Ui,
-    )
-    .unwrap();
+    streamflix_decided(&db, None);
 
-    let page = page_of(
-        &db,
-        Some("account-1"),
-        "",
-        &LineFilter {
-            show: LineShow::HideIgnored,
-            conditions: vec![],
-        },
-    );
+    let page = page_of(&db, Some("account-1"), "", &only(LineCondition::NotIgnored));
 
     assert_eq!(
         titles(&page),
@@ -811,15 +816,7 @@ fn hiding_ignored_drops_ignored_lines_and_transfers_but_keeps_the_rest() {
 fn showing_open_lines_keeps_only_those_waiting_for_review() {
     let (_dir, db) = decided_october();
 
-    let page = page_of(
-        &db,
-        Some("account-1"),
-        "",
-        &LineFilter {
-            show: LineShow::Open,
-            conditions: vec![],
-        },
-    );
+    let page = page_of(&db, Some("account-1"), "", &open_only());
 
     assert_eq!(
         titles(&page),
@@ -867,7 +864,7 @@ fn the_summary_is_absent_while_nothing_narrows_the_lines() {
             Some("account-1"),
             "",
             &LineFilter {
-                show: LineShow::All,
+                open: false,
                 conditions: vec![]
             }
         )
@@ -904,18 +901,10 @@ fn a_query_sums_the_lines_it_lists() {
 }
 
 #[test]
-fn a_show_choice_sums_the_lines_it_lists() {
+fn the_open_toggle_sums_the_lines_it_lists() {
     let (_dir, db) = decided_october();
 
-    let page = page_of(
-        &db,
-        Some("account-1"),
-        "",
-        &LineFilter {
-            show: LineShow::Open,
-            conditions: vec![],
-        },
-    );
+    let page = page_of(&db, Some("account-1"), "", &open_only());
 
     assert_eq!(
         page.summary,
@@ -973,7 +962,7 @@ fn the_summary_counts_in_german_for_a_german_ui() {
 #[test]
 fn a_description_condition_is_no_longer_accepted() {
     let result: Result<LineFilter, _> = serde_json::from_str(
-        r#"{"show":"all","conditions":[{"field":"description","text":"linde"}]}"#,
+        r#"{"open":false,"conditions":[{"field":"description","text":"linde"}]}"#,
     );
 
     assert!(result.is_err());
@@ -1014,7 +1003,7 @@ fn amount_conditions_compare_without_sign() {
 fn two_amount_conditions_form_a_range() {
     let (_dir, db) = decided_october();
     let filter = LineFilter {
-        show: LineShow::All,
+        open: false,
         conditions: vec![amount(AmountOp::Above, "10"), amount(AmountOp::Below, "50")],
     };
 
@@ -1159,26 +1148,261 @@ fn an_account_condition_without_ids_keeps_every_account() {
 #[test]
 fn the_frontend_sends_a_filter_as_camel_case_with_the_condition_field_as_tag() {
     let filter: LineFilter = serde_json::from_str(
-        r#"{"show":"hideIgnored","conditions":[
+        r#"{"open":true,"conditions":[
             {"field":"amount","op":"above","value":"10"},
             {"field":"date","op":"lastDays","value":"30"},
-            {"field":"account","ids":["account-1"]}]}"#,
+            {"field":"account","ids":["account-1"]},
+            {"field":"direction","value":"incoming"},
+            {"field":"countsAs","value":"item:literature"},
+            {"field":"noReceipt"},
+            {"field":"notIgnored"}]}"#,
     )
     .unwrap();
 
     assert_eq!(
         filter,
         LineFilter {
-            show: LineShow::HideIgnored,
+            open: true,
             conditions: vec![
                 amount(AmountOp::Above, "10"),
                 date_is(DateOp::LastDays, "30"),
                 LineCondition::Account {
                     ids: vec!["account-1".into()]
                 },
+                LineCondition::Direction {
+                    value: Direction::Incoming
+                },
+                counts_as("item:literature"),
+                LineCondition::NoReceipt,
+                LineCondition::NotIgnored,
             ],
         }
     );
+}
+
+#[test]
+fn an_empty_filter_with_the_open_toggle_serializes_as_the_frontend_sends_it() {
+    assert_eq!(
+        serde_json::to_value(open_only()).unwrap(),
+        serde_json::json!({"open": true, "conditions": []})
+    );
+    assert_eq!(
+        serde_json::to_value(LineCondition::Direction {
+            value: Direction::Outgoing
+        })
+        .unwrap(),
+        serde_json::json!({"field": "direction", "value": "outgoing"})
+    );
+}
+
+fn counts_as(value: &str) -> LineCondition {
+    LineCondition::CountsAs {
+        value: value.into(),
+    }
+}
+
+#[test]
+fn direction_keeps_credits_or_debits() {
+    let (_dir, db) = decided_october();
+
+    let incoming = titles_with(
+        &db,
+        &only(LineCondition::Direction {
+            value: Direction::Incoming,
+        }),
+    );
+    let outgoing = titles_with(
+        &db,
+        &only(LineCondition::Direction {
+            value: Direction::Outgoing,
+        }),
+    );
+
+    assert_eq!(incoming, ["NORDWIND SOFTWARE GMBH"]);
+    assert_eq!(
+        outgoing,
+        [
+            "HOUSEHOLD",
+            "HAUSVERWALTUNG MUSTER",
+            "TANKSTELLE RHEIN LUSTENAU 6890",
+            "STREAMFLIX WIEN 1010",
+            "LUMEN AI SAN FRANCISCO",
+            "BUCHHANDLUNG SEITENWEISE",
+            "CAFE LINDE DORNBIRN 6850",
+        ]
+    );
+}
+
+#[test]
+fn counts_as_an_item_keeps_the_lines_decided_as_that_item() {
+    let (_dir, db) = decided_october();
+
+    assert_eq!(
+        titles_with(&db, &only(counts_as("item:books"))),
+        ["BUCHHANDLUNG SEITENWEISE"]
+    );
+    assert_eq!(
+        titles_with(&db, &only(counts_as("item:no-such-item"))),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn counts_as_an_item_also_keeps_lines_of_a_subscription_that_counts_as_it() {
+    let (_dir, db) = decided_october();
+    streamflix_decided(&db, Some("books"));
+
+    let kept = titles_with(&db, &only(counts_as("item:books")));
+
+    assert_eq!(kept, ["STREAMFLIX WIEN 1010", "BUCHHANDLUNG SEITENWEISE"]);
+}
+
+#[test]
+fn counts_as_a_subscription_keeps_only_that_subscriptions_lines() {
+    let (_dir, db) = decided_october();
+    let subscription_id = streamflix_decided(&db, Some("books"));
+
+    assert_eq!(
+        titles_with(
+            &db,
+            &only(counts_as(&format!("subscription:{subscription_id}")))
+        ),
+        ["STREAMFLIX WIEN 1010"]
+    );
+    assert_eq!(
+        titles_with(&db, &only(counts_as("subscription:other"))),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn counts_as_without_a_choice_keeps_every_line() {
+    let (_dir, db) = decided_october();
+
+    for value in ["", "item", "unknown:books", "books"] {
+        assert_eq!(
+            titles_with(&db, &only(counts_as(value))).len(),
+            8,
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn no_receipt_keeps_the_anv_lines_without_a_linked_document() {
+    let (_dir, db) = decided_october();
+
+    assert_eq!(
+        titles_with(&db, &only(LineCondition::NoReceipt)),
+        ["BUCHHANDLUNG SEITENWEISE"]
+    );
+}
+
+#[test]
+fn no_receipt_drops_an_anv_line_once_a_document_is_linked() {
+    let (_dir, db) = decided_october();
+    let line_id = line_titled(&lines_of(&db, "account-1"), "BUCHHANDLUNG SEITENWEISE")
+        .id
+        .clone();
+    let document = DocumentRow {
+        id: "doc-1".into(),
+        state: DocState::Draft,
+        file: "docs/inbox/doc-1.pdf".into(),
+        original_name: "doc-1.pdf".into(),
+        file_hash: "hash-1".into(),
+        vendor_id: None,
+        pay_date: None,
+        paid_cents: None,
+        item_key: None,
+        work_share: 100,
+        note: String::new(),
+        invoice_cents: None,
+        invoice_currency: None,
+        invoice_number: None,
+        invoice_date: None,
+        created_at: 1,
+        finished_at: None,
+        excluded_at: None,
+        exclude_reason: None,
+        useful_life: None,
+    };
+    let link = LinkRow {
+        id: "link-1".into(),
+        document_id: "doc-1".into(),
+        transaction_id: line_id,
+        created_at: 1,
+    };
+    db.write(
+        Op::new(
+            "Insert",
+            vec![
+                Change::insert(documents_store::DOCUMENTS, &document).unwrap(),
+                Change::insert(documents_store::LINKS, &link).unwrap(),
+            ],
+        ),
+        Source::Seed,
+    )
+    .unwrap();
+
+    let kept = titles_with(&db, &only(LineCondition::NoReceipt));
+
+    assert_eq!(kept, Vec::<String>::new());
+}
+
+#[test]
+fn counts_as_choices_list_the_items_then_the_subscriptions() {
+    let (_dir, db) = decided_october();
+    let subscription_id = streamflix_decided(&db, None);
+
+    let page = lines_of(&db, "account-1");
+
+    let item_count = crate::rules::items(&db).unwrap().len();
+    assert!(item_count > 0);
+    assert_eq!(
+        page.counts_as[0],
+        FilterChoice {
+            value: "item:books".into(),
+            label: "ANV · Books".into(),
+        }
+    );
+    assert!(
+        page.counts_as[..item_count]
+            .iter()
+            .all(|c| c.value.starts_with("item:") && c.label.starts_with("ANV · "))
+    );
+    assert_eq!(
+        page.counts_as[item_count..],
+        [FilterChoice {
+            value: format!("subscription:{subscription_id}"),
+            label: "Subscription · Streamflix".into(),
+        }]
+    );
+}
+
+#[test]
+fn subscription_choices_read_abo_in_german() {
+    let (_dir, db) = decided_october();
+    let subscription_id = streamflix_decided(&db, None);
+
+    let page = with_lang(Language::De, || lines_of(&db, "account-1"));
+
+    assert_eq!(
+        page.counts_as.last(),
+        Some(&FilterChoice {
+            value: format!("subscription:{subscription_id}"),
+            label: "Abo · Streamflix".into(),
+        })
+    );
+}
+
+#[test]
+fn the_all_accounts_page_offers_the_same_counts_as_choices() {
+    let (_dir, db) = decided_october();
+    streamflix_decided(&db, None);
+
+    let all = page_of(&db, None, "", &LineFilter::default());
+
+    assert_eq!(all.counts_as, lines_of(&db, "account-1").counts_as);
 }
 
 #[test]

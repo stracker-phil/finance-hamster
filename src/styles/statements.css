@@ -95,15 +95,17 @@
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; border-radius: 12px; border: 1px solid var(--border);
   background: var(--panel-bg); box-shadow: var(--shadow-popover);
 }
-.filter-popover { width: 480px; padding: 12px 14px; }
+.filter-popover { width: 520px; padding: 12px 14px; }
 .filter-popover__title { font-size: 13px; font-weight: 600; color: var(--text); }
 .filter-popover__body { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .filter-popover__add { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
 .filter-popover__footer { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid var(--hairline); }
-.condition-row { display: grid; grid-template-columns: 112px 136px 1fr 22px; align-items: start; gap: 6px; }
+.condition-row { display: grid; grid-template-columns: 140px 136px 1fr 22px; align-items: start; gap: 6px; }
 .condition-row__field, .condition-row__op { width: 100%; }
 .condition-row__value { min-width: 0; display: flex; }
+.condition-row__value--wide { grid-column: 2 / 4; }
 .condition-row__input { width: 100%; }
+.condition-row__choice { max-width: 100%; }
 .condition-row__input--number { text-align: right; }
 .condition-row__days { display: flex; align-items: center; gap: 6px; }
 .condition-row__input--days { width: 56px; text-align: right; }

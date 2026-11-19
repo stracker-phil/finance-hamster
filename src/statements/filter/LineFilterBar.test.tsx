@@ -12,7 +12,7 @@ import { account } from "../../test/accounts";
 import { choose, popUpOptions, withMenus } from "../../test/popup";
 import { renderWithQuery as render } from "../../test/renderWithQuery";
 import { reviewQueue } from "../../test/review";
-import { accountLines } from "../../test/statements";
+import { accountLines, lineView, statementGroup } from "../../test/statements";
 import { EMPTY_FILTER } from "./conditions";
 import { LineFilterBar } from "./LineFilterBar";
 
@@ -42,23 +42,49 @@ beforeEach(() => {
 });
 
 describe("LineFilterBar", () => {
-  it("shows every line to begin with", async () => {
-    renderList("acc-1");
+  describe("the toggle for lines waiting for a decision", () => {
+    const toggle = () => screen.getByRole("button", { name: "Only lines waiting for a decision" });
 
-    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
-    await waitFor(() => expect(mocked.accountLines).toHaveBeenCalledWith("acc-1", "", EMPTY_FILTER));
-  });
+    it("is off to begin with, asking for every line", async () => {
+      renderList("acc-1");
 
-  it.each([
-    ["Without ignored", "hideIgnored"],
-    ["Open", "open"],
-  ] as const)("asks for the lines again with show %s when it is chosen", async (name, show) => {
-    renderList("acc-1");
+      expect(toggle().getAttribute("aria-pressed")).toBe("false");
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenCalledWith("acc-1", "", EMPTY_FILTER));
+    });
 
-    await userEvent.click(screen.getByRole("button", { name }));
+    it("asks for the open lines again once it is pressed", async () => {
+      renderList("acc-1");
 
-    expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
-    await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { show, conditions: [] }));
+      await userEvent.click(toggle());
+
+      expect(toggle().getAttribute("aria-pressed")).toBe("true");
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: true, conditions: [] }));
+    });
+
+    it("returns to unpressed and shows every line again when clicked a second time", async () => {
+      mocked.accountLines.mockImplementation(async (_id, _query, filter) =>
+        accountLines({ groups: [statementGroup({ lines: [lineView({ title: filter.open ? "Waiting Line" : "Example Market" })] })] }),
+      );
+      renderList("acc-1");
+      expect(await screen.findByText("Example Market")).toBeTruthy();
+
+      await userEvent.click(toggle());
+      expect(await screen.findByText("Waiting Line")).toBeTruthy();
+      await userEvent.click(toggle());
+
+      expect(toggle().getAttribute("aria-pressed")).toBe("false");
+      expect(await screen.findByText("Example Market")).toBeTruthy();
+      expect(screen.queryByText("Waiting Line")).toBeNull();
+    });
+
+    it("keeps the conditions while it flips", async () => {
+      useStore.setState({ lineFilter: { open: false, conditions: [{ field: "noReceipt" }] } });
+      renderList("acc-1");
+
+      await userEvent.click(toggle());
+
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: true, conditions: [{ field: "noReceipt" }] }));
+    });
   });
 
   describe("conditions", () => {
@@ -69,7 +95,7 @@ describe("LineFilterBar", () => {
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
       await userEvent.type(screen.getByRole("textbox", { name: "Amount" }), "50");
 
-      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { show: "all", conditions: [{ field: "amount", op: "above", value: "50" }] }));
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "amount", op: "above", value: "50" }] }));
     });
 
     it("asks for the lines with the operator chosen for an amount", async () => {
@@ -80,7 +106,7 @@ describe("LineFilterBar", () => {
       await choose(userEvent, "Operator", "<");
       await userEvent.type(screen.getByRole("textbox", { name: "Amount" }), "9");
 
-      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { show: "all", conditions: [{ field: "amount", op: "below", value: "9" }] }));
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "amount", op: "below", value: "9" }] }));
     });
 
     it("asks for the lines in a month chosen from the months of the list", async () => {
@@ -93,7 +119,56 @@ describe("LineFilterBar", () => {
       await choose(userEvent, "Operator", "in");
       await choose(userEvent, "Choose a month", "January 2026");
 
-      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { show: "all", conditions: [{ field: "date", op: "inMonth", value: "2026-01" }] }));
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "date", op: "inMonth", value: "2026-01" }] }));
+    });
+
+    it("asks for the incoming lines with a Direction condition, outgoing once chosen", async () => {
+      renderList("acc-1");
+      await openFilter();
+      await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
+
+      await choose(userEvent, "Field", "Direction");
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "direction", value: "incoming" }] }));
+
+      await choose(userEvent, "Direction", "Outgoing");
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "direction", value: "outgoing" }] }));
+    });
+
+    it("asks for the lines counting as the item chosen in a Counts as condition", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ countsAs: [{ value: "item:literature", label: "Literature" }] }));
+      renderList("acc-1");
+      await openFilter();
+      await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
+      await choose(userEvent, "Field", "Counts as");
+
+      await choose(userEvent, "Counts as", "Literature");
+
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "countsAs", value: "item:literature" }] }));
+    });
+
+    it("offers the choices of the list in a Counts as condition after the prompt", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ countsAs: [{ value: "item:literature", label: "Literature" }] }));
+      renderList("acc-1");
+      await openFilter();
+      await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
+      await choose(userEvent, "Field", "Counts as");
+
+      expect(await popUpOptions(userEvent, "Counts as")).toEqual(["Choose an item or subscription", "Literature"]);
+    });
+
+    it.each([
+      ["Without receipt", "noReceipt"],
+      ["Without ignored", "notIgnored"],
+    ] as const)("asks for the lines with a %s condition that needs no value", async (name, field) => {
+      renderList("acc-1");
+      await openFilter();
+      await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
+
+      await choose(userEvent, "Field", name);
+
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field }] }));
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.getByLabelText("1 condition")).toBeTruthy();
     });
 
     it("shows the number of conditions in the badge of the Filter button", async () => {
@@ -118,8 +193,8 @@ describe("LineFilterBar", () => {
       expect(screen.getByLabelText("1 condition")).toBeTruthy();
     });
 
-    it("removes every condition with Clear and keeps the chosen show", async () => {
-      useStore.setState({ lineFilter: { show: "open", conditions: [{ field: "amount", op: "below", value: "100" }, { field: "amount", op: "above", value: "5" }] } });
+    it("removes every condition with Clear and keeps the open toggle", async () => {
+      useStore.setState({ lineFilter: { open: true, conditions: [{ field: "amount", op: "below", value: "100" }, { field: "amount", op: "above", value: "5" }] } });
       renderList("acc-1");
       await openFilter();
 
@@ -127,7 +202,7 @@ describe("LineFilterBar", () => {
 
       expect(screen.queryByLabelText(/^\d+ conditions?$/)).toBeNull();
       expect(screen.getByText("No conditions: every line shows.")).toBeTruthy();
-      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { show: "open", conditions: [] }));
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: true, conditions: [] }));
     });
 
     it("disables Clear while there are no conditions", async () => {
@@ -144,7 +219,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      expect(await popUpOptions(userEvent, "Field")).toEqual(["Account", "Amount", "Date"]);
+      expect(await popUpOptions(userEvent, "Field")).toEqual(["Account", "Amount", "Date", "Direction", "Counts as", "Without receipt", "Without ignored"]);
     });
 
     it("leaves out the Account field on one account's list", async () => {
@@ -152,7 +227,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      expect(await popUpOptions(userEvent, "Field")).toEqual(["Amount", "Date"]);
+      expect(await popUpOptions(userEvent, "Field")).toEqual(["Amount", "Date", "Direction", "Counts as", "Without receipt", "Without ignored"]);
     });
 
     it("asks for the lines of the accounts ticked in an Account condition", async () => {
@@ -163,7 +238,7 @@ describe("LineFilterBar", () => {
 
       await userEvent.click(await screen.findByRole("checkbox", { name: "Savings" }));
 
-      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith(null, "", { show: "all", conditions: [{ field: "account", ids: ["acc-2"] }] }));
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith(null, "", { open: false, conditions: [{ field: "account", ids: ["acc-2"] }] }));
     });
   });
 
