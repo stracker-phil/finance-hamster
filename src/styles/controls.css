@@ -116,3 +116,5 @@
 .form-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; }
 .form-check__desc { display: block; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
 .account-form { display: flex; flex-direction: column; gap: 6px; }
+.account-form__span { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.account-form__span-hint { margin: -4px 0 6px; }

@@ -258,6 +258,8 @@ fn set_statement_name(db: &Db, id: &str, statement_name: Option<&str>) -> Writte
             bank: account.bank,
             own: account.own,
             statement_name: statement_name.map(Into::into),
+            opened_on: account.opened_on,
+            closed_on: account.closed_on,
         },
     )
     .unwrap()
@@ -1479,6 +1481,8 @@ fn editing_only_an_accounts_name_leaves_the_decisions_alone() {
             bank: "Example Sparkasse".into(),
             own: true,
             statement_name: Some("HOUSEHOLD".into()),
+            opened_on: None,
+            closed_on: None,
         },
     )
     .unwrap();

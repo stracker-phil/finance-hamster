@@ -1,12 +1,15 @@
-//! Bank accounts: name, bank, IBAN and whether it is one of the owner's own (transfers between own accounts
-//! never count twice). The IBAN is stored whole, to match statements, and shown masked.
+//! Bank accounts: name, bank, IBAN, whether it is one of the owner's own (transfers between own accounts
+//! never count twice) and the days its statements must cover (ADR 0074). The IBAN is stored whole, to match
+//! statements, and shown masked.
 
 pub mod commands;
 
+use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::date;
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
 use crate::tr;
@@ -25,6 +28,13 @@ pub struct AccountRow {
     /// What other accounts' statements print for this one (`Haushaltskonto`); None when not set.
     #[serde(default)]
     pub statement_name: Option<String>,
+    /// `YYYY-MM-DD`: the first day statements must cover; None counts from January 1 of the first
+    /// statement's year.
+    #[serde(default)]
+    pub opened_on: Option<String>,
+    /// `YYYY-MM-DD`: the last day statements must cover.
+    #[serde(default)]
+    pub closed_on: Option<String>,
 }
 
 /// An account as the page shows it.
@@ -39,6 +49,8 @@ pub struct Account {
     pub iban_masked: String,
     pub own: bool,
     pub statement_name: Option<String>,
+    pub opened_on: Option<String>,
+    pub closed_on: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Debug, TS)]
@@ -51,6 +63,10 @@ pub struct NewAccount {
     pub own: bool,
     #[serde(default)]
     pub statement_name: Option<String>,
+    #[serde(default)]
+    pub opened_on: Option<String>,
+    #[serde(default)]
+    pub closed_on: Option<String>,
 }
 
 /// The fields to change; the IBAN stays, as statements are matched by it.
@@ -63,6 +79,10 @@ pub struct AccountEdit {
     pub own: bool,
     #[serde(default)]
     pub statement_name: Option<String>,
+    #[serde(default)]
+    pub opened_on: Option<String>,
+    #[serde(default)]
+    pub closed_on: Option<String>,
 }
 
 /// Upper case without spaces, when it has a valid IBAN check sum.
@@ -107,6 +127,8 @@ fn view(row: AccountRow) -> Account {
         bank: row.bank,
         own: row.own,
         statement_name: row.statement_name,
+        opened_on: row.opened_on,
+        closed_on: row.closed_on,
     }
 }
 
@@ -117,7 +139,7 @@ fn optional(value: Option<String>) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-const COLUMNS: &str = "id, name, bank, iban, own, created_at, statement_name";
+const COLUMNS: &str = "id, name, bank, iban, own, created_at, statement_name, opened_on, closed_on";
 
 fn from_sql(row: &rusqlite::Row) -> rusqlite::Result<AccountRow> {
     Ok(AccountRow {
@@ -128,6 +150,8 @@ fn from_sql(row: &rusqlite::Row) -> rusqlite::Result<AccountRow> {
         own: row.get(4)?,
         created_at: row.get(5)?,
         statement_name: row.get(6)?,
+        opened_on: row.get(7)?,
+        closed_on: row.get(8)?,
     })
 }
 
@@ -165,12 +189,47 @@ fn required_name(value: &str) -> AppResult<String> {
     Ok(value.to_string())
 }
 
+/// Parses the opening and closing days; blank is None. The closing day can't come before the opening day.
+fn validated_days(
+    opened: Option<String>,
+    closed: Option<String>,
+) -> AppResult<(Option<NaiveDate>, Option<NaiveDate>)> {
+    let day = |value: Option<String>, field: &str| -> AppResult<Option<NaiveDate>> {
+        match optional(value) {
+            None => Ok(None),
+            Some(text) => date::parse(&text)
+                .map(Some)
+                .ok_or_else(|| AppError::InvalidField {
+                    field: field.into(),
+                    message: tr!("This isn't a date", "Das ist kein Datum"),
+                }),
+        }
+    };
+    let (opened, closed) = (
+        day(opened, "account.openedOn")?,
+        day(closed, "account.closedOn")?,
+    );
+    if let (Some(opened), Some(closed)) = (opened, closed)
+        && closed < opened
+    {
+        return Err(AppError::InvalidField {
+            field: "account.closedOn".into(),
+            message: tr!(
+                "The account can't close before it opened",
+                "Das Konto kann nicht vor seiner Eröffnung geschlossen werden"
+            ),
+        });
+    }
+    Ok((opened, closed))
+}
+
 pub fn add(db: &Db, input: NewAccount, now: i64) -> AppResult<(Account, Written)> {
     let name = required_name(&input.name)?;
     let iban = normalize_iban(&input.iban).ok_or_else(|| AppError::InvalidField {
         field: "account.iban".into(),
         message: tr!("This isn't a valid IBAN", "Das ist keine gültige IBAN"),
     })?;
+    let (opened_on, closed_on) = validated_days(input.opened_on, input.closed_on)?;
     if db.read(rows)?.iter().any(|a| a.iban == iban) {
         return Err(AppError::InvalidField {
             field: "account.iban".into(),
@@ -188,6 +247,8 @@ pub fn add(db: &Db, input: NewAccount, now: i64) -> AppResult<(Account, Written)
         own: input.own,
         created_at: now,
         statement_name: optional(input.statement_name),
+        opened_on: opened_on.map(date::iso),
+        closed_on: closed_on.map(date::iso),
     };
     let op = Op::new(
         tr!("Add Account {name}", "Konto {name} hinzufügen"),
@@ -201,11 +262,15 @@ pub fn edit(db: &Db, id: &str, input: AccountEdit) -> AppResult<Written> {
     let before = db
         .read(|c| row(c, id))?
         .ok_or_else(|| AppError::NotFound(tr!("No account {id}", "Kein Konto {id}")))?;
+    let name = required_name(&input.name)?;
+    let (opened_on, closed_on) = validated_days(input.opened_on, input.closed_on)?;
     let after = AccountRow {
-        name: required_name(&input.name)?,
+        name,
         bank: input.bank.trim().to_string(),
         own: input.own,
         statement_name: optional(input.statement_name),
+        opened_on: opened_on.map(date::iso),
+        closed_on: closed_on.map(date::iso),
         ..before.clone()
     };
     let mut changes = vec![Change::update(TABLE, &before, &after)?];
@@ -228,353 +293,4 @@ pub fn edit(db: &Db, id: &str, input: AccountEdit) -> AppResult<Written> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_support::temp_config_dir;
-
-    const PRIVATE: &str = "AT241999900000000001";
-    const HOUSEHOLD: &str = "AT941999900000000002";
-
-    fn open() -> (tempfile::TempDir, Db) {
-        let dir = temp_config_dir();
-        let db = Db::open(dir.path()).unwrap();
-        (dir, db)
-    }
-
-    fn new_account(name: &str, iban: &str) -> NewAccount {
-        NewAccount {
-            name: name.into(),
-            bank: "Example Sparkasse".into(),
-            iban: iban.into(),
-            own: true,
-            statement_name: None,
-        }
-    }
-
-    fn edit_to(name: &str, bank: &str, own: bool) -> AccountEdit {
-        AccountEdit {
-            name: name.into(),
-            bank: bank.into(),
-            own,
-            statement_name: None,
-        }
-    }
-
-    fn named(account: &Account, statement_name: Option<&str>) -> AccountEdit {
-        AccountEdit {
-            statement_name: statement_name.map(Into::into),
-            ..edit_to(&account.name, &account.bank, account.own)
-        }
-    }
-
-    fn field_error(field: &str, message: &str) -> AppError {
-        AppError::InvalidField {
-            field: field.into(),
-            message: message.into(),
-        }
-    }
-
-    #[test]
-    fn spaces_and_lower_case_are_accepted_in_an_iban() {
-        for (input, expected) in [
-            (PRIVATE, PRIVATE),
-            ("AT24 1999 9000 0000 0001", PRIVATE),
-            ("at24 1999 9000 0000 0001", PRIVATE),
-            ("  at941999900000000002\n", HOUSEHOLD),
-        ] {
-            assert_eq!(
-                normalize_iban(input),
-                Some(expected.to_string()),
-                "{input:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn an_iban_with_wrong_check_digits_or_a_bad_shape_is_rejected() {
-        for input in [
-            "AT251999900000000001",
-            "AT241999900000000002",
-            "",
-            "AT24",
-            "AT24 1999 9000",
-            "1224 1999 9000 0000 0001",
-            "ATXX1999900000000001",
-            "AT24199990000000000!",
-            "AT24199990000000000é",
-            "AT2419999000000000011999900000000001999",
-        ] {
-            assert_eq!(normalize_iban(input), None, "{input:?}");
-        }
-    }
-
-    #[test]
-    fn a_masked_iban_shows_the_country_and_the_last_four_digits() {
-        assert_eq!(mask_iban(PRIVATE), "AT•• •••• 0001");
-        assert_eq!(mask_iban(HOUSEHOLD), "AT•• •••• 0002");
-    }
-
-    #[test]
-    fn adding_an_account_trims_it_stores_the_iban_whole_and_lists_it_masked() {
-        let (_dir, db) = open();
-        let input = NewAccount {
-            name: "  Private  ".into(),
-            bank: " Example Sparkasse ".into(),
-            iban: "at24 1999 9000 0000 0001".into(),
-            own: true,
-            statement_name: None,
-        };
-
-        let (account, written) = add(&db, input, 10).unwrap();
-
-        assert_eq!(
-            written,
-            Written {
-                label: "Add Account Private".into(),
-                tables: vec!["accounts".into()]
-            }
-        );
-        let expected = Account {
-            id: account.id.clone(),
-            name: "Private".into(),
-            bank: "Example Sparkasse".into(),
-            iban_masked: "AT•• •••• 0001".into(),
-            own: true,
-            statement_name: None,
-        };
-        assert_eq!(account, expected);
-        assert_eq!(list(&db).unwrap(), vec![expected]);
-        let stored = db.read(|c| row(c, &account.id)).unwrap().unwrap();
-        assert_eq!(
-            stored,
-            AccountRow {
-                id: account.id,
-                name: "Private".into(),
-                bank: "Example Sparkasse".into(),
-                iban: PRIVATE.into(),
-                own: true,
-                created_at: 10,
-                statement_name: None,
-            }
-        );
-    }
-
-    #[test]
-    fn an_account_can_be_marked_as_not_own() {
-        let (_dir, db) = open();
-        let input = NewAccount {
-            own: false,
-            ..new_account("Partner", HOUSEHOLD)
-        };
-
-        let (account, _) = add(&db, input, 1).unwrap();
-
-        assert!(!account.own);
-    }
-
-    #[test]
-    fn an_empty_name_is_refused_on_the_name_field() {
-        let (_dir, db) = open();
-        for name in ["", "   "] {
-            let err = add(&db, new_account(name, PRIVATE), 1).unwrap_err();
-            assert_eq!(
-                err,
-                field_error("account.name", "The name can't be empty"),
-                "{name:?}"
-            );
-        }
-        assert_eq!(list(&db).unwrap(), vec![]);
-    }
-
-    #[test]
-    fn an_invalid_iban_is_refused_on_the_iban_field() {
-        let (_dir, db) = open();
-        let err = add(&db, new_account("Private", "AT251999900000000001"), 1).unwrap_err();
-        assert_eq!(err, field_error("account.iban", "This isn't a valid IBAN"));
-        assert_eq!(list(&db).unwrap(), vec![]);
-    }
-
-    #[test]
-    fn an_iban_that_exists_is_refused_however_it_is_written() {
-        let (_dir, db) = open();
-        add(&db, new_account("Private", PRIVATE), 1).unwrap();
-
-        for iban in [PRIVATE, "at24 1999 9000 0000 0001"] {
-            let err = add(&db, new_account("Copy", iban), 2).unwrap_err();
-            assert_eq!(
-                err,
-                field_error("account.iban", "An account with this IBAN exists"),
-                "{iban}"
-            );
-        }
-        assert_eq!(list(&db).unwrap().len(), 1);
-    }
-
-    #[test]
-    fn the_name_is_checked_before_the_iban() {
-        let (_dir, db) = open();
-        let err = add(&db, new_account("", "nonsense"), 1).unwrap_err();
-        assert_eq!(err, field_error("account.name", "The name can't be empty"));
-    }
-
-    #[test]
-    fn undoing_an_add_removes_the_account() {
-        let (_dir, db) = open();
-        add(&db, new_account("Private", PRIVATE), 1).unwrap();
-
-        db.undo().unwrap().unwrap();
-
-        assert_eq!(list(&db).unwrap(), vec![]);
-    }
-
-    #[test]
-    fn accounts_list_in_the_order_they_were_added() {
-        let (_dir, db) = open();
-        add(&db, new_account("Zebra", PRIVATE), 1).unwrap();
-        add(&db, new_account("Alpha", HOUSEHOLD), 2).unwrap();
-
-        let names: Vec<String> = list(&db).unwrap().into_iter().map(|a| a.name).collect();
-
-        assert_eq!(names, vec!["Zebra".to_string(), "Alpha".to_string()]);
-    }
-
-    #[test]
-    fn editing_changes_name_bank_and_own_but_keeps_the_iban() {
-        let (_dir, db) = open();
-        let (account, _) = add(&db, new_account("Private", PRIVATE), 1).unwrap();
-
-        let written = edit(
-            &db,
-            &account.id,
-            edit_to("  Daily  ", " Example Bank ", false),
-        )
-        .unwrap();
-
-        assert_eq!(
-            written,
-            Written {
-                label: "Edit Account Daily".into(),
-                tables: vec!["accounts".into()]
-            }
-        );
-        assert_eq!(
-            list(&db).unwrap(),
-            vec![Account {
-                id: account.id.clone(),
-                name: "Daily".into(),
-                bank: "Example Bank".into(),
-                iban_masked: "AT•• •••• 0001".into(),
-                own: false,
-                statement_name: None,
-            }]
-        );
-        let stored = db.read(|c| row(c, &account.id)).unwrap().unwrap();
-        assert_eq!(stored.iban, PRIVATE);
-        assert_eq!(stored.created_at, 1);
-    }
-
-    #[test]
-    fn undoing_an_edit_restores_the_account() {
-        let (_dir, db) = open();
-        let (account, _) = add(&db, new_account("Private", PRIVATE), 1).unwrap();
-        edit(&db, &account.id, edit_to("Daily", "Other", false)).unwrap();
-
-        db.undo().unwrap().unwrap();
-
-        assert_eq!(list(&db).unwrap(), vec![account]);
-    }
-
-    #[test]
-    fn editing_an_unknown_account_is_not_found() {
-        let (_dir, db) = open();
-        let err = edit(&db, "nope", edit_to("Daily", "Bank", true)).unwrap_err();
-        assert_eq!(err, AppError::NotFound("No account nope".into()));
-    }
-
-    #[test]
-    fn editing_to_an_empty_name_is_refused_and_changes_nothing() {
-        let (_dir, db) = open();
-        let (account, _) = add(&db, new_account("Private", PRIVATE), 1).unwrap();
-
-        let err = edit(&db, &account.id, edit_to("  ", "Other", false)).unwrap_err();
-
-        assert_eq!(err, field_error("account.name", "The name can't be empty"));
-        assert_eq!(list(&db).unwrap(), vec![account]);
-    }
-
-    #[test]
-    fn an_account_is_sent_to_the_page_in_camel_case() {
-        let account = Account {
-            id: "a".into(),
-            name: "Private".into(),
-            bank: "Example Sparkasse".into(),
-            iban_masked: "AT•• •••• 0001".into(),
-            own: true,
-            statement_name: Some("Alex Beispiel".into()),
-        };
-        assert_eq!(
-            serde_json::to_value(&account).unwrap(),
-            serde_json::json!({
-                "id": "a",
-                "name": "Private",
-                "bank": "Example Sparkasse",
-                "ibanMasked": "AT•• •••• 0001",
-                "own": true,
-                "statementName": "Alex Beispiel"
-            })
-        );
-    }
-
-    #[test]
-    fn a_statement_name_is_trimmed_and_an_empty_one_is_none_on_add_and_edit() {
-        let (_dir, db) = open();
-        for (input, expected) in [
-            (Some("  Haushalt  "), Some("Haushalt")),
-            (Some("   "), None),
-            (Some(""), None),
-            (None, None),
-        ] {
-            let (account, _) = add(
-                &db,
-                NewAccount {
-                    statement_name: input.map(Into::into),
-                    ..new_account("Account", PRIVATE)
-                },
-                1,
-            )
-            .unwrap();
-            assert_eq!(account.statement_name.as_deref(), expected, "add {input:?}");
-            assert_eq!(
-                list(&db)
-                    .unwrap()
-                    .iter()
-                    .find(|a| a.id == account.id)
-                    .and_then(|a| a.statement_name.clone())
-                    .as_deref(),
-                expected,
-                "listed {input:?}"
-            );
-            db.undo().unwrap().unwrap();
-        }
-
-        let (account, _) = add(&db, new_account("Private", PRIVATE), 1).unwrap();
-        for (input, expected) in [
-            (Some("  Alex Beispiel "), Some("Alex Beispiel")),
-            (Some("  "), None),
-        ] {
-            edit(&db, &account.id, named(&account, input)).unwrap();
-            let stored = db.read(|c| row(c, &account.id)).unwrap().unwrap();
-            assert_eq!(stored.statement_name.as_deref(), expected, "edit {input:?}");
-        }
-    }
-
-    #[test]
-    fn editing_only_the_name_of_an_account_writes_only_the_accounts_table() {
-        let (_dir, db) = open();
-        let (account, _) = add(&db, new_account("Private", PRIVATE), 1).unwrap();
-
-        let written = edit(&db, &account.id, edit_to("Daily", &account.bank, true)).unwrap();
-
-        assert_eq!(written.tables, vec!["accounts".to_string()]);
-    }
-}
+mod tests;

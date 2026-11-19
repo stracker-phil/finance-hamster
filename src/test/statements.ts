@@ -1,4 +1,4 @@
-import type { AccountCoverage, AccountLines, Coverage, ImportPreview, LineView, StatementGroup } from "../api";
+import type { AccountCoverage, AccountLines, Coverage, DayCover, DayState, ImportPreview, LineView, StatementGroup } from "../api";
 
 /** A demo statement read and waiting in the Import sheet, with `patch` applied. */
 export function importPreview(patch: Partial<ImportPreview> = {}): ImportPreview {
@@ -27,10 +27,14 @@ export function accountCoverage(patch: Partial<AccountCoverage> = {}): AccountCo
     last: "Nr. 010 · until 10 Nov",
     state: "ok",
     stateLabel: "Up to date",
-    months: [
-      { cover: "full", tip: "Sep: complete" },
-      { cover: "part", tip: "Oct: until 20 Oct" },
-      { cover: "missing", tip: "Nov: no statement" },
+    days: [
+      day("2026-01-01", "outside"),
+      day("2026-10-31", "done", 0, "31 Oct: no lines"),
+      day("2026-11-01", "done", 2, "1 Nov: 3 lines"),
+      day("2026-11-02", "waiting", 0, "2 Nov: 2 lines to review"),
+      day("2026-11-03", "missing", 0, "3 Nov: no statement"),
+      day("2026-11-10", "pending", 0, "10 Nov: not imported yet"),
+      day("2026-11-11", "later", 0, "11 Nov: not yet"),
     ],
     note: null,
     toReview: 0,
@@ -38,17 +42,23 @@ export function accountCoverage(patch: Partial<AccountCoverage> = {}): AccountCo
   };
 }
 
-/** A demo coverage of 2026 over three months, with `patch` applied; `toReview` sums the accounts' unless given. */
+/** A demo day of the coverage grid; `outside` days have no tip. */
+export function day(date: string, state: DayState, level = 0, tip = state === "outside" ? "" : `${date}: ${state}`): DayCover {
+  return { date, state, level, tip };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A demo coverage of 2026 with its twelve month heads and today on 10 Nov, with `patch` applied; `toReview` sums the accounts' unless given. */
 export function coverage(patch: Partial<Coverage> = {}): Coverage {
   const accounts = patch.accounts ?? [accountCoverage()];
   return {
     year: 2026,
     years: [2025, 2026],
-    months: [
-      { label: "Sep", january: false },
-      { label: "Oct", january: false },
-      { label: "Nov", january: false },
-    ],
+    months: MONTHS.map((label, i) => ({ label, january: i === 0, column: i * 4 })),
+    lead: 3,
+    weeks: 53,
+    today: "2026-11-10",
     toReview: accounts.reduce((sum, a) => sum + a.toReview, 0),
     ...patch,
     accounts,

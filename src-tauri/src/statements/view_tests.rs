@@ -1,8 +1,9 @@
 use chrono::{Datelike, NaiveDate};
 
+use super::days::{DayCover, DayState};
 use super::import;
 use super::import_tests::{october, open_with_accounts};
-use super::view::{AccountCoverage, AccountState, Cover, Coverage, coverage, year_coverage};
+use super::view::{AccountCoverage, AccountState, Coverage, coverage, year_coverage};
 use crate::date::DateOrder;
 use crate::db::{Db, Source};
 use crate::rules::store::Action;
@@ -83,8 +84,43 @@ fn account<'a>(coverage: &'a Coverage, name: &str) -> &'a AccountCoverage {
         .unwrap_or_else(|| panic!("no account {name}"))
 }
 
-fn covers(account: &AccountCoverage) -> Vec<Cover> {
-    account.months.iter().map(|m| m.cover).collect()
+fn count(account: &AccountCoverage, state: DayState) -> usize {
+    account.days.iter().filter(|d| d.state == state).count()
+}
+
+fn covered(account: &AccountCoverage) -> usize {
+    count(account, DayState::Done) + count(account, DayState::Waiting)
+}
+
+fn at<'a>(account: &'a AccountCoverage, iso: &str) -> &'a DayCover {
+    account
+        .days
+        .iter()
+        .find(|d| d.date == iso)
+        .unwrap_or_else(|| panic!("no day {iso}"))
+}
+
+/// Sets the opening and closing day of the account, keeping its other fields.
+fn set_span(db: &Db, id: &str, opened: Option<&str>, closed: Option<&str>) {
+    let account = db
+        .read(crate::accounts::rows)
+        .unwrap()
+        .into_iter()
+        .find(|a| a.id == id)
+        .unwrap();
+    crate::accounts::edit(
+        db,
+        id,
+        crate::accounts::AccountEdit {
+            name: account.name,
+            bank: account.bank,
+            own: account.own,
+            statement_name: account.statement_name,
+            opened_on: opened.map(Into::into),
+            closed_on: closed.map(Into::into),
+        },
+    )
+    .unwrap();
 }
 
 #[test]
@@ -110,7 +146,30 @@ fn the_month_heads_run_january_to_december_with_only_january_marked() {
 }
 
 #[test]
-fn every_account_has_a_cover_for_every_month_shown() {
+fn each_month_head_names_the_week_column_of_its_first_day() {
+    let (_dir, db) = seeded();
+
+    let columns: Vec<u32> = overview(&db).months.iter().map(|m| m.column).collect();
+
+    assert_eq!(columns, [0, 4, 8, 13, 17, 22, 26, 30, 35, 39, 43, 48]);
+}
+
+#[test]
+fn the_grid_geometry_and_today_travel_with_the_overview() {
+    let (_dir, db) = seeded();
+
+    let value = serde_json::to_value(overview(&db)).unwrap();
+
+    assert_eq!(value["lead"], 3);
+    assert_eq!(value["weeks"], 53);
+    assert_eq!(value["today"], "2026-11-13");
+    assert_eq!(overview_of_year(&db, 2025).weeks, 53);
+    assert_eq!(overview_of_year(&db, 2025).lead, 2);
+    assert_eq!(overview_of_year(&db, 2027).lead, 4);
+}
+
+#[test]
+fn every_account_has_a_cover_for_every_day_of_the_year() {
     let (_dir, db) = seeded();
 
     let overview = overview(&db);
@@ -118,91 +177,184 @@ fn every_account_has_a_cover_for_every_month_shown() {
     let names: Vec<&str> = overview.accounts.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(names, ["Private", "Household", "Business"]);
     for account in &overview.accounts {
-        assert_eq!(account.months.len(), 12, "{}", account.name);
+        assert_eq!(account.days.len(), 365, "{}", account.name);
+        assert_eq!(account.days[0].date, "2026-01-01", "{}", account.name);
+        assert_eq!(account.days[364].date, "2026-12-31", "{}", account.name);
     }
+    let leap = overview_of_year(&db, 2024);
+    assert_eq!(account(&leap, "Private").days.len(), 366);
 }
 
 #[test]
-fn months_are_before_full_part_or_missing_by_the_days_the_statements_cover() {
+fn private_is_covered_to_its_last_booking_then_pending_up_to_today_then_later() {
     let (_dir, db) = seeded();
     let overview = overview(&db);
-    use Cover::{Before, Full, Later, Missing, Part};
+    let private = account(&overview, "Private");
 
+    assert_eq!(covered(private), 314);
+    assert_eq!(count(private, DayState::Pending), 3);
+    assert_eq!(count(private, DayState::Later), 48);
+    assert_eq!(count(private, DayState::Missing), 0);
+    assert_eq!(count(private, DayState::Outside), 0);
+    assert!(matches!(
+        at(private, "2026-11-10").state,
+        DayState::Done | DayState::Waiting
+    ));
     assert_eq!(
-        covers(account(&overview, "Private")),
-        [
-            Full, Full, Full, Full, Full, Full, Full, Full, Full, Full, Part, Later
-        ]
+        at(private, "2026-11-11").tip,
+        "Wed, 11 Nov 2026 · not imported yet"
     );
+    assert_eq!(at(private, "2026-11-13").state, DayState::Pending);
     assert_eq!(
-        covers(account(&overview, "Household")),
-        [
-            Part, Missing, Part, Full, Full, Full, Full, Full, Full, Full, Part, Later
-        ]
+        at(private, "2026-11-14").tip,
+        "Sat, 14 Nov 2026 · still ahead"
     );
+    assert_eq!(at(private, "2026-11-14").state, DayState::Later);
+}
+
+#[test]
+fn the_days_of_a_statement_that_was_never_imported_are_missing() {
+    let (_dir, db) = seeded();
+    let overview = overview(&db);
+    let household = account(&overview, "Household");
+
+    assert_eq!(count(household, DayState::Missing), 36);
+    assert_eq!(count(household, DayState::Done), 275);
+    assert_eq!(count(household, DayState::Pending), 6);
+    assert_eq!(count(household, DayState::Later), 48);
+    for (iso, state) in [
+        ("2026-01-01", DayState::Missing),
+        ("2026-01-02", DayState::Done),
+        ("2026-01-25", DayState::Done),
+        ("2026-01-26", DayState::Missing),
+        ("2026-03-01", DayState::Missing),
+        ("2026-03-02", DayState::Done),
+    ] {
+        assert_eq!(at(household, iso).state, state, "{iso}");
+    }
     assert_eq!(
-        covers(account(&overview, "Business")),
-        [
-            Before, Before, Before, Before, Before, Before, Before, Before, Part, Full, Part, Later
-        ]
+        at(household, "2026-01-26").tip,
+        "Mon, 26 Jan 2026 · no statement covers this day"
     );
 }
 
 #[test]
-fn months_before_the_first_statement_say_so_in_their_tip() {
+fn an_opening_day_leaves_the_days_before_it_outside_with_no_tip() {
+    let (_dir, db) = seeded();
+    set_span(&db, "demo-account-3", Some("2026-09-04"), None);
+
+    let overview = overview(&db);
+    let business = account(&overview, "Business");
+
+    assert_eq!(count(business, DayState::Outside), 246);
+    assert_eq!(count(business, DayState::Missing), 0);
+    assert_eq!(covered(business), 68);
+    assert_eq!(count(business, DayState::Pending), 3);
+    assert_eq!(count(business, DayState::Later), 48);
+    assert_eq!(at(business, "2026-09-03").state, DayState::Outside);
+    assert_eq!(at(business, "2026-09-03").tip, "");
+    assert!(matches!(
+        at(business, "2026-09-04").state,
+        DayState::Done | DayState::Waiting
+    ));
+}
+
+#[test]
+fn a_closing_day_leaves_the_days_after_it_outside_even_those_still_ahead() {
+    let (_dir, db) = seeded();
+    set_span(&db, "demo-account-1", None, Some("2026-06-30"));
+
+    let overview = overview(&db);
+    let private = account(&overview, "Private");
+
+    assert_eq!(covered(private), 181);
+    assert_eq!(count(private, DayState::Outside), 184);
+    assert_eq!(count(private, DayState::Pending), 0);
+    assert_eq!(count(private, DayState::Later), 0);
+    assert_eq!(at(private, "2026-07-01").state, DayState::Outside);
+}
+
+#[test]
+fn without_an_opening_day_the_days_before_the_first_statement_count_from_january_first() {
     let (dir, db) = open_with_accounts();
     import_statement(&db, dir.path(), &october());
 
     let overview = overview(&db);
     let private = account(&overview, "Private");
 
-    assert_eq!(private.months[8].cover, Cover::Before);
-    assert_eq!(
-        private.months[8].tip,
-        "September 2026 · before the first statement"
-    );
-    assert_eq!(private.months[0].cover, Cover::Before);
-    assert_eq!(private.months[9].cover, Cover::Part);
+    assert_eq!(count(private, DayState::Missing), 273);
+    assert_eq!(covered(private), 21);
+    assert_eq!(count(private, DayState::Pending), 23);
+    assert_eq!(count(private, DayState::Later), 48);
+    assert_eq!(count(private, DayState::Outside), 0);
 }
 
 #[test]
-fn cover_kinds_travel_as_snake_case_words() {
-    for (cover, word) in [
-        (Cover::Full, "full"),
-        (Cover::Part, "part"),
-        (Cover::Missing, "missing"),
-        (Cover::Before, "before"),
-        (Cover::Later, "later"),
-    ] {
-        assert_eq!(serde_json::to_value(cover).unwrap(), word, "{word}");
-    }
-}
+fn an_opening_day_turns_the_days_before_the_first_statement_from_missing_to_outside() {
+    let (dir, db) = open_with_accounts();
+    import_statement(&db, dir.path(), &october());
+    set_span(&db, "account-1", Some("2026-10-01"), None);
 
-#[test]
-fn month_tips_name_the_statements_that_cover_them() {
-    let (_dir, db) = seeded();
     let overview = overview(&db);
     let private = account(&overview, "Private");
-    let household = account(&overview, "Household");
 
-    let tips = |a: &AccountCoverage, months: &[usize]| -> Vec<String> {
-        months.iter().map(|i| a.months[*i].tip.clone()).collect()
-    };
-
-    assert_eq!(
-        tips(private, &[0, 9, 10, 11]),
-        [
-            "January 2026 · Nr. 001/2026, Nr. 002/2026",
-            "October 2026 · Nr. 010/2026, Nr. 011/2026",
-            "November 2026 · partly, Nr. 011/2026",
-            "December 2026 · still ahead",
-        ]
-    );
-    assert_eq!(household.months[1].tip, "February 2026 · no statement");
+    assert_eq!(count(private, DayState::Outside), 273);
+    assert_eq!(count(private, DayState::Missing), 0);
+    assert_eq!(covered(private), 21);
 }
 
 #[test]
-fn the_current_month_counts_only_up_to_today() {
+fn a_day_is_waiting_while_a_line_is_undecided_and_done_once_every_line_is_decided() {
+    let (dir, db) = open_with_accounts();
+    import_statement(&db, dir.path(), &october());
+    let overview_waiting = overview(&db);
+    let waiting_day = at(account(&overview_waiting, "Private"), "2026-10-10");
+
+    assert_eq!(waiting_day.state, DayState::Waiting);
+    assert_eq!(waiting_day.level, 1);
+    assert_eq!(
+        waiting_day.tip,
+        "Sat, 10 Oct 2026 · 1 line, 1 waiting · Nr. 010/2026"
+    );
+
+    let (dir, db) = open_with_accounts();
+    ignore_everything_of_private(&db);
+    import_statement(&db, dir.path(), &october());
+    let overview_done = overview(&db);
+    let done_day = at(account(&overview_done, "Private"), "2026-10-10");
+
+    assert_eq!(done_day.state, DayState::Done);
+    assert_eq!(done_day.tip, "Sat, 10 Oct 2026 · 1 line · Nr. 010/2026");
+}
+
+#[test]
+fn a_covered_day_without_lines_is_done_and_says_so() {
+    let (dir, db) = open_with_accounts();
+    import_statement(&db, dir.path(), &october());
+
+    let overview = overview(&db);
+    let quiet = at(account(&overview, "Private"), "2026-10-02");
+
+    assert_eq!(quiet.state, DayState::Done);
+    assert_eq!(quiet.level, 0);
+    assert_eq!(quiet.tip, "Fri, 2 Oct 2026 · no lines · Nr. 010/2026");
+}
+
+#[test]
+fn day_tips_follow_the_date_order() {
+    let (dir, db) = open_with_accounts();
+    import_statement(&db, dir.path(), &october());
+
+    let month_first = coverage(&db, today(), "", DateOrder::MonthFirst, BEHIND_AFTER_DAYS).unwrap();
+
+    assert_eq!(
+        at(account(&month_first, "Private"), "2026-10-02").tip,
+        "Fri, Oct 2, 2026 · no lines · Nr. 010/2026"
+    );
+}
+
+#[test]
+fn the_current_day_counts_as_covered_when_the_last_booking_is_today() {
     let (dir, db) = open_with_accounts();
     ignore_everything_of_private(&db);
     import_statement(
@@ -214,34 +366,30 @@ fn the_current_month_counts_only_up_to_today() {
     let overview = overview(&db);
     let private = account(&overview, "Private");
 
-    assert_eq!(private.months[10].cover, Cover::Full);
-    assert_eq!(private.months[10].tip, "November 2026 · Nr. 011/2026");
+    assert_eq!(at(private, "2026-11-13").state, DayState::Done);
+    assert_eq!(
+        at(private, "2026-11-13").tip,
+        "Fri, 13 Nov 2026 · 1 line · Nr. 011/2026"
+    );
+    assert_eq!(at(private, "2026-11-14").state, DayState::Later);
     assert_eq!(private.last, "Nr. 011 · until 13 Nov");
     assert_eq!(private.state, AccountState::Ok);
 }
 
 #[test]
-fn a_statement_that_covers_some_days_of_a_past_month_makes_it_partly_covered() {
-    let (dir, db) = open_with_accounts();
-    import_statement(&db, dir.path(), &october());
-
-    let overview = overview(&db);
-    let private = account(&overview, "Private");
-
-    assert_eq!(private.months[9].cover, Cover::Part);
-    assert_eq!(private.months[9].tip, "October 2026 · partly, Nr. 010/2026");
-}
-
-#[test]
 fn a_statement_directly_after_another_covers_the_days_between_their_bookings_but_not_across_a_numbering_gap()
  {
-    for (october_number, cover, tip) in [
+    for (october_number, state, tip) in [
         (
             10,
-            Cover::Full,
-            "September 2026 · Nr. 009/2026, Nr. 010/2026",
+            DayState::Done,
+            "Fri, 25 Sep 2026 · no lines · Nr. 010/2026",
         ),
-        (11, Cover::Part, "September 2026 · partly, Nr. 009/2026"),
+        (
+            11,
+            DayState::Missing,
+            "Fri, 25 Sep 2026 · no statement covers this day",
+        ),
     ] {
         let (dir, db) = open_with_accounts();
         let september = demo_month(9, 2026, 9, 141_230);
@@ -250,10 +398,10 @@ fn a_statement_directly_after_another_covers_the_days_between_their_bookings_but
         import_statement(&db, dir.path(), &october);
 
         let overview = overview(&db);
-        let september_cover = &account(&overview, "Private").months[8];
+        let day = at(account(&overview, "Private"), "2026-09-25");
 
-        assert_eq!(september_cover.cover, cover, "Nr. {october_number}");
-        assert_eq!(september_cover.tip, tip, "Nr. {october_number}");
+        assert_eq!(day.state, state, "Nr. {october_number}");
+        assert_eq!(day.tip, tip, "Nr. {october_number}");
     }
 }
 
@@ -269,13 +417,10 @@ fn the_first_statement_of_a_new_year_covers_the_days_since_the_last_of_the_year_
     );
 
     let overview = overview_of_year(&db, 2025);
-    let december_cover = &account(&overview, "Private").months[11];
+    let day = at(account(&overview, "Private"), "2025-12-25");
 
-    assert_eq!(december_cover.cover, Cover::Full);
-    assert_eq!(
-        december_cover.tip,
-        "December 2025 · Nr. 012/2025, Nr. 001/2026"
-    );
+    assert_eq!(day.state, DayState::Done);
+    assert_eq!(day.tip, "Thu, 25 Dec 2025 · no lines · Nr. 001/2026");
 }
 
 #[test]
@@ -448,12 +593,11 @@ fn an_account_without_statements_is_behind_with_every_month_before_the_first_sta
         assert_eq!(account.state, AccountState::Behind, "{}", account.name);
         assert_eq!(account.state_label, "No statements", "{}", account.name);
         assert_eq!(account.note, None, "{}", account.name);
-        let mut expected = vec![Cover::Before; 11];
-        expected.push(Cover::Later);
-        assert_eq!(covers(account), expected, "{}", account.name);
+        assert_eq!(count(account, DayState::Pending), 317, "{}", account.name);
+        assert_eq!(count(account, DayState::Later), 48, "{}", account.name);
         assert_eq!(
-            account.months[10].tip,
-            "November 2026 · before the first statement"
+            at(account, "2026-11-10").tip,
+            "Tue, 10 Nov 2026 · not imported yet"
         );
     }
 }
@@ -501,10 +645,10 @@ fn an_early_date_leaves_the_months_after_it_later_even_before_the_first_statemen
     let labels: Vec<&str> = early.months.iter().map(|m| m.label.as_str()).collect();
     assert_eq!(labels.len(), 12);
     assert_eq!(labels[0], "Jan");
-    let mut expected = vec![Cover::Before; 2];
-    expected.extend(vec![Cover::Later; 10]);
+    assert_eq!(early.today, "2026-02-03");
     for account in &early.accounts {
-        assert_eq!(covers(account), expected, "{}", account.name);
+        assert_eq!(count(account, DayState::Pending), 34, "{}", account.name);
+        assert_eq!(count(account, DayState::Later), 331, "{}", account.name);
     }
 }
 
@@ -561,40 +705,54 @@ fn an_earlier_year_shows_its_months_with_the_coverage_of_its_statements() {
     let overview = overview_of_year(&db, 2025);
     let private = account(&overview, "Private");
 
-    assert_eq!(covers(private)[..8], [Cover::Before; 8]);
-    assert_eq!(private.months[8].cover, Cover::Full);
+    assert_eq!(at(private, "2025-01-01").state, DayState::Missing);
+    assert_eq!(at(private, "2025-08-31").state, DayState::Missing);
+    assert_eq!(at(private, "2025-09-01").state, DayState::Waiting);
+    assert_eq!(at(private, "2025-09-25").state, DayState::Done);
     assert_eq!(
-        private.months[8].tip,
-        "September 2025 · Nr. 009/2025, Nr. 010/2025"
+        at(private, "2025-09-25").tip,
+        "Thu, 25 Sep 2025 · no lines · Nr. 010/2025"
     );
-    assert_eq!(private.months[11].cover, Cover::Missing);
-    assert_eq!(private.months[11].tip, "December 2025 · no statement");
+    assert_eq!(at(private, "2025-12-31").state, DayState::Pending);
+    assert_eq!(
+        at(private, "2025-12-31").tip,
+        "Wed, 31 Dec 2025 · not imported yet"
+    );
 }
 
 #[test]
-fn months_after_today_are_later_with_a_tip_saying_so() {
+fn days_after_today_are_later_with_a_tip_saying_so() {
     let (_dir, db) = seeded();
 
     let next_year = overview_of_year(&db, 2027);
 
     for account in &next_year.accounts {
-        assert_eq!(covers(account), vec![Cover::Later; 12], "{}", account.name);
-        assert_eq!(account.months[0].tip, "January 2027 · still ahead");
-        assert_eq!(account.months[11].tip, "December 2027 · still ahead");
+        assert_eq!(count(account, DayState::Later), 365, "{}", account.name);
+        assert_eq!(
+            account.days[0].tip, "Fri, 1 Jan 2027 · still ahead",
+            "{}",
+            account.name
+        );
+        assert_eq!(
+            account.days[364].tip, "Fri, 31 Dec 2027 · still ahead",
+            "{}",
+            account.name
+        );
     }
 }
 
 #[test]
-fn a_year_before_any_statement_is_all_before_the_first_statement() {
+fn a_year_before_any_statement_is_all_outside_with_no_tips() {
     let (_dir, db) = seeded();
 
     let long_ago = overview_of_year(&db, 2024);
 
     for account in &long_ago.accounts {
-        assert_eq!(covers(account), vec![Cover::Before; 12], "{}", account.name);
-        assert_eq!(
-            account.months[0].tip,
-            "January 2024 · before the first statement"
+        assert_eq!(count(account, DayState::Outside), 366, "{}", account.name);
+        assert!(
+            account.days.iter().all(|d| d.tip.is_empty()),
+            "{}",
+            account.name
         );
     }
 }
@@ -652,6 +810,8 @@ fn a_query_ignores_accents_in_the_account_name() {
             bank: "Example Sparkasse".into(),
             own: true,
             statement_name: None,
+            opened_on: None,
+            closed_on: None,
         },
     )
     .unwrap();

@@ -530,6 +530,8 @@ fn a_line_the_built_in_transfer_rule_ignored_shows_as_a_transfer_whatever_its_st
             bank: "Example Sparkasse".into(),
             own: true,
             statement_name: Some("HOUSEHOLD".into()),
+            opened_on: None,
+            closed_on: None,
         },
     )
     .unwrap();

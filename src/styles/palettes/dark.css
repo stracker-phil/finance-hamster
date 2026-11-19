@@ -66,6 +66,15 @@
   --positive: #16a34a;
   --warning: #f59e0b;
 
+  /* Accounts day grid (ADR 0074): uncovered days in gray, a hole darker; waiting in blue; done in greens by line count */
+  --day-pending: #3a3a40;
+  --day-missing: #5c5c66;
+  --day-waiting: var(--accent-blue);
+  --day-done-0: #1c4a2b;
+  --day-done-1: #1f6635;
+  --day-done-2: #2f9e4f;
+  --day-done-3: #4fd472;
+
   /* Shadows */
   --shadow-panel: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);

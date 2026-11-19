@@ -68,7 +68,7 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0056](0056-dokumente-holds-every-pdf.md) | Dokumente holds every PDF; one detail layout; a real tax-year sidebar | Accepted (2026-11-15) |
 | [0057](0057-overlays-cut-holes-in-the-pdf-preview.md) | Overlays cut holes in the PDF preview instead of hiding it | Accepted (2026-11-16) |
 | [0058](0058-commands-run-off-the-main-thread.md) | Data commands run off the main thread | Accepted (2026-11-16) |
-| [0059](0059-accounts-show-one-calendar-year.md) | Accounts show one calendar year, stepped in the toolbar | Accepted (2026-11-16) |
+| [0059](0059-accounts-show-one-calendar-year.md) | Accounts show one calendar year, stepped in the toolbar | Accepted (2026-11-16); month pills superseded by 0074 |
 | [0060](0060-one-folder-per-profile.md) | One folder per profile; switching starts the app anew | Accepted (2026-11-16); restart superseded by 0061 |
 | [0061](0061-switch-profiles-in-place.md) | Switch profiles in place | Accepted (2026-11-16) |
 | [0062](0062-payslip-values-per-month.md) | Every payslip value is the month's own | Accepted (2026-11-18); home office answer superseded by 0063 |
@@ -83,3 +83,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0071](0071-the-filtered-lines-are-summed.md) | The filtered lines are summed; descriptions stay in the header field | Accepted (2026-11-19) |
 | [0072](0072-yes-no-filters-and-one-open-toggle.md) | More line conditions, and one toggle for the open lines | Accepted (2026-11-19); "Counts as" superseded by 0073 |
 | [0073](0073-anv-item-and-subscription-are-separate-conditions.md) | ANV item and subscription are separate conditions | Accepted (2026-11-19) |
+| [0074](0074-accounts-show-each-day.md) | Accounts show each day of the year | Accepted (2026-11-19) |

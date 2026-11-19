@@ -196,6 +196,8 @@ fn a_query_ignores_accents_in_the_account_name() {
                         own: true,
                         created_at: 1,
                         statement_name: None,
+                        opened_on: None,
+                        closed_on: None,
                     },
                 )
                 .unwrap(),

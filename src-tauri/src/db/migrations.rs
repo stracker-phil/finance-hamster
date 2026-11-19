@@ -292,6 +292,9 @@ pub const MIGRATIONS: &[&str] = &[
              ORDER BY p.month DESC LIMIT 1),
             0))
     END;",
+    // 21: the days an account's statements must cover (ADR 0074).
+    "ALTER TABLE accounts ADD COLUMN opened_on TEXT;
+    ALTER TABLE accounts ADD COLUMN closed_on TEXT;",
 ];
 
 pub fn version(conn: &Connection) -> AppResult<usize> {
@@ -369,6 +372,34 @@ mod tests {
         ]
         .map(String::from)
         .to_vec()
+    }
+
+    #[test]
+    fn a_file_at_version_twenty_gains_open_and_close_days_for_its_accounts_and_keeps_them() {
+        let dir = temp_config_dir();
+        let mut conn = Connection::open(dir.path().join("v20.sqlite")).unwrap();
+        for sql in &MIGRATIONS[..20] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 20i64).unwrap();
+        conn.execute(
+            "INSERT INTO accounts (id, name, bank, iban, own, created_at) \
+             VALUES ('account-1', 'Private', 'Example Sparkasse', 'AT241999900000000001', 1, 1)",
+            [],
+        )
+        .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(version(&conn).unwrap(), MIGRATIONS.len());
+        let row: (String, Option<String>, Option<String>) = conn
+            .query_row(
+                "SELECT name, opened_on, closed_on FROM accounts WHERE id = 'account-1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(row, ("Private".to_string(), None, None));
     }
 
     #[test]

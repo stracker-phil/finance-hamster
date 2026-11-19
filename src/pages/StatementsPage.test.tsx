@@ -64,23 +64,126 @@ describe("StatementsPage", () => {
     expect(mocked.statementsCoverage).not.toHaveBeenCalledWith("", 2025);
   });
 
-  it("marks the months after today as later", async () => {
-    mocked.statementsCoverage.mockResolvedValue(
-      coverage({ accounts: [accountCoverage({ months: [{ cover: "full", tip: "Nov: complete" }, { cover: "later", tip: "Dec: not yet" }] })] }),
-    );
-
-    render(<StatementsPage />);
-
-    expect((await screen.findByTitle("Dec: not yet")).className).toContain("cov--later");
-    expect(screen.getByTitle("Nov: complete").className).not.toContain("cov--later");
-  });
-
-  it("shows the month heads and each month's tip", async () => {
+  it("shows the month heads", async () => {
     render(<StatementsPage />);
 
     await screen.findByText("Private");
-    for (const label of ["Sep", "Oct", "Nov"]) expect(screen.getByText(label)).toBeTruthy();
-    for (const tip of ["Sep: complete", "Oct: until 20 Oct", "Nov: no statement"]) expect(screen.getByTitle(tip)).toBeTruthy();
+    for (const label of ["Jan", "Jun", "Nov", "Dec"]) expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  describe("day grid", () => {
+    it.each([
+      ["31 Oct: no lines", ["day--done", "day--l0"]],
+      ["1 Nov: 3 lines", ["day--done", "day--l2"]],
+      ["2 Nov: 2 lines to review", ["day--waiting"]],
+      ["3 Nov: no statement", ["day--missing"]],
+      ["10 Nov: not imported yet", ["day--pending"]],
+      ["11 Nov: not yet", ["day--later"]],
+    ])("shows the day titled %j with the classes of its state", async (tip, classes) => {
+      render(<StatementsPage />);
+
+      const cell = await screen.findByTitle(tip);
+
+      for (const name of classes) expect(cell.classList.contains(name)).toBe(true);
+    });
+
+    it("gives a done day only the level class of its own level", async () => {
+      render(<StatementsPage />);
+
+      const cell = await screen.findByTitle("1 Nov: 3 lines");
+
+      expect(cell.className).not.toMatch(/day--l[013]/);
+      expect(screen.getByTitle("2 Nov: 2 lines to review").className).not.toMatch(/day--l\d/);
+    });
+
+    it("marks today's day and no other", async () => {
+      render(<StatementsPage />);
+
+      expect((await screen.findByTitle("10 Nov: not imported yet")).classList.contains("day--today")).toBe(true);
+      expect(screen.getByTitle("11 Nov: not yet").classList.contains("day--today")).toBe(false);
+      expect(screen.getByTitle("3 Nov: no statement").classList.contains("day--today")).toBe(false);
+    });
+
+    it("leaves a day outside the account's span without a title", async () => {
+      render(<StatementsPage />);
+
+      await screen.findByText("Private");
+
+      expect(document.querySelectorAll(".day--outside:not([aria-hidden]):not([title])")).toHaveLength(1);
+    });
+
+    it("keeps the empty slots before January 1 hidden from assistive technology", async () => {
+      mocked.statementsCoverage.mockResolvedValue(coverage({ lead: 5 }));
+      render(<StatementsPage />);
+
+      await screen.findByText("Private");
+
+      expect(document.querySelectorAll(".day--outside[aria-hidden='true']")).toHaveLength(5);
+    });
+
+    describe("month highlight", () => {
+      beforeEach(() => {
+        mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage(), accountCoverage({ id: "acc-2", name: "Savings" })] }));
+      });
+
+      it("fades the days of other months in every account row while a month label is hovered", async () => {
+        render(<StatementsPage />);
+        await screen.findByText("Savings");
+
+        await userEvent.hover(screen.getByText("Nov"));
+
+        const october = screen.getAllByTitle("31 Oct: no lines");
+        const november = screen.getAllByTitle("1 Nov: 3 lines");
+        expect(october).toHaveLength(2);
+        for (const cell of october) expect(cell.classList.contains("day--dim")).toBe(true);
+        for (const cell of november) expect(cell.classList.contains("day--dim")).toBe(false);
+      });
+
+      it("clears the fade when the pointer leaves the label", async () => {
+        render(<StatementsPage />);
+        await screen.findByText("Savings");
+        await userEvent.hover(screen.getByText("Nov"));
+
+        await userEvent.unhover(screen.getByText("Nov"));
+
+        for (const cell of screen.getAllByTitle("31 Oct: no lines")) expect(cell.classList.contains("day--dim")).toBe(false);
+      });
+
+      it("fades the other months while a day is hovered", async () => {
+        render(<StatementsPage />);
+        await screen.findByText("Savings");
+
+        await userEvent.hover(screen.getAllByTitle("1 Nov: 3 lines")[0]);
+
+        for (const cell of screen.getAllByTitle("31 Oct: no lines")) expect(cell.classList.contains("day--dim")).toBe(true);
+        expect(screen.getAllByTitle("2 Nov: 2 lines to review")[0].classList.contains("day--dim")).toBe(false);
+      });
+    });
+
+    describe("clicking a day", () => {
+      it.each([
+        ["1 Nov: 3 lines", "2026-11-01"],
+        ["2 Nov: 2 lines to review", "2026-11-02"],
+      ])("filters the account's lines to the day titled %j and opens them", async (tip, date) => {
+        mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ id: "acc-9" })] }));
+        render(<StatementsPage />);
+
+        await userEvent.click(await screen.findByTitle(tip));
+
+        expect(useStore.getState().lineFilter).toEqual({ open: false, conditions: [{ field: "date", op: "on", value: date }] });
+        expect(useStore.getState().route).toEqual({ page: "account", accountId: "acc-9" });
+      });
+
+      it.each(["31 Oct: no lines", "3 Nov: no statement", "10 Nov: not imported yet", "11 Nov: not yet"])("does nothing for the day titled %j", async (tip) => {
+        const before = useStore.getState().lineFilter;
+        render(<StatementsPage />);
+
+        await userEvent.click(await screen.findByTitle(tip));
+
+        expect(useStore.getState().route).toEqual(HOME);
+        expect(useStore.getState().lineFilter).toBe(before);
+      });
+    });
   });
 
   it("draws each account's tile with the letter and tone Rust picked", async () => {
@@ -169,10 +272,11 @@ describe("StatementsPage", () => {
     await waitFor(() => expect(useStore.getState().importPreview).toEqual(preview));
   });
 
-  it("explains the legend of the month cells", async () => {
+  it("explains the legend of the day cells", async () => {
     render(<StatementsPage />);
 
-    for (const label of ["Imported", "Partly", "Missing"]) expect(await screen.findByText(label)).toBeTruthy();
+    expect(await screen.findByText(/Done, fewer/)).toBeTruthy();
+    for (const label of ["Waiting for Review", "No statement", "Not imported yet"]) expect(screen.getByText(label)).toBeTruthy();
   });
 
   describe("review", () => {

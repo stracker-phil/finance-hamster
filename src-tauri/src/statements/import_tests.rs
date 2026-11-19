@@ -33,6 +33,8 @@ pub(crate) fn open_with_accounts() -> (tempfile::TempDir, Db) {
                     own: true,
                     created_at: i as i64,
                     statement_name: None,
+                    opened_on: None,
+                    closed_on: None,
                 },
             )
         })
@@ -568,6 +570,8 @@ fn a_line_to_an_account_that_is_not_the_owners_is_no_transfer() {
                         own: false,
                         created_at: 10,
                         statement_name: None,
+                        opened_on: None,
+                        closed_on: None,
                     },
                 )
                 .unwrap(),

@@ -9,7 +9,7 @@ export type Account = { id: string, name: string, bank: string,
 /**
  * `AT•• •••• 0001`.
  */
-ibanMasked: string, own: boolean, statementName: string | null, };
+ibanMasked: string, own: boolean, statementName: string | null, openedOn: string | null, closedOn: string | null, };
 
 export type AccountCoverage = { id: string, name: string, 
 /**
@@ -27,7 +27,7 @@ stateLabel: string,
 /**
  * Lines neither a rule nor the owner decided.
  */
-toReview: number, months: Array<MonthCover>, 
+toReview: number, days: Array<DayCover>, 
 /**
  * A gap in the chain of statements, in words.
  */
@@ -36,7 +36,7 @@ note: string | null, };
 /**
  * The fields to change; the IBAN stays, as statements are matched by it.
  */
-export type AccountEdit = { name: string, bank: string, own: boolean, statementName: string | null, };
+export type AccountEdit = { name: string, bank: string, own: boolean, statementName: string | null, openedOn: string | null, closedOn: string | null, };
 
 export type AccountLines = { 
 /**
@@ -208,8 +208,6 @@ shortcut: string | null,
  */
 custom: boolean, };
 
-export type Cover = "full" | "part" | "missing" | "before" | "later";
-
 export type Coverage = { 
 /**
  * The calendar year the months belong to.
@@ -218,7 +216,19 @@ year: number,
 /**
  * Every year the page can show, oldest first (`years::shown`).
  */
-years: Array<number>, months: Array<MonthHead>, accounts: Array<AccountCoverage>, 
+years: Array<number>, months: Array<MonthHead>, 
+/**
+ * The empty slots before January 1 in the first week column, Monday first.
+ */
+lead: number, 
+/**
+ * The week columns the year spans.
+ */
+weeks: number, 
+/**
+ * `YYYY-MM-DD`, marked in the grid.
+ */
+today: string, accounts: Array<AccountCoverage>, 
 /**
  * Lines waiting in Review across every account, whatever the filter keeps.
  */
@@ -247,6 +257,18 @@ clickThrough: boolean, };
 export type DataChanged = { tables: Array<string>, };
 
 export type DateOp = "on" | "before" | "after" | "lastDays" | "inMonth";
+
+export type DayCover = { 
+/**
+ * `YYYY-MM-DD`.
+ */
+date: string, state: DayState, 
+/**
+ * 0 for no lines, then 1, 2 to 3, 4 and more: a fixed scale, so a day keeps its shade until its own lines change.
+ */
+level: number, tip: string, };
+
+export type DayState = "done" | "waiting" | "missing" | "pending" | "later" | "outside";
 
 /**
  * A deletion as Settings → Privacy & Data lists it.
@@ -657,13 +679,15 @@ letter: string,
  */
 startLabel: string, };
 
-export type MonthCover = { cover: Cover, tip: string, };
-
 export type MonthHead = { label: string, 
 /**
  * The first month of a year, which gets a stronger mark.
  */
-january: boolean, };
+january: boolean, 
+/**
+ * The week column of its first day.
+ */
+column: number, };
 
 export type MonthView = { 
 /**
@@ -671,7 +695,7 @@ export type MonthView = {
  */
 label: string, total: string, rows: Array<YearRow>, };
 
-export type NewAccount = { name: string, bank: string, iban: string, own: boolean, statementName: string | null, };
+export type NewAccount = { name: string, bank: string, iban: string, own: boolean, statementName: string | null, openedOn: string | null, closedOn: string | null, };
 
 /**
  * Input for `add`, tagged by kind.

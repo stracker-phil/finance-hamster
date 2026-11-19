@@ -100,6 +100,8 @@ mod tests {
             own: true,
             created_at: 1,
             statement_name: None,
+            opened_on: None,
+            closed_on: None,
         };
         db.write(
             Op::new(

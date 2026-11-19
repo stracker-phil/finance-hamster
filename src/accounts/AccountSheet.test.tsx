@@ -50,7 +50,7 @@ describe("AccountSheet adding", () => {
 
     await waitFor(() => expect(messages()).toEqual(["Added Private"]));
     expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
-    expect(mocked.addAccount).toHaveBeenCalledWith({ name: "Private", bank: "Example Bank", iban: "AT61 1904 3002 3457 3201", own: false, statementName: null });
+    expect(mocked.addAccount).toHaveBeenCalledWith({ name: "Private", bank: "Example Bank", iban: "AT61 1904 3002 3457 3201", own: false, statementName: null, openedOn: null, closedOn: null });
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -119,7 +119,7 @@ describe("AccountSheet editing", () => {
 
     await waitFor(() => expect(messages()).toEqual(["Saved Savings"]));
     expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
-    expect(mocked.editAccount).toHaveBeenCalledWith("acc-7", { name: "Savings", bank: "Example Bank", own: false, statementName: null });
+    expect(mocked.editAccount).toHaveBeenCalledWith("acc-7", { name: "Savings", bank: "Example Bank", own: false, statementName: null, openedOn: null, closedOn: null });
     expect(onClose).toHaveBeenCalled();
   });
 

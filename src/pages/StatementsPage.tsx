@@ -1,5 +1,7 @@
 import { ChevronRight, Upload } from "lucide-react";
-import { api, type AccountCoverage } from "../api";
+import { useCallback, useState } from "react";
+import { api, type AccountCoverage, type Coverage } from "../api";
+import { DONE_LEVELS, DayGrid, DayGridHead } from "../statements/DayGrid";
 import { showError } from "../lib/undoToast";
 import { useCoverage } from "../queries/statements";
 import { startImport } from "../statements/importFlow";
@@ -11,8 +13,18 @@ import { useT } from "../i18n";
 
 const STATE_CHIP: Record<AccountCoverage["state"], string> = { ok: "state-chip--ok", behind: "state-chip--warn", gap: "state-chip--warn", review: "state-chip--info" };
 
-function AccountRow({ account }: { account: AccountCoverage }) {
+type Grid = Pick<Coverage, "lead" | "weeks" | "today">;
+
+/** One account's lines on `date`, through the Account page's date filter. */
+function openDay(accountId: string, date: string) {
+  const { setLineFilter, navigate } = useStore.getState();
+  setLineFilter({ open: false, conditions: [{ field: "date", op: "on", value: date }] });
+  navigate({ page: "account", accountId });
+}
+
+function AccountRow({ account, grid, month, onMonth }: { account: AccountCoverage; grid: Grid; month: number | null; onMonth: (month: number | null) => void }) {
   const navigate = useStore((s) => s.navigate);
+  const onDay = useCallback((date: string) => openDay(account.id, date), [account.id]);
   const tone = accountTone(account.tone);
   const text = useT().pages.statements;
   return (
@@ -26,10 +38,8 @@ function AccountRow({ account }: { account: AccountCoverage }) {
             <div className="cov-row__last">{account.last}</div>
           </div>
         </div>
-        <div className={`cov-row__months ${tone}`}>
-          {account.months.map((m, i) => (
-            <span key={i} className={`cov cov--${m.cover}`} title={m.tip} />
-          ))}
+        <div className="cov-row__days">
+          <DayGrid days={account.days} lead={grid.lead} weeks={grid.weeks} today={grid.today} month={month} onMonth={onMonth} onDay={onDay} />
         </div>
         <div className="cov-row__state">
           <span className={`state-chip ${STATE_CHIP[account.state]}`}>{account.stateLabel}</span>
@@ -46,12 +56,14 @@ function AccountRow({ account }: { account: AccountCoverage }) {
   );
 }
 
-/** Coverage per account, January to December of the year in the toolbar. */
+/** Coverage per account, day by day over the year in the toolbar; hovering a month brings its days forward in
+ *  every row. */
 export function StatementsPage({ year }: { year?: number }) {
   const filter = useStore((s) => s.filter);
   const { data } = useCoverage(filter, useStatementsYear(year));
   const navigate = useStore((s) => s.navigate);
   const text = useT().pages.statements;
+  const [month, setMonth] = useState<number | null>(null);
   if (data && data.accounts.length === 0)
     return (
       <EmptyPage title={text.emptyTitle} text={text.emptyText}>
@@ -81,14 +93,10 @@ export function StatementsPage({ year }: { year?: number }) {
         </div>
         <div className="cov-head">
           <span className="cov-head__lead" />
-          {data?.months.map((m, i) => (
-            <span key={i} className={m.january ? "cov-head__month cov-head__month--jan" : "cov-head__month"}>
-              {m.label}
-            </span>
-          ))}
+          <div className="cov-row__days">{data && <DayGridHead months={data.months} weeks={data.weeks} onMonth={setMonth} />}</div>
           <span className="cov-head__tail" />
         </div>
-        {data?.accounts.map((account) => <AccountRow key={account.id} account={account} />)}
+        {data?.accounts.map((account) => <AccountRow key={account.id} account={account} grid={data} month={month} onMonth={setMonth} />)}
         {(data?.accounts.length ?? 0) > 1 && (
           <button type="button" className="link-btn cov-all" onClick={() => navigate({ page: "account", accountId: null })}>
             {text.allTransactions}
@@ -97,20 +105,25 @@ export function StatementsPage({ year }: { year?: number }) {
         )}
         <div className="cov-legend">
           <span>
-            <span className="cov cov--full" />
-            {text.imported}
+            {text.done}, {text.fewer}
+            <span className="cov-legend__scale">
+              {DONE_LEVELS.map((level) => (
+                <span key={level} className={`day day--done day--l${level}`} />
+              ))}
+            </span>
+            {text.more}
           </span>
           <span>
-            <span className="cov cov--part" />
-            {text.partly}
+            <span className="day day--waiting" />
+            {text.toReview}
           </span>
           <span>
-            <span className="cov cov--missing" />
+            <span className="day day--missing" />
             {text.missing}
           </span>
           <span>
-            <span className="cov cov--before" />
-            {text.before}
+            <span className="day day--pending" />
+            {text.pending}
           </span>
           <span className="cov-legend__note">{text.legendNote}</span>
         </div>

@@ -2,6 +2,7 @@
 
 pub mod check;
 pub mod commands;
+pub mod days;
 pub mod documents;
 pub mod import;
 pub mod line_filter;
@@ -13,6 +14,8 @@ pub mod years;
 
 #[cfg(test)]
 mod check_tests;
+#[cfg(test)]
+mod days_tests;
 #[cfg(test)]
 mod documents_tests;
 #[cfg(test)]

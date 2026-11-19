@@ -49,6 +49,8 @@ fn demo_accounts() -> AppResult<Option<Op>> {
                 own: true,
                 created_at: i as i64,
                 statement_name: statement_name(name).map(Into::into),
+                opened_on: None,
+                closed_on: None,
             };
             Change::insert(accounts::TABLE, &row)
         })

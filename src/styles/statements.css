@@ -19,37 +19,51 @@
   background: var(--acct, var(--accent)); color: var(--tile-text); font-size: 12px; font-weight: 700;
 }
 
-.cov-head { display: flex; align-items: center; gap: 4px; padding: 0 4px 8px; }
+.cov-head { display: flex; align-items: center; gap: 4px; padding: 0 4px 6px; }
 .cov-head__lead { width: 210px; flex: none; margin-right: 10px; }
 .cov-head__tail { width: 128px; flex: none; margin-left: 10px; }
-.cov-head__month { flex: 1; text-align: center; font-size: 11px; font-weight: 500; color: var(--text-muted); }
-.cov-head__month--jan { font-weight: 700; color: var(--text-secondary); }
 
-.cov-row { position: relative; padding: 18px 4px; border-top: 1px solid var(--hairline); }
+.cov-row { position: relative; padding: 14px 4px; border-top: 1px solid var(--hairline); }
 .cov-row:last-of-type { border-bottom: 1px solid var(--hairline); }
 .cov-row:hover { background: var(--fill-subtle); }
 .cov-row__open { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; cursor: default; }
 .cov-row__main { position: relative; display: flex; align-items: center; gap: 4px; pointer-events: none; }
 .cov-row__name { width: 210px; flex: none; margin-right: 10px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .cov-row__last { font-size: 12px; color: var(--text-muted); }
-.cov-row__months { flex: 1; display: flex; gap: 4px; }
+.cov-row__days { flex: 1; min-width: 0; }
 .cov-row__state { min-width: 128px; flex: none; margin-left: 10px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--text-muted); }
 .cov-row__note { position: relative; pointer-events: none; display: flex; align-items: center; gap: 6px; margin: 10px 0 0 224px; font-size: 12px; color: var(--text-tertiary); }
 .cov-row__dot { width: 8px; height: 8px; border-radius: 4px; background: var(--warning); }
 
-.cov { flex: 1; height: 8px; border-radius: 4px; display: block; background: var(--acct, var(--accent)); opacity: 0.85; }
-.cov--part { opacity: 1; background: linear-gradient(90deg, var(--acct, var(--accent)) 0 33%, color-mix(in srgb, var(--acct, var(--accent)) 18%, transparent) 33% 100%); }
-.cov--missing { opacity: 1; background: transparent; box-shadow: inset 0 0 0 1.5px var(--warning); }
-.cov--before { opacity: 1; background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
-.cov--later { opacity: 0.5; background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
+/* The day grid (ADR 0074): one column per week, Monday on top; square days that grow with the window up to a cap. */
+.days {
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-template-columns: repeat(var(--weeks), 1fr);
+  gap: 2px; max-width: calc(var(--weeks) * 13px); pointer-events: auto;
+}
+.days--head { grid-template-rows: auto; grid-auto-flow: row; }
+.days__month { grid-row: 1; font-size: 11px; font-weight: 500; color: var(--text-muted); white-space: nowrap; cursor: default; }
+.days__month--jan { font-weight: 700; color: var(--text-secondary); }
+.day { display: block; aspect-ratio: 1; border-radius: 1px; background: var(--day-pending); transition: opacity 120ms ease; }
+.day[data-lines] { cursor: pointer; }
+.day--outside { visibility: hidden; }
+.day--missing { background: var(--day-missing); }
+.day--later { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
+.day--waiting { background: var(--day-waiting); }
+.day--l0 { background: var(--day-done-0); }
+.day--l1 { background: var(--day-done-1); }
+.day--l2 { background: var(--day-done-2); }
+.day--l3 { background: var(--day-done-3); }
+.day--today { box-shadow: 0 0 0 1px var(--text-secondary); }
+.day--dim { opacity: 0.25; }
 
 .state-chip { padding: 3px 9px; border-radius: 11px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .state-chip--ok { color: var(--pill-green-text); background: var(--pill-green-bg); }
 .state-chip--warn { color: var(--chip-miss-text); background: var(--chip-miss-bg); }
 
-.cov-legend { display: flex; align-items: center; gap: 18px; margin-top: 16px; font-size: 12px; color: var(--text-muted); }
+.cov-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 16px; font-size: 12px; color: var(--text-muted); }
 .cov-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.cov-legend .cov { flex: none; width: 18px; }
+.cov-legend .day { flex: none; width: 10px; }
+.cov-legend__scale { display: inline-flex; gap: 2px; }
 .cov-legend__note { margin-left: auto; }
 
 .line-head {

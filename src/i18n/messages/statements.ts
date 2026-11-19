@@ -27,6 +27,9 @@ export const statements = both(
       statementName: "Name on other statements",
       statementNameHint: "How your other accounts' statements name this one. Many bank statements print no IBAN for a transfer, so the name tells it.",
       statementNamePlaceholder: "Household account",
+      openedOn: "Opened on",
+      closedOn: "Closed on",
+      spanHint: "Statements must cover every day in between. Without an opening date, from January 1 of the first statement's year.",
     },
   },
   {
@@ -55,6 +58,9 @@ export const statements = both(
       statementName: "Name auf anderen Kontoauszügen",
       statementNameHint: "Wie die Kontoauszüge deiner anderen Konten dieses nennen. Viele Kontoauszüge drucken bei einer Überweisung keine IBAN, daher verrät es der Name.",
       statementNamePlaceholder: "Haushaltskonto",
+      openedOn: "Eröffnet am",
+      closedOn: "Geschlossen am",
+      spanHint: "Kontoauszüge müssen jeden Tag dazwischen abdecken. Ohne Eröffnungsdatum ab dem 1. Januar des Jahres des ersten Kontoauszugs.",
     },
   },
 );

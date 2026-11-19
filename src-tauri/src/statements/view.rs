@@ -1,9 +1,10 @@
-//! What the Statements page shows: coverage per account, with dates already formatted (ADR 0010).
+//! What the Statements page shows: coverage per account, day by day (ADR 0074), with dates already formatted (ADR 0010).
 
-use chrono::{Datelike, Days, Months, NaiveDate};
+use chrono::{Datelike, Days, NaiveDate};
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::days::{self, DayCover};
 use super::store::{self, StatementRow};
 use super::years;
 use crate::accounts::{self, AccountRow};
@@ -11,18 +12,6 @@ use crate::date::{self, DateOrder};
 use crate::db::Db;
 use crate::error::AppResult;
 use crate::tr;
-
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-pub enum Cover {
-    Full,
-    Part,
-    Missing,
-    /// Before the account's first statement, so nothing is missing.
-    Before,
-    Later,
-}
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "snake_case")]
@@ -43,14 +32,8 @@ pub struct MonthHead {
     pub label: String,
     /// The first month of a year, which gets a stronger mark.
     pub january: bool,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-pub struct MonthCover {
-    pub cover: Cover,
-    pub tip: String,
+    /// The week column of its first day.
+    pub column: u32,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -69,7 +52,7 @@ pub struct AccountCoverage {
     pub state_label: String,
     /// Lines neither a rule nor the owner decided.
     pub to_review: u32,
-    pub months: Vec<MonthCover>,
+    pub days: Vec<DayCover>,
     /// A gap in the chain of statements, in words.
     pub note: Option<String>,
 }
@@ -83,6 +66,12 @@ pub struct Coverage {
     /// Every year the page can show, oldest first (`years::shown`).
     pub years: Vec<i32>,
     pub months: Vec<MonthHead>,
+    /// The empty slots before January 1 in the first week column, Monday first.
+    pub lead: u32,
+    /// The week columns the year spans.
+    pub weeks: u32,
+    /// `YYYY-MM-DD`, marked in the grid.
+    pub today: String,
     pub accounts: Vec<AccountCoverage>,
     /// Lines waiting in Review across every account, whatever the filter keeps.
     pub to_review: u32,
@@ -119,55 +108,6 @@ pub(crate) fn ranges(statements: &[StatementRow]) -> Vec<(NaiveDate, NaiveDate, 
         out.push((from, to, format!("Nr. {:03}/{}", s.number, s.year)));
     }
     out
-}
-
-fn month_cover(first: NaiveDate, today: NaiveDate, statements: &[StatementRow]) -> MonthCover {
-    let heading = date::month_year(first);
-    if first > today {
-        return MonthCover {
-            cover: Cover::Later,
-            tip: tr!("{heading} · still ahead", "{heading} · steht noch bevor"),
-        };
-    }
-    let next = first.checked_add_months(Months::new(1)).unwrap_or(first);
-    let last = (next - Days::new(1)).min(today);
-    let ranges = ranges(statements);
-    let days = (last - first).num_days().max(-1) + 1;
-    let covered = (0..days)
-        .map(|i| first + Days::new(i as u64))
-        .filter(|d| ranges.iter().any(|(from, to, _)| (*from..=*to).contains(d)))
-        .count() as i64;
-    let names: Vec<&str> = ranges
-        .iter()
-        .filter(|(from, to, _)| *from <= last && *to >= first)
-        .map(|(_, _, label)| label.as_str())
-        .collect();
-    let first_statement = ranges.iter().map(|(from, _, _)| *from).min();
-    if first_statement.is_none_or(|start| last < start) {
-        return MonthCover {
-            cover: Cover::Before,
-            tip: tr!(
-                "{heading} · before the first statement",
-                "{heading} · vor dem ersten Kontoauszug"
-            ),
-        };
-    }
-    let (cover, tip) = match covered {
-        0 => (
-            Cover::Missing,
-            tr!("{heading} · no statement", "{heading} · kein Kontoauszug"),
-        ),
-        n if n == days => (Cover::Full, format!("{heading} · {}", names.join(", "))),
-        _ => (
-            Cover::Part,
-            tr!(
-                "{heading} · partly, {}",
-                "{heading} · teilweise, {}",
-                names.join(", ")
-            ),
-        ),
-    };
-    MonthCover { cover, tip }
 }
 
 /// The first break in the chain of statements, oldest first.
@@ -215,8 +155,8 @@ fn account_coverage(
     tone: i64,
     statements: &[StatementRow],
     to_review: u32,
+    days: Vec<DayCover>,
     today: NaiveDate,
-    months: &[NaiveDate],
     order: DateOrder,
     import_after_days: u32,
 ) -> AccountCoverage {
@@ -260,10 +200,7 @@ fn account_coverage(
         state,
         state_label,
         to_review,
-        months: months
-            .iter()
-            .map(|&m| month_cover(m, today, statements))
-            .collect(),
+        days,
         note,
     }
 }
@@ -297,13 +234,15 @@ pub fn year_coverage(
         }
         let statements = db.read(|c| store::statements_of(c, &account.id))?;
         let to_review = waiting.get(&account.id).copied().unwrap_or(0);
+        let lines = db.read(|c| days::lines_by_day(c, &account.id, year))?;
+        let day_covers = days::days(&account, &statements, &lines, year, today, order);
         accounts.push(account_coverage(
             &account,
             crate::tile::tone(index),
             &statements,
             to_review,
+            day_covers,
             today,
-            &shown,
             order,
             import_after_days,
         ));
@@ -316,8 +255,12 @@ pub fn year_coverage(
             .map(|m| MonthHead {
                 label: date::short_month(m).to_string(),
                 january: m.month() == 1,
+                column: days::column(m),
             })
             .collect(),
+        lead: days::lead(year),
+        weeks: days::weeks(year),
+        today: date::iso(today),
         accounts,
         to_review: waiting.values().sum(),
     })

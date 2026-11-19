@@ -8,9 +8,31 @@ export interface AccountValues {
   iban: string;
   own: boolean;
   statementName: string;
+  openedOn: string;
+  closedOn: string;
 }
 
-const EMPTY: AccountValues = { name: "", bank: "", iban: "", own: true, statementName: "" };
+const EMPTY: AccountValues = {
+  name: "",
+  bank: "",
+  iban: "",
+  own: true,
+  statementName: "",
+  openedOn: "",
+  closedOn: "",
+};
+
+const valuesOf = (account: Account): AccountValues => ({
+  name: account.name,
+  bank: account.bank,
+  iban: account.ibanMasked,
+  own: account.own,
+  statementName: account.statementName ?? "",
+  openedOn: account.openedOn ?? "",
+  closedOn: account.closedOn ?? "",
+});
+
+type TextKey = Exclude<keyof AccountValues, "own">;
 
 interface Props {
   /** The account to edit; absent for a new one. Its IBAN can't change. */
@@ -21,15 +43,12 @@ interface Props {
   onSaved: (name: string) => void;
 }
 
-/** Name, bank, IBAN, the own-account switch and the name other statements print; field errors from Rust show
- *  under their field. */
+/** Adds or edits an account; field errors from Rust show under their field. */
 export function AccountForm({ account, submitLabel, onCancel, onSaved }: Props) {
   const id = useId();
   const text = useT().statements.account;
   const cancel = useT().components.cancel;
-  const [values, setValues] = useState<AccountValues>(
-    account ? { name: account.name, bank: account.bank, iban: account.ibanMasked, own: account.own, statementName: account.statementName ?? "" } : EMPTY,
-  );
+  const [values, setValues] = useState<AccountValues>(account ? valuesOf(account) : EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<AccountValues>) => setValues((v) => ({ ...v, ...patch }));
@@ -37,10 +56,15 @@ export function AccountForm({ account, submitLabel, onCancel, onSaved }: Props) 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const statementName = values.statementName.trim() || null;
-    const save = account
-      ? api.editAccount(account.id, { name: values.name, bank: values.bank, own: values.own, statementName })
-      : api.addAccount({ name: values.name, bank: values.bank, iban: values.iban, own: values.own, statementName });
+    const fields = {
+      name: values.name,
+      bank: values.bank,
+      own: values.own,
+      statementName: values.statementName.trim() || null,
+      openedOn: values.openedOn || null,
+      closedOn: values.closedOn || null,
+    };
+    const save = account ? api.editAccount(account.id, fields) : api.addAccount({ ...fields, iban: values.iban });
     save
       .then(() => onSaved(values.name.trim()))
       .catch((err: unknown) => {
@@ -50,13 +74,14 @@ export function AccountForm({ account, submitLabel, onCancel, onSaved }: Props) 
       .finally(() => setBusy(false));
   };
 
-  const field = (key: "name" | "bank" | "iban" | "statementName", label: string, props: { placeholder?: string; disabled?: boolean; autoFocus?: boolean; hint?: string }) => {
+  const field = (key: TextKey, label: string, props: { placeholder?: string; disabled?: boolean; autoFocus?: boolean; hint?: string; type?: "date" }) => {
     const error = errors[`account.${key}`];
     return (
       <div className="form-field">
         <label htmlFor={`${id}-${key}`}>{label}</label>
         <input
           id={`${id}-${key}`}
+          type={props.type}
           className="field"
           value={values[key]}
           aria-invalid={!!error}
@@ -91,6 +116,11 @@ export function AccountForm({ account, submitLabel, onCancel, onSaved }: Props) 
         disabled: !values.own,
         hint: text.statementNameHint,
       })}
+      <div className="account-form__span">
+        {field("openedOn", text.openedOn, { type: "date" })}
+        {field("closedOn", text.closedOn, { type: "date" })}
+      </div>
+      <div className="form-check__desc account-form__span-hint">{text.spanHint}</div>
       <div className="form-field__error" role={errors.form ? "alert" : undefined}>
         {errors.form ?? ""}
       </div>

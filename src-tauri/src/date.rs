@@ -183,6 +183,15 @@ pub fn weekday_short(date: NaiveDate, order: DateOrder) -> String {
     format!("{weekday}, {}", day_month(date, order))
 }
 
+/// `Tue, 10 Nov 2026` / `Tue, Nov 10, 2026` / `Di., 10. Nov. 2026`, a day of the Accounts grid.
+pub fn weekday_short_year(date: NaiveDate, order: DateOrder) -> String {
+    let weekday = match lang() {
+        Language::En => &WEEKDAYS[weekday_index(date)][..3],
+        Language::De => SHORT_WEEKDAYS_DE[weekday_index(date)],
+    };
+    format!("{weekday}, {}", day_month_year(date, order))
+}
+
 /// `November` for 11.
 pub fn month_name(month: u32) -> &'static str {
     NaiveDate::from_ymd_opt(2000, month.clamp(1, 12), 1).map_or("", self::month)
@@ -288,6 +297,37 @@ mod tests {
             weekday_short(day(2026, 11, 15), DateOrder::DayFirst),
             "Sun, 15 Nov"
         );
+    }
+
+    #[test]
+    fn the_short_weekday_with_year_reads_in_the_chosen_order() {
+        let date = day(2026, 11, 10);
+        assert_eq!(
+            weekday_short_year(date, DateOrder::DayFirst),
+            "Tue, 10 Nov 2026"
+        );
+        assert_eq!(
+            weekday_short_year(date, DateOrder::MonthFirst),
+            "Tue, Nov 10, 2026"
+        );
+    }
+
+    #[test]
+    fn the_german_short_weekday_with_year_is_day_first_whatever_the_region_order() {
+        with_lang(Language::De, || {
+            for order in [DateOrder::DayFirst, DateOrder::MonthFirst] {
+                assert_eq!(
+                    weekday_short_year(day(2026, 11, 10), order),
+                    "Di., 10. Nov. 2026",
+                    "{order:?}"
+                );
+                assert_eq!(
+                    weekday_short_year(day(2026, 11, 13), order),
+                    "Fr., 13. Nov. 2026",
+                    "{order:?}"
+                );
+            }
+        });
     }
 
     #[test]
