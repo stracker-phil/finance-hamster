@@ -114,25 +114,29 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
 
         {doc.estimate && (
           <div className="anv-result">
-            <div className="anv-result__main">
-              <div className="add-doc__hint">{doc.year ? text.countsIn(doc.year) : text.countsAs}</div>
-              <div className="anv-result__amount">{doc.estimate.anv}</div>
-              <div className="add-doc__hint">{doc.estimate.formula}</div>
+            <div className="add-doc__hint">{doc.year ? text.countsIn(doc.year) : text.countsAs}</div>
+            <div className="anv-result__figure">
+              <span className="anv-result__amount">{doc.estimate.anv}</span>
+              <span className="add-doc__hint">{doc.estimate.formula}</span>
             </div>
             {shareOpen ? (
               <div className="anv-result__share">
-                <div className="doc-form__row">
-                  <label htmlFor={`${id}-share`} className="add-doc__hint">
-                    {text.workShare}
-                  </label>
+                <label htmlFor={`${id}-share`}>{text.workShare}</label>
+                <span className="anv-result__percent">
                   <SavedInput id={`${id}-share`} value={String(doc.workShare)} inputMode="numeric" className="anv-result__input" onSave={(text) => save({ field: "workShare", value: text })} />
                   <span className="add-doc__hint">%</span>
-                </div>
-                {doc.estimate.shareHint && <span className="add-doc__hint">{doc.estimate.shareHint}</span>}
-                <FieldError message={errors["document.workShare"]} />
+                </span>
+                {/* An error takes the hint's place, so nothing below moves. */}
+                {errors["document.workShare"] ? (
+                  <span className="form-field__error anv-result__wide" role="alert">
+                    {errors["document.workShare"]}
+                  </span>
+                ) : (
+                  doc.estimate.shareHint && <span className="add-doc__hint anv-result__wide">{doc.estimate.shareHint}</span>
+                )}
               </div>
             ) : (
-              <button type="button" className="link-btn" onClick={() => setShareOpen(true)}>
+              <button type="button" className="link-btn anv-result__more" onClick={() => setShareOpen(true)}>
                 {text.partlyPrivate}
               </button>
             )}
