@@ -1,4 +1,4 @@
-//! A typed Brutto, SV or LSt compared with the two payslips before it, to catch typos (ADR 0064): the same value as
+//! A typed Brutto, SV, LSt or net compared with the two payslips before it, to catch typos (ADR 0064): the same value as
 //! one of them, a move in Brutto's direction, or a move that doesn't fit Brutto. The annual payslip (L16) is
 //! compared with the sum of the twelve months instead (ADR 0066).
 
@@ -23,12 +23,23 @@ pub enum PayslipCheck {
     Odd,
 }
 
+/// The value a payslip is checked on: a net only as typed, since an empty one is Brutto − SV − LSt, whose marks
+/// it would repeat.
 fn amount(row: &PayslipRow, name: PayslipAmount) -> Option<i64> {
+    match name {
+        PayslipAmount::Net => row.net,
+        _ => earlier_amount(row, name),
+    }
+}
+
+/// The value an earlier payslip is compared with; its net as typed or by default.
+fn earlier_amount(row: &PayslipRow, name: PayslipAmount) -> Option<i64> {
     match name {
         PayslipAmount::Gross => row.gross,
         PayslipAmount::Social => row.social,
         PayslipAmount::Tax => row.tax,
-        PayslipAmount::Net | PayslipAmount::Payout => None,
+        PayslipAmount::Net => row.net_or_default(),
+        PayslipAmount::Payout => None,
     }
 }
 
@@ -46,7 +57,7 @@ fn movement(value: i64, before: &[i64]) -> Option<PayslipCheck> {
 
 /// The check of `name` on `row` and its tooltip; `earlier` are the payslips before it, newest first. January moves
 /// on its own (new rates, caps and tax brackets), so it is never odd; LSt may move alone when an allowance changes,
-/// so only a move against Brutto is odd for it.
+/// so only a move against Brutto is odd for it, and for the net, which follows LSt.
 pub fn check(
     row: &PayslipRow,
     earlier: &[PayslipRow],
@@ -57,7 +68,7 @@ pub fn check(
     let recent = &earlier[..earlier.len().min(2)];
     let before: Vec<(u32, i64)> = recent
         .iter()
-        .filter_map(|p| Some((p.month, amount(p, name)?)))
+        .filter_map(|p| Some((p.month, earlier_amount(p, name)?)))
         .collect();
     let values: Vec<i64> = before.iter().map(|(_, c)| *c).collect();
     let moved = movement(value, &values)?;
@@ -76,6 +87,13 @@ pub fn check(
     };
     Some(match (gross, name) {
         (g, _) if g == moved => (moved, note),
+        (PayslipCheck::Same, PayslipAmount::Net) => (
+            moved,
+            crate::tr!(
+                "Brutto unchanged: LSt or an allowance changed? · {note}",
+                "Brutto gleich: LSt oder ein Freibetrag geändert? · {note}"
+            ),
+        ),
         (PayslipCheck::Same, PayslipAmount::Tax) => (
             moved,
             crate::tr!(
@@ -105,6 +123,9 @@ pub fn annual_check(
     name: PayslipAmount,
     format: NumberFormat,
 ) -> Option<(PayslipCheck, String)> {
+    if matches!(name, PayslipAmount::Net | PayslipAmount::Payout) {
+        return None;
+    }
     let value = amount(annual, name)?;
     let values: Vec<i64> = months.iter().filter_map(|p| amount(p, name)).collect();
     if values.len() != 12 {
@@ -181,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    fn there_is_no_mark_for_net_payout_an_empty_field_or_without_an_earlier_value() {
+    fn there_is_no_mark_for_an_empty_net_payout_an_empty_field_or_without_an_earlier_value() {
         let earlier = jan_feb(3450, 504, 400);
         let mut empty = slip(2026, 3, 3450, 504, 400);
         empty.social = None;
@@ -411,6 +432,124 @@ mod tests {
         );
     }
 
+    fn with_net(mut row: PayslipRow, euros: i64) -> PayslipRow {
+        row.net = Some(euros * 100);
+        row
+    }
+
+    fn net_check(row: &PayslipRow, earlier: &[PayslipRow]) -> Option<(PayslipCheck, String)> {
+        check(row, earlier, PayslipAmount::Net, DOT)
+    }
+
+    const NET_NOTE: &str = "January 2,546.00 · February 2,546.00";
+
+    #[test]
+    fn a_typed_net_equal_to_one_of_the_two_before_is_the_same() {
+        let earlier = vec![
+            with_net(slip(2026, 2, 3450, 504, 400), 2500),
+            slip(2026, 1, 3450, 504, 400),
+        ];
+
+        for (net, expected_note) in [
+            (2500, "January 2,546.00 · February 2,500.00"),
+            (2546, "January 2,546.00 · February 2,500.00"),
+        ] {
+            let row = with_net(slip(2026, 3, 3600, 504, 400), net);
+
+            assert_eq!(
+                net_check(&row, &earlier),
+                Some((Same, expected_note.to_string())),
+                "{net}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_typed_net_follows_brutto_or_is_odd_against_it() {
+        let earlier = jan_feb(3450, 504, 400);
+        let other_way = format!("Brutto moved the other way · {NET_NOTE}");
+
+        for (gross, net, expected) in [
+            (3600, 2700, (Up, NET_NOTE.to_string())),
+            (3600, 2400, (Odd, other_way.clone())),
+            (3300, 2400, (Down, NET_NOTE.to_string())),
+            (3300, 2700, (Odd, other_way.clone())),
+        ] {
+            let row = with_net(slip(2026, 3, gross, 504, 400), net);
+
+            assert_eq!(net_check(&row, &earlier), Some(expected), "{gross} {net}");
+        }
+    }
+
+    #[test]
+    fn a_typed_net_moving_while_brutto_stays_keeps_up_or_down_with_an_lst_note() {
+        let earlier = jan_feb(3450, 504, 400);
+
+        for (net, expected) in [(2600, Up), (2500, Down)] {
+            let row = with_net(slip(2026, 3, 3450, 504, 400), net);
+
+            assert_eq!(
+                net_check(&row, &earlier),
+                Some((
+                    expected,
+                    format!("Brutto unchanged: LSt or an allowance changed? · {NET_NOTE}")
+                )),
+                "{net}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_typed_net_in_january_is_never_odd() {
+        let december = vec![
+            slip(2025, 12, 3450, 504, 400),
+            slip(2025, 11, 3450, 504, 400),
+        ];
+
+        for (gross, net, expected) in [(3600, 2400, Down), (3300, 2700, Up), (3450, 2546, Same)] {
+            let row = with_net(slip(2026, 1, gross, 504, 400), net);
+
+            assert_eq!(
+                net_check(&row, &december).map(|(mark, _)| mark),
+                Some(expected),
+                "{gross} {net}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_typed_net_without_brutto_shows_its_own_move() {
+        let earlier = jan_feb(3450, 504, 400);
+        let mut row = with_net(slip(2026, 3, 0, 504, 400), 2700);
+        row.gross = None;
+
+        assert_eq!(net_check(&row, &earlier), Some((Up, NET_NOTE.to_string())));
+    }
+
+    #[test]
+    fn the_net_notes_read_in_german() {
+        let earlier = jan_feb(3450, 504, 400);
+
+        let notes: Vec<String> = with_lang(Language::De, || {
+            [(3450, 2600), (3600, 2400)]
+                .into_iter()
+                .map(|(gross, net)| {
+                    net_check(&with_net(slip(2026, 3, gross, 504, 400), net), &earlier)
+                        .unwrap()
+                        .1
+                })
+                .collect()
+        });
+
+        assert_eq!(
+            notes,
+            [
+                "Brutto gleich: LSt oder ein Freibetrag geändert? · Januar 2,546.00 · Februar 2,546.00",
+                "Brutto in die andere Richtung · Januar 2,546.00 · Februar 2,546.00",
+            ]
+        );
+    }
+
     #[test]
     fn the_note_of_a_single_earlier_value_names_just_that_month() {
         let earlier = vec![slip(2026, 2, 3450, 504, 400)];
@@ -589,8 +728,18 @@ mod tests {
         let months = twelve_months(3000, 500, 400);
         let mut annual = slip(2025, 13, 36_000, 6_000, 4_800);
         annual.social = None;
+        let months_with_net: Vec<PayslipRow> =
+            months.iter().cloned().map(|p| with_net(p, 2100)).collect();
 
         assert_eq!(annual_mark(&annual, &months, PayslipAmount::Social), None);
+        assert_eq!(
+            annual_mark(
+                &with_net(annual.clone(), 25_200),
+                &months_with_net,
+                PayslipAmount::Net
+            ),
+            None
+        );
         assert_eq!(annual_mark(&annual, &months, PayslipAmount::Net), None);
         assert_eq!(annual_mark(&annual, &months, PayslipAmount::Payout), None);
     }

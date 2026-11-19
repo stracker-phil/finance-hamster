@@ -2187,6 +2187,63 @@ mod views {
     }
 
     #[test]
+    fn a_typed_net_is_checked_against_the_default_net_of_the_two_months_before() {
+        for (net, expected, note) in [
+            (
+                "2546",
+                PayslipCheck::Same,
+                "January 2,546.00 · February 2,546.00",
+            ),
+            (
+                "2600",
+                PayslipCheck::Up,
+                "Brutto unchanged: LSt or an allowance changed? · January 2,546.00 · February 2,546.00",
+            ),
+            (
+                "2500",
+                PayslipCheck::Down,
+                "Brutto unchanged: LSt or an allowance changed? · January 2,546.00 · February 2,546.00",
+            ),
+        ] {
+            let (dir, db) = open();
+            add_in(&db, &dir, 2026, 1, ["3450", "504", "400"]);
+            add_in(&db, &dir, 2026, 2, ["3450", "504", "400"]);
+            let id = add_in(&db, &dir, 2026, 3, ["3450", "504", "400"]);
+            change(&db, &id, amount(PayslipAmount::Net, net));
+
+            assert_eq!(
+                checks(&db, &id).pop().unwrap(),
+                (PayslipAmount::Net, Some(expected), note.to_string()),
+                "{net}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_typed_net_moving_against_brutto_is_odd_and_an_empty_net_has_no_mark() {
+        let (dir, db) = open();
+        add_in(&db, &dir, 2026, 1, ["3450", "504", "400"]);
+        add_in(&db, &dir, 2026, 2, ["3450", "504", "400"]);
+        let march = add_in(&db, &dir, 2026, 3, ["3600", "504", "400"]);
+
+        assert_eq!(
+            checks(&db, &march).pop().unwrap(),
+            (PayslipAmount::Net, None, String::new())
+        );
+
+        change(&db, &march, amount(PayslipAmount::Net, "2400"));
+
+        assert_eq!(
+            checks(&db, &march).pop().unwrap(),
+            (
+                PayslipAmount::Net,
+                Some(PayslipCheck::Odd),
+                "Brutto moved the other way · January 2,546.00 · February 2,546.00".to_string()
+            )
+        );
+    }
+
+    #[test]
     fn january_compares_with_the_previous_years_last_two_payslips() {
         let (dir, db) = open();
         add_in(&db, &dir, 2025, 10, ["3450", "540", "400"]);

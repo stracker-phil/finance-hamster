@@ -78,3 +78,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0066](0066-the-annual-payslip-gives-the-years-values.md) | The annual payslip (L16) gives the year's values | Accepted (2026-11-19); "same fields" superseded by 0067 |
 | [0067](0067-the-annual-payslip-has-no-net-or-payout.md) | The annual payslip (L16) has no net or payout | Accepted (2026-11-19) |
 | [0068](0068-the-payout-is-checked-against-the-bank.md) | The payout is checked against the bank statements | Accepted (2026-11-19) |
+| [0069](0069-a-typed-net-is-checked-like-the-income-tax.md) | A typed net is checked like the income tax | Accepted (2026-11-19) |

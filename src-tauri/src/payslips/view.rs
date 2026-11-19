@@ -77,8 +77,8 @@ pub struct PayslipField {
     pub value: String,
     /// What an empty field stands for; empty where it has no default.
     pub placeholder: String,
-    /// Against the two payslips before, the payout against the bank statements; None for net, an empty field or
-    /// nothing to compare with.
+    /// Against the two payslips before, the payout against the bank statements; None for an empty field (a net
+    /// left to its default included) or nothing to compare with.
     pub check: Option<PayslipCheck>,
     /// The check's tooltip: the earlier values it compared with.
     pub check_note: String,

@@ -692,8 +692,8 @@ value: string,
  */
 placeholder: string, 
 /**
- * Against the two payslips before, the payout against the bank statements; None for net, an empty field or
- * nothing to compare with.
+ * Against the two payslips before, the payout against the bank statements; None for an empty field (a net
+ * left to its default included) or nothing to compare with.
  */
 check: PayslipCheck | null, 
 /**
