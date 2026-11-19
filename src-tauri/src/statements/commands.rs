@@ -7,7 +7,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use ts_rs::TS;
 
-use super::import::{self, ImportPreview};
+use super::batch;
+use super::import::ImportPreview;
 use super::line_filter::LineFilter;
 use super::lines::{self, AccountLines};
 use super::view::{self, Coverage};
@@ -28,17 +29,17 @@ fn prepare(app: &AppHandle, path: &std::path::Path) -> AppResult<ImportPreview> 
     let state = app.state::<AppState>();
     let bytes = std::fs::read(path)?;
     let db = state.db();
-    let pending = import::prepare(&db, db.dir(), bytes)?;
+    let prepared = batch::prepare(&db, db.dir(), bytes)?;
     let file_name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let token = state.imports.put(pending.clone());
-    import::preview(
+    let token = state.imports.put(prepared.clone());
+    batch::preview(
         &state.db(),
         token,
         file_name,
-        &pending,
+        &prepared,
         state.settings.get().number_format,
         DateOrder::system(),
     )
@@ -76,14 +77,14 @@ pub async fn statement_import_choose(app: AppHandle) -> AppResult<Option<ImportP
         .map(Some)
 }
 
-/// Imports a read statement; returns the label of the change.
+/// Imports a read file's statements; returns the label of the change.
 #[tauri::command]
 pub async fn statement_import_commit(
     app: AppHandle,
     state: State<'_, AppState>,
     token: String,
 ) -> AppResult<String> {
-    let pending = state.imports.take(&token).ok_or_else(|| {
+    let prepared = state.imports.take(&token).ok_or_else(|| {
         AppError::NotFound(tr!(
             "This statement is no longer waiting to be imported",
             "Dieser Kontoauszug wartet nicht mehr auf den Import"
@@ -91,7 +92,7 @@ pub async fn statement_import_commit(
     })?;
     let now = chrono::Utc::now().timestamp_millis();
     let db = state.db();
-    let (written, _) = import::commit(&db, db.dir(), pending, now, Source::Import)?;
+    let written = batch::commit(&db, db.dir(), prepared, now, Source::Import)?;
     announce(&app, &written);
     Ok(written.label)
 }

@@ -1,5 +1,5 @@
 //! PDFs through PDFKit (ADR 0018, ADR 0037): the text of each page with its layout kept, and pages rendered
-//! to PNG. Files are opened read-only and never changed.
+//! to PNG. Files are opened read-only and never changed; a page range can be copied into a new PDF.
 
 pub mod layout;
 pub mod write;
@@ -7,12 +7,13 @@ pub mod write;
 #[cfg(test)]
 mod tests;
 
+use std::ops::Range;
 use std::path::Path;
 
 use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep};
-use objc2_foundation::{NSData, NSDictionary, NSRange, NSSize, NSString, NSURL};
+use objc2_foundation::{NSCopying, NSData, NSDictionary, NSRange, NSSize, NSString, NSURL};
 use objc2_pdf_kit::{PDFDisplayBox, PDFDocument, PDFPage};
 
 use crate::error::{AppError, AppResult};
@@ -71,12 +72,31 @@ impl Pdf {
 
     /// Each page's lines, laid out as fixed-width text (`layout::lines`).
     pub fn text_pages(&self) -> AppResult<Vec<Vec<String>>> {
-        (0..self.page_count())
-            .map(|i| {
-                let page = self.page(i)?;
-                Ok(layout::trim_margin(layout::lines(&glyphs(&page))))
-            })
-            .collect()
+        (0..self.page_count()).map(|i| self.text_page(i)).collect()
+    }
+
+    pub fn text_page(&self, index: usize) -> AppResult<Vec<String>> {
+        let page = self.page(index)?;
+        Ok(layout::trim_margin(layout::lines(&glyphs(&page))))
+    }
+
+    /// The pages in `range` as a PDF of their own, each page copied as it is.
+    pub fn extract(&self, range: Range<usize>) -> AppResult<Vec<u8>> {
+        // SAFETY: a new, empty document.
+        let document = unsafe { PDFDocument::new() };
+        for (at, index) in range.enumerate() {
+            let page = self.page(index)?.copy();
+            // SAFETY: `at` is the document's page count, the next free index.
+            unsafe { document.insertPage_atIndex(&page, at) };
+        }
+        // SAFETY: a plain getter; None when PDFKit can't write the document.
+        let data = unsafe { document.dataRepresentation() };
+        data.map(|d| d.to_vec()).ok_or_else(|| {
+            AppError::Internal(crate::tr!(
+                "Couldn't copy the PDF pages",
+                "Die PDF-Seiten ließen sich nicht kopieren"
+            ))
+        })
     }
 
     /// The page as a PNG no wider than `max_width` pixels, keeping its proportions.

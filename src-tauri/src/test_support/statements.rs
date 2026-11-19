@@ -269,6 +269,32 @@ impl Statement {
     }
 }
 
+/// Several statements in one PDF, one after another, as a bank's batch export prints them.
+#[cfg(test)]
+pub fn batch_pdf(statements: &[Statement]) -> Vec<u8> {
+    render(statements.iter().flat_map(Statement::text_pages).collect())
+}
+
+/// `batch_pdf` where the statement at `at` has one line's amount changed but its original sums printed.
+#[cfg(test)]
+pub fn tampered_batch_pdf(statements: &[Statement], at: usize, line: usize, cents: i64) -> Vec<u8> {
+    render(
+        statements
+            .iter()
+            .enumerate()
+            .flat_map(|(i, statement)| {
+                let mut changed = statement.clone();
+                if i == at
+                    && let Some(l) = changed.lines.get_mut(line)
+                {
+                    l.cents = cents;
+                }
+                changed.text_pages_with(statement.sums())
+            })
+            .collect(),
+    )
+}
+
 fn render(text_pages: Vec<Vec<String>>) -> Vec<u8> {
     let pages: Vec<Page> = text_pages
         .into_iter()

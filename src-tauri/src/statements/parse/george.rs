@@ -12,6 +12,7 @@ pub const LAYOUT: &str = "sparkasse-george-1";
 
 /// The column titles above the bookings on every page.
 const COLUMNS: &str = "Buchungstext/Booking";
+const OLD_BALANCE: &str = "Alter Kontostand";
 
 pub fn recognizes(pages: &[Vec<String>]) -> bool {
     pages.first().is_some_and(|page| {
@@ -20,9 +21,13 @@ pub fn recognizes(pages: &[Vec<String>]) -> bool {
     })
 }
 
-/// The first page's lines above the column titles.
-fn header(pages: &[Vec<String>]) -> &[String] {
-    let page = pages.first().map_or(&[][..], Vec::as_slice);
+/// The first page of a statement prints its balances above the column titles; later pages don't.
+pub fn starts(page: &[String]) -> bool {
+    page.iter().any(|l| l.contains(COLUMNS)) && header(page).iter().any(|l| l.contains(OLD_BALANCE))
+}
+
+/// The page's lines above the column titles.
+fn header(page: &[String]) -> &[String] {
     let end = page
         .iter()
         .position(|l| l.contains(COLUMNS))
@@ -65,10 +70,10 @@ fn iban(header: &[String]) -> Result<String, ParseError> {
 }
 
 pub fn parse(pages: &[Vec<String>]) -> Result<ParsedStatement, ParseError> {
-    let header = header(pages);
+    let header = header(pages.first().map_or(&[][..], Vec::as_slice));
     let (number, year) = number(header)?;
     let iban = iban(header)?;
-    let old_balance = sum(header, "Alter Kontostand")?;
+    let old_balance = sum(header, OLD_BALANCE)?;
     let credits = sum(header, "Gutschriften")?.abs();
     let debits = -sum(header, "Belastungen")?.abs();
     let new_balance = sum(header, "Neuer Kontostand")?;

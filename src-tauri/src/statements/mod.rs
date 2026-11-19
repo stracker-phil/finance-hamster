@@ -1,5 +1,7 @@
-//! Bank statements: reading the bank's text PDF (`parse`), checking it (`check`) and its file hash.
+//! Bank statements: reading the bank's text PDF (`parse`), checking it (`check`), batches of them (`batch`) and
+//! the file hash.
 
+pub mod batch;
 pub mod check;
 pub mod commands;
 pub mod days;
@@ -8,10 +10,13 @@ pub mod import;
 pub mod line_filter;
 pub mod lines;
 pub mod parse;
+pub mod preview;
 pub mod store;
 pub mod view;
 pub mod years;
 
+#[cfg(test)]
+mod batch_tests;
 #[cfg(test)]
 mod check_tests;
 #[cfg(test)]
@@ -31,11 +36,11 @@ use std::fmt::Write as _;
 
 use sha2::{Digest, Sha256};
 
-/// Whether the PDF reads as a statement of a layout Hamster knows.
+/// Whether the PDF starts like a statement of a layout Hamster knows; only its first page is read.
 pub fn is_statement(bytes: &[u8]) -> bool {
     crate::platform::pdf::Pdf::from_bytes(bytes)
-        .and_then(|pdf| pdf.text_pages())
-        .is_ok_and(|pages| parse::parse(&pages).is_ok())
+        .and_then(|pdf| pdf.text_page(0))
+        .is_ok_and(|page| parse::recognizes(&[page]))
 }
 
 /// The file's SHA-256 in hex; the same hash on import is a duplicate.
@@ -71,6 +76,17 @@ mod tests {
     #[test]
     fn a_demo_statement_reads_as_a_statement() {
         let bytes = crate::test_support::statements::demo_month(10, 2026, 10, 141_230).pdf();
+        assert!(is_statement(&bytes));
+    }
+
+    #[test]
+    fn a_batch_of_statements_reads_as_a_statement() {
+        use crate::test_support::statements::{batch_pdf, demo_month};
+
+        let bytes = batch_pdf(&[
+            demo_month(9, 2026, 9, 141_230),
+            demo_month(10, 2026, 10, 313_542),
+        ]);
         assert!(is_statement(&bytes));
     }
 

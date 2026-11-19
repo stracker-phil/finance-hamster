@@ -17,12 +17,17 @@ function CheckRow({ ok, title, detail, mono }: { ok: boolean; title: string; det
   );
 }
 
-/** What was read and checked; nothing is stored until Import. */
+/** What was read and checked, for one statement or a batch of them; nothing is stored until Import. */
 export function ImportSheet({ preview, onImported }: { preview: ImportPreview; onImported?: () => void }) {
   const id = useId();
   const text = useT().statements.importSheet;
   const cancel = useT().components.cancel;
   const [busy, setBusy] = useState(false);
+  const batch = preview.statements > 1 || preview.skipped !== null;
+  const read = batch ? text.batchRead(preview.lines, preview.statements) : text.read(preview.lines);
+  const recognized = batch ? text.batchRecognized : text.recognized;
+  const balance = batch ? text.batchBalance : text.balance;
+  const balanceDetail = batch ? text.batchBalanceDetail(preview.balance) : text.balanceDetail(preview.balance);
   const close = () => {
     void api.statementImportCancel(preview.token).catch(() => {});
     useStore.getState().setImportPreview(null);
@@ -43,7 +48,7 @@ export function ImportSheet({ preview, onImported }: { preview: ImportPreview; o
   };
   return (
     <Modal labelledBy={id} onClose={close}>
-      <h2 id={id}>{text.title}</h2>
+      <h2 id={id}>{batch ? text.batchTitle : text.title}</h2>
       <div className="import-file">
         <FileText size={28} strokeWidth={1.5} />
         <div className="import-file__text">
@@ -53,11 +58,12 @@ export function ImportSheet({ preview, onImported }: { preview: ImportPreview; o
         <span className="import-file__account">{preview.accountName}</span>
       </div>
       <div className="import-checks">
-        <CheckRow ok title={text.read(preview.lines)} detail={text.recognized} />
-        <CheckRow ok title={text.balance} detail={text.balanceDetail(preview.balance)} mono />
+        <CheckRow ok title={read} detail={recognized} />
+        <CheckRow ok title={balance} detail={balanceDetail} mono />
         <CheckRow ok={preview.chain !== "gap"} title={preview.chainTitle} detail={preview.chainDetail} />
+        {preview.skipped !== null && <CheckRow ok title={text.skipped} detail={preview.skipped} />}
       </div>
-      <p title={preview.file}>{text.copiedTo}</p>
+      <p title={preview.file}>{batch ? text.batchCopiedTo : text.copiedTo}</p>
       <div className="actions">
         <button type="button" className="btn" onClick={close}>
           {cancel}

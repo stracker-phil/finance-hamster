@@ -85,3 +85,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0073](0073-anv-item-and-subscription-are-separate-conditions.md) | ANV item and subscription are separate conditions | Accepted (2026-11-19) |
 | [0074](0074-accounts-show-each-day.md) | Accounts show each day of the year | Accepted (2026-11-19); blue superseded by 0075 |
 | [0075](0075-waiting-days-are-amber.md) | Waiting days are amber | Accepted (2026-11-19) |
+| [0076](0076-batch-statements-split-into-one-pdf-each.md) | Batch statements split into one PDF each | Accepted (2026-11-19) |

@@ -52,6 +52,51 @@ describe("ImportSheet", () => {
     expect(screen.getByText("Import it first to close the gap.")).toBeTruthy();
   });
 
+  it("keeps the single-statement texts and shows no skipped row for one statement", () => {
+    renderSheet();
+
+    expect(screen.getByText("Balance adds up")).toBeTruthy();
+    expect(screen.queryByText("Already imported")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Import statements" })).toBeNull();
+  });
+
+  describe("a batch of statements", () => {
+    const batch = importPreview({
+      token: "tok-batch",
+      statements: 3,
+      lines: 120,
+      balance: "1,000.00 + 2,500.00 − 1,800.00 = 1,700.00",
+      skipped: "Nr. 008/2026 was already imported.",
+    });
+
+    it("shows the batch title, the line and statement count, the balance detail and the skipped row", () => {
+      renderSheet(undefined, batch);
+
+      expect(screen.getByRole("dialog", { name: "Import statements" })).toBeTruthy();
+      expect(screen.getByText("Read 120 lines in 3 statements")).toBeTruthy();
+      expect(screen.getByText("Every balance adds up")).toBeTruthy();
+      expect(screen.getByText("1,000.00 + 2,500.00 − 1,800.00 = 1,700.00 · each statement matches its printed new balance")).toBeTruthy();
+      expect(screen.getByText("Already imported")).toBeTruthy();
+      expect(screen.getByText("Nr. 008/2026 was already imported.")).toBeTruthy();
+    });
+
+    it("uses the batch layout when only skipped statements remain next to a single new one", () => {
+      renderSheet(undefined, importPreview({ statements: 1, skipped: "Nr. 008/2026 was already imported." }));
+
+      expect(screen.getByRole("dialog", { name: "Import statements" })).toBeTruthy();
+      expect(screen.getByText("Read 42 lines in 1 statement")).toBeTruthy();
+    });
+
+    it("commits its token on Import", async () => {
+      renderSheet(undefined, batch);
+
+      await userEvent.click(screen.getByRole("button", { name: "Import" }));
+
+      expect((await screen.findByRole("status")).textContent).toContain("Imported Nr. 010/2026");
+      expect(mocked.statementImportCommit).toHaveBeenCalledWith("tok-batch");
+    });
+  });
+
   it("hides the PDF preview while open", async () => {
     render(
       <>

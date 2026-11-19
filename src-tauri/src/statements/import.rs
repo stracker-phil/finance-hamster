@@ -1,30 +1,27 @@
 //! Importing a statement PDF: read and check it (`prepare`, nothing written yet), then copy the file unchanged
 //! to `statements/<year>/` and store its lines once (`commit`, one undoable op).
 
-use std::collections::HashMap;
-use std::path::Path;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use serde::Serialize;
-use ts_rs::TS;
-
-use super::check::{self, Chain, Previous};
+use super::check;
 use super::parse::{
     self,
     model::{ParsedLine, ParsedStatement},
 };
 use super::store::{self, StatementRow, TransactionRow};
 use crate::accounts::{self, AccountRow};
-use crate::date::{self, DateOrder};
+use crate::date;
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
 use crate::lock::MutexExt;
-use crate::money::{Money, format_money, format_plain, format_signed};
 use crate::platform::pdf::Pdf;
 use crate::rules;
-use crate::settings::NumberFormat;
 use crate::store::json_file::write_private_file;
 use crate::tr;
+
+pub use super::preview::{ChainKind, ImportPreview, preview};
 
 pub const FOLDER: &str = "statements";
 
@@ -39,18 +36,37 @@ pub struct Pending {
     pub file: String,
 }
 
-/// Statements read but not yet imported, by token; the page only ever holds the token.
+/// A file read and checked: its statements still to import, and the labels of a batch's statements that already
+/// are.
+#[derive(Clone, Debug)]
+pub struct Prepared {
+    pub statements: Vec<Pending>,
+    pub skipped: Vec<String>,
+}
+
+impl From<Pending> for Prepared {
+    fn from(pending: Pending) -> Prepared {
+        Prepared {
+            statements: vec![pending],
+            skipped: Vec::new(),
+        }
+    }
+}
+
+/// Files read but not yet imported, by token; the page only ever holds the token.
 #[derive(Default)]
-pub struct ImportQueue(Mutex<HashMap<String, Pending>>);
+pub struct ImportQueue(Mutex<HashMap<String, Prepared>>);
 
 impl ImportQueue {
-    pub fn put(&self, pending: Pending) -> String {
+    pub fn put(&self, prepared: impl Into<Prepared>) -> String {
         let token = uuid::Uuid::new_v4().to_string();
-        self.0.lock_unpoisoned().insert(token.clone(), pending);
+        self.0
+            .lock_unpoisoned()
+            .insert(token.clone(), prepared.into());
         token
     }
 
-    pub fn take(&self, token: &str) -> Option<Pending> {
+    pub fn take(&self, token: &str) -> Option<Prepared> {
         self.0.lock_unpoisoned().remove(token)
     }
 
@@ -59,36 +75,7 @@ impl ImportQueue {
     }
 }
 
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-pub enum ChainKind {
-    First,
-    Continues,
-    Gap,
-}
-
-/// What the Import sheet shows.
-#[derive(Serialize, Clone, Debug, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-pub struct ImportPreview {
-    pub token: String,
-    pub file_name: String,
-    /// `Kontoauszug Nr. 010/2026 · 4 pages · 1 Nov – 10 Nov 2026`.
-    pub summary: String,
-    pub account_name: String,
-    pub lines: u32,
-    /// `1,412.30 + 2,250.00 − 1,986.44 = 1,675.86`.
-    pub balance: String,
-    pub chain: ChainKind,
-    pub chain_title: String,
-    pub chain_detail: String,
-    /// Where the PDF is copied, relative to the data folder.
-    pub file: String,
-}
-
-fn number_label(number: u32, year: i32) -> String {
+pub(super) fn number_label(number: u32, year: i32) -> String {
     format!("Nr. {number:03}/{year}")
 }
 
@@ -116,20 +103,18 @@ pub fn slug(name: &str) -> String {
 
 /// Reads and checks a statement; refuses unreadable files, failed checks, unknown accounts and duplicates.
 pub fn prepare(db: &Db, config_dir: &Path, bytes: Vec<u8>) -> AppResult<Pending> {
-    let pdf = Pdf::from_bytes(&bytes)?;
-    let pages = pdf.text_pages()?;
-    let parsed = parse::parse(&pages).map_err(|e| {
-        AppError::InvalidInput(tr!(
-            "This isn't a statement Hamster can read: {e}",
-            "Das ist kein Kontoauszug, den Hamster lesen kann: {e}"
-        ))
-    })?;
-    check::check(&parsed).map_err(|e| {
-        AppError::InvalidInput(tr!(
-            "The statement doesn't add up. {e}",
-            "Der Kontoauszug geht nicht auf. {e}"
-        ))
-    })?;
+    let pages = Pdf::from_bytes(&bytes)?.text_pages()?;
+    prepare_pages(db, config_dir, bytes, &pages)
+}
+
+/// `prepare` on pages already read from `bytes`.
+pub(super) fn prepare_pages(
+    db: &Db,
+    config_dir: &Path,
+    bytes: Vec<u8>,
+    pages: &[Vec<String>],
+) -> AppResult<Pending> {
+    let parsed = parse_checked(pages)?;
     let hash = super::file_hash(&bytes);
     if let Some(existing) = db.read(|c| store::statement_by_hash(c, &hash))? {
         let label = number_label(existing.number, existing.year);
@@ -138,22 +123,8 @@ pub fn prepare(db: &Db, config_dir: &Path, bytes: Vec<u8>) -> AppResult<Pending>
             "Diese Datei wurde schon als {label} importiert"
         )));
     }
-    let account = db
-        .read(accounts::rows)?
-        .into_iter()
-        .find(|a| a.iban == parsed.iban)
-        .ok_or_else(|| {
-            let iban = accounts::mask_iban(&parsed.iban);
-            AppError::InvalidInput(tr!(
-                "No account has the IBAN {iban}; add it in Settings → Accounts first",
-                "Kein Konto hat die IBAN {iban}; lege es zuerst unter Einstellungen → Konten an"
-            ))
-        })?;
-    let existing = db.read(|c| store::statements_of(c, &account.id))?;
-    if existing
-        .iter()
-        .any(|s| s.year == parsed.year && s.number == parsed.number)
-    {
+    let account = account_for(&db.read(accounts::rows)?, &parsed.iban)?;
+    if is_imported(db, &account, &parsed)? {
         let (label, name) = (number_label(parsed.number, parsed.year), &account.name);
         return Err(AppError::InvalidInput(tr!(
             "{label} of {name} is already imported",
@@ -171,8 +142,50 @@ pub fn prepare(db: &Db, config_dir: &Path, bytes: Vec<u8>) -> AppResult<Pending>
     })
 }
 
+/// One statement's pages, parsed and checked.
+pub(super) fn parse_checked(pages: &[Vec<String>]) -> AppResult<ParsedStatement> {
+    let parsed = parse::parse(pages).map_err(|e| {
+        AppError::InvalidInput(tr!(
+            "This isn't a statement Hamster can read: {e}",
+            "Das ist kein Kontoauszug, den Hamster lesen kann: {e}"
+        ))
+    })?;
+    check::check(&parsed).map_err(|e| {
+        AppError::InvalidInput(tr!(
+            "The statement doesn't add up. {e}",
+            "Der Kontoauszug geht nicht auf. {e}"
+        ))
+    })?;
+    Ok(parsed)
+}
+
+pub(super) fn account_for(accounts: &[AccountRow], iban: &str) -> AppResult<AccountRow> {
+    accounts
+        .iter()
+        .find(|a| a.iban == iban)
+        .cloned()
+        .ok_or_else(|| {
+            let iban = accounts::mask_iban(iban);
+            AppError::InvalidInput(tr!(
+                "No account has the IBAN {iban}; add it in Settings → Accounts first",
+                "Kein Konto hat die IBAN {iban}; lege es zuerst unter Einstellungen → Konten an"
+            ))
+        })
+}
+
+pub(super) fn is_imported(
+    db: &Db,
+    account: &AccountRow,
+    parsed: &ParsedStatement,
+) -> AppResult<bool> {
+    let existing = db.read(|c| store::statements_of(c, &account.id))?;
+    Ok(existing
+        .iter()
+        .any(|s| s.year == parsed.year && s.number == parsed.number))
+}
+
 /// `statements/<year>/<account>-<nr>.pdf`, year of the statement's end; a taken name gets `-2`, `-3`.
-fn free_file(
+pub(super) fn free_file(
     config_dir: &Path,
     account: &AccountRow,
     parsed: &ParsedStatement,
@@ -195,117 +208,6 @@ fn free_file(
         name = format!("{base}-{n}.pdf");
         n += 1;
     }
-}
-
-/// The previous statement of the account, the one this one should continue.
-fn previous(db: &Db, account_id: &str, parsed: &ParsedStatement) -> AppResult<Option<Previous>> {
-    let all = db.read(|c| store::statements_of(c, account_id))?;
-    Ok(all
-        .into_iter()
-        .filter(|s| (s.year, s.number) < (parsed.year, parsed.number))
-        .max_by_key(|s| (s.year, s.number))
-        .map(|s| Previous {
-            number: s.number,
-            year: s.year,
-            new_balance: s.new_balance,
-        }))
-}
-
-pub fn preview(
-    db: &Db,
-    token: String,
-    file_name: String,
-    pending: &Pending,
-    format: NumberFormat,
-    order: DateOrder,
-) -> AppResult<ImportPreview> {
-    let p = &pending.parsed;
-    let balance = format!(
-        "{} + {} − {} = {}",
-        format_plain(p.old_balance, format),
-        format_plain(p.credits, format),
-        format_plain(p.debits.abs(), format),
-        format_plain(p.new_balance, format)
-    );
-    let previous = previous(db, &pending.account.id, p)?;
-    let (chain, chain_title, chain_detail) = match check::chain(previous.as_ref(), p) {
-        Chain::First => (
-            ChainKind::First,
-            tr!(
-                "The account's first statement",
-                "Der erste Kontoauszug des Kontos"
-            ),
-            tr!(
-                "Later statements are checked against it.",
-                "Spätere Kontoauszüge werden daran geprüft."
-            ),
-        ),
-        Chain::Continues => {
-            let prev = previous
-                .as_ref()
-                .map(|q| number_label(q.number, q.year))
-                .unwrap_or_default();
-            (
-                ChainKind::Continues,
-                tr!(
-                    "Continues {prev} without a gap",
-                    "Schließt lückenlos an {prev} an"
-                ),
-                tr!(
-                    "Old balance {} equals the last new balance.",
-                    "Der alte Saldo {} entspricht dem letzten neuen Saldo.",
-                    format_money(&Money::eur(p.old_balance), format)
-                ),
-            )
-        }
-        Chain::MissingNumbers { expected } => (
-            ChainKind::Gap,
-            tr!(
-                "Statements are missing before this one",
-                "Vor diesem fehlen Kontoauszüge"
-            ),
-            tr!(
-                "Expected {} next; it imports, and the account shows the gap.",
-                "Erwartet war {}; er wird importiert, und das Konto zeigt die Lücke.",
-                number_label(expected, p.year)
-            ),
-        ),
-        Chain::BalanceGap { previous } => (
-            ChainKind::Gap,
-            tr!(
-                "The old balance doesn't continue the last statement",
-                "Der alte Saldo schließt nicht an den letzten Kontoauszug an"
-            ),
-            tr!(
-                "The last new balance was {}; it imports, and the account shows the gap.",
-                "Der letzte neue Saldo war {}; er wird importiert, und das Konto zeigt die Lücke.",
-                format_signed(&Money::eur(previous), format)
-            ),
-        ),
-    };
-    Ok(ImportPreview {
-        token,
-        file_name,
-        summary: format!(
-            "Kontoauszug {} · {} {} · {} – {}",
-            number_label(p.number, p.year),
-            pending.pages,
-            if pending.pages == 1 {
-                tr!("page", "Seite")
-            } else {
-                tr!("pages", "Seiten")
-            },
-            date::day_month(p.from, order),
-            date::day_month_year(p.to, order)
-        ),
-        account_name: pending.account.name.clone(),
-        lines: p.lines.len() as u32,
-        balance,
-        chain,
-        chain_title,
-        chain_detail,
-        file: pending.file.clone(),
-    })
 }
 
 /// `own`: the owner's accounts; a line paying another of them is a transfer.
@@ -343,21 +245,31 @@ fn transaction_row(
     Ok(row)
 }
 
-/// Copies the PDF and stores the statement with its lines as one op; transfers to the owner's other accounts
-/// are tagged and the rules decide what they can.
-pub fn commit(
-    db: &Db,
-    config_dir: &Path,
-    pending: Pending,
-    now: i64,
-    source: Source,
-) -> AppResult<(Written, StatementRow)> {
-    let p = &pending.parsed;
-    let path = config_dir.join(&pending.file);
-    let created = !path.exists();
-    if created {
-        write_private_file(&path, &pending.bytes)?;
+/// What deciding the lines of an import needs, read once for all its statements.
+pub(super) struct DecisionInputs {
+    rules: Vec<rules::store::RuleRow>,
+    own_accounts: Vec<rules::engine::OwnAccount>,
+    closed: HashSet<i32>,
+}
+
+impl DecisionInputs {
+    pub(super) fn read(db: &Db) -> AppResult<DecisionInputs> {
+        Ok(DecisionInputs {
+            rules: db.read(rules::store::rules)?,
+            own_accounts: db.read(rules::apply::own_accounts)?,
+            closed: db.read(crate::taxyears::closed_years)?,
+        })
     }
+}
+
+/// The statement, its lines and the rules' decisions on them, as inserts; transfers to the owner's other
+/// accounts are tagged.
+pub(super) fn statement_changes(
+    pending: &Pending,
+    deciding: &DecisionInputs,
+    now: i64,
+) -> AppResult<(StatementRow, Vec<Change>)> {
+    let p = &pending.parsed;
     let statement = StatementRow {
         id: uuid::Uuid::new_v4().to_string(),
         account_id: pending.account.id.clone(),
@@ -375,37 +287,66 @@ pub fn commit(
         pages: pending.pages,
         imported_at: now,
     };
-    let rules = db.read(rules::store::rules)?;
-    let own_accounts = db.read(rules::apply::own_accounts)?;
-    let closed = db.read(crate::taxyears::closed_years)?;
     let mut changes = vec![Change::insert(store::STATEMENTS, &statement)?];
     let mut decisions = Vec::new();
     for line in &p.lines {
-        let row = transaction_row(&statement, line, &own_accounts)?;
+        let row = transaction_row(&statement, line, &deciding.own_accounts)?;
         changes.push(Change::insert(store::TRANSACTIONS, &row)?);
-        if crate::taxyears::in_closed(&closed, &row.value_date) {
+        if crate::taxyears::in_closed(&deciding.closed, &row.value_date) {
             continue;
         }
-        if let Some(decision) = rules::engine::decide(&rules, &row, &own_accounts, now) {
+        if let Some(decision) =
+            rules::engine::decide(&deciding.rules, &row, &deciding.own_accounts, now)
+        {
             decisions.push(Change::insert(rules::store::DECISIONS, &decision)?);
         }
     }
     changes.extend(decisions);
+    Ok((statement, changes))
+}
+
+/// Copies the PDF unless it is already there; returns the path it created, so a failed write can remove it.
+pub(super) fn copy_file(config_dir: &Path, pending: &Pending) -> AppResult<Option<PathBuf>> {
+    let path = config_dir.join(&pending.file);
+    if path.exists() {
+        return Ok(None);
+    }
+    write_private_file(&path, &pending.bytes)?;
+    Ok(Some(path))
+}
+
+/// Copies the PDF and stores the statement with its lines as one op; the rules decide what they can.
+pub fn commit(
+    db: &Db,
+    config_dir: &Path,
+    pending: Pending,
+    now: i64,
+    source: Source,
+) -> AppResult<(Written, StatementRow)> {
+    let copied = copy_file(config_dir, &pending)?;
+    let written = write_statement(db, &pending, now, source);
+    if written.is_err()
+        && let Some(path) = copied
+    {
+        let _ = std::fs::remove_file(path);
+    }
+    written
+}
+
+fn write_statement(
+    db: &Db,
+    pending: &Pending,
+    now: i64,
+    source: Source,
+) -> AppResult<(Written, StatementRow)> {
+    let (statement, changes) = statement_changes(pending, &DecisionInputs::read(db)?, now)?;
+    let label = number_label(pending.parsed.number, pending.parsed.year);
     let op = Op::new(
         tr!(
-            "Import Statement {}",
-            "Kontoauszug importieren {}",
-            number_label(p.number, p.year)
+            "Import Statement {label}",
+            "Kontoauszug importieren {label}"
         ),
         changes,
     );
-    match db.write(op, source) {
-        Ok(written) => Ok((written, statement)),
-        Err(e) => {
-            if created {
-                let _ = std::fs::remove_file(&path);
-            }
-            Err(e)
-        }
-    }
+    Ok((db.write(op, source)?, statement))
 }

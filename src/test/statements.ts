@@ -13,6 +13,8 @@ export function importPreview(patch: Partial<ImportPreview> = {}): ImportPreview
     chainTitle: "Follows statement Nr. 009/2026",
     chainDetail: "Opening balance matches the previous closing balance.",
     file: "statements/2026/2026-11-10 Private.pdf",
+    statements: 1,
+    skipped: null,
     ...patch,
   };
 }

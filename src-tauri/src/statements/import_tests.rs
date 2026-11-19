@@ -628,6 +628,8 @@ fn the_first_statement_of_an_account_previews_with_its_balance_equation() {
             file_name: "october.pdf".into(),
             summary: "Kontoauszug Nr. 010/2026 · 1 page · 1 Oct – 21 Oct 2026".into(),
             account_name: "Private".into(),
+            statements: 1,
+            skipped: None,
             lines: 7,
             balance: "1,412.30 + 2,850.00 − 1,126.88 = 3,135.42".into(),
             chain: ChainKind::First,
@@ -820,7 +822,9 @@ fn a_queued_statement_is_taken_once_by_its_token() {
 
     assert_ne!(first, second);
     let taken = queue.take(&first).unwrap();
-    assert_eq!(taken.file, "statements/2026/private-010.pdf");
+    assert!(taken.skipped.is_empty());
+    assert_eq!(taken.statements.len(), 1);
+    assert_eq!(taken.statements[0].file, "statements/2026/private-010.pdf");
     assert!(queue.take(&first).is_none());
     assert!(queue.take(&second).is_some());
     assert!(queue.take("no-such-token").is_none());

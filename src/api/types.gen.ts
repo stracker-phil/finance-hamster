@@ -499,15 +499,27 @@ export type Hole = { frame: Frame, radius: number, };
  */
 export type ImportPreview = { token: string, fileName: string, 
 /**
- * `Kontoauszug Nr. 010/2026 · 4 pages · 1 Nov – 10 Nov 2026`.
+ * `Kontoauszug Nr. 010/2026 · 4 pages · 1 Nov – 10 Nov 2026`; a batch counts its statements.
  */
-summary: string, accountName: string, lines: number, 
+summary: string, 
 /**
- * `1,412.30 + 2,250.00 − 1,986.44 = 1,675.86`.
+ * The account's name; a batch for several accounts names them all.
+ */
+accountName: string, 
+/**
+ * The statements Import stores: 1 for a single statement.
+ */
+statements: number, 
+/**
+ * A batch's statements that are already imported and left out, in words.
+ */
+skipped: string | null, lines: number, 
+/**
+ * `1,412.30 + 2,250.00 − 1,986.44 = 1,675.86`; for a batch, each account's first old balance → last new balance.
  */
 balance: string, chain: ChainKind, chainTitle: string, chainDetail: string, 
 /**
- * Where the PDF is copied, relative to the data folder.
+ * Where the PDF is copied, relative to the data folder; a batch's first statement.
  */
 file: string, };
 
