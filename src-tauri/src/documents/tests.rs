@@ -1705,7 +1705,7 @@ fn without_an_invoice_the_line_options_use_the_paid_amount_and_payment_date() {
 }
 
 #[test]
-fn a_query_searches_debit_lines_by_text_newest_first_without_linked_ones() {
+fn a_query_searches_debit_and_credit_lines_by_text_newest_first_without_linked_ones() {
     let (_dir, db) = setup();
     add_lines(
         &db,
@@ -1724,7 +1724,7 @@ fn a_query_searches_debit_lines_by_text_newest_first_without_linked_ones() {
     let options = view::line_options(&db, "doc-a", " cafe ", FORMAT, ORDER).unwrap();
 
     let ids: Vec<&str> = options.iter().map(|o| o.id.as_str()).collect();
-    assert_eq!(ids, ["new", "old"]);
+    assert_eq!(ids, ["credit", "new", "old"]);
 }
 
 #[test]
@@ -2593,7 +2593,7 @@ fn restoring_an_excluded_document_whose_line_now_pays_another_document_is_refuse
     draft(&db, "doc-b", |d| d.vendor_id = Some("vendor-1".into()));
     link(&db, "doc-b", "l-1");
 
-    let result = lifecycle::restore(&db, "doc-a", Source::Ui);
+    let result = lifecycle::restore(&db, "doc-a", NOW, Source::Ui);
 
     match result {
         Err(AppError::InvalidField { field, message }) => {
@@ -2613,7 +2613,7 @@ fn restoring_an_excluded_document_works_while_its_line_pays_no_other_document() 
     let (_dir, db) = setup_with_vendor();
     holder_of_l1(&db, DocState::Excluded);
 
-    lifecycle::restore(&db, "doc-a", Source::Ui).unwrap();
+    lifecycle::restore(&db, "doc-a", NOW, Source::Ui).unwrap();
 
     assert_eq!(document(&db, "doc-a").state, DocState::Draft);
 }
@@ -3449,7 +3449,7 @@ fn the_state_refusals_say_fertig_in_german() {
             "Nur ein Entwurf kann als fertig markiert werden"
         );
         assert_eq!(
-            refused(lifecycle::unlock(&db, "doc-b", Source::Ui)),
+            refused(lifecycle::unlock(&db, "doc-b", NOW, Source::Ui)),
             "Nur ein fertiger Beleg kann entsperrt werden"
         );
     });
@@ -3517,7 +3517,7 @@ fn unlocking_a_finished_document_makes_it_a_draft_and_undo_finishes_it_again() {
     complete_draft(&db, "doc-a");
     lifecycle::finish(&db, "doc-a", noon(2026, 11, 13), Source::Ui).unwrap();
 
-    let written = lifecycle::unlock(&db, "doc-a", Source::Ui).unwrap();
+    let written = lifecycle::unlock(&db, "doc-a", NOW, Source::Ui).unwrap();
 
     assert_eq!(written.label, "Unlock Pixelforge Ltd. invoice");
     let doc = document(&db, "doc-a");
@@ -3538,13 +3538,13 @@ fn only_a_finished_document_can_be_unlocked() {
         draft(&db, id, |d| d.state = state);
 
         assert_eq!(
-            refused(lifecycle::unlock(&db, id, Source::Ui)),
+            refused(lifecycle::unlock(&db, id, NOW, Source::Ui)),
             "Only a finished document can be unlocked",
             "{id}"
         );
     }
     assert!(matches!(
-        lifecycle::unlock(&db, "nope", Source::Ui),
+        lifecycle::unlock(&db, "nope", NOW, Source::Ui),
         Err(AppError::NotFound(_))
     ));
 }
@@ -3579,7 +3579,7 @@ fn unlocking_a_finished_document_paid_in_a_closed_year_is_refused_until_it_is_re
     close_2026(&db);
 
     assert_eq!(
-        lifecycle::unlock(&db, "doc-a", Source::Ui).unwrap_err(),
+        lifecycle::unlock(&db, "doc-a", NOW, Source::Ui).unwrap_err(),
         AppError::InvalidField {
             field: CLOSED_PAY_DATE.into(),
             message: "Tax year 2026 is closed; reopen it to change its documents".into(),
@@ -3742,7 +3742,7 @@ fn restoring_an_excluded_document_makes_it_a_draft_without_its_exclusion_and_und
     let (_dir, db) = setup_with_vendor();
     let before = excluded(&db, "doc-a", noon(2026, 11, 2));
 
-    let written = lifecycle::restore(&db, "doc-a", Source::Ui).unwrap();
+    let written = lifecycle::restore(&db, "doc-a", NOW, Source::Ui).unwrap();
 
     assert_eq!(written.label, "Restore doc-a");
     let doc = document(&db, "doc-a");
@@ -3762,13 +3762,13 @@ fn only_an_excluded_document_can_be_restored() {
         draft(&db, id, |d| d.state = state);
 
         assert_eq!(
-            refused(lifecycle::restore(&db, id, Source::Ui)),
+            refused(lifecycle::restore(&db, id, NOW, Source::Ui)),
             "Only an excluded document can be restored",
             "{id}"
         );
     }
     assert!(matches!(
-        lifecycle::restore(&db, "nope", Source::Ui),
+        lifecycle::restore(&db, "nope", NOW, Source::Ui),
         Err(AppError::NotFound(_))
     ));
 }
@@ -4230,9 +4230,9 @@ fn a_documents_history_tells_its_life_newest_first() {
     let (_dir, db) = setup_with_vendor();
     complete_draft(&db, "doc-a");
     lifecycle::finish(&db, "doc-a", 1, Source::Ui).unwrap();
-    lifecycle::unlock(&db, "doc-a", Source::Ui).unwrap();
+    lifecycle::unlock(&db, "doc-a", 1, Source::Ui).unwrap();
     lifecycle::exclude(&db, "doc-a", "Scanned twice", 2, Source::Ui).unwrap();
-    lifecycle::restore(&db, "doc-a", Source::Ui).unwrap();
+    lifecycle::restore(&db, "doc-a", 2, Source::Ui).unwrap();
 
     assert_eq!(
         entries_of(&db, "doc-a"),
@@ -5441,6 +5441,298 @@ fn deleting_a_document_removes_the_decisions_its_links_made() {
     assert_eq!(decision_of(&db, "l-2"), None);
     assert_eq!(count(&db, store::LINKS), 0);
     assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+}
+
+fn item_edit(key: Option<&str>) -> DocumentEdit {
+    DocumentEdit::Item {
+        key: key.map(String::from),
+    }
+}
+
+fn decide_by_hand(db: &Db, line: &str, action: Action, item: Option<&str>) {
+    crate::review::decide(
+        db,
+        line,
+        action,
+        item.map(String::from),
+        None,
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+}
+
+fn hand_ignore() -> DecisionRow {
+    DecisionRow {
+        id: "l-1".into(),
+        kind: Action::Ignore,
+        item_key: None,
+        subscription_id: None,
+        document_id: None,
+        rule_id: None,
+        decided_at: NOW,
+    }
+}
+
+/// A rule that ignores every line whose text contains SEITENWEISE; returns its id.
+fn ignore_seitenweise(db: &Db) -> String {
+    let form = crate::rules::RuleForm {
+        contains: vec!["SEITENWEISE".into()],
+        amount: None,
+        tolerance: None,
+        account_id: None,
+        own_counterparty: false,
+        action: Action::Ignore,
+        item_key: None,
+    };
+    crate::rules::save(db, None, &form, NOW, Source::Ui).unwrap();
+    db.read(decisions::rules).unwrap().remove(0).id
+}
+
+/// `doc-a` on `books` linked to `l-1`, whose decision the owner then changed to Ignore by hand.
+fn hand_ignored_under_an_invoice() -> (TempDir, Db) {
+    let (dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    decide_by_hand(&db, "l-1", Action::Ignore, None);
+    (dir, db)
+}
+
+#[test]
+fn a_line_linked_to_a_draft_without_an_item_is_decided_when_the_item_is_set_and_waits_when_it_is_cleared()
+ {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", item_edit(None)).unwrap();
+
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    assert_eq!(decision_of(&db, "l-1"), None);
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+
+    apply(&db, "doc-a", item_edit(Some("books"))).unwrap();
+    assert_eq!(
+        decision_of(&db, "l-1"),
+        Some(link_decision("doc-a", "books"))
+    );
+
+    apply(&db, "doc-a", item_edit(None)).unwrap();
+    assert_eq!(decision_of(&db, "l-1"), None);
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+
+    apply(&db, "doc-a", item_edit(Some("books"))).unwrap();
+    assert_eq!(
+        decision_of(&db, "l-1"),
+        Some(link_decision("doc-a", "books"))
+    );
+}
+
+#[test]
+fn a_line_a_rule_ignored_becomes_anv_on_the_invoices_item_and_stays_so_when_the_rule_is_deleted() {
+    let (_dir, db) = books_draft_with_lines();
+    let rule_id = ignore_seitenweise(&db);
+    assert_eq!(decision_of(&db, "l-1").unwrap().kind, Action::Ignore);
+
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    assert_eq!(
+        decision_of(&db, "l-1"),
+        Some(link_decision("doc-a", "books"))
+    );
+    assert_eq!(decision_of(&db, "l-2").unwrap().kind, Action::Ignore);
+
+    crate::rules::delete(&db, &rule_id, NOW, Source::Ui).unwrap();
+
+    assert_eq!(
+        decision_of(&db, "l-1"),
+        Some(link_decision("doc-a", "books"))
+    );
+    assert_eq!(decision_of(&db, "l-2"), None);
+}
+
+#[test]
+fn excluding_a_linked_invoice_takes_its_decision_back_and_restoring_it_brings_it_back() {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    lifecycle::exclude(&db, "doc-a", "Duplicate", NOW, Source::Ui).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), None);
+    assert_eq!(line_view(&db, "l-1").status, LineStatus::Review);
+
+    lifecycle::restore(&db, "doc-a", NOW, Source::Ui).unwrap();
+
+    assert_eq!(
+        decision_of(&db, "l-1"),
+        Some(link_decision("doc-a", "books"))
+    );
+}
+
+#[test]
+fn excluding_a_linked_invoice_hands_the_line_back_to_the_rule_that_matches_it() {
+    let (_dir, db) = books_draft_with_lines();
+    let rule_id = ignore_seitenweise(&db);
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    lifecycle::exclude(&db, "doc-a", "Duplicate", NOW, Source::Ui).unwrap();
+
+    let decision = decision_of(&db, "l-1").unwrap();
+    assert_eq!(decision.kind, Action::Ignore);
+    assert_eq!(decision.document_id, None);
+    assert_eq!(decision.rule_id, Some(rule_id));
+}
+
+#[test]
+fn a_line_changed_by_hand_stores_no_invoice() {
+    let (_dir, db) = hand_ignored_under_an_invoice();
+
+    assert_eq!(decision_of(&db, "l-1"), Some(hand_ignore()));
+}
+
+#[test]
+fn unlinking_keeps_a_line_the_owner_changed_by_hand() {
+    let (_dir, db) = hand_ignored_under_an_invoice();
+
+    apply(&db, "doc-a", unlink_edit("l-1")).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), Some(hand_ignore()));
+}
+
+#[test]
+fn changing_the_invoices_item_keeps_a_line_the_owner_changed_by_hand() {
+    let (_dir, db) = hand_ignored_under_an_invoice();
+
+    apply(&db, "doc-a", item_edit(Some("phone"))).unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), Some(hand_ignore()));
+}
+
+#[test]
+fn deleting_the_invoice_keeps_a_line_the_owner_changed_by_hand() {
+    let (dir, db) = hand_ignored_under_an_invoice();
+    lifecycle::exclude(&db, "doc-a", "Duplicate", noon(2026, 11, 2), Source::Ui).unwrap();
+
+    erase(
+        &db,
+        dir.path(),
+        "doc-a",
+        "Duplicate",
+        true,
+        noon(2026, 11, 20),
+    )
+    .unwrap();
+
+    assert_eq!(decision_of(&db, "l-1"), Some(hand_ignore()));
+    assert_eq!(count(&db, store::LINKS), 0);
+}
+
+#[test]
+fn a_line_decided_anv_by_hand_counts_on_its_own_again_once_its_invoice_is_excluded() {
+    let (_dir, db) = setup_with_vendor();
+    let mut rules = minimal_rules(2026);
+    set(
+        &mut rules,
+        "/items",
+        json!([
+            { "key": "books", "kz": "720", "name": "Books", "section": "main", "kind": "documents" },
+            { "key": "tips", "kz": "722", "name": "Tips", "section": "main", "kind": "amount", "evidence": "none" }
+        ]),
+    );
+    let old = db.read(|c| taxyears::row(c, 2026)).unwrap().unwrap();
+    let new = TaxYearRow::new(2026, "2026 v1".into(), rules_text(&rules), 1);
+    db.write(
+        Op::new(
+            "Edit year rules",
+            vec![Change::update(taxyears::TABLE, &old, &new).unwrap()],
+        ),
+        Source::Seed,
+    )
+    .unwrap();
+    two_october_lines(&db);
+    draft(&db, "doc-a", |d| d.item_key = Some("books".into()));
+    decide_by_hand(&db, "l-1", Action::Anv, Some("tips"));
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    let year = |db: &Db| {
+        let page = crate::year::page::page(db, 2026, "", FORMAT, ORDER).unwrap();
+        let rows: Vec<_> = page
+            .kennzahlen
+            .iter()
+            .flat_map(|k| &k.rows)
+            .map(|r| (r.id.clone(), r.kind))
+            .collect();
+        (page.total, rows)
+    };
+    assert_eq!(
+        year(&db),
+        (
+            "€46.90".to_string(),
+            vec![("doc-a".to_string(), crate::year::page::RowKind::Document)]
+        )
+    );
+
+    lifecycle::exclude(&db, "doc-a", "Duplicate", NOW, Source::Ui).unwrap();
+
+    assert_eq!(
+        year(&db),
+        (
+            "€46.90".to_string(),
+            vec![("l-1".to_string(), crate::year::page::RowKind::Line)]
+        )
+    );
+}
+
+#[test]
+fn a_line_linked_only_to_an_excluded_invoice_is_found_by_the_search_and_decided_by_a_new_invoice() {
+    let (_dir, db) = books_draft_with_lines();
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+    let found = |db: &Db| -> Vec<String> {
+        payments::search(db, "SEITENWEISE")
+            .unwrap()
+            .into_iter()
+            .map(|t| t.id)
+            .collect()
+    };
+    assert_eq!(found(&db), ["l-2"]);
+
+    lifecycle::exclude(&db, "doc-a", "Duplicate", NOW, Source::Ui).unwrap();
+    assert_eq!(found(&db), ["l-2", "l-1"]);
+    draft(&db, "doc-b", |d| d.item_key = Some("phone".into()));
+    apply(&db, "doc-b", link_edit("l-1")).unwrap();
+
+    assert_eq!(
+        decision_of(&db, "l-1"),
+        Some(link_decision("doc-b", "phone"))
+    );
+    assert_eq!(found(&db), ["l-2"]);
+}
+
+#[test]
+fn a_subscription_charge_keeps_its_subscription_decision_when_an_invoice_is_linked() {
+    use crate::test_support::subscriptions::{add as add_subscription, form};
+    let (_dir, db) = books_draft_with_lines();
+    let subscription_id = add_subscription(&db, &form("Streamflix", "SEITENWEISE", "46.90"));
+    assert_eq!(decision_of(&db, "l-1").unwrap().kind, Action::Subscription);
+
+    apply(&db, "doc-a", link_edit("l-1")).unwrap();
+
+    let after = decision_of(&db, "l-1").unwrap();
+    assert_eq!(after.kind, Action::Subscription);
+    assert_eq!(after.subscription_id, Some(subscription_id));
+    assert_eq!(after.document_id, None);
+}
+
+#[test]
+fn the_line_search_offers_a_credit_line() {
+    let (_dir, db) = setup();
+    add_lines(
+        &db,
+        &[debit("refund", "2026-11-06", 500, "Gutschrift CAFE ALPEN")],
+    );
+
+    let found = payments::search(&db, "alpen").unwrap();
+
+    assert_eq!(
+        found.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
+        ["refund"]
+    );
 }
 
 #[test]

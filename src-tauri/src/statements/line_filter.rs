@@ -68,7 +68,7 @@ pub enum LineCondition {
     Subscription {
         value: String,
     },
-    /// ANV lines with no document linked yet.
+    /// Lines that count under an ANV item, subscription charges included, with no document linked yet.
     NoReceipt,
     /// Without ignored lines and transfers.
     NotIgnored,
@@ -114,7 +114,7 @@ impl LineCondition {
             Self::Subscription { value } => {
                 value.is_empty() || facts.subscription_id == Some(value.as_str())
             }
-            Self::NoReceipt => facts.status == LineStatus::Anv && !facts.has_receipt,
+            Self::NoReceipt => facts.item_key.is_some() && !facts.has_receipt,
             Self::NotIgnored => !matches!(facts.status, LineStatus::Ignored | LineStatus::Transfer),
             Self::Account { ids } => ids.is_empty() || ids.contains(&t.account_id),
             Self::Amount { op, value } => crate::money::parse_cents(value).is_none_or(|cents| {

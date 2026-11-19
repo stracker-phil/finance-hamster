@@ -274,6 +274,7 @@ pub fn account_lines(
     let items = rules::items(db)?;
     let subscriptions = db.read(subscriptions_store::subscriptions)?;
     let paid_by = payments::by_line(db)?;
+    let paying = db.read(crate::documents::links::paying_lines)?;
     let facts = |t: &TransactionRow| {
         let decision = decisions.get(&t.id);
         let subscription_id = decision.and_then(|d| d.subscription_id.as_deref());
@@ -283,11 +284,11 @@ pub fn account_lines(
         LineFacts {
             status: status(t, decision, &items).0,
             item_key: decision
+                .filter(|d| d.kind == Action::Anv)
                 .and_then(|d| d.item_key.as_deref())
                 .or(subscription_item),
             subscription_id,
-            has_receipt: paid_by.contains_key(&t.id)
-                || decision.is_some_and(|d| d.document_id.is_some()),
+            has_receipt: paying.contains(&t.id),
         }
     };
     let text = crate::filter::Filter::new(query);

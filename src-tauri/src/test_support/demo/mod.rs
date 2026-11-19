@@ -325,13 +325,31 @@ mod tests {
         all_decided_as(&db, "NORDWIND", Action::Ignore, None, "demo-rule-1");
         all_decided_as(&db, "HAUSVERWALTUNG", Action::Ignore, None, "demo-rule-2");
         all_decided_as(&db, "TANKSTELLE", Action::Ignore, None, "demo-rule-3");
-        all_decided_as(
-            &db,
-            "SEITENWEISE",
-            Action::Anv,
-            Some("literature"),
-            "demo-rule-4",
-        );
+        // The 2026-10-14 line is decided by its linked demo invoice, whose claim beats the rule (ADR 0081).
+        let decisions = db.read(crate::rules::store::decisions).unwrap();
+        let book_lines: Vec<_> = db
+            .read(crate::statements::store::all_transactions)
+            .unwrap()
+            .into_iter()
+            .filter(|l| format!("{} {}", l.text, l.extra).contains("SEITENWEISE"))
+            .collect();
+        assert!(!book_lines.is_empty());
+        for line in book_lines {
+            let rule = if line.value_date == "2026-10-14" {
+                None
+            } else {
+                Some("demo-rule-4".to_string())
+            };
+            let outcome = decisions
+                .get(&line.id)
+                .map(|d| (d.kind, d.item_key.clone(), d.rule_id.clone()));
+            assert_eq!(
+                outcome,
+                Some((Action::Anv, Some("literature".to_string()), rule)),
+                "{}",
+                line.value_date
+            );
+        }
         all_decided_as(&db, "SPAR MARKT", Action::Ignore, None, "demo-rule-5");
         all_decided_as(&db, "STADTWERKE", Action::Ignore, None, "demo-rule-6");
         all_decided_as(&db, "KUNDE BEISPIEL", Action::Ignore, None, "demo-rule-7");

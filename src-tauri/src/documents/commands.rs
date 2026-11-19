@@ -317,11 +317,11 @@ pub async fn document_step(
     let db = &state.db();
     let written = match step {
         DocumentStep::Finish => lifecycle::finish(db, &id, now(), Source::Ui)?,
-        DocumentStep::Unlock => lifecycle::unlock(db, &id, Source::Ui)?,
+        DocumentStep::Unlock => lifecycle::unlock(db, &id, now(), Source::Ui)?,
         DocumentStep::Exclude { reason } => {
             lifecycle::exclude(db, &id, &reason, now(), Source::Ui)?
         }
-        DocumentStep::Restore => lifecycle::restore(db, &id, Source::Ui)?,
+        DocumentStep::Restore => lifecycle::restore(db, &id, now(), Source::Ui)?,
     };
     announce(&app, &written);
     relocate(&app, &state);

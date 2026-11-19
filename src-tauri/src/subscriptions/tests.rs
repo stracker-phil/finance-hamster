@@ -21,7 +21,9 @@ use crate::review;
 use crate::rules::store::{self as rules_store, Action, DecisionRow};
 use crate::rules::{self, RuleForm};
 use crate::settings::NumberFormat;
+use crate::statements::import_tests::set_year_state;
 use crate::statements::store::{self as statements, TransactionRow};
+use crate::taxyears::YearState;
 use crate::test_support::statements::{Statement, demo_month};
 use crate::test_support::subscriptions::{
     NOW, add, day, form, imported, insert_rows, plan_row, subscription_row, today,
@@ -1402,6 +1404,40 @@ fn undoing_a_delete_restores_the_rows_and_the_links() {
     assert_eq!(undone.label, "Delete Subscription: Streamflix");
     assert_eq!(rows(&db), rows_before);
     assert_eq!(decisions(&db), links_before);
+}
+
+#[test]
+fn deleting_a_subscription_with_a_charge_in_a_closed_year_is_refused_and_changes_nothing() {
+    let (_dir, db) = imported(&[month(9), month(10)]);
+    let mut with_item = streamflix();
+    with_item.item_key = Some("books".into());
+    let id = add(&db, &with_item);
+    set_year_state(&db, 2026, YearState::Closed);
+    let rows_before = rows(&db);
+    let links_before = decisions(&db);
+
+    let result = edit::delete(&db, &id, NOW, Source::Ui);
+
+    match result {
+        Err(AppError::InvalidInput(message)) => assert_eq!(
+            message,
+            "It has charges in the closed tax year 2026; end it instead"
+        ),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    assert_eq!(rows(&db), rows_before);
+    assert_eq!(decisions(&db), links_before);
+}
+
+#[test]
+fn a_subscription_whose_charges_are_all_in_open_years_is_deleted_although_another_year_is_closed() {
+    let (_dir, db) = imported(&[month(9), month(10)]);
+    let id = add(&db, &streamflix());
+    set_year_state(&db, 2025, YearState::Closed);
+
+    edit::delete(&db, &id, NOW, Source::Ui).unwrap();
+
+    assert_eq!(rows(&db), (vec![], vec![]));
 }
 
 #[test]

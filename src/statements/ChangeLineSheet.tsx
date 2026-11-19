@@ -23,6 +23,9 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
   const items = data?.items ?? [];
   const subscriptions = data?.subscriptions ?? [];
   const actions = data?.actions ?? [];
+  // Saving the line as it is would only turn a rule's decision into one by hand.
+  const detailChanged = (action === "anv" && itemKey !== line.itemKey) || (action === "subscription" && subscriptionId !== line.subscriptionId);
+  const changed = line.status === "review" || action !== line.action || detailChanged;
   // Rust says what is missing; it shows under the choice, as in Review.
   const [error, setError] = useState<string | undefined>();
   const openDocument = (documentId: string) => {
@@ -81,7 +84,7 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
         <button type="button" className="btn" onClick={onClose}>
           {text.cancel}
         </button>
-        <button type="button" className="btn btn--primary" onClick={save}>
+        <button type="button" className="btn btn--primary" disabled={!changed} onClick={save}>
           {text.save}
         </button>
       </div>

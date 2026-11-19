@@ -446,7 +446,10 @@ fn deleting_a_subscription_with_an_item_and_a_hand_decision_in_a_closed_year_is_
     decide_by_hand(&db, "line-2025", "sub-item");
     close(&db, 2025);
 
-    assert_eq!(refusal(delete_subscription(&db, "sub-item")), CLOSED_2025);
+    assert_eq!(
+        refusal(delete_subscription(&db, "sub-item")),
+        "It has charges in the closed tax year 2025; end it instead"
+    );
 
     assert_eq!(count(&db, "subscriptions"), 2);
     assert_eq!(count(&db, "decisions"), 1);

@@ -79,7 +79,7 @@ fn price_changes(db: &Db) -> AppResult<Vec<Due>> {
     let matchers = db.read(Matchers::load)?;
     let decided = db.read(decisions::decisions)?;
     let lines = db.read(statements::all_transactions)?;
-    let asked = matchers.assign(&lines, &matcher::taken(&decided, false), |t| {
+    let asked = matchers.assign(&lines, &matcher::taken(decided.values()), |t| {
         !decided.contains_key(&t.id)
     });
     Ok(lines

@@ -5,6 +5,7 @@ pub mod batch;
 pub mod check;
 pub mod commands;
 pub mod days;
+mod deciding;
 pub mod documents;
 pub mod import;
 pub mod line_filter;

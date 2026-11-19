@@ -39,11 +39,7 @@ pub(super) fn days_apart(a: &str, b: NaiveDate) -> Option<i64> {
 
 /// The bank lines that likely paid the invoice: same amount, or the vendor's token, within the line window.
 pub(super) fn candidates(db: &Db, guess: &Guess) -> AppResult<Vec<TransactionRow>> {
-    let linked: Vec<String> = db
-        .read(store::links)?
-        .into_iter()
-        .map(|l| l.transaction_id)
-        .collect();
+    let linked = db.read(super::links::paying_lines)?;
     let token = guess.vendor.as_deref().map(key_of);
     let mut scored: Vec<(i64, TransactionRow)> = db
         .read(statements::all_transactions)?
@@ -115,19 +111,15 @@ pub fn line_choice(
     }
 }
 
-/// Debit lines whose text contains `query`, newest first, leaving out lines already linked to a document.
+/// Lines whose text contains `query`, newest first, refunds included; leaves out lines paying a counting document.
 pub(super) fn search(db: &Db, query: &str) -> AppResult<Vec<TransactionRow>> {
     const SHOWN: usize = 20;
-    let linked: Vec<String> = db
-        .read(store::links)?
-        .into_iter()
-        .map(|l| l.transaction_id)
-        .collect();
+    let linked = db.read(super::links::paying_lines)?;
     let filter = crate::filter::Filter::new(query);
     let mut lines: Vec<TransactionRow> = db
         .read(statements::all_transactions)?
         .into_iter()
-        .filter(|t| t.cents < 0 && !linked.contains(&t.id))
+        .filter(|t| !linked.contains(&t.id))
         .filter(|t| {
             filter.keeps([
                 transaction_title(t).as_str(),

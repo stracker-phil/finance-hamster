@@ -2,7 +2,7 @@ use std::path::Path;
 
 use super::batch;
 use super::import::{self, ChainKind, ImportPreview, ImportQueue, Prepared};
-use super::import_tests::open_with_accounts;
+use super::import_tests::{open_with_accounts, open_with_accounts_and_year};
 use super::parse::{self, model::ParsedStatement};
 use crate::date::DateOrder;
 use crate::db::{Db, Source};
@@ -13,6 +13,7 @@ use crate::test_support::statements::{
     Statement, StatementLine, batch_pdf, demo_month, notice_statement, pages_pdf,
     tampered_batch_pdf,
 };
+use crate::test_support::subscriptions::{add as add_subscription, form as subscription_form};
 
 const NOW: i64 = 1_700_000_000;
 
@@ -572,4 +573,61 @@ fn extracting_pages_the_pdf_does_not_have_is_not_found() {
     let pdf = Pdf::from_bytes(&demo_month(10, 2026, 10, 141_230).pdf()).unwrap();
 
     assert!(matches!(pdf.extract(0..3), Err(AppError::NotFound(_))));
+}
+
+/// The value dates of the lines decided as charges of the subscription, oldest first.
+fn charged_dates(db: &Db, subscription_id: &str) -> Vec<String> {
+    let decisions = db.read(crate::rules::store::decisions).unwrap();
+    let mut dates: Vec<String> = db
+        .read(crate::statements::store::all_transactions)
+        .unwrap()
+        .into_iter()
+        .filter(|l| {
+            decisions
+                .get(&l.id)
+                .is_some_and(|d| d.subscription_id.as_deref() == Some(subscription_id))
+        })
+        .map(|l| l.value_date)
+        .collect();
+    dates.sort();
+    dates
+}
+
+fn streamflix_subscription(db: &Db) -> String {
+    add_subscription(db, &subscription_form("Streamflix", "STREAMFLIX", "12.99"))
+}
+
+#[test]
+fn a_batch_of_two_monthly_statements_charges_the_subscription_in_each() {
+    let (dir, db) = open_with_accounts_and_year();
+    let id = streamflix_subscription(&db);
+    let september = demo_month(9, 2026, 9, 141_230);
+    let october = demo_month(10, 2026, 10, september.new_balance());
+
+    let prepared = prepare(&db, dir.path(), &[september, october]);
+    batch::commit(&db, dir.path(), prepared, NOW, Source::Import).unwrap();
+
+    assert_eq!(charged_dates(&db, &id), ["2026-09-07", "2026-10-07"]);
+}
+
+#[test]
+fn two_charges_in_one_period_across_a_batch_are_charged_once() {
+    let (dir, db) = open_with_accounts_and_year();
+    let id = streamflix_subscription(&db);
+    let september = demo_month(9, 2026, 9, 141_230);
+    let mut october = demo_month(10, 2026, 10, september.new_balance());
+    october.lines.insert(
+        4,
+        StatementLine {
+            text: format!("E-COMM {:>8} AT  K1   09.10. 00:00", "12,99"),
+            extra: vec!["STREAMFLIX WIEN 1010 040".into()],
+            value_date: chrono::NaiveDate::from_ymd_opt(2026, 10, 9).unwrap(),
+            cents: -1_299,
+        },
+    );
+
+    let prepared = prepare(&db, dir.path(), &[september, october]);
+    batch::commit(&db, dir.path(), prepared, NOW, Source::Import).unwrap();
+
+    assert_eq!(charged_dates(&db, &id), ["2026-09-07", "2026-10-07"]);
 }

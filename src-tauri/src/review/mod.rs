@@ -152,12 +152,12 @@ pub fn queue(db: &Db, format: NumberFormat, order: DateOrder) -> AppResult<Revie
     let decisions = db.read(rules_store::decisions)?;
     let accounts = db.read(accounts::rows)?;
     let matchers = db.read(Matchers::load)?;
-    let asked = matchers.assign(&lines, &matcher::taken(&decisions, false), |t| {
+    let asked = matchers.assign(&lines, &matcher::taken(decisions.values()), |t| {
         !decisions.contains_key(&t.id)
     });
     let mut earlier: HashMap<String, Earlier> = HashMap::new();
     for line in &lines {
-        if let Some(d) = decisions.get(&line.id).filter(|d| d.by_hand()) {
+        if let Some(d) = decisions.get(&line.id).filter(|d| d.by_owner()) {
             let title = title_of(line);
             earlier.insert(
                 key_of(&title),
@@ -355,7 +355,7 @@ pub fn decide_as(
         kind: action,
         item_key: item_key.clone(),
         subscription_id,
-        document_id: before.as_ref().and_then(|b| b.document_id.clone()),
+        document_id: None,
         rule_id: None,
         decided_at: now,
     };

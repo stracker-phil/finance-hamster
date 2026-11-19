@@ -1,12 +1,15 @@
-//! Brings the rule decisions of every line in line with a set of rules, then with the subscriptions' own
-//! matching for lines no rule decides; hand decisions and lines in closed tax years are never touched.
+//! Brings the decisions of every line in line with the rules, the subscriptions' own matching and the claims of
+//! linked invoices (ADR 0081); the owner's decisions stay, and a closed tax year only takes a rule's Ignore.
+
+use std::collections::{HashMap, HashSet};
 
 use rusqlite::Connection;
 
 use super::engine::{self, OwnAccount};
-use super::store::{self, DecisionRow, RuleRow};
+use super::store::{self, Action, DecisionRow, RuleRow};
 use crate::accounts;
 use crate::db::Change;
+use crate::documents::links;
 use crate::error::AppResult;
 use crate::statements::store::{self as statements, TransactionRow};
 use crate::subscriptions::matcher::{self, Matchers};
@@ -51,7 +54,7 @@ pub fn changes_with(
     now: i64,
     skipped: Option<&str>,
 ) -> AppResult<Vec<Change>> {
-    changes_for(
+    changes_stored(
         conn,
         rules,
         subscriptions,
@@ -64,10 +67,35 @@ pub fn changes_with(
 /// The rules' changes with the own accounts as they will be after the op that carries them.
 pub fn changes_with_own(conn: &Connection, own: &[OwnAccount], now: i64) -> AppResult<Vec<Change>> {
     let rules = store::rules(conn)?;
-    changes_for(conn, &rules, &Matchers::load(conn)?, own, now, None)
+    changes_stored(conn, &rules, &Matchers::load(conn)?, own, now, None)
 }
 
-fn changes_for(
+/// The changes that bring `lines` in line with `claims`, the invoices' claims as a document op leaves them, and
+/// with the rules and subscriptions.
+pub fn settle(
+    conn: &Connection,
+    claims: &HashMap<String, DecisionRow>,
+    lines: &HashSet<String>,
+    now: i64,
+) -> AppResult<Vec<Change>> {
+    let rules = store::rules(conn)?;
+    let deciding = Deciding {
+        rules: &rules,
+        subscriptions: &Matchers::load(conn)?,
+        own: &own_accounts(conn)?,
+        claims,
+    };
+    changes_for(conn, &deciding, now, |line| lines.contains(&line.id))
+}
+
+struct Deciding<'a> {
+    rules: &'a [RuleRow],
+    subscriptions: &'a Matchers,
+    own: &'a [OwnAccount],
+    claims: &'a HashMap<String, DecisionRow>,
+}
+
+fn changes_stored(
     conn: &Connection,
     rules: &[RuleRow],
     subscriptions: &Matchers,
@@ -75,29 +103,90 @@ fn changes_for(
     now: i64,
     skipped: Option<&str>,
 ) -> AppResult<Vec<Change>> {
+    let claims = links::stored_claims(conn, now)?;
+    let deciding = Deciding {
+        rules,
+        subscriptions,
+        own,
+        claims: &claims,
+    };
+    changes_for(conn, &deciding, now, |line| {
+        skipped != Some(line.id.as_str())
+    })
+}
+
+/// The owner's decisions stay; every other line takes `wanted`.
+fn changes_for(
+    conn: &Connection,
+    deciding: &Deciding,
+    now: i64,
+    in_scope: impl Fn(&TransactionRow) -> bool,
+) -> AppResult<Vec<Change>> {
     let existing = store::decisions(conn)?;
     let lines = statements::all_transactions(conn)?;
     let closed = taxyears::closed_years(conn)?;
+    let ruled: HashMap<&str, DecisionRow> = lines
+        .iter()
+        .filter_map(|l| {
+            engine::decide(deciding.rules, l, deciding.own, now).map(|d| (l.id.as_str(), d))
+        })
+        .collect();
     let recomputed = |line: &TransactionRow| {
-        !existing.get(&line.id).is_some_and(DecisionRow::by_hand)
-            && skipped != Some(line.id.as_str())
+        !existing.get(&line.id).is_some_and(DecisionRow::by_owner)
+            && in_scope(line)
             && !taxyears::in_closed(&closed, &line.value_date)
     };
-    let charges = subscriptions.assign(&lines, &matcher::taken(&existing, true), |line| {
-        recomputed(line) && engine::decide(rules, line, own, now).is_none()
-    });
+    let kept = lines
+        .iter()
+        .filter(|l| !recomputed(l))
+        .filter_map(|l| existing.get(&l.id));
+    let charges = deciding
+        .subscriptions
+        .assign(&lines, &matcher::taken(kept), |line| {
+            recomputed(line) && !ruled.contains_key(line.id.as_str())
+        });
     let mut changes = Vec::new();
     for line in &lines {
+        let ruled = ruled.get(line.id.as_str());
+        if taxyears::in_closed(&closed, &line.value_date) {
+            if in_scope(line) && !existing.contains_key(&line.id) {
+                changes.extend(closed_year_ignore(ruled.cloned())?);
+            }
+            continue;
+        }
         if !recomputed(line) {
             continue;
         }
-        let current = existing.get(&line.id);
-        let wanted = engine::decide(rules, line, own, now).or_else(|| charges.decide(line, now));
-        if let Some(change) = change_for(current, wanted)? {
+        let charge = charges.decide(line, now);
+        let wanted = wanted(ruled, charge, deciding.claims.get(&line.id));
+        if let Some(change) = change_for(existing.get(&line.id), wanted)? {
             changes.push(change);
         }
     }
     Ok(changes)
+}
+
+/// A rule's subscription, then the subscription's own match (an invoice is its evidence), then the linked
+/// invoice's claim, then any other rule.
+fn wanted(
+    ruled: Option<&DecisionRow>,
+    charge: Option<DecisionRow>,
+    claim: Option<&DecisionRow>,
+) -> Option<DecisionRow> {
+    ruled
+        .filter(|r| r.kind == Action::Subscription)
+        .cloned()
+        .or(charge)
+        .or_else(|| claim.cloned())
+        .or_else(|| ruled.cloned())
+}
+
+/// A closed year takes only decisions that count nowhere, so an undecided line the rules ignore leaves Review.
+pub fn closed_year_ignore(ruled: Option<DecisionRow>) -> AppResult<Option<Change>> {
+    ruled
+        .filter(|r| r.kind == Action::Ignore)
+        .map(|r| Change::insert(store::DECISIONS, &r))
+        .transpose()
 }
 
 fn change_for(

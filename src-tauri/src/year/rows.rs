@@ -1,15 +1,12 @@
 //! The rows of a tax year that aren't documents: amounts and trips entered on the page, and ANV bank lines
 //! without a document.
 
-use std::collections::HashSet;
-
 use super::entries::{self, EntryKind};
 use super::facts::{Facts, Placed, countable, day_text, eur, in_year};
 use super::page::{RowKind, YearRow};
 use crate::date::DateOrder;
 use crate::db::Db;
 use crate::documents::amounts::{anv_cents, default_work_share};
-use crate::documents::store as documents;
 use crate::error::AppResult;
 use crate::review::title_of as line_title;
 use crate::rules::store::{self as decisions, Action, DecisionRow};
@@ -121,11 +118,7 @@ pub(super) fn decided_lines(
     order: DateOrder,
     facts: &mut Facts,
 ) -> AppResult<()> {
-    let linked: HashSet<String> = db
-        .read(documents::links)?
-        .into_iter()
-        .map(|l| l.transaction_id)
-        .collect();
+    let linked = db.read(crate::documents::links::paying_lines)?;
     let decided = db.read(decisions::decisions)?;
     let subscriptions = db.read(subscriptions::store::subscriptions)?;
     for line in db.read(statements::all_transactions)? {

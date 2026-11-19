@@ -152,12 +152,11 @@ fn min_days_between(interval: Interval) -> u32 {
     }
 }
 
-/// The subscription charges already linked in `decisions`, as `assign` takes them; `hand_only` keeps the
-/// owner's links and leaves out the matches about to be recomputed.
-pub fn taken(decisions: &HashMap<String, DecisionRow>, hand_only: bool) -> Vec<(String, String)> {
+/// The subscription charges among `decisions`, as `assign` takes them.
+pub fn taken<'a>(decisions: impl IntoIterator<Item = &'a DecisionRow>) -> Vec<(String, String)> {
     decisions
-        .values()
-        .filter(|d| d.kind == Action::Subscription && (!hand_only || d.by_hand()))
+        .into_iter()
+        .filter(|d| d.kind == Action::Subscription)
         .filter_map(|d| d.subscription_id.clone().map(|sub| (sub, d.id.clone())))
         .collect()
 }

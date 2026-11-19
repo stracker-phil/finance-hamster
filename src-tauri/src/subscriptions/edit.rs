@@ -2,6 +2,8 @@
 //! one starts, so charges stay with the plan whose period they fall in. Every write re-matches the lines
 //! against the subscriptions as they will be, in the same op.
 
+use std::collections::HashMap;
+
 use chrono::{Days, NaiveDate};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -325,13 +327,43 @@ pub fn set_ended(
     write_matched(db, label, changes, subscriptions, plans, now, source)
 }
 
+/// A closed year keeps what its charges count, so a subscription with an item can only end there.
+fn refuse_closed_charges(
+    db: &Db,
+    id: &str,
+    decisions: &HashMap<String, rules_store::DecisionRow>,
+) -> AppResult<()> {
+    let closed = db.read(crate::taxyears::closed_years)?;
+    let year = db
+        .read(crate::statements::store::all_transactions)?
+        .into_iter()
+        .filter(|t| {
+            decisions
+                .get(&t.id)
+                .is_some_and(|d| d.subscription_id.as_deref() == Some(id))
+        })
+        .filter_map(|t| t.value_date.get(..4)?.parse::<i32>().ok())
+        .find(|year| closed.contains(year));
+    match year {
+        Some(year) => Err(AppError::InvalidInput(tr!(
+            "It has charges in the closed tax year {year}; end it instead",
+            "Es hat Abbuchungen im abgeschlossenen Steuerjahr {year}; beende es stattdessen"
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Deletes a subscription and its plans; its charges go back to Review.
 pub fn delete(db: &Db, id: &str, now: i64, source: Source) -> AppResult<Written> {
     let (mut subscriptions, mut plans) = current_state(db)?;
     let sub = existing(&subscriptions, id)?;
+    let decisions = db.read(rules_store::decisions)?;
+    if sub.item_key.is_some() {
+        refuse_closed_charges(db, id, &decisions)?;
+    }
     // Its decisions go first, while the subscription still says whether they counted (db/frozen.rs).
     let mut changes = Vec::new();
-    for decision in db.read(rules_store::decisions)?.values() {
+    for decision in decisions.values() {
         if decision.by_hand() && decision.subscription_id.as_deref() == Some(id) {
             changes.push(Change::delete(rules_store::DECISIONS, decision)?);
         }

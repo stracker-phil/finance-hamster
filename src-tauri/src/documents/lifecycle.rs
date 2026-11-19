@@ -41,21 +41,22 @@ fn title(db: &Db, doc: &DocumentRow) -> AppResult<String> {
     Ok(title_of(doc, &db.read(store::vendors)?))
 }
 
-/// Writes the document after `edit` as one op labelled by `label` from the document's title.
+/// Writes the document after `edit` as one op labelled by `label` from the document's title; its lines follow
+/// its new state.
 fn transition(
     db: &Db,
     doc: DocumentRow,
     label: impl FnOnce(&str) -> String,
+    now: i64,
     source: Source,
     edit: impl FnOnce(&mut DocumentRow),
 ) -> AppResult<Written> {
     let mut after = doc.clone();
     edit(&mut after);
     let label = label(&title(db, &doc)?);
-    db.write(
-        Op::new(label, vec![Change::update(store::DOCUMENTS, &doc, &after)?]),
-        source,
-    )
+    let mut changes = vec![Change::update(store::DOCUMENTS, &doc, &after)?];
+    changes.extend(super::links::follow(db, &after, now)?);
+    db.write(Op::new(label, changes), source)
 }
 
 /// The required facts a draft still lacks before it can be finished.
@@ -94,14 +95,14 @@ pub fn finish(db: &Db, id: &str, now: i64, source: Source) -> AppResult<Written>
         )));
     }
     let label = |title: &str| tr!("Finish {title}", "{title} als fertig markieren");
-    transition(db, doc, label, source, |d| {
+    transition(db, doc, label, now, source, |d| {
         d.state = DocState::Finished;
         d.finished_at = Some(now);
     })
 }
 
 /// Makes a finished document a draft again, so it can be changed.
-pub fn unlock(db: &Db, id: &str, source: Source) -> AppResult<Written> {
+pub fn unlock(db: &Db, id: &str, now: i64, source: Source) -> AppResult<Written> {
     let doc = load(db, id)?;
     if doc.state != DocState::Finished {
         return Err(AppError::InvalidInput(tr!(
@@ -111,7 +112,7 @@ pub fn unlock(db: &Db, id: &str, source: Source) -> AppResult<Written> {
     }
     crate::taxyears::refuse_closed(db, &[doc.pay_date.as_deref()])?;
     let label = |title: &str| tr!("Unlock {title}", "Entsperren: {title}");
-    transition(db, doc, label, source, |d| {
+    transition(db, doc, label, now, source, |d| {
         d.state = DocState::Draft;
         d.finished_at = None;
     })
@@ -137,7 +138,7 @@ pub fn exclude(db: &Db, id: &str, reason: &str, now: i64, source: Source) -> App
         });
     }
     let label = |title: &str| tr!("Exclude {title}", "Ausschließen: {title}");
-    transition(db, doc, label, source, |d| {
+    transition(db, doc, label, now, source, |d| {
         d.state = DocState::Excluded;
         d.excluded_at = Some(now);
         d.exclude_reason = Some(reason.to_string());
@@ -146,7 +147,7 @@ pub fn exclude(db: &Db, id: &str, reason: &str, now: i64, source: Source) -> App
 }
 
 /// Brings an excluded document back as a draft.
-pub fn restore(db: &Db, id: &str, source: Source) -> AppResult<Written> {
+pub fn restore(db: &Db, id: &str, now: i64, source: Source) -> AppResult<Written> {
     let doc = load(db, id)?;
     if doc.state != DocState::Excluded {
         return Err(AppError::InvalidInput(tr!(
@@ -162,7 +163,7 @@ pub fn restore(db: &Db, id: &str, source: Source) -> AppResult<Written> {
         super::refuse_paid_elsewhere(db, &link.transaction_id, &doc.id)?;
     }
     let label = |title: &str| tr!("Restore {title}", "Wiederherstellen: {title}");
-    transition(db, doc, label, source, |d| {
+    transition(db, doc, label, now, source, |d| {
         d.state = DocState::Draft;
         d.excluded_at = None;
         d.exclude_reason = None;
@@ -224,7 +225,7 @@ pub fn delete(
     let mut changes = Vec::new();
     for link in db.read(store::links)? {
         if link.document_id == doc.id {
-            changes.extend(super::links::unlink(db, &link)?);
+            changes.extend(super::links::unlink(db, &doc, &link, now)?);
         }
     }
     changes.push(Change::delete(store::DOCUMENTS, &doc)?);

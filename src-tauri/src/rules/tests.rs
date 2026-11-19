@@ -485,7 +485,7 @@ fn dated(kind: Action, dates: &[&str]) -> Vec<(String, Action)> {
 }
 
 #[test]
-fn saving_a_rule_decides_lines_of_open_years_and_leaves_closed_years_alone() {
+fn saving_an_ignore_rule_ignores_the_undecided_lines_of_a_closed_year_too() {
     let (_dir, db) = setup_with_two_years();
     add_year(&db, 2025, YearState::Closed, "Alt");
 
@@ -493,7 +493,46 @@ fn saving_a_rule_decides_lines_of_open_years_and_leaves_closed_years_alone() {
 
     assert_eq!(
         kinds_by_date(&db),
-        dated(Action::Ignore, &["2026-10-07", "2026-10-10"])
+        dated(
+            Action::Ignore,
+            &["2025-12-07", "2025-12-10", "2026-10-07", "2026-10-10"]
+        )
+    );
+}
+
+#[test]
+fn saving_an_item_rule_decides_lines_of_open_years_and_leaves_closed_years_alone() {
+    let (_dir, db) = setup_with_two_years();
+    add_year(&db, 2025, YearState::Closed, "Alt");
+
+    add(&db, assign(&["E-COMM"], "books"));
+
+    assert_eq!(
+        kinds_by_date(&db),
+        dated(Action::Anv, &["2026-10-07", "2026-10-10"])
+    );
+}
+
+#[test]
+fn saving_an_ignore_rule_leaves_the_decided_lines_of_a_closed_year_as_they_were() {
+    let (dir, db) = setup();
+    import_statement(&db, dir.path(), &demo_month(12, 2025, 12, 141_230));
+    decide_by_hand(&db, "STREAMFLIX");
+    add_year(&db, 2025, YearState::Closed, "Alt");
+
+    add(&db, ignore(&["E-COMM"]));
+
+    let streamflix = decision_for(&db, "STREAMFLIX").unwrap();
+    assert_eq!(
+        (streamflix.kind, streamflix.item_key),
+        (Action::Anv, Some("books".to_string()))
+    );
+    assert_eq!(
+        kinds_by_date(&db),
+        vec![
+            ("2025-12-07".to_string(), Action::Anv),
+            ("2025-12-10".to_string(), Action::Ignore)
+        ]
     );
 }
 
@@ -553,17 +592,35 @@ fn deleting_a_rule_keeps_the_decisions_it_made_in_closed_years() {
 }
 
 #[test]
-fn re_running_counts_and_changes_only_lines_of_open_years() {
+fn re_running_counts_and_changes_only_lines_of_open_years_except_ignores_of_closed_years() {
     let (_dir, db) = setup_with_two_years();
     add_year(&db, 2025, YearState::Closed, "Alt");
-    insert_rule(&db, &rule_row("rule-card", 0, &["E-COMM"], Action::Ignore));
+    insert_rule(&db, &rule_row("rule-card", 0, &["E-COMM"], Action::Anv));
 
     let (_, lines) = rerun(&db, NOW, Source::Ui).unwrap().unwrap();
 
     assert_eq!(lines, 2);
     assert_eq!(
         kinds_by_date(&db),
-        dated(Action::Ignore, &["2026-10-07", "2026-10-10"])
+        dated(Action::Anv, &["2026-10-07", "2026-10-10"])
+    );
+}
+
+#[test]
+fn re_running_ignores_the_undecided_lines_of_a_closed_year_an_ignore_rule_matches() {
+    let (_dir, db) = setup_with_two_years();
+    add_year(&db, 2025, YearState::Closed, "Alt");
+    insert_rule(&db, &rule_row("rule-card", 0, &["E-COMM"], Action::Ignore));
+
+    let (_, lines) = rerun(&db, NOW, Source::Ui).unwrap().unwrap();
+
+    assert_eq!(lines, 4);
+    assert_eq!(
+        kinds_by_date(&db),
+        dated(
+            Action::Ignore,
+            &["2025-12-07", "2025-12-10", "2026-10-07", "2026-10-10"]
+        )
     );
 }
 
@@ -572,7 +629,7 @@ fn re_running_has_nothing_to_change_when_only_closed_years_would_change() {
     let (dir, db) = setup();
     import_statement(&db, dir.path(), &demo_month(12, 2025, 12, 141_230));
     add_year(&db, 2025, YearState::Closed, "Alt");
-    insert_rule(&db, &rule_row("rule-card", 0, &["E-COMM"], Action::Ignore));
+    insert_rule(&db, &rule_row("rule-card", 0, &["E-COMM"], Action::Anv));
 
     assert_eq!(rerun(&db, NOW, Source::Ui).unwrap(), None);
     assert_eq!(decisions_of(&db), HashMap::new());
@@ -592,7 +649,7 @@ fn a_rule_save_that_would_only_touch_a_closed_year_still_succeeds() {
 }
 
 #[test]
-fn setting_a_statement_name_leaves_the_transfers_of_a_closed_year_undecided() {
+fn setting_a_statement_name_ignores_the_undecided_transfers_of_a_closed_year() {
     let (dir, db) = setup();
     ensure_builtins(&db, NOW, Source::App).unwrap();
     let mut statement = october();
@@ -602,8 +659,12 @@ fn setting_a_statement_name_leaves_the_transfers_of_a_closed_year_undecided() {
 
     let written = set_statement_name(&db, "account-2", Some("household"));
 
-    assert_eq!(written.tables, labels(&["accounts"]));
-    assert_eq!(decision_for(&db, "HAUSHALT"), None);
+    assert_eq!(written.tables, labels(&["accounts", "decisions"]));
+    let decision = decision_for(&db, "HAUSHALT").unwrap();
+    assert_eq!(
+        (decision.kind, decision.rule_id),
+        (Action::Ignore, Some("builtin-transfers".to_string()))
+    );
 }
 
 #[test]

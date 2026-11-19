@@ -125,6 +125,26 @@ describe("useEvents", () => {
       expect(await screen.findByText("Lines: Nr. 010/2026, Nr. 009/2026")).toBeTruthy();
     });
 
+    it.each(["document_links", "vendors"])("refetches the account lines but keeps the coverage when data_changed names the %s table", async (table) => {
+      await loaded();
+      newer();
+
+      await emitDataChanged([table]);
+
+      expect(await screen.findByText("Lines: Nr. 010/2026, Nr. 009/2026")).toBeTruthy();
+      expect(screen.getByText("Coverage: Nr. 009 · until 31 Oct")).toBeTruthy();
+    });
+
+    it("refetches the coverage and the account lines when data_changed names the documents table", async () => {
+      await loaded();
+      newer();
+
+      await emitDataChanged(["documents"]);
+
+      expect(await screen.findByText("Lines: Nr. 010/2026, Nr. 009/2026")).toBeTruthy();
+      expect(await screen.findByText("Coverage: Nr. 010 · until 10 Nov")).toBeTruthy();
+    });
+
     it("refetches the coverage and the account lines when data_changed names the transactions table", async () => {
       await loaded();
       newer();

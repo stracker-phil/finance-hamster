@@ -275,10 +275,10 @@ pub fn edit(
                         "Buchung {line} ist nicht verknüpft"
                     ))
                 })?;
-            changes.extend(super::links::unlink(db, &link)?);
+            changes.extend(super::links::unlink(db, &after, &link, now)?);
         }
     }
-    write(db, &doc, after, changes, label(change, &title), source)
+    write(db, &doc, after, changes, label(change, &title), now, source)
 }
 
 fn write(
@@ -287,14 +287,11 @@ fn write(
     after: DocumentRow,
     mut changes: Vec<Change>,
     label: String,
+    now: i64,
     source: Source,
 ) -> AppResult<Option<Written>> {
     if after.item_key != before.item_key {
-        changes.extend(super::links::follow_item(
-            db,
-            &before.id,
-            after.item_key.as_deref(),
-        )?);
+        changes.extend(super::links::follow(db, &after, now)?);
     }
     if &after != before {
         crate::taxyears::refuse_closed(

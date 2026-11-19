@@ -114,10 +114,21 @@ describe("ChangeLineSheet", () => {
       ["an ANV line without an item", { action: "anv" }],
       ["a subscription line without a subscription", { action: "subscription" }],
       ["an ignored line", { action: "ignore" }],
-    ] as const)("is enabled for %s, as Rust says what is missing", (_name, patch) => {
-      renderSheet(patch);
+    ] as const)("is enabled for a waiting %s, as Rust says what is missing", (_name, patch) => {
+      renderSheet({ ...patch, status: "review" });
 
       expect(save().disabled).toBe(false);
+    });
+
+    it.each([
+      ["an ANV line", { action: "anv", itemKey: "kz-169" }],
+      ["a subscription line", { action: "subscription", subscriptionId: "sub-1" }],
+      ["an ignored line", { action: "ignore" }],
+    ] as const)("is disabled when %s is opened unchanged", async (_name, patch) => {
+      renderSheet({ ...patch, status: patch.action === "ignore" ? "ignored" : patch.action });
+
+      await screen.findByRole("button", { name: "ANV" });
+      expect(save().disabled).toBe(true);
     });
 
     it("is enabled after switching to Subscription before one is chosen", async () => {
@@ -126,6 +137,33 @@ describe("ChangeLineSheet", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Subscription" }));
 
       expect(save().disabled).toBe(false);
+    });
+
+    it("is enabled after choosing another ANV item", async () => {
+      renderSheet({ action: "anv", status: "anv", itemKey: "kz-169" });
+      await screen.findByRole("button", { name: "ANV" });
+
+      await choose(userEvent, "Counts as", "KZ 720 · Professional literature");
+
+      expect(save().disabled).toBe(false);
+    });
+
+    it("is enabled after choosing another subscription", async () => {
+      renderSheet({ action: "subscription", status: "subscription", subscriptionId: "sub-1" });
+      await screen.findByRole("button", { name: "ANV" });
+
+      await choose(userEvent, "Choose a subscription", "Pixel Cloud");
+
+      expect(save().disabled).toBe(false);
+    });
+
+    it("is disabled again after switching back to the line's own action", async () => {
+      renderSheet({ action: "ignore", status: "ignored" });
+      await userEvent.click(await screen.findByRole("button", { name: "Subscription" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Ignore" }));
+
+      expect(save().disabled).toBe(true);
     });
   });
 
@@ -161,8 +199,8 @@ describe("ChangeLineSheet", () => {
       expect(mocked.reviewDecide).toHaveBeenCalledWith("line-4", "ignore", null, null, false, null);
     });
 
-    it("sends the line's own item for a line it already counted as ANV", async () => {
-      renderSheet({ id: "line-4", action: "anv", itemKey: "kz-169" });
+    it("sends the line's own item for a waiting line that already carries one", async () => {
+      renderSheet({ id: "line-4", status: "review", action: "anv", itemKey: "kz-169" });
 
       await userEvent.click(save());
 
@@ -171,7 +209,7 @@ describe("ChangeLineSheet", () => {
 
     it("keeps the sheet open and shows the error inline, with no toast, when saving fails", async () => {
       mocked.reviewDecide.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
-      const onClose = renderSheet({ action: "ignore" });
+      const onClose = renderSheet({ status: "review", action: "ignore" });
 
       await userEvent.click(save());
 
@@ -186,7 +224,7 @@ describe("ChangeLineSheet", () => {
 
     it("shows its message inline, keeps the sheet open and raises no toast", async () => {
       refuse();
-      const onClose = renderSheet({ action: "anv" });
+      const onClose = renderSheet({ status: "review", action: "anv" });
 
       await userEvent.click(save());
 
@@ -198,7 +236,7 @@ describe("ChangeLineSheet", () => {
 
     it("goes away when the action is switched", async () => {
       refuse();
-      renderSheet({ action: "anv" });
+      renderSheet({ status: "review", action: "anv" });
       await userEvent.click(save());
       await screen.findByRole("alert");
 

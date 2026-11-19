@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use super::import::{self, ChainKind, ImportPreview, ImportQueue, Pending, slug};
@@ -7,10 +8,12 @@ use crate::date::DateOrder;
 use crate::db::{Change, Db, Op, Source};
 use crate::error::{AppError, AppResult};
 use crate::platform::pdf::write::{self, Font, Run};
+use crate::rules::store::{Action, DecisionRow};
 use crate::settings::NumberFormat;
 use crate::taxyears::YearState;
 use crate::test_support::demo::DEMO_ACCOUNTS;
 use crate::test_support::statements::{Statement, StatementLine, demo_month};
+use crate::test_support::subscriptions::{add as add_subscription, form as subscription_form};
 use crate::test_support::temp_config_dir;
 
 const NOW: i64 = 1_700_000_000;
@@ -777,7 +780,7 @@ fn a_rule_decides_every_line_it_matches_while_all_years_are_open() {
 }
 
 #[test]
-fn a_statement_with_lines_of_a_closed_and_an_open_year_decides_only_the_open_years_lines() {
+fn a_statement_with_lines_of_a_closed_and_an_open_year_gives_the_closed_line_only_the_ignore() {
     let (dir, db) = open_with_accounts_and_year();
     set_year_state(&db, 2025, YearState::Closed);
     store_card_rule(&db);
@@ -785,11 +788,169 @@ fn a_statement_with_lines_of_a_closed_and_an_open_year_decides_only_the_open_yea
     let row = imported(&db, dir.path(), &two_year_statement());
 
     assert_eq!(lines_of(&db, &row.id).len(), 8);
-    assert_eq!(decided_dates(&db), vec!["2026-01-07", "2026-01-10"]);
+    assert_eq!(
+        decided_dates(&db),
+        vec!["2025-12-30", "2026-01-07", "2026-01-10"]
+    );
 }
 
 #[test]
-fn a_statement_of_a_closed_year_is_stored_whole_and_decided_by_no_rule() {
+fn an_item_rule_decides_only_the_open_years_lines_of_a_statement_spanning_a_closed_year() {
+    let (dir, db) = open_with_accounts_and_year();
+    set_year_state(&db, 2025, YearState::Closed);
+    store_rule(&db, "E-COMM", Action::Anv);
+
+    imported(&db, dir.path(), &two_year_statement());
+
+    assert_eq!(decided_dates(&db), vec!["2026-01-07", "2026-01-10"]);
+}
+
+fn store_rule(db: &Db, token: &str, action: Action) {
+    let rule = crate::rules::store::RuleRow {
+        contains: crate::rules::encode_tokens(&[token]),
+        action,
+        item_key: (action == Action::Anv).then(|| "books".to_string()),
+        ..crate::rules::blank("rule-1".into(), 0, 1)
+    };
+    db.write(
+        Op::new(
+            "Add rule",
+            vec![Change::insert(crate::rules::store::RULES, &rule).unwrap()],
+        ),
+        Source::App,
+    )
+    .unwrap();
+}
+
+fn decisions(db: &Db) -> HashMap<String, DecisionRow> {
+    db.read(crate::rules::store::decisions).unwrap()
+}
+
+fn line_with(db: &Db, needle: &str) -> TransactionRow {
+    db.read(store::all_transactions)
+        .unwrap()
+        .into_iter()
+        .find(|l| format!("{} {}", l.text, l.extra).contains(needle))
+        .unwrap_or_else(|| panic!("no line with {needle}"))
+}
+
+fn decision_for(db: &Db, needle: &str) -> Option<DecisionRow> {
+    decisions(db).remove(&line_with(db, needle).id)
+}
+
+fn streamflix_subscription(db: &Db) -> String {
+    add_subscription(db, &subscription_form("Streamflix", "STREAMFLIX", "12.99"))
+}
+
+#[test]
+fn a_statement_imported_after_a_subscription_decides_its_exact_charge_as_that_subscription() {
+    let (dir, db) = open_with_accounts_and_year();
+    let id = streamflix_subscription(&db);
+
+    imported(&db, dir.path(), &october());
+
+    let charge = line_with(&db, "STREAMFLIX");
+    assert_eq!(
+        decision_for(&db, "STREAMFLIX"),
+        Some(DecisionRow {
+            id: charge.id,
+            kind: Action::Subscription,
+            item_key: None,
+            subscription_id: Some(id.clone()),
+            document_id: None,
+            rule_id: Some(id),
+            decided_at: NOW,
+        })
+    );
+    assert_eq!(decisions(&db).len(), 1);
+}
+
+#[test]
+fn a_rule_that_matches_an_imported_line_wins_over_a_subscription() {
+    let (dir, db) = open_with_accounts_and_year();
+    streamflix_subscription(&db);
+    store_card_rule(&db);
+
+    imported(&db, dir.path(), &october());
+
+    let decision = decision_for(&db, "STREAMFLIX").unwrap();
+    assert_eq!(
+        (decision.kind, decision.subscription_id, decision.rule_id),
+        (Action::Ignore, None, Some("rule-card".to_string()))
+    );
+}
+
+#[test]
+fn a_period_a_charge_already_fills_is_not_charged_again_by_a_later_import() {
+    let (dir, db) = open_with_accounts_and_year();
+    streamflix_subscription(&db);
+    imported(&db, dir.path(), &october());
+    let mut household = demo_month(3, 2026, 10, 141_230);
+    household.iban = "AT94 1999 9000 0000 0002".into();
+
+    imported(&db, dir.path(), &household);
+
+    let charges: Vec<_> = decisions(&db)
+        .into_values()
+        .filter(|d| d.kind == Action::Subscription)
+        .collect();
+    assert_eq!(charges.len(), 1);
+}
+
+#[test]
+fn a_transfer_to_an_own_account_in_a_closed_year_is_ignored_on_import() {
+    let (dir, db) = open_with_accounts_and_year();
+    crate::rules::ensure_builtins(&db, NOW, Source::App).unwrap();
+    set_year_state(&db, 2026, YearState::Closed);
+    let mut statement = october();
+    statement.lines.insert(1, household_transfer());
+
+    imported(&db, dir.path(), &statement);
+
+    let decision = decision_for(&db, "HOUSEHOLD").unwrap();
+    assert_eq!(
+        (decision.kind, decision.rule_id),
+        (Action::Ignore, Some("builtin-transfers".to_string()))
+    );
+    assert_eq!(decisions(&db).len(), 1);
+}
+
+#[test]
+fn a_line_an_ignore_rule_matches_in_a_closed_year_is_ignored_on_import() {
+    let (dir, db) = open_with_accounts_and_year();
+    store_rule(&db, "STREAMFLIX", Action::Ignore);
+    set_year_state(&db, 2026, YearState::Closed);
+
+    imported(&db, dir.path(), &october());
+
+    assert_eq!(decision_for(&db, "STREAMFLIX").unwrap().kind, Action::Ignore);
+    assert_eq!(decisions(&db).len(), 1);
+}
+
+#[test]
+fn a_line_an_anv_rule_matches_in_a_closed_year_stays_waiting() {
+    let (dir, db) = open_with_accounts_and_year();
+    store_rule(&db, "STREAMFLIX", Action::Anv);
+    set_year_state(&db, 2026, YearState::Closed);
+
+    imported(&db, dir.path(), &october());
+
+    assert_eq!(decisions(&db), HashMap::new());
+}
+
+#[test]
+fn a_subscription_charge_in_a_closed_year_stays_waiting_on_import() {
+    let (dir, db) = open_with_accounts_and_year();
+    streamflix_subscription(&db);
+    set_year_state(&db, 2026, YearState::Closed);
+
+    imported(&db, dir.path(), &october());
+
+    assert_eq!(decisions(&db), HashMap::new());
+}
+
+#[test]
+fn a_statement_of_a_closed_year_is_stored_whole_and_only_a_rules_ignore_decides_its_lines() {
     let (dir, db) = open_with_accounts_and_year();
     set_year_state(&db, 2026, YearState::Closed);
     store_card_rule(&db);
@@ -797,8 +958,8 @@ fn a_statement_of_a_closed_year_is_stored_whole_and_decided_by_no_rule() {
     let row = imported(&db, dir.path(), &october());
 
     assert_eq!(lines_of(&db, &row.id).len(), 7);
-    assert_eq!(decided_dates(&db), Vec::<String>::new());
-    assert_eq!(count(&db, "decisions"), 0);
+    assert_eq!(decided_dates(&db), vec!["2026-10-07", "2026-10-10"]);
+    assert_eq!(count(&db, "decisions"), 2);
 }
 
 #[test]

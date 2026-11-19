@@ -1313,15 +1313,13 @@ fn no_receipt_keeps_the_anv_lines_without_a_linked_document() {
     );
 }
 
-#[test]
-fn no_receipt_drops_an_anv_line_once_a_document_is_linked() {
-    let (_dir, db) = decided_october();
-    let line_id = line_titled(&lines_of(&db, "account-1"), "BUCHHANDLUNG SEITENWEISE")
-        .id
-        .clone();
+/// Inserts a document in `state` and a link from it to the line titled `title` of Private.
+fn link_document(db: &Db, state: DocState, title: &str) {
+    let line_id = line_titled(&lines_of(db, "account-1"), title).id.clone();
+    let excluded_at = (state == DocState::Excluded).then_some(1);
     let document = DocumentRow {
         id: "doc-1".into(),
-        state: DocState::Draft,
+        state,
         file: "docs/inbox/doc-1.pdf".into(),
         original_name: "doc-1.pdf".into(),
         file_hash: "hash-1".into(),
@@ -1337,7 +1335,7 @@ fn no_receipt_drops_an_anv_line_once_a_document_is_linked() {
         invoice_date: None,
         created_at: 1,
         finished_at: None,
-        excluded_at: None,
+        excluded_at,
         exclude_reason: None,
         useful_life: None,
     };
@@ -1358,10 +1356,57 @@ fn no_receipt_drops_an_anv_line_once_a_document_is_linked() {
         Source::Seed,
     )
     .unwrap();
+}
+
+#[test]
+fn no_receipt_drops_an_anv_line_once_a_document_is_linked() {
+    let (_dir, db) = decided_october();
+    link_document(&db, DocState::Draft, "BUCHHANDLUNG SEITENWEISE");
 
     let kept = titles_with(&db, &only(LineCondition::NoReceipt));
 
     assert_eq!(kept, Vec::<String>::new());
+}
+
+#[test]
+fn no_receipt_keeps_an_anv_line_whose_only_document_is_excluded() {
+    let (_dir, db) = decided_october();
+    link_document(&db, DocState::Excluded, "BUCHHANDLUNG SEITENWEISE");
+
+    let kept = titles_with(&db, &only(LineCondition::NoReceipt));
+
+    assert_eq!(kept, ["BUCHHANDLUNG SEITENWEISE"]);
+}
+
+#[test]
+fn no_receipt_keeps_a_subscription_charge_whose_subscription_has_an_item_and_no_document() {
+    let (_dir, db) = decided_october();
+    streamflix_decided(&db, Some("books"));
+
+    let kept = titles_with(&db, &only(LineCondition::NoReceipt));
+
+    assert_eq!(kept, ["STREAMFLIX WIEN 1010", "BUCHHANDLUNG SEITENWEISE"]);
+}
+
+#[test]
+fn no_receipt_drops_a_subscription_charge_once_an_invoice_is_linked() {
+    let (_dir, db) = decided_october();
+    streamflix_decided(&db, Some("books"));
+    link_document(&db, DocState::Draft, "STREAMFLIX WIEN 1010");
+
+    let kept = titles_with(&db, &only(LineCondition::NoReceipt));
+
+    assert_eq!(kept, ["BUCHHANDLUNG SEITENWEISE"]);
+}
+
+#[test]
+fn no_receipt_ignores_a_subscription_charge_whose_subscription_counts_nowhere() {
+    let (_dir, db) = decided_october();
+    streamflix_decided(&db, None);
+
+    let kept = titles_with(&db, &only(LineCondition::NoReceipt));
+
+    assert_eq!(kept, ["BUCHHANDLUNG SEITENWEISE"]);
 }
 
 #[test]

@@ -5,7 +5,8 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use super::check::{self, Chain, Previous};
-use super::import::{self, DecisionInputs, Pending, Prepared, number_label};
+use super::deciding::DecisionInputs;
+use super::import::{self, Pending, Prepared, number_label};
 use super::parse::{self, model::ParsedStatement};
 use super::preview::{self, ChainKind, ImportPreview};
 use crate::accounts::{self, AccountRow};
@@ -324,11 +325,11 @@ fn write_all(
     now: i64,
     source: Source,
 ) -> AppResult<Written> {
-    let inputs = DecisionInputs::read(db)?;
+    let mut inputs = DecisionInputs::read(db)?;
     let mut changes = Vec::new();
     for pending in statements {
         copied.extend(import::copy_file(config_dir, pending)?);
-        changes.extend(import::statement_changes(pending, &inputs, now)?.1);
+        changes.extend(import::statement_changes(pending, &mut inputs, now)?.1);
     }
     let n = statements.len();
     let label = tr!("Import {n} Statements", "{n} Kontoauszüge importieren");

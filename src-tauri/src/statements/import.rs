@@ -1,11 +1,12 @@
 //! Importing a statement PDF: read and check it (`prepare`, nothing written yet), then copy the file unchanged
 //! to `statements/<year>/` and store its lines once (`commit`, one undoable op).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use super::check;
+use super::deciding::DecisionInputs;
 use super::parse::{
     self,
     model::{ParsedLine, ParsedStatement},
@@ -245,28 +246,11 @@ fn transaction_row(
     Ok(row)
 }
 
-/// What deciding the lines of an import needs, read once for all its statements.
-pub(super) struct DecisionInputs {
-    rules: Vec<rules::store::RuleRow>,
-    own_accounts: Vec<rules::engine::OwnAccount>,
-    closed: HashSet<i32>,
-}
-
-impl DecisionInputs {
-    pub(super) fn read(db: &Db) -> AppResult<DecisionInputs> {
-        Ok(DecisionInputs {
-            rules: db.read(rules::store::rules)?,
-            own_accounts: db.read(rules::apply::own_accounts)?,
-            closed: db.read(crate::taxyears::closed_years)?,
-        })
-    }
-}
-
-/// The statement, its lines and the rules' decisions on them, as inserts; transfers to the owner's other
-/// accounts are tagged.
+/// The statement, its lines and the decisions of the rules and subscriptions on them, as inserts; transfers to
+/// the owner's other accounts are tagged.
 pub(super) fn statement_changes(
     pending: &Pending,
-    deciding: &DecisionInputs,
+    deciding: &mut DecisionInputs,
     now: i64,
 ) -> AppResult<(StatementRow, Vec<Change>)> {
     let p = &pending.parsed;
@@ -288,20 +272,15 @@ pub(super) fn statement_changes(
         imported_at: now,
     };
     let mut changes = vec![Change::insert(store::STATEMENTS, &statement)?];
-    let mut decisions = Vec::new();
-    for line in &p.lines {
-        let row = transaction_row(&statement, line, &deciding.own_accounts)?;
-        changes.push(Change::insert(store::TRANSACTIONS, &row)?);
-        if crate::taxyears::in_closed(&deciding.closed, &row.value_date) {
-            continue;
-        }
-        if let Some(decision) =
-            rules::engine::decide(&deciding.rules, &row, &deciding.own_accounts, now)
-        {
-            decisions.push(Change::insert(rules::store::DECISIONS, &decision)?);
-        }
+    let rows = p
+        .lines
+        .iter()
+        .map(|line| transaction_row(&statement, line, deciding.own_accounts()))
+        .collect::<AppResult<Vec<_>>>()?;
+    for row in &rows {
+        changes.push(Change::insert(store::TRANSACTIONS, row)?);
     }
-    changes.extend(decisions);
+    changes.extend(deciding.decide(rows, now)?);
     Ok((statement, changes))
 }
 
@@ -339,7 +318,7 @@ fn write_statement(
     now: i64,
     source: Source,
 ) -> AppResult<(Written, StatementRow)> {
-    let (statement, changes) = statement_changes(pending, &DecisionInputs::read(db)?, now)?;
+    let (statement, changes) = statement_changes(pending, &mut DecisionInputs::read(db)?, now)?;
     let label = number_label(pending.parsed.number, pending.parsed.year);
     let op = Op::new(
         tr!(

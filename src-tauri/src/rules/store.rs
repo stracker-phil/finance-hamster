@@ -91,8 +91,9 @@ pub struct DecisionRow {
     pub kind: Action,
     pub item_key: Option<String>,
     pub subscription_id: Option<String>,
+    /// The linked invoice that decided it (ADR 0081).
     pub document_id: Option<String>,
-    /// The rule, or the subscription, that decided it; None when decided by hand.
+    /// The rule, or the subscription, that decided it; None when decided by hand or by an invoice.
     pub rule_id: Option<String>,
     pub decided_at: i64,
 }
@@ -100,6 +101,11 @@ pub struct DecisionRow {
 impl DecisionRow {
     pub fn by_hand(&self) -> bool {
         self.rule_id.is_none()
+    }
+
+    /// Decided by the owner rather than by a rule, a subscription or an invoice; nothing recomputes it.
+    pub fn by_owner(&self) -> bool {
+        self.by_hand() && !(self.kind == Action::Anv && self.document_id.is_some())
     }
 
     /// The same outcome, whenever it was decided.
