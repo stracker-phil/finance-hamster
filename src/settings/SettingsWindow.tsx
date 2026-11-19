@@ -1,7 +1,8 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Icon } from "../components/icons";
 import { useT } from "../i18n";
+import { useProfiles } from "../queries/profiles";
 import { SETTINGS_PAGES } from "./pages";
 import { RevealTarget, SettingsOpen } from "./controls";
 import { groupsOf, resolveTarget, searchSettings, type SettingsMatch } from "./registry";
@@ -28,6 +29,20 @@ function NavButton({ page, row, current, onOpen }: SettingsMatch & { current: st
         {row && <span className="settings-nav__setting">{row.title}</span>}
       </span>
     </button>
+  );
+}
+
+/** The profile whose settings these are, in the bottom row as in the main window's sidebar (ADR 0060). */
+function ProfileRow() {
+  const { data } = useProfiles();
+  const text = useT().settings.window;
+  const active = data?.profiles.find((p) => p.id === data.active);
+  if (!active) return null;
+  return (
+    <div className="settings-nav__profile" role="status" aria-label={text.profile(active.name)} title={text.profile(active.name)}>
+      <UserRound size={14} />
+      <span className="profile-btn__name">{active.name}</span>
+    </div>
   );
 }
 
@@ -71,6 +86,7 @@ function SettingsNav({ current, onOpen }: { current: string; onOpen: (id: string
           ))
         )}
       </div>
+      <ProfileRow />
     </nav>
   );
 }

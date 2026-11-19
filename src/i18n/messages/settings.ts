@@ -10,6 +10,7 @@ export const settings = both(
       noResults: "No Results",
       back: (page: string) => `Back to ${page}`,
       groups: { finance: "Finance", app: "App" },
+      profile: (name: string) => `Settings of the profile ${name}`,
     },
     common: {
       add: "Add",
@@ -279,6 +280,7 @@ export const settings = both(
       noResults: "Keine Treffer",
       back: (page: string) => `Zurück zu ${page}`,
       groups: { finance: "Finanzen", app: "App" },
+      profile: (name: string) => `Einstellungen des Profils ${name}`,
     },
     common: {
       add: "Hinzufügen",

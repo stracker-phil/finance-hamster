@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -79,6 +79,37 @@ describe("SettingsWindow", () => {
       expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
       expect(screen.queryByRole("heading", { level: 2, name: /2026/ })).toBeNull();
     });
+  });
+});
+
+describe("SettingsWindow profile row", () => {
+  const TWO = { active: "p2", profiles: [{ id: "p1", name: "Demo" }, { id: "p2", name: "Alex" }] };
+
+  it("shows the active profile's name, not another profile's", async () => {
+    mocked.profilesList.mockResolvedValue(TWO);
+    open();
+
+    const row = await screen.findByRole("status", { name: "Settings of the profile Alex" });
+
+    expect(row.textContent).toBe("Alex");
+    expect(screen.queryByText("Demo")).toBeNull();
+  });
+
+  it("labels the row in German", async () => {
+    setLanguage("de");
+    mocked.profilesList.mockResolvedValue(TWO);
+    open();
+
+    expect(await screen.findByRole("status", { name: "Einstellungen des Profils Alex" })).toBeTruthy();
+  });
+
+  it("shows no row when the active profile is not in the list", async () => {
+    mocked.profilesList.mockResolvedValue({ active: "gone", profiles: [{ id: "p1", name: "Demo" }] });
+    open();
+
+    await waitFor(() => expect(mocked.profilesList).toHaveBeenCalled());
+
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 

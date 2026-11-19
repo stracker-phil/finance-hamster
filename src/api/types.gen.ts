@@ -38,7 +38,19 @@ note: string | null, };
  */
 export type AccountEdit = { name: string, bank: string, own: boolean, statementName: string | null, };
 
-export type AccountLines = { id: string, name: string, ibanMasked: string, groups: Array<StatementGroup>, };
+export type AccountLines = { 
+/**
+ * None for all accounts.
+ */
+id: string | null, name: string, 
+/**
+ * Empty for all accounts.
+ */
+ibanMasked: string, groups: Array<StatementGroup>, 
+/**
+ * The months with lines, newest first, for the filter's "in month".
+ */
+months: Array<MonthOption>, };
 
 export type AccountState = "ok" | "behind" | "gap" | "review";
 
@@ -104,6 +116,8 @@ itemWhy: string | null, lines: Array<LineChoice>, };
  * Payload of `add_ready`: a dropped invoice read and waiting, or why it can't be added.
  */
 export type AddReady = { preview: AddPreview | null, error: string | null, };
+
+export type AmountOp = "equals" | "above" | "below";
 
 /**
  * The JSON shape of an `AppError`.
@@ -223,6 +237,8 @@ clickThrough: boolean, };
  * Payload of `data_changed`: the tables a write touched, so the page refetches only what shows them.
  */
 export type DataChanged = { tables: Array<string>, };
+
+export type DateOp = "on" | "before" | "after" | "lastDays" | "inMonth";
 
 /**
  * A deletion as Settings → Privacy & Data lists it.
@@ -562,6 +578,18 @@ export type LineChoice = { id: string, title: string,
  */
 detail: string, amount: string, };
 
+/**
+ * One condition; amounts compare without sign, so `above 10` keeps a payment of €12 and a credit of €12.
+ */
+export type LineCondition = { "field": "account", ids: Array<string>, } | { "field": "description", text: string, } | { "field": "amount", op: AmountOp, value: string, } | { "field": "date", op: DateOp, value: string, };
+
+export type LineFilter = { show: LineShow, conditions: Array<LineCondition>, };
+
+/**
+ * Which decisions the list shows.
+ */
+export type LineShow = "all" | "hideIgnored" | "open";
+
 export type LineStatus = "review" | "anv" | "subscription" | "ignored" | "transfer";
 
 export type LineView = { id: string, 
@@ -612,6 +640,16 @@ export type MonthHead = { label: string,
  * The first month of a year, which gets a stronger mark.
  */
 january: boolean, };
+
+export type MonthOption = { 
+/**
+ * `2026-01`.
+ */
+value: string, 
+/**
+ * `January 2026`.
+ */
+label: string, };
 
 export type MonthView = { 
 /**
@@ -1074,7 +1112,7 @@ export type StatementFact = { label: string, value: string, };
 
 export type StatementGroup = { id: string, 
 /**
- * `Nr. 003/2026`.
+ * `Nr. 003/2026`, `Private · Nr. 003/2026` among all accounts.
  */
 label: string, 
 /**
