@@ -91,6 +91,18 @@ mod tests {
     }
 
     #[test]
+    fn a_notice_statement_without_bookings_reads_as_a_statement() {
+        use crate::test_support::statements::notice_statement;
+
+        let notice = notice_statement(
+            5,
+            chrono::NaiveDate::from_ymd_opt(2026, 5, 10).unwrap(),
+            141_230,
+        );
+        assert!(is_statement(&notice.notice_pdf()));
+    }
+
+    #[test]
     fn an_invoice_pdf_and_bytes_that_are_no_pdf_do_not_read_as_a_statement() {
         use crate::platform::pdf::write::{self, Font, Run};
 

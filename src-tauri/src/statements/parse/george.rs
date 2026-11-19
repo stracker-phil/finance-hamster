@@ -1,7 +1,8 @@
 //! The Sparkasse statement as Digitales Banking (George) prints it: German and English labels, the balances
 //! and sums in the first page's header, one line per booking (text, value date `dd.mm.yyyy`, amount with a
 //! trailing minus for debits) and detail lines below. It prints no period: it runs from the first value date
-//! to the last.
+//! to the last. A statement without bookings, only a notice, prints no booking columns; it runs on the day its
+//! footer says it was made.
 
 use super::booking::{date, details, split_last};
 use super::model::{ParsedLine, ParsedStatement};
@@ -16,14 +17,13 @@ const OLD_BALANCE: &str = "Alter Kontostand";
 
 pub fn recognizes(pages: &[Vec<String>]) -> bool {
     pages.first().is_some_and(|page| {
-        page.iter().any(|l| l.contains(COLUMNS))
-            && page.iter().any(|l| l.trim_start().starts_with("IBAN:"))
+        starts(page) && page.iter().any(|l| l.trim_start().starts_with("IBAN:"))
     })
 }
 
-/// The first page of a statement prints its balances above the column titles; later pages don't.
+/// The first page of a statement prints its balances above any column titles; later pages don't.
 pub fn starts(page: &[String]) -> bool {
-    page.iter().any(|l| l.contains(COLUMNS)) && header(page).iter().any(|l| l.contains(OLD_BALANCE))
+    header(page).iter().any(|l| l.contains(OLD_BALANCE))
 }
 
 /// The page's lines above the column titles.
@@ -78,8 +78,9 @@ pub fn parse(pages: &[Vec<String>]) -> Result<ParsedStatement, ParseError> {
     let debits = -sum(header, "Belastungen")?.abs();
     let new_balance = sum(header, "Neuer Kontostand")?;
     let mut bookings = lines(pages, &iban);
-    let from = bookings.iter().map(|l| l.value_date).min();
-    let to = bookings.iter().map(|l| l.value_date).max();
+    let made = || made_on(pages, &iban);
+    let from = bookings.iter().map(|l| l.value_date).min().or_else(made);
+    let to = bookings.iter().map(|l| l.value_date).max().or_else(made);
     let (Some(from), Some(to)) = (from, to) else {
         return Err(ParseError::Missing("booking".into()));
     };
@@ -99,6 +100,15 @@ pub fn parse(pages: &[Vec<String>]) -> Result<ParsedStatement, ParseError> {
         new_balance,
         sums_page: 1,
         lines: bookings,
+    })
+}
+
+/// The day in the footer, `AT…  01.10.2026 20:31  0  042  1`: when the statement was made.
+fn made_on(pages: &[Vec<String>], iban: &str) -> Option<chrono::NaiveDate> {
+    pages.iter().flatten().find_map(|line| {
+        let mut words = line.split_whitespace();
+        (words.next()? == iban).then_some(())?;
+        date(words.next()?)
     })
 }
 

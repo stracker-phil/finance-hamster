@@ -276,8 +276,8 @@ fn a_day_ahead_stays_later_even_when_a_statement_range_reaches_it() {
 
 #[test]
 fn missing_and_pending_are_told_apart_by_the_newest_statement() {
-    let january = statement(1, 2026, day(2026, 1, 5), day(2026, 1, 20));
-    let march = statement(3, 2026, day(2026, 3, 3), day(2026, 3, 20));
+    let january = statement(2, 2026, day(2026, 1, 5), day(2026, 1, 20));
+    let march = statement(4, 2026, day(2026, 3, 3), day(2026, 3, 20));
 
     let covers = run(
         &account(None, None),
@@ -363,6 +363,64 @@ fn the_first_statement_of_a_new_year_bridges_the_turn_of_the_year() {
     );
     assert_eq!(state_on(&in_2026, "2026-01-01"), DayState::Done);
     assert_eq!(state_on(&in_2026, "2026-01-02"), DayState::Done);
+}
+
+#[test]
+fn a_years_first_statement_covers_january_first_even_when_its_bookings_start_later() {
+    let first = statement(1, 2026, day(2026, 1, 2), day(2026, 1, 21));
+
+    let covers = run(&account(None, None), &[first], &HashMap::new(), 2026);
+
+    let january_first = on(&covers, "2026-01-01");
+    assert_eq!(january_first.state, DayState::Done);
+    assert_eq!(january_first.level, 0);
+    assert_eq!(
+        january_first.tip,
+        "Thu, 1 Jan 2026 · no lines · Nr. 001/2026"
+    );
+}
+
+#[test]
+fn a_years_first_statement_covers_the_days_back_to_january_first_without_the_year_before() {
+    let first = statement(1, 2026, day(2026, 1, 5), day(2026, 1, 21));
+
+    let covers = run(&account(None, None), &[first], &HashMap::new(), 2026);
+
+    for iso in ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"] {
+        assert_eq!(state_on(&covers, iso), DayState::Done, "{iso}");
+        assert!(on(&covers, iso).tip.ends_with("Nr. 001/2026"), "{iso}");
+    }
+}
+
+#[test]
+fn a_later_statement_number_does_not_cover_the_days_back_to_january_first() {
+    let second = statement(2, 2026, day(2026, 1, 5), day(2026, 1, 21));
+
+    let covers = run(
+        &account(Some("2026-01-01"), None),
+        &[second],
+        &HashMap::new(),
+        2026,
+    );
+
+    for iso in ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"] {
+        assert_eq!(state_on(&covers, iso), DayState::Missing, "{iso}");
+    }
+    assert_eq!(state_on(&covers, "2026-01-05"), DayState::Done);
+}
+
+#[test]
+fn a_years_first_statement_starting_in_the_year_before_keeps_its_earlier_start() {
+    let first = statement(1, 2026, day(2025, 3, 22), day(2026, 4, 27));
+    let account = account(Some("2025-01-01"), None);
+
+    let in_2025 = run(&account, &[first.clone()], &HashMap::new(), 2025);
+    let in_2026 = run(&account, &[first], &HashMap::new(), 2026);
+
+    assert_eq!(state_on(&in_2025, "2025-03-21"), DayState::Missing);
+    assert_eq!(state_on(&in_2025, "2025-03-22"), DayState::Done);
+    assert_eq!(state_on(&in_2026, "2026-01-01"), DayState::Done);
+    assert!(on(&in_2026, "2026-01-01").tip.ends_with("Nr. 001/2026"));
 }
 
 #[test]

@@ -3,7 +3,7 @@ use chrono::NaiveDate;
 use super::model::{Card, CardKind, Fx, ParsedLine, ParsedStatement};
 use super::{ParseError, george, parse};
 use crate::statements::check::check;
-use crate::test_support::statements::demo_month;
+use crate::test_support::statements::{Statement, demo_month, notice_statement as notice_statement_of};
 
 const IBAN_LINE: &str = "                                              IBAN:  AT241999900000000001";
 const NUMBER_LINE: &str =
@@ -380,11 +380,53 @@ fn a_missing_header_part_or_sum_is_reported_by_name() {
 }
 
 #[test]
-fn a_statement_without_bookings_is_missing_its_bookings() {
+fn a_statement_without_bookings_and_without_a_readable_footer_date_is_missing_its_bookings() {
     assert_eq!(
         george::parse(&one_page(&[])),
         Err(ParseError::Missing("booking".into()))
     );
+}
+
+fn notice_statement() -> Statement {
+    notice_statement_of(5, date(2026, 5, 10), 141_230)
+}
+
+#[test]
+fn a_notice_statement_reads_without_lines_on_the_day_of_its_footer_and_passes_the_check() {
+    let pages = notice_statement().notice_pages();
+
+    let parsed = read(&pages);
+
+    assert_eq!(parsed.layout, "sparkasse-george-1");
+    assert_eq!(parsed.iban, "AT241999900000000001");
+    assert_eq!((parsed.number, parsed.year), (5, 2026));
+    assert!(parsed.lines.is_empty());
+    assert_eq!(
+        (parsed.from, parsed.to),
+        (date(2026, 5, 10), date(2026, 5, 10))
+    );
+    assert_eq!(
+        (
+            parsed.old_balance,
+            parsed.credits,
+            parsed.debits,
+            parsed.new_balance
+        ),
+        (141_230, 0, 0, 141_230)
+    );
+    assert_eq!(check(&parsed), Ok(()));
+    assert_eq!(parse(&pages), Ok(parsed));
+}
+
+#[test]
+fn a_notice_statement_is_recognized_and_a_notice_without_the_balances_is_not() {
+    let pages = notice_statement().notice_pages();
+    let mut without_balances = pages.clone();
+    without_balances[0].retain(|l| !l.contains("Alter Kontostand"));
+    assert!(george::recognizes(&pages));
+    assert!(george::starts(&pages[0]));
+    assert!(!george::recognizes(&without_balances));
+    assert!(!george::starts(&without_balances[0]));
 }
 
 #[test]
@@ -398,13 +440,20 @@ fn an_iban_with_a_wrong_checksum_is_unreadable() {
 }
 
 #[test]
-fn only_pages_with_the_column_titles_and_an_iban_are_recognized() {
+fn only_first_pages_with_the_balances_and_an_iban_are_recognized() {
     let mut no_iban = statement_pages();
     without_first_page_line(&mut no_iban, "IBAN:");
-    let mut no_columns = statement_pages();
-    without_first_page_line(&mut no_columns, "Buchungstext");
+    let mut no_balance = statement_pages();
+    without_first_page_line(&mut no_balance, "Alter Kontostand");
+    let later_page_first = vec![statement_pages().remove(1)];
     assert!(george::recognizes(&statement_pages()));
-    for pages in [no_iban, no_columns, Vec::new(), vec![Vec::new()]] {
+    for pages in [
+        no_iban,
+        no_balance,
+        later_page_first,
+        Vec::new(),
+        vec![Vec::new()],
+    ] {
         assert!(!george::recognizes(&pages));
     }
 }

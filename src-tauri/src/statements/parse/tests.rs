@@ -429,11 +429,11 @@ fn a_statement_across_new_year_puts_december_lines_in_the_year_before() {
 }
 
 #[test]
-fn a_statement_without_lines_has_no_booking_to_read() {
-    assert_eq!(
-        parse(&with_lines(Vec::new()).text_pages()),
-        Err(ParseError::Missing("booking".into()))
-    );
+fn a_statement_without_lines_reads_with_no_lines_on_the_day_of_its_footer() {
+    let statement = with_lines(Vec::new());
+    let parsed = parse(&statement.text_pages()).unwrap();
+    assert!(parsed.lines.is_empty());
+    assert_eq!((parsed.from, parsed.to), (statement.to, statement.to));
 }
 
 #[test]

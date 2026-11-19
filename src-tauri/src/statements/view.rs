@@ -90,7 +90,8 @@ pub(crate) fn follows(previous: &StatementRow, s: &StatementRow) -> bool {
 }
 
 /// Each statement's days with its label. A statement runs from its first to its last booking, so one that
-/// directly follows the previous statement also covers the quiet days since that one ended.
+/// directly follows the previous statement also covers the quiet days since that one ended, and a year's Nr. 001
+/// covers the days since January 1: no earlier statement ended in that year.
 pub(crate) fn ranges(statements: &[StatementRow]) -> Vec<(NaiveDate, NaiveDate, String)> {
     let mut sorted: Vec<&StatementRow> = statements.iter().collect();
     sorted.sort_by_key(|s| (s.year, s.number));
@@ -105,6 +106,10 @@ pub(crate) fn ranges(statements: &[StatementRow]) -> Vec<(NaiveDate, NaiveDate, 
             .filter(|previous| follows(previous, s))
             .and_then(|previous| date::parse(&previous.to_date))
             .map_or(from, |end| from.min(end + Days::new(1)));
+        let from = match NaiveDate::from_ymd_opt(s.year, 1, 1) {
+            Some(january) if s.number == 1 => from.min(january),
+            _ => from,
+        };
         out.push((from, to, format!("Nr. {:03}/{}", s.number, s.year)));
     }
     out

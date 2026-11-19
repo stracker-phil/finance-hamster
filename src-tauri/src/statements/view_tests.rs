@@ -9,7 +9,7 @@ use crate::db::{Db, Source};
 use crate::rules::store::Action;
 use crate::rules::{RuleForm, save};
 use crate::test_support::demo::seed_if_empty;
-use crate::test_support::statements::{Statement, StatementLine, demo_month};
+use crate::test_support::statements::{Statement, StatementLine, demo_month, notice_statement};
 use crate::test_support::temp_config_dir;
 
 pub(super) fn day(year: i32, month: u32, day: u32) -> NaiveDate {
@@ -218,12 +218,12 @@ fn the_days_of_a_statement_that_was_never_imported_are_missing() {
     let overview = overview(&db);
     let household = account(&overview, "Household");
 
-    assert_eq!(count(household, DayState::Missing), 36);
-    assert_eq!(count(household, DayState::Done), 275);
+    assert_eq!(count(household, DayState::Missing), 35);
+    assert_eq!(count(household, DayState::Done), 276);
     assert_eq!(count(household, DayState::Pending), 6);
     assert_eq!(count(household, DayState::Later), 48);
     for (iso, state) in [
-        ("2026-01-01", DayState::Missing),
+        ("2026-01-01", DayState::Done),
         ("2026-01-02", DayState::Done),
         ("2026-01-25", DayState::Done),
         ("2026-01-26", DayState::Missing),
@@ -272,6 +272,25 @@ fn a_closing_day_leaves_the_days_after_it_outside_even_those_still_ahead() {
     assert_eq!(count(private, DayState::Pending), 0);
     assert_eq!(count(private, DayState::Later), 0);
     assert_eq!(at(private, "2026-07-01").state, DayState::Outside);
+}
+
+#[test]
+fn an_imported_notice_statement_covers_its_day_with_no_lines() {
+    let (dir, db) = open_with_accounts();
+    let notice = notice_statement(5, day(2026, 3, 15), 141_230);
+    let pending = import::prepare(&db, dir.path(), notice.notice_pdf()).unwrap();
+    import::commit(&db, dir.path(), pending, 0, Source::Import).unwrap();
+
+    let overview = overview(&db);
+    let private = account(&overview, "Private");
+
+    assert_eq!(at(private, "2026-03-14").state, DayState::Missing);
+    assert_eq!(at(private, "2026-03-15").state, DayState::Done);
+    assert_eq!(
+        at(private, "2026-03-15").tip,
+        "Sun, 15 Mar 2026 · no lines · Nr. 005/2026"
+    );
+    assert_eq!(at(private, "2026-03-16").state, DayState::Pending);
 }
 
 #[test]
@@ -421,6 +440,26 @@ fn the_first_statement_of_a_new_year_covers_the_days_since_the_last_of_the_year_
 
     assert_eq!(day.state, DayState::Done);
     assert_eq!(day.tip, "Thu, 25 Dec 2025 · no lines · Nr. 001/2026");
+}
+
+#[test]
+fn an_account_whose_first_statement_is_number_one_is_not_missing_a_statement_for_january_first() {
+    let (dir, db) = open_with_accounts();
+    ignore_everything_of_private(&db);
+    import_statement(
+        &db,
+        dir.path(),
+        &ending_on_a_booking(1, 1, today(), 141_230),
+    );
+
+    let overview = overview(&db);
+    let private = account(&overview, "Private");
+
+    assert_eq!(at(private, "2026-01-01").state, DayState::Done);
+    assert!(at(private, "2026-01-01").tip.ends_with("Nr. 001/2026"));
+    assert_eq!(private.note, None);
+    assert_eq!(private.state, AccountState::Ok);
+    assert_eq!(private.state_label, "Up to date");
 }
 
 #[test]

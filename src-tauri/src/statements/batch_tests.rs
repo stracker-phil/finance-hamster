@@ -10,7 +10,8 @@ use crate::error::{AppError, AppResult};
 use crate::platform::pdf::Pdf;
 use crate::settings::NumberFormat;
 use crate::test_support::statements::{
-    Statement, StatementLine, batch_pdf, demo_month, tampered_batch_pdf,
+    Statement, StatementLine, batch_pdf, demo_month, notice_statement, pages_pdf,
+    tampered_batch_pdf,
 };
 
 const NOW: i64 = 1_700_000_000;
@@ -85,6 +86,96 @@ fn count(db: &Db, table: &str) -> i64 {
 
 fn pages_of(statements: &[Statement]) -> Vec<Vec<String>> {
     statements.iter().flat_map(Statement::text_pages).collect()
+}
+
+/// Nr. 004 with bookings over several pages, Nr. 005 without bookings (a notice), Nr. 006 with bookings; each
+/// starts with the balance the one before ended on.
+fn bookings_notice_bookings() -> [Statement; 3] {
+    let april = long_month(4, 4, 141_230);
+    let notice = notice_statement(
+        5,
+        chrono::NaiveDate::from_ymd_opt(2026, 5, 10).unwrap(),
+        april.new_balance(),
+    );
+    let june = demo_month(6, 2026, 6, notice.new_balance());
+    [april, notice, june]
+}
+
+/// The printed pages of each of the three: bookings, notice, bookings.
+fn printed_parts(parts: &[Statement; 3]) -> [Vec<Vec<String>>; 3] {
+    [
+        parts[0].text_pages(),
+        parts[1].notice_pages(),
+        parts[2].text_pages(),
+    ]
+}
+
+#[test]
+fn a_notice_statement_in_a_batch_is_a_one_page_range_of_its_own_in_any_order() {
+    let parts = printed_parts(&bookings_notice_bookings());
+
+    for order in [[0, 1, 2], [2, 1, 0]] {
+        let pages: Vec<Vec<String>> = order.iter().flat_map(|&i| parts[i].clone()).collect();
+        let mut start = 0;
+        let expected: Vec<_> = order
+            .iter()
+            .map(|&i| {
+                let range = start..start + parts[i].len();
+                start = range.end;
+                range
+            })
+            .collect();
+
+        assert_eq!(parse::split(&pages), expected, "{order:?}");
+    }
+    assert_eq!(parts[1].len(), 1);
+}
+
+#[test]
+fn a_batch_with_a_notice_statement_prepares_every_statement_with_a_file_of_its_own() {
+    let (dir, db) = open_with_accounts();
+    let parts = printed_parts(&bookings_notice_bookings());
+    let bytes = pages_pdf(parts.iter().flatten().cloned().collect());
+
+    let prepared = batch::prepare(&db, dir.path(), bytes).unwrap();
+
+    assert_eq!(numbers(&prepared), vec![4, 5, 6]);
+    assert!(prepared.skipped.is_empty());
+    let lines: Vec<usize> = prepared
+        .statements
+        .iter()
+        .map(|p| p.parsed.lines.len())
+        .collect();
+    assert_eq!(lines, [37, 0, 7]);
+    let files: Vec<&str> = prepared
+        .statements
+        .iter()
+        .map(|p| p.file.as_str())
+        .collect();
+    assert_eq!(
+        files,
+        [
+            "statements/2026/private-004.pdf",
+            "statements/2026/private-005.pdf",
+            "statements/2026/private-006.pdf"
+        ]
+    );
+    let notice = &prepared.statements[1];
+    assert_eq!(notice.pages, 1);
+    assert_eq!(read_back(&notice.bytes).number, 5);
+    assert_eq!(preview_of(&db, &prepared).chain, ChainKind::Continues);
+}
+
+#[test]
+fn a_notice_statement_imports_alone_as_a_statement_without_transactions() {
+    let (dir, db) = open_with_accounts();
+    let notice = bookings_notice_bookings()[1].clone();
+
+    let pending = import::prepare(&db, dir.path(), notice.notice_pdf()).unwrap();
+    import::commit(&db, dir.path(), pending, NOW, Source::Import).unwrap();
+
+    assert_eq!(count(&db, "statements"), 1);
+    assert_eq!(count(&db, "transactions"), 0);
 }
 
 #[test]

@@ -148,6 +148,12 @@ impl Statement {
     }
 
     fn first_header(&self, sums: Sums) -> Vec<String> {
+        let mut out = self.first_header_without_columns(sums);
+        out.push(Self::columns().trim_end().to_string());
+        out
+    }
+
+    fn first_header_without_columns(&self, sums: Sums) -> Vec<String> {
         let mut out = self.bank_lines();
         out.extend([
             labelled("", "Kontoauszug", &self.number_label()),
@@ -165,7 +171,6 @@ impl Statement {
             labelled("", "Debits", ""),
             labelled("", "Neuer Kontostand", &printed(sums.new_balance)),
             labelled("", "New Balance", ""),
-            Self::columns(),
         ]);
         out.into_iter().map(|l| l.trim_end().to_string()).collect()
     }
@@ -259,6 +264,30 @@ impl Statement {
         render(self.text_pages())
     }
 
+    /// The one page the bank prints for a period without bookings: the first page's header without the column
+    /// titles, a notice instead of entries, and the footer. The statement's lines are not printed.
+    #[cfg(test)]
+    pub fn notice_pages(&self) -> Vec<Vec<String>> {
+        let mut page = self.first_header_without_columns(self.sums());
+        page.extend(
+            [
+                "",
+                "   Hinweis: Im Berichtszeitraum gab es keine Buchungen.",
+                "   Notice: There were no bookings in this period.",
+                "",
+                "   Beispielhinweis zu den Geschäftsbedingungen von Example Sparkasse.",
+            ]
+            .map(String::from),
+        );
+        page.extend(self.footer(1));
+        vec![page]
+    }
+
+    #[cfg(test)]
+    pub fn notice_pdf(&self) -> Vec<u8> {
+        render(self.notice_pages())
+    }
+
     /// The statement with one line's amount changed but the original sums printed, as a forged copy would be.
     pub fn tampered_pdf(&self, line: usize, cents: i64) -> Vec<u8> {
         let mut changed = self.clone();
@@ -273,6 +302,25 @@ impl Statement {
 #[cfg(test)]
 pub fn batch_pdf(statements: &[Statement]) -> Vec<u8> {
     render(statements.iter().flat_map(Statement::text_pages).collect())
+}
+
+/// A PDF of the given printed pages, e.g. statements and notice statements mixed in one batch.
+#[cfg(test)]
+pub fn pages_pdf(text_pages: Vec<Vec<String>>) -> Vec<u8> {
+    render(text_pages)
+}
+
+/// A statement without bookings: Nr. `number` of `year`, made on `made_on`, balance unchanged.
+#[cfg(test)]
+pub fn notice_statement(number: u32, made_on: NaiveDate, old_balance: i64) -> Statement {
+    Statement {
+        number,
+        from: made_on,
+        to: made_on,
+        old_balance,
+        lines: Vec::new(),
+        ..demo_month(number, made_on.year(), made_on.month(), old_balance)
+    }
 }
 
 /// `batch_pdf` where the statement at `at` has one line's amount changed but its original sums printed.
