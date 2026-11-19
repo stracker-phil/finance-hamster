@@ -69,7 +69,7 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     statementImportCommit: vi.fn().mockResolvedValue("Imported statement"),
     statementImportCancel: vi.fn().mockResolvedValue(undefined),
     statementsCoverage: vi.fn().mockResolvedValue({ year: 2026, years: [2026], months: [], accounts: [], toReview: 0 }),
-    accountLines: vi.fn().mockResolvedValue({ id: "acc-1", name: "Private", ibanMasked: "AT•• •••• 0001", groups: [] }),
+    accountLines: vi.fn().mockResolvedValue({ id: "acc-1", name: "Private", ibanMasked: "AT•• •••• 0001", months: [], groups: [] }),
     reviewQueue: vi.fn().mockResolvedValue({ lines: [], items: [], subscriptions: [], actions: ACTIONS }),
     reviewDecide: vi.fn().mockResolvedValue("Ignore: Demo Shop"),
     subscriptionsView: vi.fn().mockResolvedValue({ summary: "", groups: [], ended: [], empty: true, categories: [], items: [], intervals: [], reminders: [], tones: 1 }),

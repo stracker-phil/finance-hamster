@@ -1,8 +1,13 @@
-//! What the Account page shows: an account's lines grouped by statement, each with how it was decided.
+//! What the Account page shows: an account's lines, or every account's, grouped by statement, each with how it was
+//! decided, narrowed by the header's text and the page's filter (ADR 0070).
 
+use std::collections::BTreeSet;
+
+use chrono::NaiveDate;
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::line_filter::{LineFilter, texts};
 use super::store::{self, StatementRow, TransactionRow};
 use crate::accounts;
 use crate::date::{self, DateOrder};
@@ -92,7 +97,7 @@ fn status(
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct StatementGroup {
     pub id: String,
-    /// `Nr. 003/2026`.
+    /// `Nr. 003/2026`, `Private · Nr. 003/2026` among all accounts.
     pub label: String,
     /// `7 Sep – 10 Nov`.
     pub range: String,
@@ -133,10 +138,23 @@ fn missing_between(older: &StatementRow, newer: &StatementRow) -> Option<String>
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct AccountLines {
-    pub id: String,
+    /// None for all accounts.
+    pub id: Option<String>,
     pub name: String,
+    /// Empty for all accounts.
     pub iban_masked: String,
     pub groups: Vec<StatementGroup>,
+    /// The months with lines, newest first, for the filter's "in month".
+    pub months: Vec<MonthOption>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, TS)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub struct MonthOption {
+    /// `2026-01`.
+    pub value: String,
+    /// `January 2026`.
+    pub label: String,
 }
 
 /// `10 Nov` from a stored `YYYY-MM-DD`; empty when unreadable.
@@ -175,82 +193,116 @@ fn line_view(
     }
 }
 
-/// The account's lines grouped by statement, newest first.
-/// `query` keeps only the lines whose title or booking text contains it.
+/// The account's lines grouped by statement, newest first; every account's when `account_id` is None, their
+/// statements interleaved by end date. A statement without a line left after `query` and `filter` is left out.
 pub fn account_lines(
     db: &Db,
-    account_id: &str,
+    account_id: Option<&str>,
     query: &str,
+    filter: &LineFilter,
     format: NumberFormat,
     order: DateOrder,
+    today: NaiveDate,
 ) -> AppResult<AccountLines> {
-    let account = db
-        .read(accounts::rows)?
-        .into_iter()
-        .find(|a| a.id == account_id)
-        .ok_or_else(|| {
-            AppError::NotFound(tr!("No account {account_id}", "Kein Konto {account_id}"))
-        })?;
+    let every = db.read(accounts::rows)?;
+    let shown = match account_id {
+        Some(id) => vec![
+            every
+                .into_iter()
+                .find(|a| a.id == id)
+                .ok_or_else(|| AppError::NotFound(tr!("No account {id}", "Kein Konto {id}")))?,
+        ],
+        None => every,
+    };
     let decisions = db.read(rules_store::decisions)?;
     let items = rules::items(db)?;
-    let mut groups = Vec::new();
-    let filter = crate::filter::Filter::new(query);
-    // Newest first.
-    let statements = db.read(|c| store::statements_of(c, account_id))?;
-    let olders: Vec<Option<StatementRow>> = statements
-        .iter()
-        .skip(1)
-        .cloned()
-        .map(Some)
-        .chain([None])
-        .collect();
-    for (s, older) in statements.into_iter().zip(olders) {
-        let missing_before = older.as_ref().and_then(|o| missing_between(o, &s));
-        let lines: Vec<TransactionRow> = db
-            .read(|c| store::transactions_of(c, &s.id))?
-            .into_iter()
-            .filter(|t| {
-                filter.keeps(
-                    [
-                        t.merchant.as_deref(),
-                        t.counterparty.as_deref(),
-                        Some(t.text.as_str()),
-                    ]
-                    .into_iter()
-                    .flatten(),
-                )
-            })
+    let text = crate::filter::Filter::new(query);
+    let narrowed = !text.is_empty() || filter.narrows();
+    let mut months = BTreeSet::new();
+    let mut groups: Vec<(String, StatementGroup)> = Vec::new();
+    for account in &shown {
+        // Newest first.
+        let statements = db.read(|c| store::statements_of(c, &account.id))?;
+        let olders: Vec<Option<StatementRow>> = statements
+            .iter()
+            .skip(1)
+            .cloned()
+            .map(Some)
+            .chain([None])
             .collect();
-        if lines.is_empty() && !filter.is_empty() {
-            continue;
-        }
-        let range = format!(
-            "{} – {}",
-            day_month_or_empty(&s.from_date, order),
-            day_month_or_empty(&s.to_date, order)
-        );
-        groups.push(StatementGroup {
-            label: format!("Nr. {:03}/{}", s.number, s.year),
-            range,
-            count: {
-                let n = lines.len();
-                tr_plural!(n, "{n} line", "{n} lines", "{n} Buchung", "{n} Buchungen")
-            },
-            lines: lines
+        for (s, older) in statements.into_iter().zip(olders) {
+            let missing_before = older.as_ref().and_then(|o| missing_between(o, &s));
+            let all = db.read(|c| store::transactions_of(c, &s.id))?;
+            months.extend(
+                all.iter()
+                    .filter_map(|t| t.value_date.get(..7).map(str::to_string)),
+            );
+            let lines: Vec<TransactionRow> = all
                 .into_iter()
-                .map(|t| {
-                    let decision = decisions.get(&t.id);
-                    line_view(t, decision, &items, format, order)
+                .filter(|t| {
+                    let decided = status(t, decisions.get(&t.id), &items).0;
+                    text.keeps(texts(t)) && filter.keeps(t, decided, today)
                 })
-                .collect(),
-            missing_before,
-            id: s.id,
-        });
+                .collect();
+            if lines.is_empty() && narrowed {
+                continue;
+            }
+            let number = format!("Nr. {:03}/{}", s.number, s.year);
+            let range = format!(
+                "{} – {}",
+                day_month_or_empty(&s.from_date, order),
+                day_month_or_empty(&s.to_date, order)
+            );
+            let group = StatementGroup {
+                label: match account_id {
+                    Some(_) => number,
+                    None => format!("{} · {number}", account.name),
+                },
+                range,
+                count: {
+                    let n = lines.len();
+                    tr_plural!(n, "{n} line", "{n} lines", "{n} Buchung", "{n} Buchungen")
+                },
+                lines: lines
+                    .into_iter()
+                    .map(|t| {
+                        let decision = decisions.get(&t.id);
+                        line_view(t, decision, &items, format, order)
+                    })
+                    .collect(),
+                missing_before,
+                id: s.id,
+            };
+            groups.push((s.to_date, group));
+        }
     }
-    Ok(AccountLines {
-        iban_masked: accounts::mask_iban(&account.iban),
-        id: account.id,
-        name: account.name,
-        groups,
+    groups.sort_by(|a, b| b.0.cmp(&a.0));
+    let months = months
+        .into_iter()
+        .rev()
+        .filter_map(|value| {
+            let first = date::parse(&format!("{value}-01"))?;
+            Some(MonthOption {
+                label: date::month_year(first),
+                value,
+            })
+        })
+        .collect();
+    let groups = groups.into_iter().map(|(_, g)| g).collect();
+    Ok(match (account_id, shown.first()) {
+        (Some(_), Some(account)) => AccountLines {
+            iban_masked: accounts::mask_iban(&account.iban),
+            id: Some(account.id.clone()),
+            name: account.name.clone(),
+            groups,
+            months,
+        },
+        _ => AccountLines {
+            id: None,
+            name: tr!("All transactions", "Alle Buchungen"),
+            iban_masked: String::new(),
+            groups,
+            months,
+        },
     })
 }

@@ -98,7 +98,7 @@ describe("PageBody", () => {
     renderWithQuery(<PageBody route={{ page: "account", accountId: "acc-2", statementId: "st-1" }} />);
 
     expect(await screen.findByRole("region", { name: "Nr. 010/2026" })).toBeTruthy();
-    expect(mocked.accountLines).toHaveBeenCalledWith("acc-2", "");
+    expect(mocked.accountLines).toHaveBeenCalledWith("acc-2", "", { show: "all", conditions: [] });
   });
 
   it("shows the Subscriptions page on the subscriptions route", async () => {

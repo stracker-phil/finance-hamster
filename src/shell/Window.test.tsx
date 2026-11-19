@@ -294,7 +294,17 @@ describe("account page", () => {
     render(<Window />);
 
     expect(await screen.findByRole("region", { name: "Nr. 010/2026" })).toBeTruthy();
-    expect(mocked.accountLines).toHaveBeenCalledWith("acc-2", "");
+    expect(mocked.accountLines).toHaveBeenCalledWith("acc-2", "", { show: "all", conditions: [] });
+  });
+
+  it("titles the header All transactions when no account is chosen", async () => {
+    useStore.setState({ route: { page: "account", accountId: null } });
+    mocked.accountLines.mockResolvedValue(accountLines({ id: null }));
+
+    render(<Window />);
+
+    await waitFor(() => expect(title()).toBe("All transactions"));
+    expect(mocked.accountLines).toHaveBeenCalledWith(null, "", { show: "all", conditions: [] });
   });
 });
 

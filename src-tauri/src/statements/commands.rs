@@ -8,6 +8,7 @@ use tauri_plugin_dialog::DialogExt;
 use ts_rs::TS;
 
 use super::import::{self, ImportPreview};
+use super::line_filter::LineFilter;
 use super::lines::{self, AccountLines};
 use super::view::{self, Coverage};
 use crate::date::DateOrder;
@@ -148,15 +149,18 @@ pub async fn statements_coverage(
 #[tauri::command]
 pub async fn account_lines(
     state: State<'_, AppState>,
-    account_id: String,
+    account_id: Option<String>,
     query: String,
+    filter: LineFilter,
 ) -> AppResult<AccountLines> {
     lines::account_lines(
         &state.db(),
-        &account_id,
+        account_id.as_deref(),
         &query,
+        &filter,
         state.settings.get().number_format,
         DateOrder::system(),
+        chrono::Local::now().date_naive(),
     )
 }
 

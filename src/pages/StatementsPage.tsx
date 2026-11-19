@@ -89,6 +89,12 @@ export function StatementsPage({ year }: { year?: number }) {
           <span className="cov-head__tail" />
         </div>
         {data?.accounts.map((account) => <AccountRow key={account.id} account={account} />)}
+        {(data?.accounts.length ?? 0) > 1 && (
+          <button type="button" className="link-btn cov-all" onClick={() => navigate({ page: "account", accountId: null })}>
+            {text.allTransactions}
+            <ChevronRight size={13} />
+          </button>
+        )}
         <div className="cov-legend">
           <span>
             <span className="cov cov--full" />

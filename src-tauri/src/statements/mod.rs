@@ -4,6 +4,7 @@ pub mod check;
 pub mod commands;
 pub mod documents;
 pub mod import;
+pub mod line_filter;
 pub mod lines;
 pub mod parse;
 pub mod store;

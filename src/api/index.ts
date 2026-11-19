@@ -1,7 +1,7 @@
 import { getName, getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { CategoryChoice, Account, AccountEdit, AccountLines, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
+import type { CategoryChoice, Account, AccountEdit, AccountLines, LineFilter, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
 
 export * from "./types";
 
@@ -76,7 +76,7 @@ export const api = {
   /** `query` keeps the accounts whose name contains it. */
   statementsCoverage: (query: string, year?: number) => invoke<Coverage>("statements_coverage", { query, year: year ?? null }),
   /** `query` keeps the lines that contain it. */
-  accountLines: (accountId: string, query: string) => invoke<AccountLines>("account_lines", { accountId, query }),
+  accountLines: (accountId: string | null, query: string, filter: LineFilter) => invoke<AccountLines>("account_lines", { accountId, query, filter }),
   /** `query` filters the rows. */
   yearPage: (year: number, query: string) => invoke<YearPage>("year_page", { year, query }),
   /** The label of the change, or null when nothing changed. */

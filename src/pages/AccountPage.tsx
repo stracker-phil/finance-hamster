@@ -9,10 +9,12 @@ import { useT } from "../i18n";
 /** Lines that don't count: ignored, transfers, and those still waiting for Review. */
 const MUTED: LineStatus[] = ["ignored", "transfer", "review"];
 
-/** One account's lines, grouped by statement, newest first. */
-export function AccountPage({ accountId, statementId }: { accountId: string; statementId?: string }) {
+/** One account's lines, or every account's, grouped by statement, newest first. */
+export function AccountPage({ accountId, statementId }: { accountId: string | null; statementId?: string }) {
   const filter = useStore((s) => s.filter);
-  const { data, error } = useAccountLines(accountId, filter);
+  const lineFilter = useStore((s) => s.lineFilter);
+  const { data, error } = useAccountLines(accountId, filter, lineFilter);
+  const narrowed = filter.trim() !== "" || lineFilter.show !== "all" || lineFilter.conditions.length > 0;
   const navigate = useStore((s) => s.navigate);
   const [changing, setChanging] = useState<LineView | null>(null);
   const text = useT().pages.account;
@@ -24,7 +26,7 @@ export function AccountPage({ accountId, statementId }: { accountId: string; sta
   // A transfer between own accounts is decided by the app; a line still waiting goes to Review.
   const open = (line: LineView) => (line.status === "review" ? navigate({ page: "review", lineId: line.id }) : setChanging(line));
   if (error) return <EmptyPage title={text.missingTitle} text={text.missingText} />;
-  if (data && data.groups.length === 0) return <EmptyPage title={text.emptyTitle} text={text.emptyText} />;
+  if (data && data.groups.length === 0) return narrowed ? <EmptyPage title={text.noMatchTitle} text={text.noMatchText} /> : <EmptyPage title={text.emptyTitle} text={text.emptyText} />;
   return (
     <div className="page-scroll">
       {data?.groups.map((group) => (

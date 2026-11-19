@@ -141,6 +141,24 @@ describe("StatementsPage", () => {
     expect(useStore.getState().route).toEqual({ page: "account", accountId: "acc-1" });
   });
 
+  describe("All transactions link", () => {
+    it("opens the lines of every account when there are several accounts", async () => {
+      mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage(), accountCoverage({ id: "acc-2", name: "Savings" })] }));
+      render(<StatementsPage />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "All transactions" }));
+
+      expect(useStore.getState().route).toEqual({ page: "account", accountId: null });
+    });
+
+    it("is not offered with a single account", async () => {
+      render(<StatementsPage />);
+
+      await screen.findByText("Private");
+      expect(screen.queryByRole("button", { name: "All transactions" })).toBeNull();
+    });
+  });
+
   it("asks for a statement when Import… is clicked", async () => {
     const preview = importPreview();
     mocked.statementImportChoose.mockResolvedValue(preview);

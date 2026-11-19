@@ -13,8 +13,8 @@ export type Route =
   | { page: "other"; otherId: string }
   /** `lineId` is the line Review shows; without it, the first waiting line. */
   | { page: "review"; lineId?: string }
-  /** `statementId` scrolls to that statement's lines. */
-  | { page: "account"; accountId: string; statementId?: string }
+  /** `statementId` scrolls to that statement's lines; a null `accountId` lists every account's. */
+  | { page: "account"; accountId: string | null; statementId?: string }
   /** `attention` shows only what needs attention of that kind; `view` is the chosen list, else the state's default. */
   | { page: "year"; year: number; attention?: AttentionKind; view?: YearView }
   /** `year` is the tax year it was opened from; null when opened from Documents. */

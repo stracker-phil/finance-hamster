@@ -26,6 +26,8 @@ import { Sidebar } from "./Sidebar";
 import { usePageScroll } from "./usePageScroll";
 import { useWindowKeys } from "./useWindowKeys";
 import { titleFor } from "./titles";
+import { useT } from "../i18n";
+import { LineFilterBar } from "../statements/filter/LineFilterBar";
 
 /** The page's own controls beside the title. */
 function headerControls(route: Route) {
@@ -37,6 +39,7 @@ function headerControls(route: Route) {
 /** Before the filter field, where it never moves with the title: the panel toggle, or the steps between documents. */
 function headerTrailing(route: Route) {
   if (route.page === "year") return <YearSidebarToggle />;
+  if (route.page === "account") return <LineFilterBar accountId={route.accountId} />;
   return pdfSourceOf(route) ? <DocumentStepper route={route} /> : undefined;
 }
 
@@ -49,6 +52,7 @@ export function Window() {
   const importPreview = useStore((s) => s.importPreview);
   const addPreview = useStore((s) => s.addPreview);
   const detailTitle = useDetailTitle(pdfSourceOf(route));
+  const allTitle = useT().pages.account.allTitle;
   // Tax rules taken on before the window opened (a newer built-in version) are told once.
   useEffect(() => {
     api
@@ -72,7 +76,7 @@ export function Window() {
       </div>
     );
   }
-  const accountName = route.page === "account" ? accounts?.find((a) => a.id === route.accountId)?.name : undefined;
+  const accountName = route.page === "account" ? (route.accountId === null ? allTitle : accounts?.find((a) => a.id === route.accountId)?.name) : undefined;
   const pageName = accountName ?? detailTitle;
   const title = pageName ? { ...titleFor(route), title: pageName } : titleFor(route);
   return (

@@ -1,4 +1,5 @@
-import type { AddPreview, DocumentsTab, ImportPreview, PlanForm, ReviewLine, SubscriptionForm } from "../api";
+import type { AddPreview, DocumentsTab, ImportPreview, LineFilter, PlanForm, ReviewLine, SubscriptionForm } from "../api";
+import { EMPTY_FILTER } from "../statements/filter/conditions";
 import { create } from "zustand";
 import type { MenuAt, MenuEntry, OpenMenu } from "../components/menu/types";
 import { t } from "../i18n";
@@ -70,6 +71,9 @@ export interface AppStore {
   /** The header's filter text; a new visit starts without one, Back and Forward bring it back. */
   filter: string;
   setFilter: (filter: string) => void;
+  /** The Account page's filter, the same on every account's list, for the rest of the session (ADR 0070). */
+  lineFilter: LineFilter;
+  setLineFilter: (filter: LineFilter) => void;
 
   toasts: Toast[];
   showToast: (kind: ToastKind, message: string, action?: Toast["action"]) => void;
@@ -193,6 +197,7 @@ const SESSION_START = {
   scroll: 0,
   focusRow: null,
   filter: "",
+  lineFilter: EMPTY_FILTER,
   toasts: [],
   paletteOpen: false,
   paletteQuery: "",
@@ -254,6 +259,7 @@ export const useStore = create<AppStore>((set, get) => ({
   setPaletteOpen: (paletteOpen) => set({ paletteOpen, paletteQuery: "" }),
 
   setFilter: (filter) => set({ filter }),
+  setLineFilter: (lineFilter) => set({ lineFilter }),
 
   showToast: (kind, message, action) => {
     const toasts = get().toasts;

@@ -7,6 +7,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
+import { EMPTY_FILTER } from "../statements/filter/conditions";
 import { withMenus } from "../test/popup";
 import { renderWithQuery as render } from "../test/renderWithQuery";
 import { reviewQueue } from "../test/review";
@@ -17,7 +18,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], filter: "", scroll: 0 });
+  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], filter: "", scroll: 0, lineFilter: EMPTY_FILTER });
   mocked.accountLines.mockResolvedValue(accountLines());
   mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [] }));
 });
@@ -27,7 +28,7 @@ describe("AccountPage", () => {
     render(<AccountPage accountId="acc-7" />);
 
     await screen.findByRole("region");
-    expect(mocked.accountLines).toHaveBeenCalledWith("acc-7", "");
+    expect(mocked.accountLines).toHaveBeenCalledWith("acc-7", "", EMPTY_FILTER);
   });
 
   it("asks for the lines matching the header filter", async () => {
@@ -35,7 +36,43 @@ describe("AccountPage", () => {
     render(<AccountPage accountId="acc-7" />);
 
     await screen.findByRole("region");
-    expect(mocked.accountLines).toHaveBeenCalledWith("acc-7", "software");
+    expect(mocked.accountLines).toHaveBeenCalledWith("acc-7", "software", EMPTY_FILTER);
+  });
+
+  it("asks for every account's lines when it has no account", async () => {
+    render(<AccountPage accountId={null} />);
+
+    await screen.findByRole("region");
+    expect(mocked.accountLines).toHaveBeenCalledWith(null, "", EMPTY_FILTER);
+  });
+
+  describe("while the lines are narrowed", () => {
+    beforeEach(() => {
+      mocked.accountLines.mockResolvedValue(accountLines({ groups: [] }));
+    });
+
+    it("says nothing matches when the line filter leaves no line", async () => {
+      useStore.setState({ lineFilter: { show: "open", conditions: [] } });
+      render(<AccountPage accountId="acc-1" />);
+
+      expect(await screen.findByText("No matching lines")).toBeTruthy();
+      expect(screen.getByText("Nothing matches the filter.")).toBeTruthy();
+      expect(screen.queryByText("No lines")).toBeNull();
+    });
+
+    it("says nothing matches when a condition leaves no line", async () => {
+      useStore.setState({ lineFilter: { show: "all", conditions: [{ field: "description", text: "zzz" }] } });
+      render(<AccountPage accountId="acc-1" />);
+
+      expect(await screen.findByText("No matching lines")).toBeTruthy();
+    });
+
+    it("says nothing matches when the header filter leaves no line", async () => {
+      useStore.setState({ filter: "zzz" });
+      render(<AccountPage accountId="acc-1" />);
+
+      expect(await screen.findByText("No matching lines")).toBeTruthy();
+    });
   });
 
   it("shows each statement with its label, range and line count", async () => {

@@ -1,38 +1,43 @@
 use super::import_tests::{october, open_with_accounts, open_with_accounts_and_year};
+use super::line_filter::{AmountOp, DateOp, LineCondition, LineFilter, LineShow};
 use super::lines::{AccountLines, LineStatus, LineView, account_lines};
 use super::view_tests::{day, import_statement, seeded};
 use crate::date::DateOrder;
 use crate::db::{Db, Source};
 use crate::error::AppError;
+use crate::i18n::with_lang;
 use crate::review;
 use crate::rules::store::Action;
 use crate::rules::{RuleForm, ensure_builtins, save};
-use crate::settings::NumberFormat;
+use crate::settings::{Language, NumberFormat};
 use crate::test_support::statements::{StatementLine, demo_month};
 use crate::test_support::subscriptions::{add as add_subscription, form as subscription_form};
 
 const NOW: i64 = 1_700_000_000;
 
-fn lines_of(db: &Db, account_id: &str) -> AccountLines {
-    account_lines(
-        db,
-        account_id,
-        "",
-        NumberFormat::DotDecimal,
-        DateOrder::DayFirst,
-    )
-    .unwrap()
+fn today() -> chrono::NaiveDate {
+    day(2026, 11, 13)
 }
 
-fn lines_matching(db: &Db, account_id: &str, query: &str) -> AccountLines {
+fn page_of(db: &Db, account_id: Option<&str>, query: &str, filter: &LineFilter) -> AccountLines {
     account_lines(
         db,
         account_id,
         query,
+        filter,
         NumberFormat::DotDecimal,
         DateOrder::DayFirst,
+        today(),
     )
     .unwrap()
+}
+
+fn lines_of(db: &Db, account_id: &str) -> AccountLines {
+    page_of(db, Some(account_id), "", &LineFilter::default())
+}
+
+fn lines_matching(db: &Db, account_id: &str, query: &str) -> AccountLines {
+    page_of(db, Some(account_id), query, &LineFilter::default())
 }
 
 fn shown(line: &LineView) -> (&str, &str, Option<&str>, &str, bool, bool) {
@@ -120,7 +125,7 @@ fn the_account_page_groups_lines_by_statement_newest_first() {
 
     let page = lines_of(&db, "demo-account-1");
 
-    assert_eq!(page.id, "demo-account-1");
+    assert_eq!(page.id.as_deref(), Some("demo-account-1"));
     assert_eq!(page.name, "Private");
     assert_eq!(page.iban_masked, "AT•• •••• 0001");
     let heads: Vec<(&str, &str, &str)> = page
@@ -285,10 +290,12 @@ fn amounts_and_days_follow_the_number_format_and_date_order() {
 
     let page = account_lines(
         &db,
-        "demo-account-1",
+        Some("demo-account-1"),
         "",
+        &LineFilter::default(),
         NumberFormat::CommaDecimal,
         DateOrder::MonthFirst,
+        today(),
     )
     .unwrap();
 
@@ -449,10 +456,12 @@ fn lines_of_an_unknown_account_are_not_found() {
 
     let err = account_lines(
         &db,
-        "no-such-account",
+        Some("no-such-account"),
         "",
+        &LineFilter::default(),
         NumberFormat::DotDecimal,
         DateOrder::DayFirst,
+        today(),
     )
     .unwrap_err();
 
@@ -626,6 +635,451 @@ fn a_line_serializes_its_item_and_subscription_in_camel_case() {
 
     assert_eq!(value["itemKey"], "books");
     assert_eq!(value["subscriptionId"], serde_json::Value::Null);
+}
+
+fn only(condition: LineCondition) -> LineFilter {
+    LineFilter {
+        show: LineShow::All,
+        conditions: vec![condition],
+    }
+}
+
+fn amount(op: AmountOp, value: &str) -> LineCondition {
+    LineCondition::Amount {
+        op,
+        value: value.into(),
+    }
+}
+
+fn date_is(op: DateOp, value: &str) -> LineCondition {
+    LineCondition::Date {
+        op,
+        value: value.into(),
+    }
+}
+
+fn titles(page: &AccountLines) -> Vec<&str> {
+    page.groups
+        .iter()
+        .flat_map(|g| &g.lines)
+        .map(|l| l.title.as_str())
+        .collect()
+}
+
+fn titles_with(db: &Db, filter: &LineFilter) -> Vec<String> {
+    let page = page_of(db, Some("account-1"), "", filter);
+    titles(&page).into_iter().map(String::from).collect()
+}
+
+/// Private: September and November; Household: October.
+fn two_accounts() -> (tempfile::TempDir, Db) {
+    let (dir, db) = open_with_accounts();
+    let mut household = demo_month(3, 2026, 10, 141_230);
+    household.iban = "AT94 1999 9000 0000 0002".into();
+    for statement in [
+        demo_month(9, 2026, 9, 141_230),
+        household,
+        demo_month(11, 2026, 11, 141_230),
+    ] {
+        import_statement(&db, dir.path(), &statement);
+    }
+    (dir, db)
+}
+
+#[test]
+fn all_accounts_interleave_their_statements_by_end_date_newest_first() {
+    let (_dir, db) = two_accounts();
+
+    let page = page_of(&db, None, "", &LineFilter::default());
+
+    assert_eq!(page.id, None);
+    assert_eq!(page.name, "All transactions");
+    assert_eq!(page.iban_masked, "");
+    let labels: Vec<&str> = page.groups.iter().map(|g| g.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Private · Nr. 011/2026",
+            "Household · Nr. 003/2026",
+            "Private · Nr. 009/2026"
+        ]
+    );
+}
+
+#[test]
+fn the_list_of_all_accounts_is_named_in_german_for_a_german_ui() {
+    let (_dir, db) = two_accounts();
+
+    let page = with_lang(Language::De, || {
+        page_of(&db, None, "", &LineFilter::default())
+    });
+
+    assert_eq!(page.name, "Alle Buchungen");
+}
+
+#[test]
+fn an_account_page_keeps_its_own_id_and_unprefixed_labels() {
+    let (_dir, db) = two_accounts();
+
+    let page = lines_of(&db, "account-1");
+
+    assert_eq!(page.id.as_deref(), Some("account-1"));
+    let labels: Vec<&str> = page.groups.iter().map(|g| g.label.as_str()).collect();
+    assert_eq!(labels, ["Nr. 011/2026", "Nr. 009/2026"]);
+}
+
+#[test]
+fn months_list_each_month_with_lines_newest_first() {
+    let (_dir, db) = two_accounts();
+
+    let page = page_of(&db, None, "", &LineFilter::default());
+
+    let months: Vec<(&str, &str)> = page
+        .months
+        .iter()
+        .map(|m| (m.value.as_str(), m.label.as_str()))
+        .collect();
+    assert_eq!(
+        months,
+        [
+            ("2026-11", "November 2026"),
+            ("2026-10", "October 2026"),
+            ("2026-09", "September 2026")
+        ]
+    );
+    let account = lines_of(&db, "account-1");
+    assert_eq!(account.months.len(), 2);
+}
+
+#[test]
+fn months_are_labelled_in_german_for_a_german_ui() {
+    let (_dir, db) = two_accounts();
+
+    let page = with_lang(Language::De, || {
+        page_of(&db, None, "", &LineFilter::default())
+    });
+
+    assert_eq!(page.months[1].label, "Oktober 2026");
+}
+
+#[test]
+fn hiding_ignored_drops_ignored_lines_and_transfers_but_keeps_the_rest() {
+    let (_dir, db) = decided_october();
+    let subscription_id = add_subscription(
+        &db,
+        &subscription_form("Streamflix", "NO SUCH TEXT", "12.99"),
+    );
+    let line_id = line_titled(&lines_of(&db, "account-1"), "STREAMFLIX WIEN 1010")
+        .id
+        .clone();
+    review::decide(
+        &db,
+        &line_id,
+        Action::Subscription,
+        None,
+        Some(subscription_id),
+        false,
+        NOW,
+        Source::Ui,
+    )
+    .unwrap();
+
+    let page = page_of(
+        &db,
+        Some("account-1"),
+        "",
+        &LineFilter {
+            show: LineShow::HideIgnored,
+            conditions: vec![],
+        },
+    );
+
+    assert_eq!(
+        titles(&page),
+        [
+            "HAUSVERWALTUNG MUSTER",
+            "TANKSTELLE RHEIN LUSTENAU 6890",
+            "STREAMFLIX WIEN 1010",
+            "LUMEN AI SAN FRANCISCO",
+            "BUCHHANDLUNG SEITENWEISE",
+            "CAFE LINDE DORNBIRN 6850",
+        ]
+    );
+}
+
+#[test]
+fn showing_open_lines_keeps_only_those_waiting_for_review() {
+    let (_dir, db) = decided_october();
+
+    let page = page_of(
+        &db,
+        Some("account-1"),
+        "",
+        &LineFilter {
+            show: LineShow::Open,
+            conditions: vec![],
+        },
+    );
+
+    assert_eq!(
+        titles(&page),
+        [
+            "HAUSVERWALTUNG MUSTER",
+            "TANKSTELLE RHEIN LUSTENAU 6890",
+            "STREAMFLIX WIEN 1010",
+            "LUMEN AI SAN FRANCISCO",
+            "CAFE LINDE DORNBIRN 6850",
+        ]
+    );
+    assert_eq!(page.groups[0].count, "5 lines");
+}
+
+#[test]
+fn a_statement_left_without_lines_is_omitted_when_narrowing_and_kept_when_not() {
+    let (dir, db) = open_with_accounts();
+    import_statement(&db, dir.path(), &demo_month(9, 2026, 9, 141_230));
+    import_statement(&db, dir.path(), &october());
+
+    let unnarrowed = lines_of(&db, "account-1");
+    let narrowed = page_of(
+        &db,
+        Some("account-1"),
+        "",
+        &only(date_is(DateOp::InMonth, "2026-10")),
+    );
+
+    let labels = |page: &AccountLines| -> Vec<String> {
+        page.groups.iter().map(|g| g.label.clone()).collect()
+    };
+    assert_eq!(labels(&unnarrowed), ["Nr. 010/2026", "Nr. 009/2026"]);
+    assert_eq!(labels(&narrowed), ["Nr. 010/2026"]);
+}
+
+#[test]
+fn a_description_condition_matches_merchant_counterparty_and_booking_text_ignoring_case() {
+    let (_dir, db) = decided_october();
+
+    for (text, expected) in [
+        ("seitenweise", vec!["BUCHHANDLUNG SEITENWEISE"]),
+        ("  LINDE ", vec!["CAFE LINDE DORNBIRN 6850"]),
+        ("dauerauftrag", vec!["HOUSEHOLD"]),
+        ("RE 2026-0412", vec!["BUCHHANDLUNG SEITENWEISE"]),
+        ("no such text", vec![]),
+    ] {
+        let filter = only(LineCondition::Description { text: text.into() });
+
+        assert_eq!(titles_with(&db, &filter), expected, "{text}");
+    }
+}
+
+#[test]
+fn amount_conditions_compare_without_sign() {
+    let (dir, db) = open_with_accounts();
+    let mut statement = october();
+    let line = |text: &str, cents| StatementLine {
+        text: text.into(),
+        extra: vec![],
+        value_date: day(2026, 10, 5),
+        cents,
+    };
+    statement.lines = vec![
+        line("Gebuehr", -1_200),
+        line("Gutschrift", 1_200),
+        line("Kleinbetrag", -500),
+    ];
+    import_statement(&db, dir.path(), &statement);
+
+    for (op, value, expected) in [
+        (AmountOp::Above, "10", vec!["Gebuehr", "Gutschrift"]),
+        (AmountOp::Below, "10", vec!["Kleinbetrag"]),
+        (AmountOp::Equals, "12", vec!["Gebuehr", "Gutschrift"]),
+        (AmountOp::Equals, "5,00", vec!["Kleinbetrag"]),
+        (AmountOp::Above, "12", vec![]),
+        (AmountOp::Below, "-10", vec!["Kleinbetrag"]),
+    ] {
+        let filter = only(amount(op, value));
+
+        assert_eq!(titles_with(&db, &filter), expected, "{op:?} {value}");
+    }
+}
+
+#[test]
+fn two_amount_conditions_form_a_range() {
+    let (_dir, db) = decided_october();
+    let filter = LineFilter {
+        show: LineShow::All,
+        conditions: vec![
+            amount(AmountOp::Above, "10"),
+            amount(AmountOp::Below, "50"),
+        ],
+    };
+
+    assert_eq!(
+        titles_with(&db, &filter),
+        [
+            "STREAMFLIX WIEN 1010",
+            "LUMEN AI SAN FRANCISCO",
+            "BUCHHANDLUNG SEITENWEISE"
+        ]
+    );
+}
+
+#[test]
+fn an_amount_that_is_empty_or_unreadable_keeps_every_line() {
+    let (_dir, db) = decided_october();
+
+    for value in ["", "  ", "abc", "12 euro"] {
+        let filter = only(amount(AmountOp::Above, value));
+
+        assert_eq!(titles_with(&db, &filter).len(), 8, "{value:?}");
+    }
+}
+
+#[test]
+fn date_conditions_compare_the_value_date_of_a_line() {
+    let (_dir, db) = decided_october();
+
+    for (op, value, expected) in [
+        (DateOp::On, "2026-10-14", vec!["BUCHHANDLUNG SEITENWEISE"]),
+        (
+            DateOp::Before,
+            "2026-10-03",
+            vec!["NORDWIND SOFTWARE GMBH", "HOUSEHOLD"],
+        ),
+        (DateOp::After, "2026-10-14", vec!["CAFE LINDE DORNBIRN 6850"]),
+        (DateOp::On, "2026-10-15", vec![]),
+    ] {
+        let filter = only(date_is(op, value));
+
+        assert_eq!(titles_with(&db, &filter), expected, "{op:?} {value}");
+    }
+}
+
+#[test]
+fn last_days_count_back_from_today_including_today() {
+    let (_dir, db) = decided_october();
+    let page_on = |today: chrono::NaiveDate, days: &str| {
+        let page = account_lines(
+            &db,
+            Some("account-1"),
+            "",
+            &only(date_is(DateOp::LastDays, days)),
+            NumberFormat::DotDecimal,
+            DateOrder::DayFirst,
+            today,
+        )
+        .unwrap();
+        titles(&page).len()
+    };
+
+    assert_eq!(page_on(day(2026, 10, 30), "30"), 8, "day today-29 is in");
+    assert_eq!(page_on(day(2026, 10, 31), "30"), 7, "day today-30 is out");
+    assert_eq!(page_on(day(2026, 10, 21), "1"), 1, "today only");
+    assert_eq!(page_on(day(2026, 10, 10), "30"), 6, "later days are out");
+}
+
+#[test]
+fn in_month_keeps_the_lines_of_that_month() {
+    let (_dir, db) = two_accounts();
+
+    for (month, expected) in [
+        ("2026-10", vec!["Household · Nr. 003/2026"]),
+        ("2026-11", vec!["Private · Nr. 011/2026"]),
+        ("2026-08", vec![]),
+    ] {
+        let page = page_of(&db, None, "", &only(date_is(DateOp::InMonth, month)));
+
+        let labels: Vec<&str> = page.groups.iter().map(|g| g.label.as_str()).collect();
+        assert_eq!(labels, expected, "{month}");
+    }
+}
+
+#[test]
+fn a_date_that_is_empty_or_unreadable_keeps_every_line() {
+    let (_dir, db) = decided_october();
+
+    for (op, value) in [
+        (DateOp::On, ""),
+        (DateOp::Before, "soon"),
+        (DateOp::After, "2026-13-45"),
+        (DateOp::LastDays, ""),
+        (DateOp::LastDays, "abc"),
+        (DateOp::LastDays, "0"),
+        (DateOp::InMonth, "  "),
+    ] {
+        let filter = only(date_is(op, value));
+
+        assert_eq!(titles_with(&db, &filter).len(), 8, "{op:?} {value:?}");
+    }
+}
+
+#[test]
+fn an_account_condition_keeps_only_the_listed_accounts() {
+    let (_dir, db) = two_accounts();
+
+    let page = page_of(
+        &db,
+        None,
+        "",
+        &only(LineCondition::Account {
+            ids: vec!["account-2".into()],
+        }),
+    );
+
+    let labels: Vec<&str> = page.groups.iter().map(|g| g.label.as_str()).collect();
+    assert_eq!(labels, ["Household · Nr. 003/2026"]);
+    let both = page_of(
+        &db,
+        None,
+        "",
+        &only(LineCondition::Account {
+            ids: vec!["account-1".into(), "account-2".into()],
+        }),
+    );
+    assert_eq!(both.groups.len(), 3);
+}
+
+#[test]
+fn an_account_condition_without_ids_keeps_every_account() {
+    let (_dir, db) = two_accounts();
+
+    let page = page_of(
+        &db,
+        None,
+        "",
+        &only(LineCondition::Account { ids: vec![] }),
+    );
+
+    assert_eq!(page.groups.len(), 3);
+}
+
+#[test]
+fn the_frontend_sends_a_filter_as_camel_case_with_the_condition_field_as_tag() {
+    let filter: LineFilter = serde_json::from_str(
+        r#"{"show":"hideIgnored","conditions":[
+            {"field":"amount","op":"above","value":"10"},
+            {"field":"date","op":"lastDays","value":"30"},
+            {"field":"account","ids":["account-1"]},
+            {"field":"description","text":"linde"}]}"#,
+    )
+    .unwrap();
+
+    assert_eq!(
+        filter,
+        LineFilter {
+            show: LineShow::HideIgnored,
+            conditions: vec![
+                amount(AmountOp::Above, "10"),
+                date_is(DateOp::LastDays, "30"),
+                LineCondition::Account {
+                    ids: vec!["account-1".into()]
+                },
+                LineCondition::Description {
+                    text: "linde".into()
+                },
+            ],
+        }
+    );
 }
 
 #[test]
