@@ -24,12 +24,20 @@ export function rankMatch(label: string, detail: string, query: string): number 
   return subsequence(withoutSpaces(name), withoutSpaces(query)) ? 3 : null;
 }
 
+const needleOf = (query: string) => fold(query.trim());
+
 /** The matching items, best first; ties keep their order. */
 export function ranked<T>(items: T[], query: string, text: (item: T) => [label: string, detail: string]): T[] {
-  const needle = fold(query.trim());
+  const needle = needleOf(query);
   return items
     .map((item, index) => ({ item, index, rank: rankMatch(...text(item), needle) }))
     .filter((entry): entry is { item: T; index: number; rank: number } => entry.rank !== null)
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .map((entry) => entry.item);
+}
+
+/** The matching items in their own order, for lists whose order means something. */
+export function matching<T>(items: T[], query: string, text: (item: T) => [label: string, detail: string]): T[] {
+  const needle = needleOf(query);
+  return items.filter((item) => rankMatch(...text(item), needle) !== null);
 }

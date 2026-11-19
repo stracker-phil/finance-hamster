@@ -9,7 +9,7 @@ import { LEAVE_KEY, ROW_KEYS } from "../../shell/useWindowKeys";
 import { acceleratorOf } from "../shortcutKeys";
 import { ConfirmSheet } from "../../components/ConfirmSheet";
 import { useT, type Messages } from "../../i18n";
-import { Group, Row } from "../controls";
+import { Group, Row, SettingsSearch } from "../controls";
 
 const labels = (keys: Record<string, string>) => Object.values(keys).join(" ");
 const pair = (a: Record<string, string>, b: Record<string, string>) => `${labels(a)} / ${labels(b)}`;
@@ -129,7 +129,7 @@ export function ShortcutsPage() {
     .filter((group) => group.keys.length > 0);
   return (
     <>
-      <input className="field shortcuts-search" type="search" placeholder={text.search} aria-label={text.search} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <SettingsSearch label={text.search} query={query} onQuery={setQuery} />
       <Group title={text.everyWindow} anchor="commands">
         {shown.length === 0 && <Row label={text.noMatch(query)} />}
         {shown.map((command) => (

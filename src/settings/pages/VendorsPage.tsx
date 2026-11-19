@@ -5,8 +5,9 @@ import { Modal } from "../../components/Modal";
 import { t, useT } from "../../i18n";
 import { useVendors } from "../../queries/documents";
 import { undoToast } from "../../lib/undoToast";
+import { matching } from "../../lib/rank";
 import { useStore } from "../../state/store";
-import { Group, Row } from "../controls";
+import { Group, Row, SettingsSearch } from "../controls";
 
 interface VendorSheetProps {
   vendor: VendorView;
@@ -105,11 +106,15 @@ export function VendorsPage() {
   const { data } = useVendors();
   const [editing, setEditing] = useState<VendorView | null>(null);
   const { vendors: text, common } = useT().settings;
+  const [query, setQuery] = useState("");
+  const shown = matching(data?.vendors ?? [], query, (v) => [v.name, v.detail]);
   return (
     <>
+      <SettingsSearch label={text.search} query={query} onQuery={setQuery} />
       <Group title={text.list} anchor="vendor-list">
         {data?.vendors.length === 0 && <Row label={text.none} description={text.noneDescription} />}
-        {data?.vendors.map((v) => (
+        {data && data.vendors.length > 0 && shown.length === 0 && <Row label={text.noMatch(query)} />}
+        {shown.map((v) => (
           <Row key={v.id} label={v.name} description={v.detail}>
             <button className="btn btn--small" onClick={() => setEditing(v)}>
               {common.edit}

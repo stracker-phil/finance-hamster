@@ -59,6 +59,93 @@ describe("RulesPage", () => {
     });
   });
 
+  describe("search", () => {
+    const searchable = () =>
+      mocked.rulesView.mockResolvedValue(
+        rulesView({
+          groups: [
+            {
+              title: "Ignore",
+              rules: [
+                ruleView({ id: "rule-1", label: "Bank text contains ALPENMARKT", detail: "→ ignore · mentions cloud" }),
+                ruleView({ id: "rule-2", label: "Cloud storage payments", detail: "→ ignore" }),
+                ruleView({ id: "rule-3", label: "Bank text contains BIOHOF", detail: "→ ignore" }),
+              ],
+            },
+            { title: "Assign item", rules: [ruleView({ id: "rule-4", label: "Bank text contains CLOUDBOX", detail: "→ assign item KZ 169" })] },
+          ],
+        }),
+      );
+    const search = async (query: string) => {
+      await screen.findByRole("heading", { name: "Ignore" });
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search rules" }), query);
+    };
+
+    it("narrows the rules to those whose label or detail match", async () => {
+      searchable();
+      renderPage();
+
+      await search("cloud");
+
+      expect(screen.getByText("Cloud storage payments")).toBeTruthy();
+      expect(screen.getByText("Bank text contains ALPENMARKT")).toBeTruthy();
+      expect(screen.getByText("Bank text contains CLOUDBOX")).toBeTruthy();
+      expect(screen.queryByText("Bank text contains BIOHOF")).toBeNull();
+    });
+
+    it("keeps the rules in their own order instead of the best match first", async () => {
+      searchable();
+      renderPage();
+
+      await search("cloud");
+
+      const detailMatch = screen.getByText("Bank text contains ALPENMARKT");
+      const labelMatch = screen.getByText("Cloud storage payments");
+      expect(detailMatch.compareDocumentPosition(labelMatch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("hides a group without a match", async () => {
+      searchable();
+      renderPage();
+
+      await search("biohof");
+
+      expect(screen.getByRole("heading", { name: "Ignore" })).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Assign item" })).toBeNull();
+    });
+
+    it("keeps the Add group with New Rule… and Re-run…", async () => {
+      searchable();
+      renderPage();
+
+      await search("biohof");
+
+      expect(screen.getByRole("button", { name: "New Rule…" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Re-run…" })).toBeTruthy();
+    });
+
+    it("says so when no rule matches, without listing any rule", async () => {
+      searchable();
+      renderPage();
+
+      await search("zzq");
+
+      expect(screen.getByText("No rule matches “zzq”")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Edit…" })).toBeNull();
+      expect(screen.getByRole("button", { name: "New Rule…" })).toBeTruthy();
+    });
+
+    it("lists every rule again when the query is cleared", async () => {
+      searchable();
+      renderPage();
+      await search("biohof");
+
+      await userEvent.clear(screen.getByRole("searchbox", { name: "Search rules" }));
+
+      expect(screen.getAllByRole("button", { name: "Edit…" })).toHaveLength(4);
+    });
+  });
+
   describe("sheets", () => {
     it("opens an empty New Rule sheet from New Rule…", async () => {
       renderPage();

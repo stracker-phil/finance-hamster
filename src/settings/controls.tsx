@@ -95,3 +95,8 @@ export function Segmented<T extends string>({ label, options, value, onChange, o
     </div>
   );
 }
+
+/** The search field above a Settings list. */
+export function SettingsSearch({ label, query, onQuery }: { label: string; query: string; onQuery: (query: string) => void }) {
+  return <input className="field settings-search" type="search" placeholder={label} aria-label={label} value={query} onChange={(e) => onQuery(e.target.value)} />;
+}

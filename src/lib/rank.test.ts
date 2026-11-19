@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fold, rankMatch, ranked } from "./rank";
+import { fold, matching, rankMatch, ranked } from "./rank";
 
 describe("fold", () => {
   it("drops case and accents", () => {
@@ -55,5 +55,32 @@ describe("ranked", () => {
 
   it("returns every item for an empty query", () => {
     expect(ranked(["Alpha", "Beta"], "", text)).toEqual(["Alpha", "Beta"]);
+  });
+});
+
+describe("matching", () => {
+  const text = (name: string): [string, string] => [name, ""];
+
+  it("keeps the items' own order instead of putting the better match first", () => {
+    const items = ["Show Sidebar", "Sidebar Toggle", "Side Panel", "Inside"];
+
+    expect(matching(items, "side", text)).toEqual(items);
+    expect(ranked(items, "side", text)).not.toEqual(items);
+  });
+
+  it("ignores case, accents and surrounding spaces in the query", () => {
+    expect(matching(["Überweisung", "Beta"], "  UBER ", text)).toEqual(["Überweisung"]);
+  });
+
+  it("finds an item through its detail text", () => {
+    expect(matching([["Alpha", "monthly plan"], ["Beta", "yearly"]], "plan", (item) => item as [string, string])).toEqual([["Alpha", "monthly plan"]]);
+  });
+
+  it("returns every item for an empty query", () => {
+    expect(matching(["Alpha", "Beta"], "", text)).toEqual(["Alpha", "Beta"]);
+  });
+
+  it("returns nothing when no item matches", () => {
+    expect(matching(["Alpha", "Beta"], "zq", text)).toEqual([]);
   });
 });

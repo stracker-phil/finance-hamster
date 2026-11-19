@@ -62,6 +62,52 @@ describe("VendorsPage", () => {
     });
   });
 
+  describe("search", () => {
+    const search = async (query: string) => {
+      await screen.findByText("Demo Cloud Ltd");
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search vendors" }), query);
+    };
+
+    it("narrows the vendors by name", async () => {
+      renderPage();
+
+      await search("market");
+
+      expect(screen.getByText("Example Market")).toBeTruthy();
+      expect(screen.queryByText("Demo Cloud Ltd")).toBeNull();
+      expect(screen.getAllByRole("button", { name: "Edit…" })).toHaveLength(1);
+    });
+
+    it("narrows the vendors by detail", async () => {
+      renderPage();
+
+      await search("kz 720");
+
+      expect(screen.getByText("Example Market")).toBeTruthy();
+      expect(screen.queryByText("Demo Cloud Ltd")).toBeNull();
+    });
+
+    it("says so when no vendor matches", async () => {
+      renderPage();
+
+      await search("zzq");
+
+      expect(screen.getByText("No vendor matches “zzq”")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Edit…" })).toBeNull();
+      expect(screen.queryByText("No vendors yet")).toBeNull();
+    });
+
+    it("still explains where vendors come from when there are none at all", async () => {
+      mocked.vendorsView.mockResolvedValue(vendorsView({ vendors: [] }));
+      renderPage();
+
+      await userEvent.type(await screen.findByRole("searchbox", { name: "Search vendors" }), "cloud");
+
+      expect(screen.getByText("No vendors yet")).toBeTruthy();
+      expect(screen.queryByText(/No vendor matches/)).toBeNull();
+    });
+  });
+
   describe("edit sheet", () => {
     it("is prefilled with the vendor's name and default item", async () => {
       mocked.vendorsView.mockResolvedValue(vendorsView({ vendors: [vendorView({ defaultItemKey: "kz-720" })] }));
