@@ -47,6 +47,7 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
             {picking && (
               <LinePicker
                 documentId={doc.id}
+                year={doc.year}
                 onClose={() => setPicking(false)}
                 onPick={(line) => {
                   setPicking(false);

@@ -1758,8 +1758,8 @@ fn a_search_shows_at_most_twenty_lines_and_reads_the_detail_lines_too() {
     });
     add_lines(&db, &lines);
 
-    let shown = payments::search(&db, "shop").unwrap();
-    let by_detail = payments::search(&db, "abc123").unwrap();
+    let shown = payments::search(&db, "shop", None).unwrap();
+    let by_detail = payments::search(&db, "abc123", None).unwrap();
 
     assert_eq!(shown.len(), 20);
     assert_eq!(shown[0].id, "shop-25");
@@ -1795,6 +1795,83 @@ fn lines_with_the_same_title_and_day_in_different_years_show_their_years() {
     );
 }
 
+fn option_ids(options: &[LineChoice]) -> Vec<&str> {
+    options.iter().map(|o| o.id.as_str()).collect()
+}
+
+fn cafe_lines_in_two_years(db: &Db) {
+    add_lines(
+        db,
+        &[
+            debit("y2025", "2025-12-31", -400, "Lastschrift CAFE ALPEN"),
+            debit("y2026", "2026-01-01", -400, "Lastschrift CAFE ALPEN"),
+        ],
+    );
+}
+
+#[test]
+fn a_dated_documents_search_lists_only_lines_of_its_year() {
+    let (_dir, db) = setup();
+    cafe_lines_in_two_years(&db);
+    draft(&db, "doc-a", |d| d.pay_date = Some("2026-01-01".into()));
+
+    let options = view::line_options(&db, "doc-a", "cafe", FORMAT, ORDER).unwrap();
+
+    assert_eq!(option_ids(&options), ["y2026"]);
+}
+
+#[test]
+fn an_undated_documents_search_lists_every_year() {
+    let (_dir, db) = setup();
+    cafe_lines_in_two_years(&db);
+    draft(&db, "doc-a", |_| {});
+
+    let options = view::line_options(&db, "doc-a", "cafe", FORMAT, ORDER).unwrap();
+
+    assert_eq!(option_ids(&options), ["y2026", "y2025"]);
+}
+
+#[test]
+fn a_dated_documents_suggestions_leave_out_lines_of_other_years() {
+    let (_dir, db) = setup();
+    cafe_lines_in_two_years(&db);
+    draft(&db, "doc-a", |d| {
+        d.paid_cents = Some(400);
+        d.pay_date = Some("2026-01-01".into());
+    });
+
+    let options = view::line_options(&db, "doc-a", "", FORMAT, ORDER).unwrap();
+
+    assert_eq!(option_ids(&options), ["y2026"]);
+}
+
+#[test]
+fn the_year_filter_applies_before_the_search_is_cut_to_twenty_lines() {
+    let (_dir, db) = setup();
+    let mut lines: Vec<TransactionRow> = (1..=25)
+        .map(|day| {
+            debit(
+                &format!("new-{day:02}"),
+                &format!("2026-11-{day:02}"),
+                -100,
+                "Lastschrift SHOP",
+            )
+        })
+        .collect();
+    lines.push(debit("old", "2025-11-01", -100, "Lastschrift SHOP"));
+    add_lines(&db, &lines);
+
+    let in_2025 = payments::search(&db, "shop", Some(2025)).unwrap();
+    let in_2026 = payments::search(&db, "shop", Some(2026)).unwrap();
+
+    assert_eq!(
+        in_2025.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
+        ["old"]
+    );
+    assert_eq!(in_2026.len(), 20);
+    assert!(in_2026.iter().all(|t| t.id.starts_with("new-")));
+}
+
 #[test]
 fn a_line_search_ignores_case_and_accents() {
     let (_dir, db) = setup();
@@ -1806,8 +1883,8 @@ fn a_line_search_ignores_case_and_accents() {
         ],
     );
 
-    let found = payments::search(&db, "Café alpen").unwrap();
-    let plain = payments::search(&db, "CAFE").unwrap();
+    let found = payments::search(&db, "Café alpen", None).unwrap();
+    let plain = payments::search(&db, "CAFE", None).unwrap();
 
     assert_eq!(
         found.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
@@ -4776,7 +4853,7 @@ fn standing_original(db: &Db, dir: &Path) -> DocumentRow {
 }
 
 fn continue_from(db: &Db, dir: &Path, id: &str) -> AppResult<Written> {
-    standing::continue_next_year(db, dir, id, NOW, Source::Ui)
+    standing::continue_next_year(db, dir, id, NOW, Source::Ui).map(|(written, _)| written)
 }
 
 fn standing_of(db: &Db, id: &str) -> StandingView {
@@ -4822,6 +4899,18 @@ fn continuing_adds_next_years_draft_with_the_invoice_facts_and_a_file_of_its_own
         bytes
     );
     assert_eq!(document(&db, &original.id), original);
+}
+
+#[test]
+fn continuing_returns_the_id_of_the_new_draft() {
+    let (dir, db) = depreciation_setup(&[]);
+    let original = standing_original(&db, dir.path());
+
+    let (_, id) =
+        standing::continue_next_year(&db, dir.path(), &original.id, NOW, Source::Ui).unwrap();
+
+    assert_eq!(id, copy_of(&db, &original.id).id);
+    assert_ne!(id, original.id);
 }
 
 #[test]
@@ -6073,7 +6162,7 @@ fn a_line_linked_only_to_an_excluded_invoice_is_found_by_the_search_and_decided_
     let (_dir, db) = books_draft_with_lines();
     apply(&db, "doc-a", link_edit("l-1")).unwrap();
     let found = |db: &Db| -> Vec<String> {
-        payments::search(db, "SEITENWEISE")
+        payments::search(db, "SEITENWEISE", None)
             .unwrap()
             .into_iter()
             .map(|t| t.id)
@@ -6116,7 +6205,7 @@ fn the_line_search_offers_a_credit_line() {
         &[debit("refund", "2026-11-06", 500, "Gutschrift CAFE ALPEN")],
     );
 
-    let found = payments::search(&db, "alpen").unwrap();
+    let found = payments::search(&db, "alpen", None).unwrap();
 
     assert_eq!(
         found.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),

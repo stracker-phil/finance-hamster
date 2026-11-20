@@ -14,13 +14,13 @@ import { LinePicker } from "./LinePicker";
 
 const mocked = vi.mocked(api, true);
 
-const renderPicker = () => {
+const renderPicker = (year: number | null = 2026) => {
   const onPick = vi.fn();
   const onClose = vi.fn();
   renderWithQuery(
     <>
       <p>Outside</p>
-      <LinePicker documentId="doc-1" onPick={onPick} onClose={onClose} />
+      <LinePicker documentId="doc-1" year={year} onPick={onPick} onClose={onClose} />
     </>,
   );
   return { onPick, onClose };
@@ -42,12 +42,24 @@ describe("LinePicker", () => {
     expect(screen.getByText("−€12.00")).toBeTruthy();
   });
 
+  it("names the document's year in the search field", async () => {
+    renderPicker(2026);
+
+    expect(await screen.findByRole("textbox", { name: "Search bank lines of 2026" })).toBeTruthy();
+  });
+
+  it("names no year in the search field when the document has none", async () => {
+    renderPicker(null);
+
+    expect(await screen.findByRole("textbox", { name: "Search bank lines" })).toBeTruthy();
+  });
+
   it("searches the bank lines with the typed text", async () => {
     renderPicker();
     await screen.findByRole("option", { name: /Demo Cloud Ltd/ });
     mocked.documentLineOptions.mockResolvedValue([lineChoice({ id: "line-2", title: "Example Market" })]);
 
-    await userEvent.type(screen.getByRole("textbox", { name: "Search bank lines" }), "market");
+    await userEvent.type(screen.getByRole("textbox", { name: "Search bank lines of 2026" }), "market");
 
     expect(mocked.documentLineOptions).toHaveBeenLastCalledWith("doc-1", "market");
     expect(await screen.findByRole("option", { name: /Example Market/ })).toBeTruthy();
@@ -60,7 +72,7 @@ describe("LinePicker", () => {
       return (
         <>
           <PdfCoversProbe />
-          {shown && <LinePicker documentId="doc-1" onPick={() => {}} onClose={() => setShown(false)} />}
+          {shown && <LinePicker documentId="doc-1" year={2026} onPick={() => {}} onClose={() => setShown(false)} />}
         </>
       );
     }
@@ -93,7 +105,7 @@ describe("LinePicker", () => {
     const { onClose } = renderPicker();
     await screen.findByRole("option", { name: /Demo Cloud Ltd/ });
 
-    await userEvent.click(screen.getByRole("textbox", { name: "Search bank lines" }));
+    await userEvent.click(screen.getByRole("textbox", { name: "Search bank lines of 2026" }));
     expect(onClose).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByText("Outside"));
@@ -112,7 +124,7 @@ describe("LinePicker", () => {
     renderPicker();
     await screen.findByText("No likely bank line; search to find one");
 
-    await userEvent.type(screen.getByRole("textbox", { name: "Search bank lines" }), "zzz");
+    await userEvent.type(screen.getByRole("textbox", { name: "Search bank lines of 2026" }), "zzz");
 
     expect(await screen.findByText("No bank line matches")).toBeTruthy();
   });

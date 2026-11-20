@@ -96,6 +96,7 @@ export const documents = both(
     picker: {
       title: "Link a bank line",
       search: "Search bank lines",
+      searchIn: (year: number) => `Search bank lines of ${year}`,
       lines: "Bank lines",
       noMatch: "No bank line matches",
       noLikely: "No likely bank line; search to find one",
@@ -196,6 +197,7 @@ export const documents = both(
     picker: {
       title: "Buchung verknüpfen",
       search: "Buchungen durchsuchen",
+      searchIn: (year: number) => `Buchungen aus ${year} durchsuchen`,
       lines: "Buchungen",
       noMatch: "Keine Buchung passt",
       noLikely: "Keine passende Buchung; such, um eine zu finden",

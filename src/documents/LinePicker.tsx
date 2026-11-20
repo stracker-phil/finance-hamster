@@ -4,7 +4,8 @@ import { useCoversPdf } from "../lib/pdfCover";
 import { useT } from "../i18n";
 
 /** A popover listing likely bank lines, or those matching what is typed; choosing one links it. */
-export function LinePicker({ documentId, onPick, onClose }: { documentId: string; onPick: (lineId: string) => void; onClose: () => void }) {
+/** A dated document's tax year narrows the lines to that year; the search field says so. */
+export function LinePicker({ documentId, year, onPick, onClose }: { documentId: string; year: number | null; onPick: (lineId: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const { data: options = [], isFetched } = useDocumentLineOptions(documentId, query, true);
   const ref = useRef<HTMLDivElement>(null);
@@ -22,8 +23,8 @@ export function LinePicker({ documentId, onPick, onClose }: { documentId: string
       <input
         className="field"
         autoFocus
-        placeholder={text.search}
-        aria-label={text.search}
+        placeholder={year === null ? text.search : text.searchIn(year)}
+        aria-label={year === null ? text.search : text.searchIn(year)}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {

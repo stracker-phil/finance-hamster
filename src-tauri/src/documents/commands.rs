@@ -300,12 +300,8 @@ pub async fn vendor_change(
 pub enum DocumentStep {
     Finish,
     Unlock,
-    Exclude {
-        reason: String,
-    },
+    Exclude { reason: String },
     Restore,
-    /// A standing invoice's draft for the next tax year.
-    ContinueNextYear,
 }
 
 fn now() -> i64 {
@@ -327,13 +323,35 @@ pub async fn document_step(
             lifecycle::exclude(db, &id, &reason, now(), Source::Ui)?
         }
         DocumentStep::Restore => lifecycle::restore(db, &id, now(), Source::Ui)?,
-        DocumentStep::ContinueNextYear => {
-            standing::continue_next_year(db, db.dir(), &id, now(), Source::Ui)?
-        }
     };
     announce(&app, &written);
     relocate(&app, &state);
     Ok(written.label)
+}
+
+/// A standing invoice's draft for the next tax year: the change's label and the draft to open.
+#[derive(serde::Serialize, Clone, Debug, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub struct Continued {
+    pub label: String,
+    pub id: String,
+}
+
+#[tauri::command]
+pub async fn document_continue(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> AppResult<Continued> {
+    let db = &state.db();
+    let (written, id) = standing::continue_next_year(db, db.dir(), &id, now(), Source::Ui)?;
+    announce(&app, &written);
+    relocate(&app, &state);
+    Ok(Continued {
+        label: written.label,
+        id,
+    })
 }
 
 /// Deletes an excluded document for good; returns the label of the change.

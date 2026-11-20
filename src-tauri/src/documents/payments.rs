@@ -116,15 +116,16 @@ pub fn line_choice(
     }
 }
 
-/// Lines whose text contains `query`, newest first, refunds included; leaves out lines paying a counting document.
-pub(super) fn search(db: &Db, query: &str) -> AppResult<Vec<TransactionRow>> {
+/// Lines whose text contains `query`, newest first, refunds included; leaves out lines paying a counting document
+/// and, with `year`, lines of other years.
+pub(super) fn search(db: &Db, query: &str, year: Option<i32>) -> AppResult<Vec<TransactionRow>> {
     const SHOWN: usize = 20;
     let linked = db.read(super::links::paying_lines)?;
     let filter = crate::filter::Filter::new(query);
     let mut lines: Vec<TransactionRow> = db
         .read(statements::all_transactions)?
         .into_iter()
-        .filter(|t| !linked.contains(&t.id))
+        .filter(|t| !linked.contains(&t.id) && in_year(t, year))
         .filter(|t| {
             filter.keeps([
                 transaction_title(t).as_str(),
@@ -136,6 +137,11 @@ pub(super) fn search(db: &Db, query: &str) -> AppResult<Vec<TransactionRow>> {
     lines.reverse();
     lines.truncate(SHOWN);
     Ok(lines)
+}
+
+/// Whether the line falls in `year`; every line does without one.
+pub(super) fn in_year(t: &TransactionRow, year: Option<i32>) -> bool {
+    year.is_none_or(|y| t.value_date.starts_with(&y.to_string()))
 }
 
 /// Account names by id, for line details.

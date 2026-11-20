@@ -62,21 +62,44 @@ describe("continueNextYear", () => {
     expect(useStore.getState().confirmation?.title).toBe("Continue this invoice in 2027?");
     expect(useStore.getState().confirmation?.action).toBe("Continue in 2027");
     expect(useStore.getState().confirmation?.safe).toBe(true);
-    expect(mocked.documentStep).not.toHaveBeenCalled();
+    expect(mocked.documentContinue).not.toHaveBeenCalled();
     useStore.getState().confirmation?.answer(true);
     await done;
 
-    expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "continueNextYear" });
-    expect(toasts()).toEqual([["success", "Finished Demo Cloud Ltd"]]);
+    expect(mocked.documentContinue).toHaveBeenCalledWith("doc-1");
+    expect(toasts()).toEqual([["success", "Continue Demo Cloud Ltd invoice in 2027"]]);
+  });
+
+  it("opens the new document once confirmed", async () => {
+    const done = continueNextYear("doc-1", 2027);
+
+    useStore.getState().confirmation?.answer(true);
+    await done;
+
+    expect(useStore.getState().route).toMatchObject({ page: "document", documentId: "doc-2027", year: null });
   });
 
   it("does nothing when the question is cancelled", async () => {
+    const before = useStore.getState().route;
     const done = continueNextYear("doc-1", 2027);
 
     useStore.getState().confirmation?.answer(false);
     await done;
 
-    expect(mocked.documentStep).not.toHaveBeenCalled();
+    expect(mocked.documentContinue).not.toHaveBeenCalled();
     expect(toasts()).toEqual([]);
+    expect(useStore.getState().route).toEqual(before);
+  });
+
+  it("toasts the error and stays put when continuing fails", async () => {
+    mocked.documentContinue.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+    const before = useStore.getState().route;
+    const done = continueNextYear("doc-1", 2027);
+
+    useStore.getState().confirmation?.answer(true);
+    await done;
+
+    expect(toasts()).toEqual([["error", "Disk full"]]);
+    expect(useStore.getState().route).toEqual(before);
   });
 });

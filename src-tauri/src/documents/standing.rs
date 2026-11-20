@@ -94,14 +94,14 @@ fn next_year_draft(
     }
 }
 
-/// Adds next year's draft of the invoice, its PDF copied to a file of its own.
+/// Adds next year's draft of the invoice, its PDF copied to a file of its own; returns the draft's id with the op.
 pub fn continue_next_year(
     db: &Db,
     config_dir: &Path,
     id: &str,
     now: i64,
     source: Source,
-) -> AppResult<Written> {
+) -> AppResult<(Written, String)> {
     let doc = db
         .read(|c| store::document_by_id(c, id))?
         .ok_or_else(|| AppError::NotFound(tr!("No document {id}", "Kein Beleg {id}")))?;
@@ -124,11 +124,12 @@ pub fn continue_next_year(
         &files::held_by_others(&docs, &draft.id),
     )?;
     let title = title_of(&doc, &vendors);
-    db.write(
+    let written = db.write(
         Op::new(
             tr!("Continue {title} in {year}", "{title} in {year} fortsetzen"),
             vec![Change::insert(store::DOCUMENTS, &draft)?],
         ),
         source,
-    )
+    )?;
+    Ok((written, draft.id))
 }

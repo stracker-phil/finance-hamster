@@ -16,7 +16,6 @@ const renderStanding = (standing: StandingView) => render(<StandingInvoice doc={
 beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ route: HOME, back: [], forward: [], toasts: [], confirmation: null });
-  mocked.documentStep.mockResolvedValue("Continued Demo Cloud Ltd in 2027");
 });
 
 describe("StandingInvoice", () => {
@@ -57,11 +56,12 @@ describe("StandingInvoice", () => {
 
       expect(useStore.getState().confirmation?.title).toBe("Continue this invoice in 2027?");
       expect(useStore.getState().confirmation?.action).toBe("Continue in 2027");
-      expect(mocked.documentStep).not.toHaveBeenCalled();
+      expect(mocked.documentContinue).not.toHaveBeenCalled();
 
       useStore.getState().confirmation?.answer(true);
 
-      await vi.waitFor(() => expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "continueNextYear" }));
+      await vi.waitFor(() => expect(mocked.documentContinue).toHaveBeenCalledWith("doc-1"));
+      await vi.waitFor(() => expect(useStore.getState().route).toMatchObject({ page: "document", documentId: "doc-2027" }));
     });
 
     it("runs nothing when the question is cancelled", async () => {
@@ -71,7 +71,7 @@ describe("StandingInvoice", () => {
       useStore.getState().confirmation?.answer(false);
 
       await vi.waitFor(() => expect(useStore.getState().confirmation).toBeNull());
-      expect(mocked.documentStep).not.toHaveBeenCalled();
+      expect(mocked.documentContinue).not.toHaveBeenCalled();
       expect(useStore.getState().toasts).toEqual([]);
     });
   });

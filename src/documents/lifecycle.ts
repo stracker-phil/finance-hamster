@@ -19,9 +19,18 @@ export async function unlock(id: string) {
   if (confirmed) await runStep(id, { kind: "unlock" });
 }
 
-/** Adds a standing invoice's draft for `year` after asking, so a stray click adds no copy. */
+/** Adds a standing invoice's draft for `year` after asking, so a stray click adds no copy, then opens the draft to link
+ *  that year's payments. */
 export async function continueNextYear(id: string, year: number) {
   const text = t().documents.standing;
-  const confirmed = await useStore.getState().confirm({ title: text.title(year), text: text.text(year), action: text.action(year), safe: true });
-  if (confirmed) await runStep(id, { kind: "continueNextYear" });
+  const store = useStore.getState();
+  const confirmed = await store.confirm({ title: text.title(year), text: text.text(year), action: text.action(year), safe: true });
+  if (!confirmed) return;
+  await api
+    .documentContinue(id)
+    .then((continued) => {
+      store.showToast("success", continued.label);
+      useStore.getState().navigate({ page: "document", documentId: continued.id, year: null });
+    })
+    .catch(showError);
 }

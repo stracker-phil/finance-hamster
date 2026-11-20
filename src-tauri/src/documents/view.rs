@@ -263,11 +263,16 @@ pub fn line_options(
     order: DateOrder,
 ) -> AppResult<Vec<LineChoice>> {
     let doc = load_document(db, id)?;
+    // A payment counts in the year its money left (ADR 0083): a dated document offers its year's lines only.
+    let year = doc.pay_date.as_deref().and_then(year_of);
     let lines = if query.trim().is_empty() {
         let vendors = db.read(store::vendors)?;
         payments::candidates(db, &guess_for(&doc, vendor_name(&doc, &vendors)))?
+            .into_iter()
+            .filter(|t| payments::in_year(t, year))
+            .collect()
     } else {
-        payments::search(db, query)?
+        payments::search(db, query, year)?
     };
     line_choices(db, &lines, format, order)
 }

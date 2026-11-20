@@ -208,6 +208,11 @@ shortcut: string | null,
  */
 custom: boolean, };
 
+/**
+ * A standing invoice's draft for the next tax year: the change's label and the draft to open.
+ */
+export type Continued = { label: string, id: string, };
+
 export type Coverage = { 
 /**
  * The calendar year the months belong to.
@@ -338,7 +343,7 @@ anv: string, };
 /**
  * A step in a document's life; returns the label of the change.
  */
-export type DocumentStep = { "kind": "finish" } | { "kind": "unlock" } | { "kind": "exclude", reason: string, } | { "kind": "restore" } | { "kind": "continueNextYear" };
+export type DocumentStep = { "kind": "finish" } | { "kind": "unlock" } | { "kind": "exclude", reason: string, } | { "kind": "restore" };
 
 export type DocumentView = { id: string, title: string, state: DocState, 
 /**
