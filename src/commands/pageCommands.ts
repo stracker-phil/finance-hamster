@@ -12,6 +12,7 @@ import { TAX_YEARS_KEY } from "../queries/taxYears";
 import { useStore } from "../state/store";
 import { undoChange } from "../lib/undoToast";
 import { YEAR_HANDLERS } from "../year/yearActions";
+import { copyLink } from "../links/copyLink";
 
 type Handler = () => void;
 
@@ -36,6 +37,7 @@ function goToYear(nth: number) {
 const HANDLERS: Record<string, Handler> = {
   "edit:undo": () => undoOrRedo("undo"),
   "edit:redo": () => undoOrRedo("redo"),
+  "edit:copy-link": copyLink,
   "go:today": () => useStore.getState().navigate(SIDEBAR_PAGES.today),
   "go:subscriptions": () => useStore.getState().navigate(SIDEBAR_PAGES.subscriptions),
   "go:statements": () => useStore.getState().navigate(SIDEBAR_PAGES.statements),

@@ -38,7 +38,7 @@ pub struct QuestionView {
     pub whole_number: bool,
 }
 
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[derive(Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub enum AttentionKind {

@@ -1,13 +1,15 @@
 import { getName, getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { CategoryChoice, Account, AccountEdit, AccountLines, LineFilter, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, Continued, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, BundleContents, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
+import type { CategoryChoice, Account, AccountEdit, AccountLines, LineFilter, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, Continued, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, BundleContents, HereLink, Place, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
 
 export * from "./types";
 
 /** The app's IPC entry point (ADR 0002). Tests mock this module. */
 export const api = {
   takeLaunchEvents: () => invoke<LaunchEvent[]>("take_launch_events"),
+  linkHere: (place: Place, filter: string, title: string) => invoke<void>("link_here", { place, filter, title }),
+  linkCurrent: () => invoke<HereLink | null>("link_current"),
   /** Writes a page error (a crash, an e2e result) to the app's log. */
   logFrontendError: (message: string) => invoke<void>("log_frontend_error", { message }),
   appInfo: async (): Promise<AppInfo> => {

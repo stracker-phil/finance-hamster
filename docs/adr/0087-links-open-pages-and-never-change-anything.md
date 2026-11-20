@@ -1,0 +1,32 @@
+# 0087. Links open pages and never change anything
+
+## Status
+
+Accepted (2026-11-20). Hamster's own. Supersedes 0047.
+
+## Context
+
+The owner bookmarks places with Hookmark: a document, a tax year in its FinanzOnline view, an account narrowed to
+the open lines matching "amazon". Hookmark asks each app for the address of what is in front (a per-app "Get
+Address" script returning `[title](url)`) and later hands that URL to macOS to open. ADR 0047 registered no URL
+scheme, because any web page can open one.
+
+## Decision
+
+- Hamster registers `finance-hamster://` (the debug build `finance-hamster-debug://`), named so it can't collide
+  with other apps called Hamster.
+- A link is `<scheme>://<profile>/<page>/<id>?<view and filters>` and names one page exactly as the window's
+  routes do, with the header's filter text and, on the Account page, its line filter.
+- Opening a link only navigates: it may switch to the profile it names, if that profile exists, and shows the
+  page. It never writes, never runs a command and never shows anything outside the window. A link Hamster can't
+  read says so and changes nothing.
+- The window tells Rust which page it shows; `hamster link [--markdown]` prints it, Edit → Copy Link to This
+  Page (⌥⌘C) copies it, and `hamster open <url>` opens one. Hookmark's Get Address script is one line:
+  `do shell script "hamster link --markdown"`.
+
+## Consequences
+
+- Any page, filter and profile can be bookmarked in Hookmark or anywhere else and comes back exactly.
+- A web page can open a Hamster link; the worst it can do is show another page or switch to another existing
+  profile.
+- A link to a document that was deleted opens its page's "missing" state.

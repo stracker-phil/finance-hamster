@@ -1,4 +1,4 @@
-import type { AttentionKind, DocumentsTab, PdfSource } from "../api";
+import type { AttentionKind, DocumentsTab, PdfSource, YearView } from "../api";
 
 /** Every page of the main window and what it needs to show. */
 export type Route =
@@ -25,8 +25,7 @@ export type Route =
 
 export type PageId = Route["page"];
 
-/** The lists a tax year page shows its entries in. */
-export type YearView = "categories" | "months" | "finanzonline";
+export type { YearView };
 
 /** The kept PDF a document's page shows; null for other pages. */
 export function pdfSourceOf(route: Route): PdfSource | null {

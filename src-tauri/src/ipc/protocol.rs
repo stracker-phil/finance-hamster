@@ -31,6 +31,20 @@ pub enum IpcMessage {
     Run {
         id: String,
     },
+    /// The page the window shows, as a link (`hamster link`); `markdown` prints `[title](url)`.
+    Link {
+        #[serde(default)]
+        markdown: bool,
+    },
+    /// Opens a link (`hamster open`, or macOS handing over a clicked one).
+    OpenUrl {
+        url: String,
+    },
+    /// A link's page, for the window to show once it listens.
+    Open {
+        place: crate::links::Place,
+        filter: String,
+    },
     /// `hamster profile …`; a switch restarts the app on that profile.
     Profile {
         request: crate::profiles::cli::ProfileRequest,
@@ -54,6 +68,9 @@ impl IpcMessage {
             IpcMessage::Status => "Status",
             IpcMessage::Run { .. } => "Run",
             IpcMessage::Profile { .. } => "Profile",
+            IpcMessage::Link { .. } => "Link",
+            IpcMessage::OpenUrl { .. } => "OpenUrl",
+            IpcMessage::Open { .. } => "Open",
             #[cfg(debug_assertions)]
             IpcMessage::Eval { .. } => "Eval",
         }

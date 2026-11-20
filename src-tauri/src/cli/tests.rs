@@ -160,6 +160,36 @@ fn show_and_focus_may_start_the_app() {
 }
 
 #[test]
+fn link_only_asks_the_running_app_for_the_page_shown() {
+    assert_eq!(
+        run(&["link"]),
+        CliOutcome::Ask(request(IpcMessage::Link { markdown: false }, false))
+    );
+    assert_eq!(
+        run(&["link", "--markdown"]),
+        CliOutcome::Ask(request(IpcMessage::Link { markdown: true }, false))
+    );
+}
+
+#[test]
+fn open_may_start_the_app_and_carries_the_url() {
+    assert_eq!(
+        run(&["open", "finance-hamster://p1/year/2025?view=months"]),
+        CliOutcome::Remote(request(
+            IpcMessage::OpenUrl {
+                url: "finance-hamster://p1/year/2025?view=months".into()
+            },
+            false
+        ))
+    );
+}
+
+#[test]
+fn open_without_a_url_is_a_usage_error() {
+    assert!(matches!(run(&["open"]), CliOutcome::Exit { code: 2, .. }));
+}
+
+#[test]
 fn json_flag_is_accepted_before_and_after_the_subcommand() {
     for args in [["--json", "status"], ["status", "--json"]] {
         assert_eq!(

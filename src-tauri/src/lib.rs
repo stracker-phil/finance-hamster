@@ -18,6 +18,7 @@ mod instance;
 pub mod integrity;
 pub mod ipc;
 pub mod launch;
+pub mod links;
 pub mod lock;
 mod menu;
 pub mod money;
@@ -227,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn neither_config_registers_a_url_scheme() {
+    fn neither_config_needs_the_deep_link_plugin() {
         for config in [release_config(), debug_config()] {
             assert!(config.get("plugins").is_none());
         }
@@ -245,7 +246,7 @@ mod tests {
     }
 
     #[test]
-    fn the_debug_config_overrides_nothing_but_name_and_identifier() {
+    fn the_debug_config_overrides_nothing_but_name_identifier_and_link_plist() {
         let debug = debug_config();
         let mut keys: Vec<&str> = debug
             .as_object()
@@ -254,7 +255,39 @@ mod tests {
             .map(String::as_str)
             .collect();
         keys.sort_unstable();
-        assert_eq!(keys, ["identifier", "productName"]);
+        assert_eq!(keys, ["bundle", "identifier", "productName"]);
+        assert_eq!(
+            debug["bundle"],
+            serde_json::json!({ "macOS": { "infoPlist": "macos/links-debug.plist" } })
+        );
+    }
+
+    #[test]
+    fn each_build_registers_the_link_scheme_named_in_its_plist() {
+        assert_eq!(
+            release_config()["bundle"]["macOS"]["infoPlist"],
+            "macos/links.plist"
+        );
+        for (plist, scheme) in [
+            ("macos/links.plist", "finance-hamster"),
+            ("macos/links-debug.plist", "finance-hamster-debug"),
+        ] {
+            let text = std::fs::read_to_string(Path::new(MANIFEST_DIR).join(plist))
+                .unwrap_or_else(|e| panic!("{plist}: {e}"));
+            assert!(
+                text.contains(&format!("<string>{scheme}</string>")),
+                "{plist}"
+            );
+        }
+        let active = active_config()["bundle"]["macOS"]["infoPlist"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let text = std::fs::read_to_string(Path::new(MANIFEST_DIR).join(&active)).unwrap();
+        assert!(
+            text.contains(&format!("<string>{}</string>", links::SCHEME)),
+            "{active}"
+        );
     }
 
     #[test]

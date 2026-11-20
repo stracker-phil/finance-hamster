@@ -338,9 +338,59 @@ fn message_kinds_name_the_variant_without_its_payload() {
             },
             "Run",
         ),
+        (IpcMessage::Link { markdown: true }, "Link"),
+        (
+            IpcMessage::OpenUrl {
+                url: "finance-hamster://p1/today".into(),
+            },
+            "OpenUrl",
+        ),
+        (
+            IpcMessage::Open {
+                place: crate::links::Place::Today,
+                filter: String::new(),
+            },
+            "Open",
+        ),
     ] {
         assert_eq!(message.kind(), kind);
     }
+}
+
+#[test]
+fn link_messages_have_their_wire_shape() {
+    for (message, wire) in [
+        (
+            IpcMessage::Link { markdown: true },
+            serde_json::json!({ "type": "link", "markdown": true }),
+        ),
+        (
+            IpcMessage::OpenUrl {
+                url: "finance-hamster://p1/today".into(),
+            },
+            serde_json::json!({ "type": "openUrl", "url": "finance-hamster://p1/today" }),
+        ),
+        (
+            IpcMessage::Open {
+                place: crate::links::Place::Statements { year: Some(2024) },
+                filter: "rent".into(),
+            },
+            serde_json::json!({
+                "type": "open",
+                "place": { "page": "statements", "year": 2024 },
+                "filter": "rent"
+            }),
+        ),
+    ] {
+        assert_eq!(serde_json::to_value(&message).unwrap(), wire);
+        assert_eq!(serde_json::from_value::<IpcMessage>(wire).unwrap(), message);
+    }
+}
+
+#[test]
+fn link_without_markdown_deserializes_as_plain() {
+    let message: IpcMessage = serde_json::from_str(r#"{"type":"link"}"#).unwrap();
+    assert_eq!(message, IpcMessage::Link { markdown: false });
 }
 
 #[test]

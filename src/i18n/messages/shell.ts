@@ -55,6 +55,7 @@ export const shell = both(
       problems: (n: number) => (n === 1 ? "1 stored file is missing or changed." : `${n} stored files are missing or changed.`),
       show: "Show Files",
     },
+    linkCopied: (title: string) => `Copied the link to ${title}`,
     palette: {
       placeholder: "Search commands, documents and bank lines",
       search: "Search everywhere",
@@ -116,6 +117,7 @@ export const shell = both(
       problems: (n: number) => (n === 1 ? "1 gespeicherte Datei fehlt oder wurde geändert." : `${n} gespeicherte Dateien fehlen oder wurden geändert.`),
       show: "Dateien zeigen",
     },
+    linkCopied: (title: string) => `Link zu ${title} kopiert`,
     palette: {
       placeholder: "Befehle, Dokumente und Buchungen suchen",
       search: "Überall suchen",

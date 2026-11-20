@@ -26,6 +26,7 @@ pub fn start(
         .manage(state)
         .manage(crate::integrity::LastCheck::default())
         .manage(LastDay::default())
+        .manage(crate::links::Here::default())
         .plugin(log_plugin())
         .plugin(init_logging(log_level))
         .plugin(tauri_plugin_opener::init())
@@ -75,6 +76,19 @@ pub fn start(
                 code: None, api, ..
             } => api.prevent_exit(),
             RunEvent::Reopen { .. } => window::show_main(app),
+            // macOS hands over a clicked link (ADR 0087).
+            RunEvent::Opened { urls } => {
+                for url in urls {
+                    if let Err(e) = crate::links::open(app, url.as_str()) {
+                        launch::queue(
+                            app,
+                            IpcMessage::Error {
+                                message: e.to_string(),
+                            },
+                        );
+                    }
+                }
+            }
             _ => {}
         });
 }

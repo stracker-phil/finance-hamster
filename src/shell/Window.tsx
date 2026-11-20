@@ -15,6 +15,7 @@ import { ImportSheet } from "../statements/ImportSheet";
 import { PlanSheetHost } from "../subscriptions/PlanSheet";
 import { SubscriptionSheetHost } from "../subscriptions/SubscriptionSheet";
 import { YearSheetHost } from "../year/YearSheetHost";
+import { PlaceReporter } from "../links/PlaceReporter";
 import { useStore } from "../state/store";
 import { FilesBanner } from "./FilesBanner";
 import { Header } from "./Header";
@@ -97,6 +98,7 @@ export function Window() {
       <SubscriptionSheetHost />
       <PlanSheetHost />
       <YearSheetHost />
+      <PlaceReporter title={title.title} />
       <CommandPalette />
       <Toasts />
       <ConfirmHost />

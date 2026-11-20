@@ -17,8 +17,15 @@ use crate::window;
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum LaunchEvent {
-    Error { message: String },
+    Error {
+        message: String,
+    },
     Activate,
+    /// A link's page and the header filter it carries (ADR 0087).
+    Open {
+        place: crate::links::Place,
+        filter: String,
+    },
 }
 
 /// `LaunchEvent`s waiting for the page to take them (`take_launch_events`).
@@ -35,6 +42,7 @@ impl LaunchQueue {
             IpcMessage::Activate { hidden: false } | IpcMessage::Show { .. } => {
                 LaunchEvent::Activate
             }
+            IpcMessage::Open { place, filter } => LaunchEvent::Open { place, filter },
             _ => return false,
         };
         self.events.lock_unpoisoned().push(event);
@@ -100,6 +108,32 @@ mod tests {
     }
 
     #[test]
+    fn an_open_message_becomes_an_open_event_with_its_place_and_filter() {
+        let queue = LaunchQueue::default();
+        let place = crate::links::Place::Log { year: 2025 };
+        assert!(queue.push(IpcMessage::Open {
+            place: place.clone(),
+            filter: "rent".into()
+        }));
+        assert_eq!(
+            queue.take_events(),
+            vec![LaunchEvent::Open {
+                place,
+                filter: "rent".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn an_unopened_url_message_leaves_no_event() {
+        let queue = LaunchQueue::default();
+        assert!(!queue.push(IpcMessage::OpenUrl {
+            url: "finance-hamster://p1/today".into()
+        }));
+        assert_eq!(queue.take_events(), vec![]);
+    }
+
+    #[test]
     fn a_hidden_activation_and_other_messages_leave_no_event() {
         for message in [
             IpcMessage::Activate { hidden: true },
@@ -151,6 +185,18 @@ mod tests {
         assert_eq!(
             serde_json::to_value(LaunchEvent::Activate).unwrap(),
             serde_json::json!({ "type": "activate" })
+        );
+        assert_eq!(
+            serde_json::to_value(LaunchEvent::Open {
+                place: crate::links::Place::Archive { year: 2024 },
+                filter: "rent".into()
+            })
+            .unwrap(),
+            serde_json::json!({
+                "type": "open",
+                "place": { "page": "archive", "year": 2024 },
+                "filter": "rent"
+            })
         );
     }
 }

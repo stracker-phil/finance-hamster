@@ -92,7 +92,17 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
             acknowledged()
         }
         IpcMessage::Profile { request } => profile(app, request),
-        queued @ (IpcMessage::Activate { .. } | IpcMessage::Error { .. }) => {
+        IpcMessage::Link { .. } => match crate::links::here(&app) {
+            Some(link) => json(link),
+            None => Err(AppError::NotFound("The window hasn't shown a page yet".into()).into()),
+        },
+        IpcMessage::OpenUrl { url } => {
+            crate::links::open(&app, &url).map_err(crate::ipc::IpcError::from)?;
+            acknowledged()
+        }
+        queued @ (IpcMessage::Activate { .. }
+        | IpcMessage::Error { .. }
+        | IpcMessage::Open { .. }) => {
             launch::queue(&app, queued);
             acknowledged()
         }

@@ -1,4 +1,9 @@
 {
   "productName": "Hamster (Debug)",
-  "identifier": "com.philippstracker.hamster.debug"
+  "identifier": "com.philippstracker.hamster.debug",
+  "bundle": {
+    "macOS": {
+      "infoPlist": "macos/links-debug.plist"
+    }
+  }
 }

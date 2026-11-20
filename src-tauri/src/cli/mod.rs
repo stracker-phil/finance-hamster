@@ -38,7 +38,8 @@ const EXAMPLES: &str = "Examples:
   hamster                  start Hamster or bring it to the front
   hamster status --json    whether it runs, its version and its window
   hamster quit             quit the running app
-  hamster profile switch Alex   open the profile named Alex";
+  hamster profile switch Alex   open the profile named Alex
+  hamster link --markdown  the page shown as [title](url), for Hookmark";
 
 #[derive(Parser, Debug)]
 #[command(
@@ -78,6 +79,14 @@ enum Command {
     Run { id: String },
     /// List every command with its id and shortcut
     Commands,
+    /// Print a link to the page the window shows, for Hookmark and other bookmark tools
+    Link {
+        /// Print it as [title](url)
+        #[arg(long)]
+        markdown: bool,
+    },
+    /// Open a finance-hamster:// link; starts the app when it isn't running
+    Open { url: String },
     /// List the profiles (the active one marked with *), or switch, add or rename one; works without the app
     Profile {
         #[command(subcommand)]
@@ -201,7 +210,10 @@ where
             json: cli.json,
         };
     }
-    let starts_app = matches!(command, Command::Show | Command::Focus);
+    let starts_app = matches!(
+        command,
+        Command::Show | Command::Focus | Command::Open { .. }
+    );
     let request = CliRequest {
         message: message(command),
         json: cli.json,
@@ -221,6 +233,8 @@ fn message(command: Command) -> IpcMessage {
         Command::Hide => IpcMessage::Hide,
         Command::Quit => IpcMessage::Quit,
         Command::Run { id } => IpcMessage::Run { id },
+        Command::Link { markdown } => IpcMessage::Link { markdown },
+        Command::Open { url } => IpcMessage::OpenUrl { url },
         Command::Commands | Command::Profile { .. } => unreachable!("answered earlier in parse"),
         #[cfg(debug_assertions)]
         Command::Dev(_) => unreachable!("answered without the app"),

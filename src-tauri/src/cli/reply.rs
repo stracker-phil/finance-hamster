@@ -24,6 +24,10 @@ pub fn render(message: &IpcMessage, result: &Value) -> Result<Option<String>, St
             &StatusReport::deserialize(result).map_err(unexpected)?,
         )),
         IpcMessage::Profile { request } => Some(profile_text(request, result)?),
+        IpcMessage::Link { markdown } => {
+            let link = crate::links::HereLink::deserialize(result).map_err(unexpected)?;
+            Some(if *markdown { link.markdown } else { link.url })
+        }
         _ => None,
     })
 }
@@ -121,6 +125,44 @@ mod tests {
                 "{message:?}"
             );
         }
+    }
+
+    #[test]
+    fn link_prints_the_url_or_with_markdown_the_titled_link() {
+        let result = json!({
+            "url": "finance-hamster://p1/today",
+            "title": "Today",
+            "markdown": "[Today](finance-hamster://p1/today)"
+        });
+        for (markdown, text) in [
+            (false, "finance-hamster://p1/today"),
+            (true, "[Today](finance-hamster://p1/today)"),
+        ] {
+            assert_eq!(
+                render(&IpcMessage::Link { markdown }, &result),
+                Ok(Some(text.to_string())),
+                "{markdown}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_malformed_link_reply_is_an_error() {
+        for result in [json!(null), json!({ "url": "finance-hamster://p1/today" })] {
+            let err = render(&IpcMessage::Link { markdown: false }, &result).unwrap_err();
+            assert!(
+                err.starts_with("The running Hamster sent an unexpected reply: "),
+                "{result}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn opening_a_link_prints_nothing() {
+        let message = IpcMessage::OpenUrl {
+            url: "finance-hamster://p1/today".into(),
+        };
+        assert_eq!(render(&message, &serde_json::Value::Null), Ok(None));
     }
 
     fn info(id: &str, shortcut: Option<&str>, title: &str) -> CommandInfo {

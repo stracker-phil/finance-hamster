@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { api, toAppError, type LaunchEvent } from "../api";
 import { useStore } from "./store";
+import { openPlace } from "../links/place";
 
 function apply(events: LaunchEvent[]) {
   for (const event of events) {
     if (event.type === "error") useStore.getState().showToast("error", event.message);
+    else if (event.type === "open") openPlace(event.place, event.filter);
   }
 }
 

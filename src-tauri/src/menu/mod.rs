@@ -129,7 +129,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .copy_with_text(tr!("Copy", "Kopieren"))
         .paste_with_text(tr!("Paste", "Einsetzen"))
         .select_all_with_text(tr!("Select All", "Alles auswählen"))
-        .build()?;
+        .separator();
+    let edit = with_command(app, edit, "edit:copy-link")?.build()?;
     let window = SubmenuBuilder::new(app, tr!("Window", "Fenster"))
         .minimize_with_text(tr!("Minimize", "Im Dock ablegen"))
         .maximize_with_text(tr!("Zoom", "Zoomen"))

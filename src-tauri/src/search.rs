@@ -16,7 +16,7 @@ use crate::statements::store as statements;
 use crate::{tr, tr_plural};
 
 /// The tabs of Dokumente.
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
+#[derive(Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub enum DocumentsTab {

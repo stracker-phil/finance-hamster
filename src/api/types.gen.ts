@@ -491,6 +491,15 @@ label: string, };
  */
 export type Frame = { x: number, y: number, width: number, height: number, };
 
+/**
+ * The page shown, as a link and as Markdown for Hookmark.
+ */
+export type HereLink = { url: string, title: string, 
+/**
+ * `[title](url)`.
+ */
+markdown: string, };
+
 export type HistoryEntry = { kind: HistoryKind, 
 /**
  * `Vendor: Pixel Print → Pixelforge Ltd.`.
@@ -639,7 +648,7 @@ at: number, };
 /**
  * Something the page acts on once it listens: from the launch that started the app or a later one.
  */
-export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
+export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" } | { "type": "open", place: Place, filter: string, };
 
 /**
  * A bank line the Add sheet offers as the payment.
@@ -702,6 +711,15 @@ documents: Array<LinkedDocument>, };
  * `12 lines`, `+€34,200.00` in, `−€410.00` out, and the net; a direction without lines is None.
  */
 export type LinesSummary = { count: string, credits: string | null, debits: string | null, total: string, };
+
+/**
+ * A place in one profile, with the header's filter text.
+ */
+export type Link = { profile: string, place: Place, 
+/**
+ * Empty without a filter.
+ */
+filter: string, };
 
 export type LinkedDocument = { id: string, 
 /**
@@ -895,6 +913,8 @@ count: string, };
  * A PDF the app keeps, named by what it belongs to; the page never sends paths.
  */
 export type PdfSource = { kind: SourceKind, id: string, };
+
+export type Place = { "page": "today" } | { "page": "subscriptions", subscriptionId: string | null, } | { "page": "statements", year: number | null, } | { "page": "documents", tab: DocumentsTab | null, } | { "page": "statement", statementId: string, } | { "page": "other", otherId: string, } | { "page": "review", lineId: string | null, accountId: string | null, } | { "page": "account", accountId: string | null, statementId: string | null, lineFilter: LineFilter | null, } | { "page": "year", year: number, attention: AttentionKind | null, view: YearView | null, } | { "page": "document", documentId: string, year: number | null, } | { "page": "payslip", payslipId: string, } | { "page": "log", year: number, } | { "page": "archive", year: number, };
 
 /**
  * What the "Plan changed?" card offers: the subscription and the line's amount for its new plan.
@@ -1537,3 +1557,8 @@ attach: boolean, };
 export type YearState = "open" | "closed";
 
 export type YearSummary = { year: number, total: string, progress: string, progressPercent: number, };
+
+/**
+ * The lists a tax year page shows its entries in.
+ */
+export type YearView = "categories" | "months" | "finanzonline";

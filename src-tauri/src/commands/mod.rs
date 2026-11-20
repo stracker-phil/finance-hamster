@@ -51,6 +51,11 @@ pub const COMMANDS: &[CommandDef] = &[
         Text::new("Redo", "Wiederholen"),
         Some("CmdOrCtrl+Shift+Z"),
     ),
+    page(
+        "edit:copy-link",
+        Text::new("Copy Link to This Page", "Link zu dieser Seite kopieren"),
+        Some("CmdOrCtrl+Alt+C"),
+    ),
     page("go:today", Text::new("Today", "Heute"), Some("CmdOrCtrl+1")),
     page(
         "go:subscriptions",
@@ -317,6 +322,16 @@ mod tests {
         let accelerators: Vec<&str> = COMMANDS.iter().filter_map(|c| c.accelerator).collect();
         let unique: HashSet<&str> = accelerators.iter().copied().collect();
         assert_eq!(unique.len(), accelerators.len());
+    }
+
+    #[test]
+    fn copy_link_is_a_page_command_listed_with_its_shortcut() {
+        let command = find("edit:copy-link").unwrap();
+        assert!(matches!(command.runs, Runs::Page));
+        let listed = with_lang(Language::En, list);
+        let info = listed.iter().find(|c| c.id == "edit:copy-link").unwrap();
+        assert_eq!(info.title, "Copy Link to This Page");
+        assert_eq!(info.shortcut.as_deref(), Some("⌥⌘C"));
     }
 
     #[test]
