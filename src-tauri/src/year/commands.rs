@@ -302,8 +302,8 @@ pub async fn year_export_contents(
     report::bundle::contents(&db, db.dir(), &report)
 }
 
-/// Asks where to save the year's report PDF, with the documents behind it when `documents`, and writes it;
-/// false when cancelled.
+/// Asks where to save the year's report PDF, with the documents behind it when `documents`, writes it and shows
+/// it in Finder; false when cancelled.
 #[tauri::command]
 pub async fn year_export(app: AppHandle, year: i32, documents: bool) -> AppResult<bool> {
     let name = if documents {
@@ -343,6 +343,10 @@ pub async fn year_export(app: AppHandle, year: i32, documents: bool) -> AppResul
         report::pdf(&report, identity.as_deref())
     };
     write_private_file(&path, &bytes)?;
+    // The PDF is saved by now; a failed reveal must not report the export as failed.
+    if let Err(e) = tauri_plugin_opener::reveal_item_in_dir(&path) {
+        log::warn!("Couldn't show the exported PDF in Finder: {e}");
+    }
     Ok(true)
 }
 

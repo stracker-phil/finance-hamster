@@ -123,7 +123,10 @@ mod tests {
         assert!(pages[0].contains("Exportiert am 20.11.2026"));
         for page in &pages {
             assert!(
-                has_words(page, "Arbeitnehmerveranlagung 2026 · Werbungskosten · VORLÄUFIG"),
+                has_words(
+                    page,
+                    "Arbeitnehmerveranlagung 2026 · Werbungskosten · VORLÄUFIG"
+                ),
                 "{page:?}"
             );
         }
