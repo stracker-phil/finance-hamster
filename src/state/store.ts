@@ -38,6 +38,8 @@ export interface Confirmation {
   text: string;
   /** The destructive button's label, e.g. "Delete". */
   action: string;
+  /** The action adds rather than loses something: a plain primary button instead of the red one. */
+  safe?: boolean;
   answer: (confirmed: boolean) => void;
 }
 

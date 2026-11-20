@@ -86,6 +86,8 @@
 .doc-form__top { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 18px; }
 .doc-form__top .doc-form__status { flex: 1; margin: 0; padding-top: 6px; line-height: 1.45; }
 .doc-form__lock { vertical-align: -1px; }
+.doc-form__standing { margin-top: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.doc-form__standing .add-doc__hint { margin: 0; }
 .doc-form__exclude { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--hairline); }
 .log-page { max-width: 760px; margin: 0 auto; padding: 24px 28px 40px; }
 .archive-page__intro { margin: 0; padding: 14px 24px; font-size: 13px; line-height: 1.5; color: var(--text-muted); border-bottom: 1px solid var(--hairline); }

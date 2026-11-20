@@ -4,7 +4,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { useStore } from "../state/store";
-import { runStep, unlock } from "./lifecycle";
+import { continueNextYear, runStep, unlock } from "./lifecycle";
 
 const mocked = vi.mocked(api, true);
 const toasts = () => useStore.getState().toasts.map((t) => [t.kind, t.message]);
@@ -46,6 +46,32 @@ describe("unlock", () => {
 
   it("does nothing when the question is cancelled", async () => {
     const done = unlock("doc-1");
+
+    useStore.getState().confirmation?.answer(false);
+    await done;
+
+    expect(mocked.documentStep).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
+  });
+});
+
+describe("continueNextYear", () => {
+  it("asks about the year first, then continues and toasts once confirmed", async () => {
+    const done = continueNextYear("doc-1", 2027);
+
+    expect(useStore.getState().confirmation?.title).toBe("Continue this invoice in 2027?");
+    expect(useStore.getState().confirmation?.action).toBe("Continue in 2027");
+    expect(useStore.getState().confirmation?.safe).toBe(true);
+    expect(mocked.documentStep).not.toHaveBeenCalled();
+    useStore.getState().confirmation?.answer(true);
+    await done;
+
+    expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "continueNextYear" });
+    expect(toasts()).toEqual([["success", "Finished Demo Cloud Ltd"]]);
+  });
+
+  it("does nothing when the question is cancelled", async () => {
+    const done = continueNextYear("doc-1", 2027);
 
     useStore.getState().confirmation?.answer(false);
     await done;

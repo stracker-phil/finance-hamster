@@ -1,7 +1,7 @@
 //! The schema as numbered migrations under `PRAGMA user_version` (ADR 0012). A migration is never edited once
 //! released; a change is a new one at the end.
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 use crate::error::{AppError, AppResult};
 use crate::tr;
@@ -295,6 +295,39 @@ pub const MIGRATIONS: &[&str] = &[
     // 21: the days an account's statements must cover (ADR 0074).
     "ALTER TABLE accounts ADD COLUMN opened_on TEXT;
     ALTER TABLE accounts ADD COLUMN closed_on TEXT;",
+    // 22: a standing invoice has one document per tax year from the same PDF, so a file hash may repeat
+    // (ADR 0082). SQLite drops a UNIQUE only by rebuilding the table; the links keep pointing at `documents`.
+    "CREATE TABLE documents_new (
+        id TEXT PRIMARY KEY,
+        state TEXT NOT NULL,
+        file TEXT NOT NULL,
+        original_name TEXT NOT NULL,
+        file_hash TEXT NOT NULL,
+        vendor_id TEXT,
+        pay_date TEXT,
+        paid_cents INTEGER,
+        item_key TEXT,
+        work_share INTEGER NOT NULL,
+        note TEXT NOT NULL,
+        invoice_cents INTEGER,
+        invoice_currency TEXT,
+        invoice_number TEXT,
+        invoice_date TEXT,
+        created_at INTEGER NOT NULL,
+        finished_at INTEGER,
+        excluded_at INTEGER,
+        exclude_reason TEXT,
+        useful_life INTEGER
+    );
+    INSERT INTO documents_new (id, state, file, original_name, file_hash, vendor_id, pay_date, paid_cents, item_key,
+        work_share, note, invoice_cents, invoice_currency, invoice_number, invoice_date, created_at, finished_at,
+        excluded_at, exclude_reason, useful_life)
+    SELECT id, state, file, original_name, file_hash, vendor_id, pay_date, paid_cents, item_key, work_share, note,
+        invoice_cents, invoice_currency, invoice_number, invoice_date, created_at, finished_at, excluded_at,
+        exclude_reason, useful_life FROM documents;
+    DROP TABLE documents;
+    ALTER TABLE documents_new RENAME TO documents;
+    CREATE INDEX documents_file_hash ON documents (file_hash);",
 ];
 
 pub fn version(conn: &Connection) -> AppResult<usize> {
@@ -312,9 +345,28 @@ pub fn migrate(conn: &mut Connection) -> AppResult<()> {
             MIGRATIONS.len()
         )));
     }
+    // A table is rebuilt only with foreign keys off, which can't change inside a transaction; each migration checks
+    // them itself before it commits.
+    conn.pragma_update(None, "foreign_keys", false)?;
+    let migrated = apply(conn, current);
+    conn.pragma_update(None, "foreign_keys", true)?;
+    migrated
+}
+
+fn apply(conn: &mut Connection, current: usize) -> AppResult<()> {
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(current) {
         let tx = conn.transaction()?;
         tx.execute_batch(sql)?;
+        let broken: Option<String> = tx
+            .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
+            .optional()?;
+        if let Some(table) = broken {
+            let step = index + 1;
+            return Err(AppError::InvalidInput(tr!(
+                "Schema step {step} leaves a broken reference in {table}",
+                "Schema-Schritt {step} hinterlässt einen kaputten Verweis in {table}"
+            )));
+        }
         tx.pragma_update(None, "user_version", (index + 1) as i64)?;
         tx.commit()?;
     }
@@ -400,6 +452,123 @@ mod tests {
             )
             .unwrap();
         assert_eq!(row, ("Private".to_string(), None, None));
+    }
+
+    fn insert_plan_document(conn: &Connection, id: &str) -> rusqlite::Result<usize> {
+        conn.execute(
+            "INSERT INTO documents (id, state, file, original_name, file_hash, work_share, note, created_at) \
+             VALUES (?1, 'draft', ?2, 'plan.pdf', 'hash-1', 100, '', 1)",
+            rusqlite::params![id, format!("docs/inbox/{id}.pdf")],
+        )
+    }
+
+    /// A schema-21 file whose document `doc-2026` is linked to `line-1`; the line exists unless `dangling`.
+    fn file_at_version_twenty_one(path: &std::path::Path, dangling: bool) -> Connection {
+        let conn = Connection::open(path).unwrap();
+        for sql in &MIGRATIONS[..21] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 21i64).unwrap();
+        conn.pragma_update(None, "foreign_keys", false).unwrap();
+        if !dangling {
+            conn.execute_batch(
+                "INSERT INTO accounts (id, name, bank, iban, own, created_at) \
+                 VALUES ('account-1', 'Private', 'Example Sparkasse', 'AT241999900000000001', 1, 1);
+                 INSERT INTO statements (id, account_id, number, year, from_date, to_date, old_balance, credits, \
+                    debits, new_balance, layout, file_hash, file, pages, imported_at) \
+                 VALUES ('statement-1', 'account-1', 1, 2026, '2026-01-01', '2026-01-31', 0, 0, 0, 0, '{}', \
+                    'statement-hash', 'docs/statements/one.pdf', 1, 1);
+                 INSERT INTO transactions (id, statement_id, account_id, page, row, value_date, cents, text, extra, \
+                    transfer) \
+                 VALUES ('line-1', 'statement-1', 'account-1', 1, 1, '2026-01-05', -1000, 'Plan', '', 0);",
+            )
+            .unwrap();
+        }
+        insert_plan_document(&conn, "doc-2026").unwrap();
+        conn.execute(
+            "INSERT INTO document_links (id, document_id, transaction_id, created_at) \
+             VALUES ('link-1', 'doc-2026', 'line-1', 1)",
+            [],
+        )
+        .unwrap();
+        conn.pragma_update(None, "foreign_keys", true).unwrap();
+        conn
+    }
+
+    #[test]
+    fn a_file_at_version_twenty_one_keeps_its_links_when_opened_with_foreign_keys_on() {
+        let dir = temp_config_dir();
+        drop(file_at_version_twenty_one(
+            &dir.path().join(crate::db::FILE_NAME),
+            false,
+        ));
+
+        let db = crate::db::Db::open(dir.path()).unwrap();
+
+        let linked: (String, String) = db
+            .read(|c| {
+                Ok(c.query_row(
+                    "SELECT l.transaction_id, d.file FROM document_links l \
+                     JOIN documents d ON d.id = l.document_id WHERE l.id = 'link-1'",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?)
+            })
+            .unwrap();
+        assert_eq!(
+            linked,
+            ("line-1".to_string(), "docs/inbox/doc-2026.pdf".to_string())
+        );
+    }
+
+    #[test]
+    fn a_step_that_leaves_a_dangling_reference_is_refused_and_the_version_stays() {
+        let dir = temp_config_dir();
+        let mut conn = file_at_version_twenty_one(&dir.path().join("broken.sqlite"), true);
+
+        let err = migrate(&mut conn).unwrap_err();
+
+        assert_eq!(
+            err,
+            AppError::InvalidInput(
+                "Schema step 22 leaves a broken reference in document_links".into()
+            )
+        );
+        assert_eq!(version(&conn).unwrap(), 21);
+        assert!(insert_plan_document(&conn, "doc-2027").is_err());
+    }
+
+    #[test]
+    fn a_file_at_version_twenty_one_keeps_its_documents_and_links_and_then_allows_a_repeated_file_hash()
+     {
+        let dir = temp_config_dir();
+        let mut conn = file_at_version_twenty_one(&dir.path().join("v21.sqlite"), false);
+        assert!(insert_plan_document(&conn, "doc-2027").is_err());
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(version(&conn).unwrap(), MIGRATIONS.len());
+        let kept: (String, String) = conn
+            .query_row(
+                "SELECT d.file, l.transaction_id FROM documents d \
+                 JOIN document_links l ON l.document_id = d.id WHERE d.id = 'doc-2026'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            kept,
+            ("docs/inbox/doc-2026.pdf".to_string(), "line-1".to_string())
+        );
+        insert_plan_document(&conn, "doc-2027").unwrap();
+        let same_hash: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM documents WHERE file_hash = 'hash-1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(same_hash, 2);
     }
 
     #[test]

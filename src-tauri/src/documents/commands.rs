@@ -15,6 +15,7 @@ use super::history::{self, HistoryEntry};
 use super::lifecycle::{self, ArchivedDocument, DeletionView};
 use super::list::{self, DocumentGroup};
 use super::payments::LineChoice;
+use super::standing;
 use super::vendors::{self, VendorsView};
 use super::view::{self, DocumentView};
 use crate::date::DateOrder;
@@ -299,8 +300,12 @@ pub async fn vendor_change(
 pub enum DocumentStep {
     Finish,
     Unlock,
-    Exclude { reason: String },
+    Exclude {
+        reason: String,
+    },
     Restore,
+    /// A standing invoice's draft for the next tax year.
+    ContinueNextYear,
 }
 
 fn now() -> i64 {
@@ -322,6 +327,9 @@ pub async fn document_step(
             lifecycle::exclude(db, &id, &reason, now(), Source::Ui)?
         }
         DocumentStep::Restore => lifecycle::restore(db, &id, now(), Source::Ui)?,
+        DocumentStep::ContinueNextYear => {
+            standing::continue_next_year(db, db.dir(), &id, now(), Source::Ui)?
+        }
     };
     announce(&app, &written);
     relocate(&app, &state);

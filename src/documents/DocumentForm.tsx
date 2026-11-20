@@ -5,6 +5,7 @@ import { api, type DocumentEdit, type DocumentView } from "../api";
 import { SavedInput } from "../components/SavedInput";
 import { FieldError, NoteField, useFieldSave } from "../lib/fieldSave";
 import { DepreciationBlock } from "./DepreciationBlock";
+import { StandingInvoice } from "./StandingInvoice";
 import { DocumentState } from "./DocumentState";
 import { LinePicker } from "./LinePicker";
 import { useT } from "../i18n";
@@ -165,6 +166,7 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
           </div>
         )}
       </fieldset>
+      {doc.state !== "excluded" && <StandingInvoice doc={doc} />}
       {doc.state !== "excluded" && (
         <div className="doc-form__exclude">
           <button type="button" className="link-btn" onClick={onExclude}>

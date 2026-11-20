@@ -14,6 +14,7 @@ use super::history::{self, HistoryKind};
 use super::lifecycle::{self, ArchivedDocument, DeletionRow, DeletionView};
 use super::list::{DocumentGroup, DocumentRowView};
 use super::payments::{self, LineChoice, LinkedDocument};
+use super::standing::{self, StandingView, YearCopy};
 use super::store::{self, DocState, DocumentRow, LinkRow, VendorRow};
 use super::vendors::{self, VendorView, VendorsView};
 use super::view::{self, DepreciationView, DocumentView, SliceView, VendorOption};
@@ -1408,6 +1409,10 @@ fn the_page_of_a_dated_document_shows_its_lines_amount_vendor_items_and_estimate
             excluded_on: None,
             exclude_reason: None,
             depreciation: None,
+            standing: StandingView {
+                next_year: Some(2027),
+                others: vec![],
+            },
         }
     );
 }
@@ -1646,7 +1651,8 @@ fn a_document_page_travels_in_camel_case() {
             "finishedOn": null,
             "excludedOn": null,
             "excludeReason": null,
-            "depreciation": null
+            "depreciation": null,
+            "standing": { "nextYear": null, "others": [] }
         })
     );
 }
@@ -4738,6 +4744,355 @@ fn vendor_changes_are_read_from_the_pages_tagged_json() {
             "{wire}"
         );
     }
+}
+
+const STANDING_COPY_FILE: &str = "docs/2027/2027-01-01-pixelforge-ltd.pdf";
+
+/// A finished 2026 invoice from Pixelforge with every fact a continuation carries over.
+fn standing_original(db: &Db, dir: &Path) -> DocumentRow {
+    with_pixelforge_vendor(db);
+    stored_draft(db, dir, "scan.pdf", "one", |d| {
+        d.state = DocState::Finished;
+        d.finished_at = Some(5);
+        d.vendor_id = Some("vendor-1".into());
+        d.pay_date = Some("2026-03-10".into());
+        d.paid_cents = Some(12_000);
+        d.item_key = Some("books".into());
+        d.work_share = 60;
+        d.note = "Annual plan".into();
+        d.invoice_cents = Some(12_000);
+        d.invoice_currency = Some("USD".into());
+        d.invoice_number = Some("PF-1".into());
+        d.invoice_date = Some("2026-03-01".into());
+        d.useful_life = Some(3);
+    })
+}
+
+fn continue_from(db: &Db, dir: &Path, id: &str) -> AppResult<Written> {
+    standing::continue_next_year(db, dir, id, NOW, Source::Ui)
+}
+
+fn standing_of(db: &Db, id: &str) -> StandingView {
+    standing::view(db, &document(db, id)).unwrap()
+}
+
+fn all_documents(db: &Db) -> Vec<DocumentRow> {
+    db.read(store::documents).unwrap()
+}
+
+fn copy_of(db: &Db, original_id: &str) -> DocumentRow {
+    all_documents(db)
+        .into_iter()
+        .find(|d| d.id != original_id)
+        .expect("a copy was added")
+}
+
+#[test]
+fn continuing_adds_next_years_draft_with_the_invoice_facts_and_a_file_of_its_own() {
+    let (dir, db) = depreciation_setup(&[]);
+    let original = standing_original(&db, dir.path());
+
+    continue_from(&db, dir.path(), &original.id).unwrap();
+
+    let copy = copy_of(&db, &original.id);
+    assert_eq!(
+        copy,
+        DocumentRow {
+            id: copy.id.clone(),
+            state: DocState::Draft,
+            file: STANDING_COPY_FILE.into(),
+            pay_date: Some("2027-01-01".into()),
+            paid_cents: None,
+            created_at: NOW,
+            finished_at: None,
+            ..original.clone()
+        }
+    );
+    let bytes = b"%PDF one".to_vec();
+    assert_eq!(std::fs::read(dir.path().join(&copy.file)).unwrap(), bytes);
+    assert_eq!(
+        std::fs::read(dir.path().join(&original.file)).unwrap(),
+        bytes
+    );
+    assert_eq!(document(&db, &original.id), original);
+}
+
+#[test]
+fn both_years_list_each_other_and_offer_the_year_after() {
+    let (dir, db) = depreciation_setup(&[]);
+    let original = standing_original(&db, dir.path());
+    assert_eq!(
+        standing_of(&db, &original.id),
+        StandingView {
+            next_year: Some(2027),
+            others: vec![]
+        }
+    );
+
+    continue_from(&db, dir.path(), &original.id).unwrap();
+    let copy = copy_of(&db, &original.id);
+
+    assert_eq!(
+        standing_of(&db, &original.id),
+        StandingView {
+            next_year: None,
+            others: vec![YearCopy {
+                id: copy.id.clone(),
+                year: 2027
+            }]
+        }
+    );
+    assert_eq!(
+        standing_of(&db, &copy.id),
+        StandingView {
+            next_year: Some(2028),
+            others: vec![YearCopy {
+                id: original.id.clone(),
+                year: 2026
+            }]
+        }
+    );
+    assert_eq!(page(&db, &copy.id).standing, standing_of(&db, &copy.id));
+}
+
+#[test]
+fn a_year_that_has_its_copy_cannot_be_continued_again() {
+    let (dir, db) = depreciation_setup(&[]);
+    let original = standing_original(&db, dir.path());
+    continue_from(&db, dir.path(), &original.id).unwrap();
+
+    assert_eq!(
+        refused(continue_from(&db, dir.path(), &original.id)),
+        "Next year has this invoice already"
+    );
+    assert_eq!(all_documents(&db).len(), 2);
+}
+
+#[test]
+fn an_excluded_invoice_offers_and_allows_no_next_year() {
+    let (dir, db) = depreciation_setup(&[]);
+    let original = standing_original(&db, dir.path());
+    let excluded = DocumentRow {
+        state: DocState::Excluded,
+        excluded_at: Some(3),
+        exclude_reason: Some("Duplicate".into()),
+        ..original.clone()
+    };
+    db.write(
+        Op::new(
+            "Exclude",
+            vec![Change::update(store::DOCUMENTS, &original, &excluded).unwrap()],
+        ),
+        Source::Ui,
+    )
+    .unwrap();
+
+    assert_eq!(
+        standing_of(&db, &original.id),
+        StandingView {
+            next_year: None,
+            others: vec![]
+        }
+    );
+    assert_eq!(
+        refused(continue_from(&db, dir.path(), &original.id)),
+        "Next year has this invoice already"
+    );
+    assert_eq!(all_documents(&db).len(), 1);
+}
+
+#[test]
+fn an_excluded_copy_does_not_take_next_years_place() {
+    let (dir, db) = depreciation_setup(&[]);
+    let original = standing_original(&db, dir.path());
+    draft(&db, "doc-excluded", |d| {
+        d.state = DocState::Excluded;
+        d.excluded_at = Some(3);
+        d.exclude_reason = Some("Duplicate".into());
+        d.file_hash = original.file_hash.clone();
+        d.pay_date = Some("2027-01-01".into());
+    });
+
+    assert_eq!(
+        standing_of(&db, &original.id),
+        StandingView {
+            next_year: Some(2027),
+            others: vec![]
+        }
+    );
+    continue_from(&db, dir.path(), &original.id).unwrap();
+    assert_eq!(all_documents(&db).len(), 3);
+}
+
+#[test]
+fn an_invoice_without_a_payment_date_offers_no_next_year() {
+    let (dir, db) = depreciation_setup(&[]);
+    let undated = stored_draft(&db, dir.path(), "scan.pdf", "one", |_| {});
+
+    assert_eq!(
+        standing_of(&db, &undated.id),
+        StandingView {
+            next_year: None,
+            others: vec![]
+        }
+    );
+    assert_eq!(
+        refused(continue_from(&db, dir.path(), &undated.id)),
+        "Next year has this invoice already"
+    );
+}
+
+#[test]
+fn continuing_a_document_that_does_not_exist_is_not_found() {
+    let (dir, db) = depreciation_setup(&[]);
+
+    assert!(matches!(
+        continue_from(&db, dir.path(), "nope"),
+        Err(AppError::NotFound(_))
+    ));
+}
+
+#[test]
+fn the_item_is_kept_only_when_next_years_rules_offer_it() {
+    for (item, expected) in [("books", Some("books")), ("phone", None)] {
+        let (dir, db) = setup();
+        let mut rules = minimal_rules(2027);
+        set(
+            &mut rules,
+            "/items",
+            json!([{ "key": "books", "kz": "720", "name": "Books", "section": "main", "kind": "documents" }]),
+        );
+        insert(
+            &db,
+            taxyears::TABLE,
+            &TaxYearRow::new(2027, "2027 v1".into(), rules_text(&rules), 1),
+        );
+        let original = standing_original(&db, dir.path());
+        let with_item = DocumentRow {
+            item_key: Some(item.into()),
+            ..original.clone()
+        };
+        db.write(
+            Op::new(
+                "Edit",
+                vec![Change::update(store::DOCUMENTS, &original, &with_item).unwrap()],
+            ),
+            Source::Ui,
+        )
+        .unwrap();
+
+        continue_from(&db, dir.path(), &original.id).unwrap();
+
+        assert_eq!(
+            copy_of(&db, &original.id).item_key.as_deref(),
+            expected,
+            "{item}"
+        );
+    }
+}
+
+#[test]
+fn continuing_into_a_closed_year_is_refused_and_adds_nothing() {
+    let (dir, db) = depreciation_setup(&[2027]);
+    let original = standing_original(&db, dir.path());
+
+    assert_eq!(
+        refused(continue_from(&db, dir.path(), &original.id)),
+        "Tax year 2027 is closed; reopen it to change what it counts"
+    );
+    assert_eq!(all_documents(&db), vec![original]);
+}
+
+#[test]
+fn drafts_of_one_pdf_asking_for_the_same_path_keep_separate_files() {
+    let (dir, db) = depreciation_setup(&[]);
+    let original = stored_draft(&db, dir.path(), "scan.pdf", "one", |d| {
+        d.vendor_id = Some("vendor-1".into());
+        d.pay_date = Some("2026-03-10".into());
+    });
+    with_pixelforge_vendor(&db);
+    continue_from(&db, dir.path(), &original.id).unwrap();
+    let copy = copy_of(&db, &original.id);
+    let moved = DocumentRow {
+        pay_date: Some("2027-01-01".into()),
+        ..original.clone()
+    };
+    db.write(
+        Op::new(
+            "Edit Document",
+            vec![Change::update(store::DOCUMENTS, &original, &moved).unwrap()],
+        ),
+        Source::Ui,
+    )
+    .unwrap();
+
+    files::relocate(&db, dir.path()).unwrap();
+
+    assert_eq!(document(&db, &copy.id).file, STANDING_COPY_FILE);
+    assert_eq!(
+        document(&db, &original.id).file,
+        "docs/2027/2027-01-01-pixelforge-ltd-2.pdf"
+    );
+    assert!(exists(dir.path(), STANDING_COPY_FILE));
+    assert!(exists(
+        dir.path(),
+        "docs/2027/2027-01-01-pixelforge-ltd-2.pdf"
+    ));
+    assert!(files::relocate(&db, dir.path()).unwrap().is_none());
+}
+
+#[test]
+fn a_draft_whose_file_is_gone_does_not_take_the_file_of_a_copy() {
+    let (dir, db) = depreciation_setup(&[]);
+    let original = stored_draft(&db, dir.path(), "scan.pdf", "one", |d| {
+        d.vendor_id = Some("vendor-1".into());
+        d.pay_date = Some("2026-03-10".into());
+    });
+    with_pixelforge_vendor(&db);
+    continue_from(&db, dir.path(), &original.id).unwrap();
+    let copy = copy_of(&db, &original.id);
+    std::fs::remove_file(dir.path().join(&original.file)).unwrap();
+    let moved = DocumentRow {
+        pay_date: Some("2027-01-01".into()),
+        ..original.clone()
+    };
+    db.write(
+        Op::new(
+            "Edit Document",
+            vec![Change::update(store::DOCUMENTS, &original, &moved).unwrap()],
+        ),
+        Source::Ui,
+    )
+    .unwrap();
+
+    assert!(files::relocate(&db, dir.path()).unwrap().is_none());
+
+    assert_eq!(document(&db, &original.id).file, original.file);
+    assert_eq!(document(&db, &copy.id).file, STANDING_COPY_FILE);
+    assert!(exists(dir.path(), STANDING_COPY_FILE));
+}
+
+#[test]
+fn a_pdf_with_copies_is_still_refused_by_add() {
+    let (dir, db) = setup();
+    let bytes = pdf_with(&PIXELFORGE);
+    let first = pending(&db, bytes.clone(), "pixelforge-nov.pdf");
+    commit(
+        &db,
+        dir.path(),
+        first,
+        &input("Pixelforge Ltd.", None, None),
+    )
+    .unwrap();
+    let id = all_documents(&db)[0].id.clone();
+    apply(&db, &id, pay_date_edit("2026-10-14")).unwrap();
+    continue_from(&db, dir.path(), &id).unwrap();
+    assert_eq!(all_documents(&db).len(), 2);
+
+    assert_eq!(
+        refusal(add::prepare(&db, bytes, "copy.pdf".into())),
+        "Already added: Pixelforge Ltd. invoice"
+    );
 }
 
 /// An open 2026 year (GWG limit 1,000; computers over 3 years from 07-01 on half) and the years in `closed`.

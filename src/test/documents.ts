@@ -34,6 +34,7 @@ export function documentView(patch: Partial<DocumentView> = {}): DocumentView {
     excludedOn: null,
     excludeReason: null,
     depreciation: null,
+    standing: { nextYear: null, others: [] },
     ...patch,
   };
 }

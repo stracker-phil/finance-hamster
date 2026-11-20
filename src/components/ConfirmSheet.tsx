@@ -7,12 +7,14 @@ interface Props {
   title: string;
   text: string;
   action: string;
+  safe?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-/** A confirmation before a destructive action: Cancel (also Escape) and the red action button. */
-export function ConfirmSheet({ title, text, action, onCancel, onConfirm }: Props) {
+/** A confirmation before a destructive action: Cancel (also Escape) and the red action button, or a primary one when
+ *  nothing is lost. */
+export function ConfirmSheet({ title, text, action, safe = false, onCancel, onConfirm }: Props) {
   const id = useId();
   const cancel = useT().components.cancel;
   return (
@@ -23,7 +25,7 @@ export function ConfirmSheet({ title, text, action, onCancel, onConfirm }: Props
         <button type="button" className="btn" onClick={onCancel}>
           {cancel}
         </button>
-        <button type="button" className="btn btn--danger" onClick={onConfirm}>
+        <button type="button" className={safe ? "btn btn--primary" : "btn btn--danger"} onClick={onConfirm}>
           {action}
         </button>
       </div>
@@ -40,6 +42,7 @@ export function ConfirmHost() {
       title={confirmation.title}
       text={confirmation.text}
       action={confirmation.action}
+      safe={confirmation.safe}
       onCancel={() => confirmation.answer(false)}
       onConfirm={() => confirmation.answer(true)}
     />

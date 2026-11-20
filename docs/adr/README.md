@@ -91,3 +91,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0079](0079-a-notice-statement-runs-on-its-footer-day.md) | A notice statement runs on its footer's day | Accepted (2026-11-19) |
 | [0080](0080-linking-an-invoice-decides-its-line.md) | Linking an invoice decides its line | Accepted (2026-11-19); keeping the decision superseded by 0081 |
 | [0081](0081-a-counting-invoice-owns-its-lines-decision.md) | A counting invoice owns its line's decision | Accepted (2026-11-20) |
+| [0082](0082-a-standing-invoice-has-a-document-per-year.md) | A standing invoice has a document per tax year | Accepted (2026-11-20) |

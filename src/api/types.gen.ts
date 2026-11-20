@@ -338,7 +338,7 @@ anv: string, };
 /**
  * A step in a document's life; returns the label of the change.
  */
-export type DocumentStep = { "kind": "finish" } | { "kind": "unlock" } | { "kind": "exclude", reason: string, } | { "kind": "restore" };
+export type DocumentStep = { "kind": "finish" } | { "kind": "unlock" } | { "kind": "exclude", reason: string, } | { "kind": "restore" } | { "kind": "continueNextYear" };
 
 export type DocumentView = { id: string, title: string, state: DocState, 
 /**
@@ -388,7 +388,11 @@ excludedOn: string | null, excludeReason: string | null,
 /**
  * The schedule of a purchase above the GWG limit.
  */
-depreciation: DepreciationView | null, };
+depreciation: DepreciationView | null, 
+/**
+ * The other years of a standing invoice, and whether it can continue into the next.
+ */
+standing: StandingView, };
 
 /**
  * The tabs of Dokumente.
@@ -1168,6 +1172,17 @@ frozen: boolean, };
 
 export type SourceKind = "document" | "statement" | "payslip" | "other";
 
+export type StandingView = { 
+/**
+ * The year Continue would add; None when the document is excluded, that year has its copy, or there is no
+ * payment date.
+ */
+nextYear: number | null, 
+/**
+ * The other years using this PDF, oldest first.
+ */
+others: Array<YearCopy>, };
+
 export type StatementFact = { label: string, value: string, };
 
 export type StatementGroup = { id: string, 
@@ -1424,6 +1439,8 @@ detail: string, defaultItemKey: string | null,
 unused: boolean, };
 
 export type VendorsView = { vendors: Array<VendorView>, items: Array<ItemOption>, };
+
+export type YearCopy = { id: string, year: number, };
 
 export type YearPage = { year: number, ruleset: string, state: YearState, 
 /**

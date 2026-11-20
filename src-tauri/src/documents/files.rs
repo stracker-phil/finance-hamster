@@ -5,6 +5,7 @@
 //! current facts say and records the new paths in an op of its own. Undoing an edit therefore moves the file
 //! back on the next `relocate`, and no undo can leave a path pointing at nothing.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::store::{self, DocState, DocumentRow, VendorRow};
@@ -25,7 +26,7 @@ fn stem(name: &str) -> &str {
 }
 
 /// The path the document's facts ask for, without collisions resolved.
-fn wanted_base(doc: &DocumentRow, vendors: &[VendorRow]) -> String {
+pub fn wanted_base(doc: &DocumentRow, vendors: &[VendorRow]) -> String {
     let Some((date, year)) = doc.pay_date.as_deref().and_then(|d| Some((d, d.get(..4)?))) else {
         return format!("{INBOX}/{}", doc.original_name);
     };
@@ -41,8 +42,9 @@ pub fn same_file(path: &Path, hash: &str) -> bool {
     std::fs::read(path).is_ok_and(|bytes| crate::statements::file_hash(&bytes) == hash)
 }
 
-/// `base`, or `base` with `-2`, `-3` before the extension when another file holds the name.
-fn free_name(config_dir: &Path, base: &str, hash: &str) -> String {
+/// `base`, numbered before the extension when another file holds the name; a file with the same bytes is free
+/// unless `held` names it.
+fn free_name(config_dir: &Path, base: &str, hash: &str, held: &HashSet<String>) -> String {
     let (head, ext) = match base.rsplit_once('.') {
         Some((head, ext)) if !head.ends_with('/') => (head.to_string(), format!(".{ext}")),
         _ => (base.to_string(), String::new()),
@@ -51,7 +53,7 @@ fn free_name(config_dir: &Path, base: &str, hash: &str) -> String {
     let mut n = 2;
     loop {
         let path = config_dir.join(&name);
-        if !path.exists() || same_file(&path, hash) {
+        if !held.contains(&name) && (!path.exists() || same_file(&path, hash)) {
             return name;
         }
         name = format!("{head}-{n}{ext}");
@@ -78,7 +80,18 @@ pub fn copy_in(
 
 /// Copies bytes to the relative path `base`, numbered when another file holds the name; returns the path.
 pub fn copy_to(config_dir: &Path, base: &str, bytes: &[u8], hash: &str) -> AppResult<String> {
-    let name = free_name(config_dir, base, hash);
+    copy_beside(config_dir, base, bytes, hash, &HashSet::new())
+}
+
+/// Like `copy_to`, never onto a file another document holds.
+pub fn copy_beside(
+    config_dir: &Path,
+    base: &str,
+    bytes: &[u8],
+    hash: &str,
+    held: &HashSet<String>,
+) -> AppResult<String> {
+    let name = free_name(config_dir, base, hash, held);
     let path = config_dir.join(&name);
     if !path.exists() {
         write_private_file(&path, bytes)?;
@@ -88,30 +101,46 @@ pub fn copy_to(config_dir: &Path, base: &str, bytes: &[u8], hash: &str) -> AppRe
 
 /// The file with `hash` somewhere under `docs/`, for a path that no longer holds it.
 pub fn find_by_hash(config_dir: &Path, hash: &str) -> Option<PathBuf> {
-    fn walk(dir: &Path, hash: &str) -> Option<PathBuf> {
+    find_unheld(config_dir, hash, &HashSet::new())
+}
+
+/// Like `find_by_hash`, leaving out the files `held` names.
+fn find_unheld(config_dir: &Path, hash: &str, held: &HashSet<String>) -> Option<PathBuf> {
+    fn walk(root: &Path, dir: &Path, hash: &str, held: &HashSet<String>) -> Option<PathBuf> {
         for entry in std::fs::read_dir(dir).ok()?.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                if let Some(found) = walk(&path, hash) {
+                if let Some(found) = walk(root, &path, hash, held) {
                     return Some(found);
                 }
-            } else if same_file(&path, hash) {
+                continue;
+            }
+            let relative = path.strip_prefix(root).ok().and_then(Path::to_str);
+            if !relative.is_some_and(|r| held.contains(r)) && same_file(&path, hash) {
                 return Some(path);
             }
         }
         None
     }
-    walk(&config_dir.join(FOLDER), hash)
+    walk(config_dir, &config_dir.join(FOLDER), hash, held)
 }
 
-/// Where the document's file is: its stored path, or wherever its hash turns up under `docs/`.
-fn source_of(config_dir: &Path, doc: &DocumentRow) -> Option<PathBuf> {
+/// Where the document's file is: its stored path, or wherever its hash turns up under `docs/` outside `held`.
+fn source_of(config_dir: &Path, doc: &DocumentRow, held: &HashSet<String>) -> Option<PathBuf> {
     let stored = config_dir.join(&doc.file);
     if same_file(&stored, &doc.file_hash) {
         Some(stored)
     } else {
-        find_by_hash(config_dir, &doc.file_hash)
+        find_unheld(config_dir, &doc.file_hash, held)
     }
+}
+
+/// The files of every document but `except`.
+pub fn held_by_others(docs: &[DocumentRow], except: &str) -> HashSet<String> {
+    docs.iter()
+        .filter(|d| d.id != except)
+        .map(|d| d.file.clone())
+        .collect()
 }
 
 fn move_file(from: &Path, to: &Path) -> AppResult<()> {
@@ -125,20 +154,22 @@ fn move_file(from: &Path, to: &Path) -> AppResult<()> {
 /// Moves every draft's file to where its facts say; None when every file is in place.
 pub fn relocate(db: &Db, config_dir: &Path) -> AppResult<Option<Written>> {
     let vendors = db.read(store::vendors)?;
+    let docs = db.read(store::documents)?;
     let mut changes = Vec::new();
-    for doc in db.read(store::documents)? {
+    for doc in &docs {
         if doc.state != DocState::Draft {
             continue;
         }
-        let base = wanted_base(&doc, &vendors);
+        let base = wanted_base(doc, &vendors);
         if base == doc.file {
             continue;
         }
-        let Some(from) = source_of(config_dir, &doc) else {
+        let held = held_by_others(&docs, &doc.id);
+        let Some(from) = source_of(config_dir, doc, &held) else {
             log::warn!("The file of document {} is missing", doc.id);
             continue;
         };
-        let name = free_name(config_dir, &base, &doc.file_hash);
+        let name = free_name(config_dir, &base, &doc.file_hash, &held);
         if name == doc.file {
             continue;
         }
@@ -150,7 +181,7 @@ pub fn relocate(db: &Db, config_dir: &Path) -> AppResult<Option<Written>> {
             file: name,
             ..doc.clone()
         };
-        changes.push(Change::update(store::DOCUMENTS, &doc, &moved)?);
+        changes.push(Change::update(store::DOCUMENTS, doc, &moved)?);
     }
     if changes.is_empty() {
         return Ok(None);

@@ -923,7 +923,10 @@ fn a_line_an_ignore_rule_matches_in_a_closed_year_is_ignored_on_import() {
 
     imported(&db, dir.path(), &october());
 
-    assert_eq!(decision_for(&db, "STREAMFLIX").unwrap().kind, Action::Ignore);
+    assert_eq!(
+        decision_for(&db, "STREAMFLIX").unwrap().kind,
+        Action::Ignore
+    );
     assert_eq!(decisions(&db).len(), 1);
 }
 

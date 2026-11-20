@@ -18,3 +18,10 @@ export async function unlock(id: string) {
   const confirmed = await useStore.getState().confirm({ title: text.title, text: text.text, action: text.action });
   if (confirmed) await runStep(id, { kind: "unlock" });
 }
+
+/** Adds a standing invoice's draft for `year` after asking, so a stray click adds no copy. */
+export async function continueNextYear(id: string, year: number) {
+  const text = t().documents.standing;
+  const confirmed = await useStore.getState().confirm({ title: text.title(year), text: text.text(year), action: text.action(year), safe: true });
+  if (confirmed) await runStep(id, { kind: "continueNextYear" });
+}

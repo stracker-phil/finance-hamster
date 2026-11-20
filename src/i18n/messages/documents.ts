@@ -85,6 +85,14 @@ export const documents = both(
       text: "Its details can be changed again; the change is written to its History.",
       action: "Unlock",
     },
+    standing: {
+      continue: (year: number) => `Continue in ${year}…`,
+      title: (year: number) => `Continue this invoice in ${year}?`,
+      text: (year: number) =>
+        `For a standing invoice that repeats, such as monthly rent: Hamster adds a draft for ${year} with the same PDF, vendor, item and work share. Link that year's payments to it and finish it at the end of the year.`,
+      action: (year: number) => `Continue in ${year}`,
+      years: "Standing invoice, also in",
+    },
     picker: {
       title: "Link a bank line",
       search: "Search bank lines",
@@ -176,6 +184,14 @@ export const documents = both(
       title: "Diesen Beleg entsperren?",
       text: "Seine Angaben lassen sich wieder ändern; die Änderung steht in seinem Verlauf.",
       action: "Entsperren",
+    },
+    standing: {
+      continue: (year: number) => `In ${year} fortsetzen …`,
+      title: (year: number) => `Diese Rechnung in ${year} fortsetzen?`,
+      text: (year: number) =>
+        `Für eine Dauerrechnung, die sich wiederholt, etwa eine monatliche Miete: Hamster legt einen Entwurf für ${year} mit demselben PDF, Händler, Posten und beruflichen Anteil an. Verknüpfe die Zahlungen dieses Jahres damit und mach ihn am Jahresende fertig.`,
+      action: (year: number) => `In ${year} fortsetzen`,
+      years: "Dauerrechnung, auch in",
     },
     picker: {
       title: "Buchung verknüpfen",

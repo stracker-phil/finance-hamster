@@ -42,6 +42,24 @@ describe("ConfirmHost", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
   });
 
+  it("styles the action as dangerous by default", () => {
+    render(<ConfirmHost />);
+
+    void ask();
+
+    expect(screen.getByRole("button", { name: "Delete" }).className).toContain("btn--danger");
+  });
+
+  it("styles the action as primary when the question is safe", () => {
+    render(<ConfirmHost />);
+
+    act(() => void useStore.getState().confirm({ title: "Continue?", text: "Adds a draft.", action: "Continue", safe: true }));
+
+    const action = screen.getByRole("button", { name: "Continue" });
+    expect(action.className).toContain("btn--primary");
+    expect(action.className).not.toContain("btn--danger");
+  });
+
   it("resolves false on Cancel and closes", async () => {
     render(<ConfirmHost />);
     const answer = ask();
