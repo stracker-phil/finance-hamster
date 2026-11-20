@@ -22,6 +22,7 @@ const MENUS: &[(Text, &[&[&str]])] = &[
                 "go:subscriptions",
                 "go:statements",
                 "go:documents",
+                "go:review",
             ],
             &[
                 "go:year:newest",
@@ -33,7 +34,24 @@ const MENUS: &[(Text, &[&[&str]])] = &[
             &["go:back", "go:forward"],
         ],
     ),
+    (
+        Text::new("Tax Year", "Steuerjahr"),
+        &[
+            &["year:export"],
+            &["year:categories", "year:ruleset"],
+            &["year:log", "year:archive", "year:snapshot"],
+            &["year:close", "year:reopen"],
+        ],
+    ),
 ];
+
+const FILE: &[&[&str]] = &[&[
+    "statement:import",
+    "document:add",
+    "payslip:add",
+    "other:add",
+    "subscription:new",
+]];
 
 const HELP: &[&[&str]] = &[&["app:logs", "app:data"]];
 
@@ -56,8 +74,11 @@ fn with_command<'a>(
     Ok(builder.item(&item.build(app)?))
 }
 
-fn submenu(app: &AppHandle, title: Text, groups: &[&[&str]]) -> tauri::Result<Submenu<Wry>> {
-    let mut builder = SubmenuBuilder::new(app, title.get());
+fn with_groups<'a>(
+    app: &'a AppHandle,
+    mut builder: Builder<'a>,
+    groups: &[&[&str]],
+) -> tauri::Result<Builder<'a>> {
     for (i, group) in groups.iter().enumerate() {
         if i > 0 {
             builder = builder.separator();
@@ -66,7 +87,11 @@ fn submenu(app: &AppHandle, title: Text, groups: &[&[&str]]) -> tauri::Result<Su
             builder = with_command(app, builder, id)?;
         }
     }
-    builder.build()
+    Ok(builder)
+}
+
+fn submenu(app: &AppHandle, title: Text, groups: &[&[&str]]) -> tauri::Result<Submenu<Wry>> {
+    with_groups(app, SubmenuBuilder::new(app, title.get()), groups)?.build()
 }
 
 fn app_menu(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
@@ -92,10 +117,7 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let app_menu = app_menu(app)?;
-    let file = SubmenuBuilder::new(app, tr!("File", "Ablage"));
-    let file = with_command(app, file, "statement:import")?;
-    let file = with_command(app, file, "document:add")?;
-    let file = with_command(app, file, "subscription:new")?
+    let file = with_groups(app, SubmenuBuilder::new(app, tr!("File", "Ablage")), FILE)?
         .separator()
         .close_window_with_text(tr!("Close Window", "Fenster schließen"))
         .build()?;

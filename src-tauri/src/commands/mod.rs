@@ -129,6 +129,46 @@ pub const COMMANDS: &[CommandDef] = &[
         None,
     ),
     page(
+        "year:export",
+        Text::new("Export Tax Year…", "Steuerjahr exportieren …"),
+        Some("CmdOrCtrl+E"),
+    ),
+    page(
+        "year:categories",
+        Text::new("Choose Categories…", "Kategorien wählen …"),
+        None,
+    ),
+    page(
+        "year:ruleset",
+        Text::new("Tax Rules…", "Steuerregeln …"),
+        None,
+    ),
+    page(
+        "year:log",
+        Text::new("Show Tax Year Log", "Protokoll des Steuerjahrs anzeigen"),
+        None,
+    ),
+    page(
+        "year:archive",
+        Text::new("Show Tax Year Archive", "Archiv des Steuerjahrs anzeigen"),
+        None,
+    ),
+    page(
+        "year:snapshot",
+        Text::new("Open Snapshot PDF", "Schnappschuss-PDF öffnen"),
+        None,
+    ),
+    page(
+        "year:close",
+        Text::new("Close Tax Year…", "Steuerjahr abschließen …"),
+        None,
+    ),
+    page(
+        "year:reopen",
+        Text::new("Reopen Tax Year…", "Steuerjahr wieder öffnen …"),
+        None,
+    ),
+    page(
         "subscription:new",
         Text::new("New Subscription", "Neues Abo"),
         Some("CmdOrCtrl+N"),
@@ -421,6 +461,74 @@ mod tests {
         let review = listed.iter().find(|c| c.id == "go:review").unwrap();
         assert_eq!(review.title, "Review Lines");
         assert_eq!(review.shortcut, None);
+    }
+
+    #[test]
+    fn the_tax_year_commands_are_listed_with_titles_in_both_languages() {
+        for (id, english, german, shortcut) in [
+            (
+                "year:export",
+                "Export Tax Year…",
+                "Steuerjahr exportieren …",
+                Some("⌘E"),
+            ),
+            (
+                "year:categories",
+                "Choose Categories…",
+                "Kategorien wählen …",
+                None,
+            ),
+            ("year:ruleset", "Tax Rules…", "Steuerregeln …", None),
+            (
+                "year:log",
+                "Show Tax Year Log",
+                "Protokoll des Steuerjahrs anzeigen",
+                None,
+            ),
+            (
+                "year:archive",
+                "Show Tax Year Archive",
+                "Archiv des Steuerjahrs anzeigen",
+                None,
+            ),
+            (
+                "year:snapshot",
+                "Open Snapshot PDF",
+                "Schnappschuss-PDF öffnen",
+                None,
+            ),
+            (
+                "year:close",
+                "Close Tax Year…",
+                "Steuerjahr abschließen …",
+                None,
+            ),
+            (
+                "year:reopen",
+                "Reopen Tax Year…",
+                "Steuerjahr wieder öffnen …",
+                None,
+            ),
+        ] {
+            for (language, expected) in [(Language::En, english), (Language::De, german)] {
+                let listed = with_lang(language, list);
+                let command = listed.iter().find(|c| c.id == id).unwrap();
+
+                assert_eq!(command.title, expected, "{id} {language:?}");
+                assert_eq!(command.shortcut.as_deref(), shortcut, "{id}");
+            }
+            assert!(matches!(find(id).unwrap().runs, Runs::Page), "{id}");
+        }
+    }
+
+    #[test]
+    fn export_tax_year_is_the_only_command_on_command_e() {
+        let owners: Vec<&str> = COMMANDS
+            .iter()
+            .filter(|c| c.accelerator == Some("CmdOrCtrl+E"))
+            .map(|c| c.id)
+            .collect();
+        assert_eq!(owners, ["year:export"]);
     }
 
     #[test]

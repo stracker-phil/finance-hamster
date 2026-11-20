@@ -14,6 +14,7 @@ import { AddDocumentSheet } from "../documents/AddDocumentSheet";
 import { ImportSheet } from "../statements/ImportSheet";
 import { PlanSheetHost } from "../subscriptions/PlanSheet";
 import { SubscriptionSheetHost } from "../subscriptions/SubscriptionSheet";
+import { YearSheetHost } from "../year/YearSheetHost";
 import { useStore } from "../state/store";
 import { FilesBanner } from "./FilesBanner";
 import { Header } from "./Header";
@@ -95,6 +96,7 @@ export function Window() {
       {addPreview && <AddDocumentSheet preview={addPreview} />}
       <SubscriptionSheetHost />
       <PlanSheetHost />
+      <YearSheetHost />
       <CommandPalette />
       <Toasts />
       <ConfirmHost />

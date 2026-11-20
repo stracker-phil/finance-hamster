@@ -15,6 +15,7 @@ import { payslipsYear } from "../test/payslips";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { settings } from "../test/settings";
 import { attentionView, categoryChoice, kennzahlView, monthView, questionView, yearPage, yearRow } from "../test/year";
+import { YearSheetHost } from "../year/YearSheetHost";
 import { YearPage } from "./YearPage";
 
 const mocked = vi.mocked(api, true);
@@ -32,6 +33,7 @@ const show = async (patch: Parameters<typeof yearPage>[0] = {}) => {
     <>
       <Routed />
       <MenuHost />
+      <YearSheetHost />
     </>,
   );
   await screen.findByText("Draft · 1 invoice missing");
@@ -63,7 +65,7 @@ const showView = (name: "Categories" | "Months" | "FinanzOnline") => userEvent.c
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], addPreview: null, pdfCovers: [], menu: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], addPreview: null, pdfCovers: [], menu: null, yearSheet: null });
   mocked.yearPage.mockRejectedValue({ kind: "not_found", message: "No tax year", code: null });
   mocked.documentAddChoose.mockResolvedValue(null);
   mocked.yearAnswer.mockResolvedValue(null);

@@ -146,6 +146,182 @@ describe("runPageCommand", () => {
     });
   });
 
+  describe("year:*", () => {
+    const taxYears = [
+      { year: 2027, state: "open" as const, ruleset: "2027 v1" },
+      { year: 2026, state: "closed" as const, ruleset: "2026 v1" },
+      { year: 2025, state: "open" as const, ruleset: "2025 v1" },
+    ];
+    const toasts = () => useStore.getState().toasts.map((t) => ({ kind: t.kind, message: t.message }));
+
+    beforeEach(() => {
+      queryClient.clear();
+      useStore.setState({ yearSheet: null, confirmation: null });
+      mocked.listTaxYears.mockResolvedValue(taxYears);
+      mocked.yearExportSummary.mockResolvedValue(false);
+      mocked.yearOpenSnapshot.mockResolvedValue(undefined);
+      mocked.yearReopen.mockResolvedValue("Reopen Tax Year 2026");
+      mocked.settingsShow.mockResolvedValue(undefined);
+    });
+
+    describe("the tax year in view", () => {
+      it.each([
+        ["a year page", { page: "year", year: 2025 }, 2025],
+        ["a log page", { page: "log", year: 2025 }, 2025],
+        ["an archive page", { page: "archive", year: 2025 }, 2025],
+        ["a document opened from a year", { page: "document", documentId: "doc-1", year: 2025 }, 2025],
+        ["a document opened from Documents", { page: "document", documentId: "doc-1", year: null }, 2027],
+        ["the Today page", { page: "today" }, 2027],
+        ["a year the list does not know", { page: "year", year: 1999 }, 2027],
+      ] as const)("is the one of %s for year:log", async (_name, route, year) => {
+        useStore.setState({ route });
+
+        runPageCommand("year:log");
+
+        await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "log", year }));
+      });
+    });
+
+    it("opens the archive of the year in view for year:archive", async () => {
+      useStore.setState({ route: { page: "year", year: 2026 } });
+
+      runPageCommand("year:archive");
+
+      await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "archive", year: 2026 }));
+    });
+
+    it("exports the summary of the year in view for year:export and says so when saved", async () => {
+      mocked.yearExportSummary.mockResolvedValue(true);
+      useStore.setState({ route: { page: "year", year: 2026 } });
+
+      runPageCommand("year:export");
+
+      await vi.waitFor(() => expect(mocked.yearExportSummary).toHaveBeenCalledWith(2026));
+      await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "success", message: "Exported the Tax Year 2026 summary" }]));
+    });
+
+    it("shows no toast for year:export when the save dialog is cancelled", async () => {
+      useStore.setState({ route: { page: "year", year: 2026 } });
+
+      runPageCommand("year:export");
+
+      await vi.waitFor(() => expect(mocked.yearExportSummary).toHaveBeenCalledWith(2026));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(toasts()).toEqual([]);
+    });
+
+    it("reports a failing year:export as an error toast", async () => {
+      mocked.yearExportSummary.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      useStore.setState({ route: { page: "year", year: 2026 } });
+
+      runPageCommand("year:export");
+
+      await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Disk full" }]));
+    });
+
+    it("opens the rules of the year in view in Settings for year:ruleset", async () => {
+      useStore.setState({ route: { page: "year", year: 2026 } });
+
+      runPageCommand("year:ruleset");
+
+      await vi.waitFor(() => expect(mocked.settingsShow).toHaveBeenCalledWith("taxrules/2026"));
+    });
+
+    it("sets the categories sheet of the year in view for year:categories", async () => {
+      useStore.setState({ route: { page: "year", year: 2025 } });
+
+      runPageCommand("year:categories");
+
+      await vi.waitFor(() => expect(useStore.getState().yearSheet).toEqual({ kind: "categories", year: 2025 }));
+    });
+
+    it("sets the categories sheet of the newest year for year:categories outside a year", async () => {
+      runPageCommand("year:categories");
+
+      await vi.waitFor(() => expect(useStore.getState().yearSheet).toEqual({ kind: "categories", year: 2027 }));
+    });
+
+    describe("year:close", () => {
+      it("sets the close sheet for an open year", async () => {
+        useStore.setState({ route: { page: "year", year: 2025 } });
+
+        runPageCommand("year:close");
+
+        await vi.waitFor(() => expect(useStore.getState().yearSheet).toEqual({ kind: "close", year: 2025 }));
+      });
+
+      it("shows an error toast and no sheet for a closed year", async () => {
+        useStore.setState({ route: { page: "year", year: 2026 } });
+
+        runPageCommand("year:close");
+
+        await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Tax Year 2026 is closed" }]));
+        expect(useStore.getState().yearSheet).toBeNull();
+      });
+    });
+
+    describe("year:snapshot", () => {
+      it("opens the snapshot PDF of a closed year", async () => {
+        useStore.setState({ route: { page: "year", year: 2026 } });
+
+        runPageCommand("year:snapshot");
+
+        await vi.waitFor(() => expect(mocked.yearOpenSnapshot).toHaveBeenCalledWith(2026));
+      });
+
+      it("shows an error toast and opens nothing for an open year", async () => {
+        useStore.setState({ route: { page: "year", year: 2025 } });
+
+        runPageCommand("year:snapshot");
+
+        await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Tax Year 2025 isn't closed" }]));
+        expect(mocked.yearOpenSnapshot).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("year:reopen", () => {
+      it("asks for confirmation for a closed year and reopens it once confirmed", async () => {
+        useStore.setState({ route: { page: "year", year: 2026 } });
+
+        runPageCommand("year:reopen");
+
+        await vi.waitFor(() => expect(useStore.getState().confirmation?.title).toBe("Reopen Tax Year 2026?"));
+        expect(mocked.yearReopen).not.toHaveBeenCalled();
+        useStore.getState().confirmation?.answer(true);
+        await vi.waitFor(() => expect(mocked.yearReopen).toHaveBeenCalledWith(2026));
+      });
+
+      it("shows an error toast and asks nothing for an open year", async () => {
+        useStore.setState({ route: { page: "year", year: 2025 } });
+
+        runPageCommand("year:reopen");
+
+        await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Tax Year 2025 isn't closed" }]));
+        expect(useStore.getState().confirmation).toBeNull();
+        expect(mocked.yearReopen).not.toHaveBeenCalled();
+      });
+    });
+
+    it("does nothing when there is no tax year", async () => {
+      mocked.listTaxYears.mockResolvedValue([]);
+
+      runPageCommand("year:close");
+
+      await vi.waitFor(() => expect(mocked.listTaxYears).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(useStore.getState().yearSheet).toBeNull();
+      expect(toasts()).toEqual([]);
+    });
+
+    it("reports a failing tax year list as an error toast", async () => {
+      mocked.listTaxYears.mockRejectedValue({ kind: "io", message: "Database locked", code: null });
+
+      runPageCommand("year:log");
+
+      await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Database locked" }]));
+    });
+  });
+
   it("opens the Add document sheet for the invoice the owner chose for document:add", async () => {
     const preview = addPreview();
     mocked.documentAddChoose.mockResolvedValue(preview);

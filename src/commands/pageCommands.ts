@@ -11,6 +11,7 @@ import { queryClient } from "../queries/queryClient";
 import { TAX_YEARS_KEY } from "../queries/taxYears";
 import { useStore } from "../state/store";
 import { undoChange } from "../lib/undoToast";
+import { YEAR_HANDLERS } from "../year/yearActions";
 
 type Handler = () => void;
 
@@ -55,6 +56,7 @@ const HANDLERS: Record<string, Handler> = {
   "subscription:new": newSubscription,
   "filter:focus": () => document.getElementById(FILTER_FIELD_ID)?.focus(),
   "view:payslips": togglePayslipPanel,
+  ...YEAR_HANDLERS,
 };
 
 /** Runs a page command; Go commands wait while a sheet is open, which would vanish or stay over another page. */

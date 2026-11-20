@@ -16,6 +16,8 @@ export type SubscriptionSheet =
   | { kind: "edit"; id: string; form: SubscriptionForm }
   | { kind: "plan"; id: string; name: string; currentPlan: string; form: PlanForm; source?: ReviewLine };
 
+export type YearSheet = { kind: "close" | "categories"; year: number };
+
 /** An overlay above the native PDF preview: a sheet hides it, a popover or float is cut out of it. While a
  *  popover (a menu) is open, clicks on the preview go to the page, so they close it. */
 export interface PdfCover {
@@ -98,6 +100,9 @@ export interface AppStore {
   /** The open New, Edit or Change Plan sheet of a subscription. */
   subscriptionSheet: SubscriptionSheet | null;
   setSubscriptionSheet: (sheet: SubscriptionSheet | null) => void;
+  /** The open Close Year or Categories sheet of a tax year. */
+  yearSheet: YearSheet | null;
+  setYearSheet: (sheet: YearSheet | null) => void;
   setImportPreview: (preview: ImportPreview | null) => void;
 
   /** The open overlays above the native PDF preview (ADR 0057). */
@@ -210,6 +215,7 @@ const SESSION_START = {
   statementsYear: null,
   endedOpen: false,
   subscriptionSheet: null,
+  yearSheet: null,
   menu: null,
 } satisfies Partial<AppStore>;
 
@@ -277,6 +283,7 @@ export const useStore = create<AppStore>((set, get) => ({
   setAddPreview: (addPreview, kind = "invoice") => set({ addPreview, addKind: kind }),
   setEndedOpen: (endedOpen) => set({ endedOpen }),
   setSubscriptionSheet: (subscriptionSheet) => set({ subscriptionSheet }),
+  setYearSheet: (yearSheet) => set({ yearSheet }),
   setImportPreview: (importPreview) => set({ importPreview }),
 
   pdfCovers: [],
