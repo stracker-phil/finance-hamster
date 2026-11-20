@@ -628,7 +628,7 @@ export type LaunchEvent = { "type": "error", message: string, } | { "type": "act
  */
 export type LineChoice = { id: string, title: string, 
 /**
- * `Business · Tue, 10 Nov · USD 129.00`.
+ * `Business · Tue, 10 Nov 2026 · USD 129.00`.
  */
 detail: string, amount: string, };
 

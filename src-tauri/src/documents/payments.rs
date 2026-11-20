@@ -28,7 +28,7 @@ const SUGGESTED_LINES: usize = 3;
 pub struct LineChoice {
     pub id: String,
     pub title: String,
-    /// `Business · Tue, 10 Nov · USD 129.00`.
+    /// `Business · Tue, 10 Nov 2026 · USD 129.00`.
     pub detail: String,
     pub amount: String,
 }
@@ -92,7 +92,7 @@ pub fn line_choice(
             .unwrap_or_default(),
     ];
     if let Some(day) = date::parse(&t.value_date) {
-        detail.push(date::weekday_short(day, order));
+        detail.push(date::weekday_short_year(day, order));
     }
     if let (Some(cents), Some(code)) = (t.original_cents, &t.original_currency) {
         detail.push(format_money(

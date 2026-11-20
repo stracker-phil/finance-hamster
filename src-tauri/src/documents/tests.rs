@@ -871,13 +871,13 @@ fn a_foreign_invoice_is_matched_by_original_amount_and_currency_and_the_vendors_
             LineChoice {
                 id: "l-fx".into(),
                 title: "PIXELFORGE LTD".into(),
-                detail: "Private · Tue, 10 Nov · USD 129.00".into(),
+                detail: "Private · Tue, 10 Nov 2026 · USD 129.00".into(),
                 amount: "\u{2212}€118.71".into(),
             },
             LineChoice {
                 id: "l-token".into(),
                 title: "E-COMM PIXELFORGE SUBSCRIPTION".into(),
-                detail: "Private · Thu, 12 Nov".into(),
+                detail: "Private · Thu, 12 Nov 2026".into(),
                 amount: "\u{2212}€30.00".into(),
             },
         ]
@@ -963,7 +963,7 @@ fn line_choice(id: &str) -> LineChoice {
     LineChoice {
         id: id.into(),
         title: format!("Lastschrift {id}"),
-        detail: "Private · Wed, 14 Oct".into(),
+        detail: "Private · Wed, 14 Oct 2026".into(),
         amount: "\u{2212}€46.90".into(),
     }
 }
@@ -1365,13 +1365,13 @@ fn the_page_of_a_dated_document_shows_its_lines_amount_vendor_items_and_estimate
                 LineChoice {
                     id: "l-1".into(),
                     title: "Lastschrift SEITENWEISE".into(),
-                    detail: "Private · Wed, 14 Oct".into(),
+                    detail: "Private · Wed, 14 Oct 2026".into(),
                     amount: "\u{2212}€46.90".into(),
                 },
                 LineChoice {
                     id: "l-2".into(),
                     title: "Lastschrift SEITENWEISE".into(),
-                    detail: "Private · Tue, 20 Oct".into(),
+                    detail: "Private · Tue, 20 Oct 2026".into(),
                     amount: "\u{2212}€10.00".into(),
                 },
             ],
@@ -1676,7 +1676,7 @@ fn without_a_query_the_line_options_match_the_documents_invoice_facts() {
         vec![LineChoice {
             id: "l-fx".into(),
             title: "PIXELFORGE LTD".into(),
-            detail: "Private · Tue, 10 Nov · USD 129.00".into(),
+            detail: "Private · Tue, 10 Nov 2026 · USD 129.00".into(),
             amount: "\u{2212}€118.71".into(),
         }]
     );
@@ -1757,6 +1757,33 @@ fn a_search_shows_at_most_twenty_lines_and_reads_the_detail_lines_too() {
 }
 
 #[test]
+fn lines_with_the_same_title_and_day_in_different_years_show_their_years() {
+    let (_dir, db) = setup();
+    add_lines(
+        &db,
+        &[
+            debit("y2025", "2025-11-10", -400, "Lastschrift CAFE ALPEN"),
+            debit("y2026", "2026-11-10", -400, "Lastschrift CAFE ALPEN"),
+        ],
+    );
+    draft(&db, "doc-a", |_| {});
+
+    let options = view::line_options(&db, "doc-a", "cafe", FORMAT, ORDER).unwrap();
+
+    let shown: Vec<(&str, &str)> = options
+        .iter()
+        .map(|o| (o.id.as_str(), o.detail.as_str()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("y2026", "Private · Tue, 10 Nov 2026"),
+            ("y2025", "Private · Mon, 10 Nov 2025"),
+        ]
+    );
+}
+
+#[test]
 fn a_line_search_ignores_case_and_accents() {
     let (_dir, db) = setup();
     add_lines(
@@ -1790,7 +1817,7 @@ fn a_line_is_shown_as_the_picker_shows_it_and_an_unknown_id_is_none() {
         Some(LineChoice {
             id: "l-1".into(),
             title: "Lastschrift SEITENWEISE".into(),
-            detail: "Private · Wed, 14 Oct".into(),
+            detail: "Private · Wed, 14 Oct 2026".into(),
             amount: "\u{2212}€46.90".into(),
         })
     );
