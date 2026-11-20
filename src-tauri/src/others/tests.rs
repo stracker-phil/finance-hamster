@@ -2,6 +2,7 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::edit::{self, OtherEdit};
+use super::files;
 use super::view::{self, OtherGroup, OtherListRow, OtherView};
 use super::{OtherRow, by_hash, other, others};
 use crate::date::DateOrder;
@@ -267,6 +268,196 @@ mod adding {
 
         assert_eq!(found.id, id);
         assert_eq!(missing, None);
+    }
+}
+
+mod filing {
+    use super::*;
+    use crate::platform::pdf::write::{self, Font, Run};
+
+    fn pdf_dated(day: &str, extra: &str) -> Vec<u8> {
+        let page: Vec<Run> = [extra.to_string(), format!("Date: {day}")]
+            .into_iter()
+            .enumerate()
+            .map(|(i, text)| Run {
+                x: 50.0,
+                y: 780.0 - i as f32 * 14.0,
+                size: 10.0,
+                font: Font::Courier,
+                text,
+            })
+            .collect();
+        write::write(&[page])
+    }
+
+    fn bytes_at(dir: &TempDir, path: &str) -> Vec<u8> {
+        std::fs::read(dir.path().join(path)).unwrap()
+    }
+
+    fn exists(dir: &TempDir, path: &str) -> bool {
+        dir.path().join(path).exists()
+    }
+
+    #[test]
+    fn a_dated_pdf_is_filed_by_its_guessed_date_and_title() {
+        let (dir, db) = open();
+        let bytes = pdf_dated("2026-11-09", "Home Policy");
+
+        let (_, id) = edit::add(&db, dir.path(), "Home Policy.pdf", &bytes, 1).unwrap();
+
+        assert_eq!(
+            stored(&db, &id).file,
+            "docs/other/2026-11-09-home-policy.pdf"
+        );
+        assert_eq!(
+            bytes_at(&dir, "docs/other/2026-11-09-home-policy.pdf"),
+            bytes
+        );
+    }
+
+    #[test]
+    fn a_pdf_without_a_date_is_filed_by_its_title_alone() {
+        let (dir, db) = open();
+
+        let id = add_at(&db, &dir, "Home Policy.pdf", "%PDF policy", 1);
+
+        assert_eq!(stored(&db, &id).file, "docs/other/home-policy.pdf");
+        assert_eq!(bytes_at(&dir, "docs/other/home-policy.pdf"), b"%PDF policy");
+    }
+
+    #[test]
+    fn relocating_with_every_file_in_place_changes_nothing() {
+        let (dir, db) = open();
+        add(&db, &dir, "Policy.pdf");
+        add(&db, &dir, "Manual.pdf");
+
+        assert_eq!(files::relocate(&db, dir.path()).unwrap(), None);
+    }
+
+    #[test]
+    fn a_title_change_renames_the_file_in_an_op_of_its_own() {
+        let (dir, db) = open();
+        let id = add_at(&db, &dir, "Policy.pdf", "%PDF one", 1);
+        change(&db, &id, title("Home cover"));
+        assert_eq!(stored(&db, &id).file, "docs/other/policy.pdf");
+
+        let written = files::relocate(&db, dir.path()).unwrap().unwrap();
+
+        assert_eq!(written.label, "Move Document Files");
+        assert_eq!(written.tables, vec!["others".to_string()]);
+        assert_eq!(stored(&db, &id).file, "docs/other/home-cover.pdf");
+        assert_eq!(bytes_at(&dir, "docs/other/home-cover.pdf"), b"%PDF one");
+        assert!(!exists(&dir, "docs/other/policy.pdf"));
+        assert_eq!(files::relocate(&db, dir.path()).unwrap(), None);
+    }
+
+    #[test]
+    fn the_label_reads_in_german() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, "Policy.pdf");
+        change(&db, &id, title("Hausrat"));
+
+        let written = with_lang(Language::De, || files::relocate(&db, dir.path()))
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(written.label, "Dokument-Dateien verschieben");
+    }
+
+    #[test]
+    fn setting_a_date_renames_the_file_and_clearing_it_renames_it_back() {
+        let (dir, db) = open();
+        let id = add_at(&db, &dir, "Policy.pdf", "%PDF one", 1);
+
+        change(&db, &id, date("2026-11-10"));
+        files::relocate(&db, dir.path()).unwrap().unwrap();
+        assert_eq!(stored(&db, &id).file, "docs/other/2026-11-10-policy.pdf");
+        assert_eq!(
+            bytes_at(&dir, "docs/other/2026-11-10-policy.pdf"),
+            b"%PDF one"
+        );
+        assert!(!exists(&dir, "docs/other/policy.pdf"));
+
+        change(&db, &id, date(""));
+        files::relocate(&db, dir.path()).unwrap().unwrap();
+        assert_eq!(stored(&db, &id).file, "docs/other/policy.pdf");
+        assert_eq!(bytes_at(&dir, "docs/other/policy.pdf"), b"%PDF one");
+        assert!(!exists(&dir, "docs/other/2026-11-10-policy.pdf"));
+    }
+
+    #[test]
+    fn an_undone_title_change_moves_the_file_back_on_the_next_relocate() {
+        let (dir, db) = open();
+        let id = add_at(&db, &dir, "Policy.pdf", "%PDF one", 1);
+        change(&db, &id, title("Home cover"));
+        files::relocate(&db, dir.path()).unwrap().unwrap();
+
+        db.undo().unwrap().unwrap();
+        files::relocate(&db, dir.path()).unwrap().unwrap();
+
+        assert_eq!(stored(&db, &id).title, "Policy");
+        assert_eq!(stored(&db, &id).file, "docs/other/policy.pdf");
+        assert_eq!(bytes_at(&dir, "docs/other/policy.pdf"), b"%PDF one");
+        assert!(!exists(&dir, "docs/other/home-cover.pdf"));
+    }
+
+    #[test]
+    fn documents_with_the_same_title_and_date_get_distinct_files() {
+        let (dir, db) = open();
+        let first = dated(&db, &dir, "Policy", "2026-11-10", 1);
+        let second = dated(&db, &dir, "Contract", "2026-11-10", 2);
+        change(&db, &second, title("Policy"));
+
+        files::relocate(&db, dir.path()).unwrap();
+
+        let a = stored(&db, &first).file;
+        let b = stored(&db, &second).file;
+        assert_eq!(
+            (a.as_str(), b.as_str()),
+            (
+                "docs/other/2026-11-10-policy.pdf",
+                "docs/other/2026-11-10-policy-2.pdf"
+            )
+        );
+        assert_eq!(bytes_at(&dir, &a), b"%PDF Policy");
+        assert_eq!(bytes_at(&dir, &b), b"%PDF Contract");
+    }
+
+    #[test]
+    fn a_missing_file_is_skipped_while_the_others_still_move() {
+        let (dir, db) = open();
+        let lost = add_at(&db, &dir, "Policy.pdf", "%PDF one", 1);
+        let kept = add_at(&db, &dir, "Manual.pdf", "%PDF two", 2);
+        std::fs::remove_file(dir.path().join("docs/other/policy.pdf")).unwrap();
+        change(&db, &lost, title("Home cover"));
+        change(&db, &kept, title("Guide"));
+
+        files::relocate(&db, dir.path()).unwrap().unwrap();
+
+        assert_eq!(stored(&db, &lost).file, "docs/other/policy.pdf");
+        assert_eq!(stored(&db, &kept).file, "docs/other/guide.pdf");
+        assert_eq!(bytes_at(&dir, "docs/other/guide.pdf"), b"%PDF two");
+    }
+
+    #[test]
+    fn relocating_with_only_a_missing_file_to_move_returns_none() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, "Policy.pdf");
+        std::fs::remove_file(dir.path().join("docs/other/policy.pdf")).unwrap();
+        change(&db, &id, title("Home cover"));
+
+        assert_eq!(files::relocate(&db, dir.path()).unwrap(), None);
+    }
+
+    #[test]
+    fn a_title_without_letters_or_digits_is_filed_as_document() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, "Policy.pdf");
+        change(&db, &id, title("---"));
+
+        files::relocate(&db, dir.path()).unwrap().unwrap();
+
+        assert_eq!(stored(&db, &id).file, "docs/other/document.pdf");
     }
 }
 

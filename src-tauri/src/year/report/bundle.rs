@@ -1,17 +1,19 @@
 //! The report with the PDFs behind it, for the tax office (ADR 0086): the report and its appendix index, then
-//! each receipt in its number's order, the year's L16 and the other documents the owner set for the year. Each
-//! document's first page is labelled as the index names it; a PDF that is gone gets a page saying so.
+//! each receipt in its number's order, the year's L16 and the other documents the owner set for the year, by
+//! date. Each document's first page is labelled as the index names it, an other document's with its note; a
+//! PDF that is gone gets a page saying so.
 
 use std::path::Path;
 
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::layout::{self, APPENDIX_ROWS, AppendixEntry};
+use super::layout::{self, AppendixEntry, NOTE_LINES};
 use super::model::{ReceiptSource, Report};
 use crate::db::Db;
 use crate::documents::store as documents;
 use crate::error::AppResult;
+use crate::platform::pdf::metrics::wrap;
 use crate::platform::pdf::write::{self, Font, Run, Sheet};
 use crate::platform::pdf::{self, Part, Pdf};
 use crate::{others, payslips};
@@ -36,6 +38,23 @@ struct Item {
     stamp: String,
     /// Relative to the data folder.
     file: Option<String>,
+    note: Option<String>,
+}
+
+/// How wide a note may run in a document's label.
+const LABEL_NOTE_WIDTH: f32 = 240.0;
+
+impl Item {
+    /// What its first page is labelled with: the stamp, then the note's lines.
+    fn page_label(&self) -> String {
+        let note = self.note.as_deref().map_or_else(Vec::new, |note| {
+            wrap(Font::HelveticaBold, 9.0, note, LABEL_NOTE_WIDTH, NOTE_LINES)
+        });
+        std::iter::once(self.stamp.clone())
+            .chain(note)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
 }
 
 fn items(db: &Db, report: &Report) -> AppResult<Vec<Item>> {
@@ -52,6 +71,7 @@ fn items(db: &Db, report: &Report) -> AppResult<Vec<Item>> {
             label: format!("{stamp} · {}", r.title),
             stamp,
             file,
+            note: None,
         });
     }
     if let Some(l16) = db.read(|c| payslips::annual(c, report.year))?
@@ -61,18 +81,25 @@ fn items(db: &Db, report: &Report) -> AppResult<Vec<Item>> {
             label: format!("Lohnzettel (L16) {}", report.year),
             stamp: format!("L16 {}", report.year),
             file: l16.file,
+            note: None,
         });
     }
-    let attached = db
+    let mut attached: Vec<_> = db
         .read(others::others)?
         .into_iter()
-        .filter(|o| o.export_year == Some(report.year));
-    for (i, other) in attached.enumerate() {
+        .filter(|o| o.export_year == Some(report.year))
+        .collect();
+    // Oldest first, as the events happened; those without a date last.
+    attached.sort_by(|a, b| {
+        (a.date.is_none(), &a.date, a.created_at).cmp(&(b.date.is_none(), &b.date, b.created_at))
+    });
+    for (i, other) in attached.into_iter().enumerate() {
         let stamp = format!("A{} · Anlage", i + 1);
         items.push(Item {
             label: format!("A{} · {}", i + 1, other.title),
             stamp,
             file: Some(other.file),
+            note: (!other.note.is_empty()).then_some(other.note),
         });
     }
     Ok(items)
@@ -142,15 +169,18 @@ pub fn pdf(
         .iter()
         .map(|item| read(config_dir, item).unwrap_or_else(|| placeholder(item)))
         .collect();
-    let report_pages = layout::pages(report, identity, None).len();
-    let index_pages = items.len().div_ceil(APPENDIX_ROWS);
-    let mut next = report_pages + index_pages + 1;
-    let mut entries = Vec::with_capacity(items.len());
-    for (item, bytes) in items.iter().zip(&documents) {
-        entries.push(AppendixEntry {
+    let mut entries: Vec<AppendixEntry> = items
+        .iter()
+        .map(|item| AppendixEntry {
             label: item.label.clone(),
-            first_page: next,
-        });
+            note: item.note.clone(),
+            first_page: 0,
+        })
+        .collect();
+    // The page numbers don't change how the index breaks, so a draft gives its length.
+    let mut next = layout::pages(report, identity, Some(&entries)).len() + 1;
+    for (entry, bytes) in entries.iter_mut().zip(&documents) {
+        entry.first_page = next;
         next += Pdf::count_of(bytes).unwrap_or(1);
     }
     let appendix = (!entries.is_empty()).then_some(entries.as_slice());
@@ -160,7 +190,7 @@ pub fn pdf(
     }];
     parts.extend(items.iter().zip(documents).map(|(item, bytes)| Part {
         bytes,
-        label: Some(item.stamp.clone()),
+        label: Some(item.page_label()),
     }));
     pdf::bundle(&parts)
 }
@@ -475,21 +505,139 @@ mod tests {
         assert!(!pages.join("\n").contains("Anhang"));
     }
 
+    fn noted(db: &Db, id: &str, text: &str) {
+        let change = OtherEdit::Note { text: text.into() };
+        other_edit::edit(db, id, &change).unwrap();
+    }
+
     #[test]
-    fn other_documents_of_the_year_are_numbered_newest_date_first() {
+    fn other_documents_of_the_year_are_numbered_oldest_date_first_and_undated_last() {
         let (dir, db) = open_year();
-        let letter = attach(&db, &dir, "Brief", Some(2026), 1);
-        dated(&db, &letter, "2026-05-01");
+        attach(&db, &dir, "Mappe", Some(2026), 1);
         let notice = attach(&db, &dir, "Notiz", Some(2026), 2);
         dated(&db, &notice, "2026-09-01");
+        let letter = attach(&db, &dir, "Brief", Some(2026), 3);
+        dated(&db, &letter, "2026-05-01");
+        let tied = attach(&db, &dir, "Zusatz", Some(2026), 4);
+        dated(&db, &tied, "2026-09-01");
 
         let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None).unwrap());
 
-        assert_eq!(pages.len(), 4);
-        assert_eq!(first_page_of(&pages[1], "A1 · Notiz"), "3");
-        assert_eq!(first_page_of(&pages[1], "A2 · Brief"), "4");
-        assert!(pages[2].contains("Notiz 1"), "{:?}", pages[2]);
-        assert!(pages[3].contains("Brief 1"), "{:?}", pages[3]);
+        assert_eq!(pages.len(), 6);
+        for (label, first_page) in [
+            ("A1 · Brief", "3"),
+            ("A2 · Notiz", "4"),
+            ("A3 · Zusatz", "5"),
+            ("A4 · Mappe", "6"),
+        ] {
+            assert_eq!(first_page_of(&pages[1], label), first_page, "{label}");
+        }
+        for (page, expected) in [
+            (2, "Brief 1"),
+            (3, "Notiz 1"),
+            (4, "Zusatz 1"),
+            (5, "Mappe 1"),
+        ] {
+            assert!(
+                pages[page].contains(expected),
+                "{expected}: {:?}",
+                pages[page]
+            );
+        }
+    }
+
+    #[test]
+    fn an_other_documents_note_is_listed_under_it_in_the_index() {
+        let (dir, db) = year_with_two_documents();
+        put_documents(&dir);
+        annual_payslip(&db, Some("docs/payslips/l16.pdf"));
+        put(&dir, "docs/payslips/l16.pdf", &pdf_of("Lohnzettel", 1));
+        let letter = attach(&db, &dir, "Brief", Some(2026), 1);
+        noted(&db, &letter, "Quittung\nStromrechnung");
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None).unwrap();
+
+        let pages = pages_of(&bytes);
+        let index = &pages[2];
+        let at = |text: &str| {
+            index
+                .find(text)
+                .unwrap_or_else(|| panic!("{text}: {index:?}"))
+        };
+        assert!(at("A1 · Brief") < at("Quittung"), "{index:?}");
+        assert!(at("Quittung") < at("Stromrechnung"), "{index:?}");
+        assert_eq!(index.matches("Quittung").count(), 1, "{index:?}");
+    }
+
+    #[test]
+    fn receipts_and_the_payslip_have_no_note_lines_in_the_index_or_on_their_pages() {
+        let (dir, db) = year_with_two_documents();
+        put_documents(&dir);
+        annual_payslip(&db, Some("docs/payslips/l16.pdf"));
+        put(&dir, "docs/payslips/l16.pdf", &pdf_of("Lohnzettel", 1));
+        let letter = attach(&db, &dir, "Brief", Some(2026), 1);
+        noted(&db, &letter, "Quittung");
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None).unwrap();
+
+        let index = pages_of(&bytes).remove(2);
+        let rows: Vec<&str> = index
+            .lines()
+            .skip_while(|l| !l.contains("B1 · KZ 720"))
+            .take(5)
+            .collect();
+        assert!(rows[0].contains("B1 · KZ 720 · doc-a"), "{rows:?}");
+        assert!(rows[1].contains("B2 · KZ 721 · doc-b"), "{rows:?}");
+        assert!(rows[2].contains("Lohnzettel (L16) 2026"), "{rows:?}");
+        assert!(rows[3].contains("A1 · Brief"), "{rows:?}");
+        assert!(rows[4].contains("Quittung"), "{rows:?}");
+    }
+
+    #[test]
+    fn a_document_without_a_note_takes_one_index_line() {
+        let (dir, db) = open_year();
+        attach(&db, &dir, "Brief", Some(2026), 1);
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None).unwrap();
+
+        let index = pages_of(&bytes).remove(1);
+        assert_eq!(index.lines().filter(|l| l.contains("Brief")).count(), 1);
+    }
+
+    #[test]
+    fn notes_that_push_the_index_to_a_second_page_shift_every_first_page() {
+        let (dir, db) = open_year();
+        let note = "Zeile 1\nZeile 2\nZeile 3\nZeile 4\nZeile 5\nZeile 6";
+        for n in 1..=6 {
+            let id = attach(&db, &dir, &format!("Anlage {n}"), Some(2026), n);
+            noted(&db, &id, note);
+        }
+
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None).unwrap());
+
+        assert_eq!(pages.len(), 9);
+        assert!(!pages[1].contains("Fortsetzung"), "{:?}", pages[1]);
+        assert!(
+            has_words(&pages[2], "Anhang (Fortsetzung)"),
+            "{:?}",
+            pages[2]
+        );
+        assert!(pages[1].contains("A5 · Anlage 5"), "{:?}", pages[1]);
+        assert!(!pages[1].contains("A6 · Anlage 6"), "{:?}", pages[1]);
+        for (index, label, first_page) in [
+            (1, "A1 · Anlage 1", "4"),
+            (1, "A5 · Anlage 5", "8"),
+            (2, "A6 · Anlage 6", "9"),
+        ] {
+            assert_eq!(first_page_of(&pages[index], label), first_page, "{label}");
+        }
+        for (page, expected) in [(3, "Anlage 1 1"), (7, "Anlage 5 1"), (8, "Anlage 6 1")] {
+            assert!(
+                pages[page].contains(expected),
+                "{expected}: {:?}",
+                pages[page]
+            );
+        }
     }
 
     #[test]
@@ -511,10 +659,10 @@ mod tests {
         );
         assert!(has_words(&pages[1], "Seite 2 von 3"), "{:?}", pages[1]);
         assert!(has_words(&pages[2], "Seite 3 von 3"), "{:?}", pages[2]);
-        assert_eq!(first_page_of(&pages[1], "A1 · Anlage 41"), "4");
-        assert_eq!(first_page_of(&pages[1], "A40 · Anlage 2"), "43");
-        assert_eq!(first_page_of(&pages[2], "A41 · Anlage 1"), "44");
-        assert!(pages[3].contains("Anlage 41 1"), "{:?}", pages[3]);
-        assert!(pages[43].contains("Anlage 1 1"), "{:?}", pages[43]);
+        assert_eq!(first_page_of(&pages[1], "A1 · Anlage 1"), "4");
+        assert_eq!(first_page_of(&pages[1], "A40 · Anlage 40"), "43");
+        assert_eq!(first_page_of(&pages[2], "A41 · Anlage 41"), "44");
+        assert!(pages[3].contains("Anlage 1 1"), "{:?}", pages[3]);
+        assert!(pages[43].contains("Anlage 41 1"), "{:?}", pages[43]);
     }
 }

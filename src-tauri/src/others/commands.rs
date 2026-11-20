@@ -21,6 +21,16 @@ fn announced(app: &AppHandle, written: Written) -> String {
     written.label
 }
 
+/// Moves the files after a write and announces it.
+pub fn relocate(app: &AppHandle, state: &AppState) {
+    let db = state.db();
+    match super::files::relocate(&db, db.dir()) {
+        Ok(Some(written)) => announce(app, &written),
+        Ok(None) => {}
+        Err(e) => log::warn!("Couldn't move other document files: {e}"),
+    }
+}
+
 #[tauri::command]
 pub async fn others_list(state: State<'_, AppState>, query: String) -> AppResult<Vec<OtherGroup>> {
     view::list(&state.db(), &query, DateOrder::system())
@@ -60,7 +70,9 @@ pub async fn other_edit(
     id: String,
     change: OtherEdit,
 ) -> AppResult<Option<String>> {
-    Ok(edit::edit(&state.db(), &id, &change)?.map(|w| announced(&app, w)))
+    let label = edit::edit(&state.db(), &id, &change)?.map(|w| announced(&app, w));
+    relocate(&app, &state);
+    Ok(label)
 }
 
 #[tauri::command]

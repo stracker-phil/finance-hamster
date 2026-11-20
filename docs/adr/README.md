@@ -98,3 +98,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0086](0086-the-tax-year-bundle-holds-every-receipt-once.md) | The tax year bundle holds every receipt once | Accepted (2026-11-20) |
 | [0087](0087-links-open-pages-and-never-change-anything.md) | Links open pages and never change anything | Accepted (2026-11-20) |
 | [0088](0088-the-report-is-headed-as-the-arbeitnehmerveranlagung.md) | The report is headed as the Arbeitnehmerveranlagung | Accepted (2026-11-20) |
+| [0089](0089-other-documents-are-named-by-date-and-title-and-carry-their-note.md) | Other documents are named by date and title and carry their note into the bundle | Accepted (2026-11-21) |

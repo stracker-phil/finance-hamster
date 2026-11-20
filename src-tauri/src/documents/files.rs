@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use super::store::{self, DocState, DocumentRow, VendorRow};
 use crate::db::{Change, Db, Op, Source, Written};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::statements::import::slug;
 use crate::store::json_file::{create_private_dir, write_private_file};
 use crate::tr;
@@ -125,13 +125,13 @@ fn find_unheld(config_dir: &Path, hash: &str, held: &HashSet<String>) -> Option<
     walk(config_dir, &config_dir.join(FOLDER), hash, held)
 }
 
-/// Where the document's file is: its stored path, or wherever its hash turns up under `docs/` outside `held`.
-fn source_of(config_dir: &Path, doc: &DocumentRow, held: &HashSet<String>) -> Option<PathBuf> {
-    let stored = config_dir.join(&doc.file);
-    if same_file(&stored, &doc.file_hash) {
+/// Where a file is: its stored path, or wherever its hash turns up under `docs/` outside `held`.
+fn source_of(config_dir: &Path, file: &str, hash: &str, held: &HashSet<String>) -> Option<PathBuf> {
+    let stored = config_dir.join(file);
+    if same_file(&stored, hash) {
         Some(stored)
     } else {
-        find_unheld(config_dir, &doc.file_hash, held)
+        find_unheld(config_dir, hash, held)
     }
 }
 
@@ -151,6 +151,28 @@ fn move_file(from: &Path, to: &Path) -> AppResult<()> {
     Ok(())
 }
 
+/// Moves the file stored as `file` to `base`, numbered when another file or `held` takes the name; the new
+/// path, or None when it is in place already.
+pub fn move_to(
+    config_dir: &Path,
+    file: &str,
+    hash: &str,
+    base: &str,
+    held: &HashSet<String>,
+) -> AppResult<Option<String>> {
+    if base == file {
+        return Ok(None);
+    }
+    let from = source_of(config_dir, file, hash, held)
+        .ok_or_else(|| AppError::NotFound(tr!("The file is missing", "Die Datei fehlt")))?;
+    let name = free_name(config_dir, base, hash, held);
+    if name == file {
+        return Ok(None);
+    }
+    move_file(&from, &config_dir.join(&name))?;
+    Ok(Some(name))
+}
+
 /// Moves every draft's file to where its facts say; None when every file is in place.
 pub fn relocate(db: &Db, config_dir: &Path) -> AppResult<Option<Written>> {
     let vendors = db.read(store::vendors)?;
@@ -161,22 +183,15 @@ pub fn relocate(db: &Db, config_dir: &Path) -> AppResult<Option<Written>> {
             continue;
         }
         let base = wanted_base(doc, &vendors);
-        if base == doc.file {
-            continue;
-        }
         let held = held_by_others(&docs, &doc.id);
-        let Some(from) = source_of(config_dir, doc, &held) else {
-            log::warn!("The file of document {} is missing", doc.id);
-            continue;
+        let name = match move_to(config_dir, &doc.file, &doc.file_hash, &base, &held) {
+            Ok(Some(name)) => name,
+            Ok(None) => continue,
+            Err(e) => {
+                log::warn!("Couldn't move the file of document {}: {e}", doc.id);
+                continue;
+            }
         };
-        let name = free_name(config_dir, &base, &doc.file_hash, &held);
-        if name == doc.file {
-            continue;
-        }
-        if let Err(e) = move_file(&from, &config_dir.join(&name)) {
-            log::warn!("Couldn't move the file of document {}: {e}", doc.id);
-            continue;
-        }
         let moved = DocumentRow {
             file: name,
             ..doc.clone()

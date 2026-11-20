@@ -171,8 +171,7 @@ fn glyphs(page: &PDFPage) -> Vec<Glyph> {
     }
 }
 
-/// A `file://` URL for a local path.
-/// One PDF of a bundle, with the label its first page gets in the top margin.
+/// One PDF of a bundle, with the label its first page gets in the top margin; one line per `\n`.
 pub struct Part {
     pub bytes: Vec<u8>,
     pub label: Option<String>,
@@ -213,18 +212,24 @@ fn label_page(page: &PDFPage, label: &str) {
     use objc2_app_kit::{NSColor, NSFont};
     use objc2_foundation::{NSPoint, NSRect};
     use objc2_pdf_kit::{PDFAnnotation, PDFAnnotationSubtypeFreeText};
-    const HEIGHT: f64 = 16.0;
-    // As wide as the text with some room, so the label ends at the page's right edge.
-    let width = f64::from(metrics::width(write::Font::HelveticaBold, 9.0, label)) + 16.0;
+    const LINE: f64 = 11.5;
+    let lines = label.lines().count().max(1);
+    let height = 16.0 + (lines - 1) as f64 * LINE;
+    // As wide as the longest line with some room, so the label ends at the page's right edge.
+    let widest = label
+        .lines()
+        .map(|line| metrics::width(write::Font::HelveticaBold, 9.0, line))
+        .fold(0.0, f32::max);
+    let width = f64::from(widest) + 16.0;
     // SAFETY: plain getters and setters on a page and an annotation made here.
     unsafe {
         let crop = page.boundsForBox(PDFDisplayBox::CropBox);
         let bounds = NSRect::new(
             NSPoint::new(
                 crop.origin.x + crop.size.width - width - 12.0,
-                crop.origin.y + crop.size.height - HEIGHT - 8.0,
+                crop.origin.y + crop.size.height - height - 8.0,
             ),
-            NSSize::new(width, HEIGHT),
+            NSSize::new(width, height),
         );
         let note = PDFAnnotation::initWithBounds_forType_withProperties(
             PDFAnnotation::alloc(),
@@ -233,12 +238,16 @@ fn label_page(page: &PDFPage, label: &str) {
             None,
         );
         note.setContents(Some(&NSString::from_str(label)));
-        note.setFont(Some(&NSFont::boldSystemFontOfSize(9.0)));
+        // The font the widths above are measured in, so PDFKit wraps no line of its own.
+        let font = NSFont::fontWithName_size(&NSString::from_str("Helvetica-Bold"), 9.0)
+            .unwrap_or_else(|| NSFont::boldSystemFontOfSize(9.0));
+        note.setFont(Some(&font));
         note.setColor(&NSColor::colorWithWhite_alpha(1.0, 0.9));
         page.addAnnotation(&note);
     }
 }
 
+/// A `file://` URL for a local path.
 pub fn file_url(path: &Path) -> Retained<NSURL> {
     NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()))
 }

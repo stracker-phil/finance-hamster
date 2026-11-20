@@ -328,6 +328,19 @@ mod bundling {
     }
 
     #[test]
+    fn a_label_of_several_lines_is_still_one_annotation_on_one_page() {
+        let bytes = bundle(&[part(
+            "Alpha",
+            2,
+            Some("A1 · Anlage\nQuittung\nStromrechnung"),
+        )])
+        .expect("bundle");
+
+        assert_eq!(count(&bytes, b"/FreeText"), 1);
+        assert_eq!(Pdf::count_of(&bytes), Some(2));
+    }
+
+    #[test]
     fn a_part_that_is_not_a_pdf_fails_the_whole_bundle() {
         let broken = Part {
             bytes: b"nope".to_vec(),

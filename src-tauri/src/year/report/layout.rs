@@ -2,7 +2,7 @@
 //! table grouped by Kennzahl, each page with its footer.
 
 use super::model::{Made, Proof, Report, ReportKennzahl, ReportRow};
-use crate::platform::pdf::metrics::{fit, width};
+use crate::platform::pdf::metrics::{fit, width, wrap};
 use crate::platform::pdf::write::{A4_HEIGHT, Fill, Font, Run, Sheet, Stroke};
 use crate::taxyears::YearState;
 
@@ -101,11 +101,18 @@ impl Pages {
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppendixEntry {
     pub label: String,
+    /// Printed under the label.
+    pub note: Option<String>,
     pub first_page: usize,
 }
 
-/// Rows of the appendix index per page.
+/// Lines of the appendix index per page; an entry takes one plus its note's.
 pub const APPENDIX_ROWS: usize = 40;
+
+/// Most lines of a note the bundle prints, in the index and in a document's label.
+pub const NOTE_LINES: usize = 6;
+const NOTE_SIZE: f32 = 8.0;
+const NOTE_INDENT: f32 = 12.0;
 
 /// The report's pages; with `appendix`, an index of the documents that follow it ends the report.
 pub fn pages(
@@ -126,30 +133,54 @@ pub fn pages(
     p.sheets
 }
 
+fn appendix_header(p: &mut Pages, first: bool) {
+    p.new_page();
+    let title = if first {
+        "Anhang"
+    } else {
+        "Anhang (Fortsetzung)"
+    };
+    p.text(LEFT, 14.0, Font::HelveticaBold, title);
+    p.down(24.0);
+    p.text(LEFT, 8.0, Font::HelveticaBold, "Dokument");
+    p.right(RIGHT, 8.0, Font::HelveticaBold, "ab Seite");
+    p.rule(4.0, 0.0, 0.6);
+}
+
 fn appendix_index(p: &mut Pages, entries: &[AppendixEntry]) {
-    for (i, chunk) in entries.chunks(APPENDIX_ROWS).enumerate() {
-        p.new_page();
-        let title = if i == 0 {
-            "Anhang"
-        } else {
-            "Anhang (Fortsetzung)"
-        };
-        p.text(LEFT, 14.0, Font::HelveticaBold, title);
-        p.down(24.0);
-        p.text(LEFT, 8.0, Font::HelveticaBold, "Dokument");
-        p.right(RIGHT, 8.0, Font::HelveticaBold, "ab Seite");
-        p.rule(4.0, 0.0, 0.6);
-        for entry in chunk {
-            p.down(15.0);
-            p.text(
-                LEFT,
-                9.0,
+    let label_width = RIGHT - LEFT - 70.0;
+    let mut used = None;
+    for entry in entries {
+        let note = entry.note.as_deref().map_or_else(Vec::new, |note| {
+            wrap(
                 Font::Helvetica,
-                &fit(Font::Helvetica, 9.0, &entry.label, RIGHT - LEFT - 70.0),
-            );
-            p.right(RIGHT, 9.0, Font::Helvetica, &entry.first_page.to_string());
-            p.rule(4.0, LIGHT, 0.4);
+                NOTE_SIZE,
+                note,
+                label_width - NOTE_INDENT,
+                NOTE_LINES,
+            )
+        });
+        let lines = 1 + note.len();
+        match used {
+            Some(n) if n + lines <= APPENDIX_ROWS => used = Some(n + lines),
+            _ => {
+                appendix_header(p, used.is_none());
+                used = Some(lines);
+            }
         }
+        p.down(15.0);
+        p.text(
+            LEFT,
+            9.0,
+            Font::Helvetica,
+            &fit(Font::Helvetica, 9.0, &entry.label, label_width),
+        );
+        p.right(RIGHT, 9.0, Font::Helvetica, &entry.first_page.to_string());
+        for line in &note {
+            p.down(11.0);
+            p.text(LEFT + NOTE_INDENT, NOTE_SIZE, Font::Helvetica, line);
+        }
+        p.rule(4.0, LIGHT, 0.4);
     }
 }
 

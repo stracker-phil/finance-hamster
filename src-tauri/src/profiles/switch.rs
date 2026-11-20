@@ -22,6 +22,10 @@ pub fn prepare(
     if let Err(e) = crate::rules::ensure_builtins(db, now, Source::App) {
         log::warn!("Couldn't add the built-in rules: {e}");
     }
+    // Files kept before other documents were named by date and title move once.
+    if let Err(e) = crate::others::files::relocate(db, db.dir()) {
+        log::warn!("Couldn't move other document files: {e}");
+    }
     match crate::taxyears::start_on_launch(db, chrono::Local::now()) {
         Ok(written) => written
             .into_iter()

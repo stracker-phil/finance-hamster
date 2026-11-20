@@ -362,7 +362,23 @@ mod tests {
         (1..=count)
             .map(|n| layout::AppendixEntry {
                 label: format!("B{n} · KZ 720 · Fachbuch {n}"),
+                note: None,
                 first_page: 100 + n,
+            })
+            .collect()
+    }
+
+    /// `count` entries that each carry a note of `lines` short lines, `Zeile 1`, `Zeile 2`, ….
+    fn noted_entries(count: usize, lines: usize) -> Vec<layout::AppendixEntry> {
+        let note = (1..=lines)
+            .map(|n| format!("Zeile {n}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        entries(count)
+            .into_iter()
+            .map(|entry| layout::AppendixEntry {
+                note: Some(note.clone()),
+                ..entry
             })
             .collect()
     }
@@ -442,6 +458,64 @@ mod tests {
         );
         assert!(has_words(&pages[3], "141"), "{:?}", pages[3]);
         assert!(has_words(&pages[3], "Seite 4 von 4"), "{:?}", pages[3]);
+    }
+
+    #[test]
+    fn a_note_is_printed_line_by_line_under_its_entry_label() {
+        let mut list = entries(2);
+        list[0].note = Some("Quittung\nStromrechnung".into());
+
+        let page = pages_with_appendix(&open_report(), &list).remove(2);
+
+        let at = |text: &str| {
+            page.find(text)
+                .unwrap_or_else(|| panic!("{text}: {page:?}"))
+        };
+        assert!(at("Fachbuch 1") < at("Quittung"), "{page:?}");
+        assert!(at("Quittung") < at("Stromrechnung"), "{page:?}");
+        assert!(at("Stromrechnung") < at("Fachbuch 2"), "{page:?}");
+    }
+
+    #[test]
+    fn a_note_is_capped_at_six_lines_ending_in_an_ellipsis() {
+        let page = pages_with_appendix(&open_report(), &noted_entries(1, 10)).remove(2);
+
+        for shown in ["Zeile 1", "Zeile 5", "Zeile 6 …"] {
+            assert!(page.contains(shown), "{shown}: {page:?}");
+        }
+        assert!(!page.contains("Zeile 7"), "{page:?}");
+    }
+
+    #[test]
+    fn an_entry_takes_one_index_line_plus_its_note_lines() {
+        for (count, lines, index_pages) in [(10, 3, 1), (11, 3, 2), (5, 6, 1), (6, 6, 2)] {
+            let pages = pages_with_appendix(&open_report(), &noted_entries(count, lines));
+
+            assert_eq!(
+                pages.len(),
+                2 + index_pages,
+                "{count} entries with {lines} note lines"
+            );
+        }
+    }
+
+    #[test]
+    fn an_entry_whose_note_does_not_fit_moves_whole_to_the_continuation_page() {
+        let pages = pages_with_appendix(&open_report(), &noted_entries(14, 2));
+
+        assert_eq!(pages.len(), 4);
+        assert!(pages[2].contains("Fachbuch 13"), "{:?}", pages[2]);
+        assert!(!pages[2].contains("Fachbuch 14"), "{:?}", pages[2]);
+        assert!(
+            has_words(&pages[3], "Anhang (Fortsetzung)"),
+            "{:?}",
+            pages[3]
+        );
+        let continued = &pages[3];
+        let label = continued.find("Fachbuch 14").expect("entry 14");
+        let note = continued.find("Zeile 1").expect("its note");
+        assert!(label < note, "{continued:?}");
+        assert!(has_words(continued, "114"), "{continued:?}");
     }
 
     #[test]

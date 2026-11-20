@@ -11,7 +11,6 @@ use crate::db::{Change, Db, Op, Source, Written};
 use crate::documents::add::text_of;
 use crate::documents::{files, guess};
 use crate::error::{AppError, AppResult};
-use crate::statements::import::slug;
 
 /// One change to an other document; a blank date clears it.
 #[derive(Deserialize, Clone, Debug, PartialEq, TS)]
@@ -41,8 +40,8 @@ fn stem(name: &str) -> String {
         .to_string()
 }
 
-/// Adds a PDF under its file name as title, dated by the first date in its text; the change and the new
-/// document's id.
+/// Adds a PDF under its file name as title, dated by the first date in its text, filed as `files::wanted_base`
+/// says; the change and the new document's id.
 pub fn add(
     db: &Db,
     config_dir: &Path,
@@ -59,30 +58,30 @@ pub fn add(
         )));
     }
     let title = stem(original_name);
-    // `slug` falls back to an account's name for text without letters or digits.
-    let name = if title.chars().any(char::is_alphanumeric) {
-        slug(&title)
-    } else {
-        "document".to_string()
-    };
-    let file = files::copy_to(
-        config_dir,
-        &format!("{}/other/{name}.pdf", files::FOLDER),
-        bytes,
-        &hash,
-    )?;
-    let row = OtherRow {
+    let mut row = OtherRow {
         id: uuid::Uuid::new_v4().to_string(),
         title: title.clone(),
         date: guess::guess(&text_of(bytes), &[])
             .invoice_date
             .map(date::iso),
         note: String::new(),
-        file,
+        file: String::new(),
         file_hash: hash,
         created_at: now,
         export_year: None,
     };
+    let held = db
+        .read(super::others)?
+        .into_iter()
+        .map(|r| r.file)
+        .collect();
+    row.file = files::copy_beside(
+        config_dir,
+        &super::files::wanted_base(&row),
+        bytes,
+        &row.file_hash,
+        &held,
+    )?;
     let written = db.write(
         Op::new(
             crate::tr!("Add {title}", "{title} hinzufügen"),

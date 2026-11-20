@@ -32,6 +32,7 @@ pub async fn undo(app: AppHandle, state: State<'_, AppState>) -> AppResult<Optio
     if let Some(written) = &written {
         announce(&app, written);
         crate::documents::commands::relocate(&app, &state);
+        crate::others::commands::relocate(&app, &state);
     }
     Ok(written.map(|w| w.label))
 }
@@ -42,6 +43,7 @@ pub async fn redo(app: AppHandle, state: State<'_, AppState>) -> AppResult<Optio
     if let Some(written) = &written {
         announce(&app, written);
         crate::documents::commands::relocate(&app, &state);
+        crate::others::commands::relocate(&app, &state);
     }
     Ok(written.map(|w| w.label))
 }

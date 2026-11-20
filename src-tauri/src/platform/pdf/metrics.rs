@@ -81,6 +81,40 @@ pub fn fit(font: Font, size: f32, text: &str, max: f32) -> String {
     format!("{}…", kept.trim_end())
 }
 
+/// `text` broken into lines of at most `max` points, its own line breaks kept and blank lines dropped; past
+/// `most` lines the last one kept ends in "…". A word wider than a line is cut to fit.
+pub fn wrap(font: Font, size: f32, text: &str, max: f32, most: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            let joined = if line.is_empty() {
+                word.to_string()
+            } else {
+                format!("{line} {word}")
+            };
+            if width(font, size, &joined) <= max {
+                line = joined;
+            } else {
+                if !line.is_empty() {
+                    lines.push(line);
+                }
+                line = fit(font, size, word, max);
+            }
+        }
+        if !line.is_empty() {
+            lines.push(line);
+        }
+    }
+    if lines.len() > most {
+        lines.truncate(most);
+        if let Some(last) = lines.last_mut() {
+            *last = fit(font, size, &format!("{last} …"), max);
+        }
+    }
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +172,61 @@ mod tests {
     #[test]
     fn the_cut_does_not_leave_a_space_before_the_ellipsis() {
         assert_eq!(fit(Font::Courier, 10.0, "abc defgh", 30.0), "abc…");
+    }
+
+    #[test]
+    fn wrap_breaks_a_text_into_lines_that_fit() {
+        let lines = wrap(Font::Courier, 10.0, "aaa bbb ccc ddd", 42.0, 10);
+
+        assert_eq!(lines, ["aaa bbb", "ccc ddd"]);
+    }
+
+    #[test]
+    fn wrap_breaks_at_every_width_without_exceeding_it() {
+        let text = "Fachbuch über die Einkommensteuer für Selbständige";
+        let lines = wrap(Font::Helvetica, 8.0, text, 100.0, 10);
+
+        assert!(lines.len() > 1, "{lines:?}");
+        assert_eq!(lines.join(" "), text);
+        for line in &lines {
+            assert!(width(Font::Helvetica, 8.0, line) <= 100.0, "{line}");
+        }
+    }
+
+    #[test]
+    fn wrap_keeps_the_text_own_line_breaks_and_drops_blank_lines() {
+        assert_eq!(
+            wrap(Font::Courier, 10.0, "ab cd\nef", 60.0, 10),
+            ["ab cd", "ef"]
+        );
+        assert_eq!(
+            wrap(Font::Courier, 10.0, "ab\n\n   \ncd\n", 60.0, 10),
+            ["ab", "cd"]
+        );
+        assert!(wrap(Font::Courier, 10.0, "", 60.0, 10).is_empty());
+        assert!(wrap(Font::Courier, 10.0, " \n ", 60.0, 10).is_empty());
+    }
+
+    #[test]
+    fn wrap_ends_the_last_kept_line_in_an_ellipsis_past_the_most_lines() {
+        let text = "aaa bbb ccc ddd eee fff";
+
+        assert_eq!(
+            wrap(Font::Courier, 10.0, text, 42.0, 2),
+            ["aaa bbb", "ccc dd…"]
+        );
+        assert_eq!(
+            wrap(Font::Courier, 10.0, text, 42.0, 3),
+            ["aaa bbb", "ccc ddd", "eee fff"]
+        );
+    }
+
+    #[test]
+    fn wrap_cuts_a_word_wider_than_a_line() {
+        assert_eq!(
+            wrap(Font::Courier, 10.0, "ab abcdefghij", 30.0, 10),
+            ["ab", "abcd…"]
+        );
     }
 
     #[test]
