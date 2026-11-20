@@ -634,7 +634,11 @@ export type LineChoice = { id: string, title: string,
 /**
  * `Business · Tue, 10 Nov 2026 · USD 129.00`.
  */
-detail: string, amount: string, };
+detail: string, 
+/**
+ * `10 Nov 2026`, for the document's list of its payments.
+ */
+day: string, amount: string, };
 
 /**
  * One condition; amounts compare without sign, so `above 10` keeps a payment of €12 and a credit of €12.

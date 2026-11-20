@@ -124,7 +124,7 @@ export function vendorsView(patch: Partial<VendorsView> = {}): VendorsView {
 
 /** A demo bank line offered as the payment of an invoice, with `patch` applied. */
 export function lineChoice(patch: Partial<LineChoice> = {}): LineChoice {
-  return { id: "line-1", title: "Demo Cloud Ltd", detail: "Business · Tue, 10 Nov · USD 129.00", amount: "−€121.23", ...patch };
+  return { id: "line-1", title: "Demo Cloud Ltd", day: "10 Nov 2026", detail: "Business · Tue, 10 Nov · USD 129.00", amount: "−€121.23", ...patch };
 }
 
 /** A demo invoice read and waiting in the Add document sheet, with `patch` applied. */

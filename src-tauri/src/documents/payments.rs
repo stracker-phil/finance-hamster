@@ -30,6 +30,8 @@ pub struct LineChoice {
     pub title: String,
     /// `Business · Tue, 10 Nov 2026 · USD 129.00`.
     pub detail: String,
+    /// `10 Nov 2026`, for the document's list of its payments.
+    pub day: String,
     pub amount: String,
 }
 
@@ -107,6 +109,9 @@ pub fn line_choice(
         id: t.id.clone(),
         title: transaction_title(t),
         detail: detail.join(" · "),
+        day: date::parse(&t.value_date)
+            .map(|d| date::day_month_year(d, order))
+            .unwrap_or_default(),
         amount: format_signed(&Money::eur(t.cents), format),
     }
 }

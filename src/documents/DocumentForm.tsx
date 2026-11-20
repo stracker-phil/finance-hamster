@@ -40,36 +40,36 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
           </div>
 
           <span>{text.bankLine}</span>
-          <div className="doc-form__lines">
-            {doc.lines.map((line) => (
-              <div key={line.id} className="doc-form__line">
-                <span className="line-picker__text">
-                  <span>{line.title}</span>
-                  <span className="add-doc__hint">{line.detail}</span>
-                </span>
-                <span className="choice__amount">{line.amount}</span>
-                <button type="button" className="icon-btn" aria-label={text.unlink(line.title)} onClick={() => save({ field: "unlink", line: line.id })}>
-                  <X size={14} />
-                </button>
-              </div>
-            ))}
-            <div className="doc-form__picker">
-              <button type="button" className="btn btn--small" onClick={() => setPicking(true)}>
-                <Link2 size={13} /> {doc.lines.length === 0 ? text.linkLine : text.linkAnother}
-              </button>
-              {picking && (
-                <LinePicker
-                  documentId={doc.id}
-                  onClose={() => setPicking(false)}
-                  onPick={(line) => {
-                    setPicking(false);
-                    save({ field: "link", line });
-                  }}
-                />
-              )}
-            </div>
+          <div className="doc-form__picker">
+            <button type="button" className="btn btn--small" onClick={() => setPicking(true)}>
+              <Link2 size={13} /> {doc.lines.length === 0 ? text.linkLine : text.linkAnother}
+            </button>
+            {picking && (
+              <LinePicker
+                documentId={doc.id}
+                onClose={() => setPicking(false)}
+                onPick={(line) => {
+                  setPicking(false);
+                  save({ field: "link", line });
+                }}
+              />
+            )}
             <FieldError message={errors["document.lines"]} />
           </div>
+          {doc.lines.length > 0 && (
+            <ul className="doc-lines" aria-label={text.bankLine}>
+              {doc.lines.map((line) => (
+                <li key={line.id} className="doc-lines__row" title={`${line.title} · ${line.detail}`}>
+                  <span className="doc-lines__day">{line.day}</span>
+                  <span className="doc-lines__title">{line.title}</span>
+                  <span className="doc-lines__amount">{line.amount}</span>
+                  <button type="button" className="icon-btn" aria-label={text.unlink(line.title)} onClick={() => save({ field: "unlink", line: line.id })}>
+                    <X size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <label htmlFor={`${id}-paid`}>{text.paid}</label>
           <div>

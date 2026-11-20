@@ -873,12 +873,14 @@ fn a_foreign_invoice_is_matched_by_original_amount_and_currency_and_the_vendors_
                 id: "l-fx".into(),
                 title: "PIXELFORGE LTD".into(),
                 detail: "Private · Tue, 10 Nov 2026 · USD 129.00".into(),
+                day: "10 Nov 2026".into(),
                 amount: "\u{2212}€118.71".into(),
             },
             LineChoice {
                 id: "l-token".into(),
                 title: "E-COMM PIXELFORGE SUBSCRIPTION".into(),
                 detail: "Private · Thu, 12 Nov 2026".into(),
+                day: "12 Nov 2026".into(),
                 amount: "\u{2212}€30.00".into(),
             },
         ]
@@ -965,6 +967,7 @@ fn line_choice(id: &str) -> LineChoice {
         id: id.into(),
         title: format!("Lastschrift {id}"),
         detail: "Private · Wed, 14 Oct 2026".into(),
+        day: "14 Oct 2026".into(),
         amount: "\u{2212}€46.90".into(),
     }
 }
@@ -1367,12 +1370,14 @@ fn the_page_of_a_dated_document_shows_its_lines_amount_vendor_items_and_estimate
                     id: "l-1".into(),
                     title: "Lastschrift SEITENWEISE".into(),
                     detail: "Private · Wed, 14 Oct 2026".into(),
+                    day: "14 Oct 2026".into(),
                     amount: "\u{2212}€46.90".into(),
                 },
                 LineChoice {
                     id: "l-2".into(),
                     title: "Lastschrift SEITENWEISE".into(),
                     detail: "Private · Tue, 20 Oct 2026".into(),
+                    day: "20 Oct 2026".into(),
                     amount: "\u{2212}€10.00".into(),
                 },
             ],
@@ -1683,6 +1688,7 @@ fn without_a_query_the_line_options_match_the_documents_invoice_facts() {
             id: "l-fx".into(),
             title: "PIXELFORGE LTD".into(),
             detail: "Private · Tue, 10 Nov 2026 · USD 129.00".into(),
+            day: "10 Nov 2026".into(),
             amount: "\u{2212}€118.71".into(),
         }]
     );
@@ -1824,6 +1830,7 @@ fn a_line_is_shown_as_the_picker_shows_it_and_an_unknown_id_is_none() {
             id: "l-1".into(),
             title: "Lastschrift SEITENWEISE".into(),
             detail: "Private · Wed, 14 Oct 2026".into(),
+            day: "14 Oct 2026".into(),
             amount: "\u{2212}€46.90".into(),
         })
     );

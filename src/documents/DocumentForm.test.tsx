@@ -100,12 +100,37 @@ describe("DocumentForm", () => {
   });
 
   describe("bank lines", () => {
-    it("lists the linked lines with their amount", () => {
+    it("lists the linked line with its day, title and amount", () => {
       renderForm();
 
-      expect(screen.getByText("Demo Cloud Ltd", { selector: ".line-picker__text span" })).toBeTruthy();
-      expect(screen.getByText("Business · Tue, 10 Nov · USD 129.00")).toBeTruthy();
-      expect(screen.getByText("−€121.23")).toBeTruthy();
+      const item = within(screen.getByRole("list", { name: "Bank line" })).getByRole("listitem");
+      expect(within(item).getByText("10 Nov 2026")).toBeTruthy();
+      expect(within(item).getByText("Demo Cloud Ltd")).toBeTruthy();
+      expect(within(item).getByText("−€121.23")).toBeTruthy();
+      expect(item.getAttribute("title")).toBe("Demo Cloud Ltd · Business · Tue, 10 Nov · USD 129.00");
+    });
+
+    it("lists several linked lines in order and unlinks the chosen one", async () => {
+      renderForm({
+        lines: [
+          lineChoice({ id: "line-1", title: "Demo Cloud Ltd", day: "10 Nov 2026", amount: "−€121.23" }),
+          lineChoice({ id: "line-2", title: "Example Market", day: "12 Nov 2026", amount: "−€20.00" }),
+          lineChoice({ id: "line-3", title: "Sample Hosting", day: "15 Nov 2026", amount: "−€5.50" }),
+        ],
+      });
+
+      const items = within(screen.getByRole("list", { name: "Bank line" })).getAllByRole("listitem");
+      expect(items.map((li) => li.textContent)).toEqual(["10 Nov 2026Demo Cloud Ltd−€121.23", "12 Nov 2026Example Market−€20.00", "15 Nov 2026Sample Hosting−€5.50"]);
+
+      await userEvent.click(within(items[1]).getByRole("button", { name: "Unlink Example Market" }));
+
+      expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "unlink", line: "line-2" });
+    });
+
+    it("shows no list without linked lines", () => {
+      renderForm({ lines: [] });
+
+      expect(screen.queryByRole("list", { name: "Bank line" })).toBeNull();
     });
 
     it("unlinks a line", async () => {
@@ -116,13 +141,13 @@ describe("DocumentForm", () => {
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "unlink", line: "line-1" });
     });
 
-    it("offers Link a Bank Line… without lines and Link Another Payment… with one", () => {
+    it("offers Link a Bank Line… without lines and Link Another… with one", () => {
       const { unmount } = renderForm({ lines: [] });
       expect(screen.getByRole("button", { name: "Link a Bank Line…" })).toBeTruthy();
       unmount();
 
       renderForm();
-      expect(screen.getByRole("button", { name: "Link Another Payment…" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Link Another…" })).toBeTruthy();
     });
 
     it("shows a refused link under the lines, with no toast", async () => {

@@ -31,9 +31,15 @@
 .doc-form__money { width: 120px; text-align: right; }
 .doc-form__currency { width: 64px; text-transform: uppercase; }
 .doc-form__amount { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
-.doc-form__lines { display: flex; flex-direction: column; gap: 6px; }
-.doc-form__line { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; }
-.doc-form__picker { position: relative; }
+/* The payments span the form: date first, so a standing invoice's months read down the list. */
+.doc-lines { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 8px; max-height: 236px; overflow-y: auto; }
+.doc-lines__row { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px 0 10px; color: var(--text); }
+.doc-lines__row + .doc-lines__row { border-top: 1px solid var(--hairline); }
+.doc-lines__day { flex: none; width: 100px; font-variant-numeric: tabular-nums; }
+.doc-lines__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+.doc-lines__amount { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.doc-form__picker { position: relative; min-width: 0; }
+.doc-form__picker > .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-form__more { margin-top: 16px; font-weight: 500; font-size: 12px; color: var(--text-tertiary); }
 .doc-form__invoice { margin-top: 10px; flex-wrap: wrap; }
 .note-field { width: 100%; resize: none; overflow: hidden; min-height: 52px; padding: 8px 10px; font: inherit; line-height: 1.45; }
