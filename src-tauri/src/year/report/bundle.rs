@@ -312,7 +312,7 @@ mod tests {
         let pages = pages_of(&bytes);
         assert_eq!(pages.len(), 8);
         assert!(
-            has_words(&pages[0], "Werbungskosten 2026"),
+            has_words(&pages[0], "Arbeitnehmerveranlagung 2026"),
             "{:?}",
             pages[0]
         );

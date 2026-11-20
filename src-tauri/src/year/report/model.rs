@@ -9,7 +9,7 @@ use crate::date::DateOrder;
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::i18n::with_lang;
-use crate::money::copy_value;
+use crate::money::{format_plain, parse_cents};
 use crate::settings::{Language, NumberFormat};
 use crate::taxrules::model::Ruleset;
 use crate::taxyears::{self, YearState};
@@ -31,7 +31,7 @@ pub struct Report {
     pub ruleset: String,
     pub made: Made,
     pub state: YearState,
-    /// The sum to enter, `1228,40`.
+    /// The sum to enter, `1.228,40`.
     pub total: String,
     /// Every Kennzahl in FinanzOnline's order, those without an amount too.
     pub kennzahlen: Vec<ReportKennzahl>,
@@ -46,7 +46,7 @@ pub struct Report {
 pub struct ReportKennzahl {
     pub kz: String,
     pub name: String,
-    /// The value to enter, `0,00` when nothing counts.
+    /// The value to enter, `1.228,40`, `0,00` when nothing counts.
     pub copy: String,
     /// Reported by others: listed for reference, never entered.
     pub reported: bool,
@@ -128,7 +128,7 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
         kennzahlen.push(ReportKennzahl {
             kz: view.kz.clone(),
             name: view.name.clone(),
-            copy: view.copy.clone(),
+            copy: parse_cents(&view.copy).map_or_else(|| view.copy.clone(), grouped),
             reported: view.reported,
             hint: view.hint.as_deref().map(euro_after),
             rows,
@@ -140,7 +140,7 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
         ruleset: page.ruleset.clone(),
         made,
         state: page.state,
-        total: copy_value(total),
+        total: grouped(total),
         answers: answers(&page),
         open: if matches!(made, Made::Closing(_)) {
             Vec::new()
@@ -150,6 +150,11 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
         kennzahlen,
         receipts,
     })
+}
+
+/// `1.228,40`: grouped thousands, a decimal comma and no currency.
+fn grouped(cents: i64) -> String {
+    format_plain(cents, FORMAT)
 }
 
 /// The evidence PDF of each amount that has one.
@@ -189,7 +194,7 @@ fn report_row(
         ),
         title,
         detail: euro_after(&without_day(&row.detail, p.date.as_deref())),
-        amount: copy_value(p.cents),
+        amount: grouped(p.cents),
         draft: row.draft,
         proof,
     }
@@ -429,6 +434,18 @@ mod tests {
             .flat_map(|k| k.rows.iter().map(|r| r.amount.as_str()))
             .collect();
         assert_eq!(rows, ["46,90", "72,00"]);
+    }
+
+    #[test]
+    fn amounts_over_a_thousand_are_grouped_in_the_kennzahl_the_total_and_the_row() {
+        let (_dir, db) = open_year();
+        finished(&db, "doc-a", "books", "2026-10-14", 148_000, 100);
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        assert_eq!(kz(&report, "720").copy, "1.480,00");
+        assert_eq!(kz(&report, "720").rows[0].amount, "1.480,00");
+        assert_eq!(report.total, "1.480,00");
     }
 
     #[test]

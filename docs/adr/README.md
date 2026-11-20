@@ -94,6 +94,7 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0082](0082-a-standing-invoice-has-a-document-per-year.md) | A standing invoice has a document per tax year | Accepted (2026-11-20) |
 | [0083](0083-the-line-picker-offers-the-documents-year.md) | The line picker offers the document's year | Accepted (2026-11-20) |
 | [0084](0084-review-can-be-narrowed-to-one-account.md) | Review can be narrowed to one account | Accepted (2026-11-20) |
-| [0085](0085-the-tax-year-report-is-german-and-lists-every-kennzahl.md) | The tax year report is German and lists every Kennzahl | Accepted (2026-11-20) |
+| [0085](0085-the-tax-year-report-is-german-and-lists-every-kennzahl.md) | The tax year report is German and lists every Kennzahl | Accepted (2026-11-20); number format and cover superseded by 0088 |
 | [0086](0086-the-tax-year-bundle-holds-every-receipt-once.md) | The tax year bundle holds every receipt once | Accepted (2026-11-20) |
 | [0087](0087-links-open-pages-and-never-change-anything.md) | Links open pages and never change anything | Accepted (2026-11-20) |
+| [0088](0088-the-report-is-headed-as-the-arbeitnehmerveranlagung.md) | The report is headed as the Arbeitnehmerveranlagung | Accepted (2026-11-20) |

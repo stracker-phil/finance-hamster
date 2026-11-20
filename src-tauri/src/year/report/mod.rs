@@ -95,7 +95,8 @@ mod tests {
         let pages = pages_of(&pdf(&open_report(), None));
 
         for expected in [
-            "Werbungskosten 2026",
+            "Arbeitnehmerveranlagung 2026",
+            "Kennzahlen für FinanzOnline",
             "720",
             "Books",
             "46,90",
@@ -118,11 +119,81 @@ mod tests {
     fn an_exported_open_year_is_marked_preliminary_on_the_cover_and_every_footer() {
         let pages = pages_of(&pdf(&open_report(), None));
 
-        assert!(pages[0].contains("VORLÄUFIG"), "{:?}", pages[0]);
+        assert!(has_words(&pages[0], "VORLÄUFIG"), "{:?}", pages[0]);
         assert!(pages[0].contains("Exportiert am 20.11.2026"));
         for page in &pages {
-            assert!(page.contains("Werbungskosten 2026 · VORLÄUFIG"), "{page:?}");
+            assert!(
+                has_words(page, "Arbeitnehmerveranlagung 2026 · Werbungskosten · VORLÄUFIG"),
+                "{page:?}"
+            );
         }
+    }
+
+    #[test]
+    fn the_footer_of_a_final_report_has_no_preliminary_mark() {
+        let closing = report(Made::Closing(date(13, 11)), YearState::Open, 1);
+
+        let pages = pages_of(&pdf(&closing, None));
+
+        for page in &pages {
+            assert!(
+                has_words(page, "Arbeitnehmerveranlagung 2026 · Werbungskosten"),
+                "{page:?}"
+            );
+            assert!(!page.contains("VORLÄUFIG"), "{page:?}");
+        }
+    }
+
+    #[test]
+    fn the_cover_opens_with_the_date_and_ruleset_then_the_headline_and_the_form() {
+        let pages = pages_of(&pdf(&open_report(), Some(IDENTITY)));
+        let lines: Vec<&str> = pages[0].lines().collect();
+        let at = |text: &str| {
+            lines
+                .iter()
+                .position(|l| has_words(l, text))
+                .unwrap_or_else(|| panic!("{text}: {:?}", pages[0]))
+        };
+
+        let order = [
+            at("Exportiert am 20.11.2026"),
+            at("Regelwerk 2026 v1"),
+            at("Arbeitnehmerveranlagung 2026"),
+            at("Werbungskosten · Formular L1"),
+            at("Mira Beispiel"),
+            at("Steuernummer 00 000/0000"),
+            at("Kennzahlen für FinanzOnline"),
+        ];
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+    }
+
+    #[test]
+    fn the_name_and_the_tax_number_are_on_separate_lines() {
+        let pages = pages_of(&pdf(&open_report(), Some(IDENTITY)));
+
+        let name = pages[0].lines().find(|l| has_words(l, "Mira Beispiel"));
+        let number = pages[0]
+            .lines()
+            .find(|l| has_words(l, "Steuernummer 00 000/0000"));
+
+        assert!(name.is_some() && number.is_some(), "{:?}", pages[0]);
+        assert!(!has_words(name.unwrap(), "Steuernummer"), "{name:?}");
+        assert!(!has_words(number.unwrap(), "Mira"), "{number:?}");
+    }
+
+    #[test]
+    fn amounts_over_a_thousand_keep_their_grouping_on_the_cover_and_in_the_details() {
+        let mut big = open_report();
+        big.total = "1.480,00".into();
+        big.kennzahlen[0].copy = "1.480,00".into();
+        big.kennzahlen[0].rows[0].amount = "1.480,00".into();
+
+        let pages = pages_of(&pdf(&big, None));
+
+        assert!(has_words(&pages[0], "1.480,00"), "{:?}", pages[0]);
+        assert!(has_words(&pages[1], "1.480,00"), "{:?}", pages[1]);
+        let on_cover = pages[0].matches("1.480,00").count();
+        assert_eq!(on_cover, 2, "{:?}", pages[0]);
     }
 
     #[test]
@@ -184,7 +255,7 @@ mod tests {
             "20,00",
             "B1",
         ] {
-            assert!(pages[1].contains(expected), "{expected}: {:?}", pages[1]);
+            assert!(has_words(&pages[1], expected), "{expected}: {:?}", pages[1]);
         }
         assert!(!pages[1].contains("(Fortsetzung)"));
     }
@@ -249,7 +320,12 @@ mod tests {
         let with = pages_of(&pdf(&open_report(), Some(IDENTITY)));
         let without = pages_of(&pdf(&open_report(), None));
 
-        assert!(with[0].contains(IDENTITY), "{:?}", with[0]);
+        assert!(has_words(&with[0], "Mira Beispiel"), "{:?}", with[0]);
+        assert!(
+            has_words(&with[0], "Steuernummer 00 000/0000"),
+            "{:?}",
+            with[0]
+        );
         assert!(!without[0].contains("Mira Beispiel"));
         assert!(!without[0].contains("Steuernummer"));
     }

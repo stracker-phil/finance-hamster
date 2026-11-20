@@ -307,9 +307,9 @@ pub async fn year_export_contents(
 #[tauri::command]
 pub async fn year_export(app: AppHandle, year: i32, documents: bool) -> AppResult<bool> {
     let name = if documents {
-        format!("Werbungskosten {year} mit Belegen.pdf")
+        format!("Arbeitnehmerveranlagung {year} mit Belegen.pdf")
     } else {
-        format!("Werbungskosten {year}.pdf")
+        format!("Arbeitnehmerveranlagung {year}.pdf")
     };
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()

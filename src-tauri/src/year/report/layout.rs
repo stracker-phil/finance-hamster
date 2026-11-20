@@ -64,6 +64,11 @@ impl Pages {
         });
     }
 
+    fn center(&mut self, size: f32, font: Font, text: &str) {
+        let x = (LEFT + RIGHT - width(font, size, text)) / 2.0;
+        self.text(x, size, font, text);
+    }
+
     fn right(&mut self, right: f32, size: f32, font: Font, text: &str) {
         self.text(right - width(font, size, text), size, font, text);
     }
@@ -156,41 +161,47 @@ fn day(date: chrono::NaiveDate) -> String {
     date.format("%d.%m.%Y").to_string()
 }
 
+/// The year's headline: the return the Werbungskosten belong to.
+fn headline(report: &Report) -> String {
+    format!("Arbeitnehmerveranlagung {}", report.year)
+}
+
 fn cover(p: &mut Pages, report: &Report, identity: Option<&str>) {
-    p.text(
-        LEFT,
-        20.0,
-        Font::HelveticaBold,
-        &format!("Werbungskosten {}", report.year),
-    );
-    p.down(18.0);
-    p.text(
-        LEFT,
-        9.5,
-        Font::Helvetica,
-        &format!(
-            "Zusammenfassung für die Steuererklärung · Regelwerk {}",
-            report.ruleset
-        ),
-    );
-    p.down(14.0);
     let made = match report.made {
         Made::Closing(date) => format!("Abgeschlossen am {}", day(date)),
-        Made::Exported(date) if report.state == YearState::Closed => {
-            format!("Steuerjahr abgeschlossen · Exportiert am {}", day(date))
-        }
         Made::Exported(date) => format!("Exportiert am {}", day(date)),
     };
-    p.text(LEFT, 9.5, Font::Helvetica, &made);
+    p.right(RIGHT, 8.0, Font::Helvetica, &made);
+    p.down(11.0);
+    p.right(
+        RIGHT,
+        8.0,
+        Font::Helvetica,
+        &format!("Regelwerk {}", report.ruleset),
+    );
+    p.down(30.0);
+    p.center(22.0, Font::HelveticaBold, &headline(report));
+    p.down(20.0);
+    p.center(11.0, Font::Helvetica, "Werbungskosten · Formular L1");
     if let Some(identity) = identity {
-        p.down(14.0);
-        p.text(LEFT, 9.5, Font::Helvetica, identity);
+        let mut parts = identity.split(" · ");
+        if let Some(name) = parts.next() {
+            p.down(28.0);
+            p.center(12.0, Font::HelveticaBold, name);
+        }
+        for rest in parts {
+            p.down(15.0);
+            p.center(10.0, Font::Helvetica, rest);
+        }
+    }
+    if report.state == YearState::Closed && matches!(report.made, Made::Exported(_)) {
+        p.down(18.0);
+        p.center(9.0, Font::Helvetica, "Steuerjahr abgeschlossen");
     }
     if preliminary(report) {
-        p.down(26.0);
+        p.down(30.0);
         p.band(22.0);
-        p.text(
-            LEFT + 4.0,
+        p.center(
             10.0,
             Font::HelveticaBold,
             &format!(
@@ -199,7 +210,14 @@ fn cover(p: &mut Pages, report: &Report, identity: Option<&str>) {
             ),
         );
     }
-    p.down(34.0);
+    p.down(40.0);
+    p.text(
+        LEFT,
+        11.0,
+        Font::HelveticaBold,
+        "Kennzahlen für FinanzOnline",
+    );
+    p.down(20.0);
     kennzahl_table(p, report);
     if !report.answers.is_empty() {
         p.down(30.0);
@@ -357,7 +375,7 @@ fn detail_row(p: &mut Pages, row: &ReportRow) {
             Font::Helvetica,
             8.5,
             &row.detail,
-            AMOUNT_RIGHT - DETAIL_X - 50.0,
+            AMOUNT_RIGHT - DETAIL_X - 36.0,
         ),
     );
     p.right(AMOUNT_RIGHT, 8.5, Font::Helvetica, &row.amount);
@@ -373,12 +391,9 @@ fn detail_row(p: &mut Pages, row: &ReportRow) {
 fn footers(sheets: &mut [Sheet], report: &Report) {
     let count = sheets.len();
     let left = if preliminary(report) {
-        format!(
-            "Werbungskosten {} · VORLÄUFIG · Finance Hamster",
-            report.year
-        )
+        format!("{} · Werbungskosten · VORLÄUFIG", headline(report))
     } else {
-        format!("Werbungskosten {} · Finance Hamster", report.year)
+        format!("{} · Werbungskosten", headline(report))
     };
     for (i, sheet) in sheets.iter_mut().enumerate() {
         let right = format!("Seite {} von {count}", i + 1);
