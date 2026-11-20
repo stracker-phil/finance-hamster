@@ -1616,7 +1616,7 @@ dependencies = [
 
 [[package]]
 name = "hamster"
-version = "1.40.0"
+version = "1.41.0"
 dependencies = [
  "chrono",
  "clap",
