@@ -10,6 +10,7 @@ import { setLanguage } from "../../i18n";
 import { useStore } from "../../state/store";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { rulesOverview, rulesYear, rulesYearView } from "../../test/rules";
+import { settings } from "../../test/settings";
 import { SettingsOpen } from "../controls";
 import { TaxRulesPage, describeYear } from "./TaxRulesPage";
 
@@ -36,6 +37,8 @@ beforeEach(() => {
   mocked.rulesOverview.mockResolvedValue(rulesOverview([rulesYear(), CLOSED_2025]));
   mocked.rulesYear.mockResolvedValue(rulesYearView());
   mocked.rulesStartNext.mockResolvedValue("Start 2027");
+  mocked.getSettings.mockResolvedValue(settings());
+  mocked.updateSettings.mockResolvedValue(settings());
 });
 
 describe("describeYear", () => {
@@ -159,6 +162,54 @@ describe("TaxRulesPage", () => {
 
         await waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "No rules for 2027" }]));
       });
+    });
+  });
+
+  describe("tax year report identity", () => {
+    const name = () => screen.getByLabelText<HTMLInputElement>("Name");
+    const taxNumber = () => screen.getByLabelText<HTMLInputElement>("Tax number");
+
+    it("shows the saved name and tax number in the Tax year report group", async () => {
+      mocked.getSettings.mockResolvedValue(settings({ reportName: "Alex Example", taxNumber: "12 345/6789" }));
+      renderPage();
+
+      expect(screen.getByText("Tax year report")).toBeTruthy();
+      await waitFor(() => expect(name().value).toBe("Alex Example"));
+      expect(taxNumber().value).toBe("12 345/6789");
+    });
+
+    it("shows empty fields by default", async () => {
+      renderPage();
+
+      await screen.findByText("Built-in rules 2026 v1 · open");
+      expect(name().value).toBe("");
+      expect(taxNumber().value).toBe("");
+    });
+
+    it("saves a typed name on blur", async () => {
+      renderPage();
+
+      await userEvent.type(name(), "Alex Example");
+      await userEvent.tab();
+
+      expect(mocked.updateSettings).toHaveBeenCalledWith({ reportName: "Alex Example" });
+    });
+
+    it("saves a typed tax number on Return", async () => {
+      renderPage();
+
+      await userEvent.type(taxNumber(), "12 345/6789{Enter}");
+
+      expect(mocked.updateSettings).toHaveBeenCalledWith({ taxNumber: "12 345/6789" });
+    });
+
+    it("saves nothing when a field is left unchanged", async () => {
+      renderPage();
+
+      await userEvent.click(name());
+      await userEvent.tab();
+
+      expect(mocked.updateSettings).not.toHaveBeenCalled();
     });
   });
 

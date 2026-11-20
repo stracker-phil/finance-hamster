@@ -56,6 +56,8 @@
 .entry-add__note--error { color: var(--danger-text); }
 
 /* Close Year */
+.export-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.export-choices .choice__text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .close-list { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .close-list__item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-secondary); }
 .close-list__item--blocker { color: var(--text); font-weight: 500; }

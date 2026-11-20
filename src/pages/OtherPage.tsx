@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { api, type OtherEdit } from "../api";
 import { SavedInput } from "../components/SavedInput";
+import { PopUpButton } from "../components/menu";
 import { DetailLayout } from "../documents/DetailLayout";
 import { useT } from "../i18n";
 import { FieldError, NoteField, useFieldSave } from "../lib/fieldSave";
@@ -38,6 +39,13 @@ export function OtherPage({ otherId }: { otherId: string }) {
           <label htmlFor={`${id}-date`}>{text.otherDate}</label>
           <SavedInput id={`${id}-date`} type="date" value={doc.date} onSave={(value) => save({ field: "date", value })} />
           <FieldError message={errors["other.date"]} />
+          <label htmlFor={`${id}-export`}>{text.otherExport}</label>
+          <PopUpButton
+            id={`${id}-export`}
+            value={doc.exportYear ?? 0}
+            options={[{ value: 0, label: text.otherExportNone }, ...doc.exportYears.map((year) => ({ value: year, label: text.otherExportYear(year) }))]}
+            onChange={(year) => save({ field: "exportYear", year: year === 0 ? null : year })}
+          />
           <span>{text.note}</span>
           <NoteField value={doc.note} label={text.note} onSave={(value) => save({ field: "note", text: value })} />
           <div className="detail__actions">

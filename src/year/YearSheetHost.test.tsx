@@ -40,6 +40,13 @@ describe("YearSheetHost", () => {
     expect(await screen.findByRole("dialog", { name: "Categories for 2025" })).toBeTruthy();
   });
 
+  it("shows the Export sheet of the chosen year", async () => {
+    useStore.setState({ yearSheet: { kind: "export", year: 2025 } });
+    renderWithQuery(<YearSheetHost />);
+
+    expect(await screen.findByRole("dialog", { name: "Export Tax Year 2025" })).toBeTruthy();
+  });
+
   it("clears the choice and removes the sheet when it is closed", async () => {
     useStore.setState({ yearSheet: { kind: "categories", year: 2025 } });
     renderWithQuery(<YearSheetHost />);

@@ -1,5 +1,6 @@
 //! The tax year report as a PDF (ADR 0085), for Export Tax Year and for the snapshot taken on closing.
 
+pub mod bundle;
 mod layout;
 pub mod model;
 
@@ -9,7 +10,7 @@ use crate::platform::pdf::write;
 
 /// The report's PDF; `identity` is the owner's name and tax number line, when set.
 pub fn pdf(report: &Report, identity: Option<&str>) -> Vec<u8> {
-    write::write_sheets(&layout::pages(report, identity))
+    write::write_sheets(&layout::pages(report, identity, None))
 }
 
 #[cfg(test)]
@@ -276,6 +277,92 @@ mod tests {
         assert!(cover.contains("Angaben"), "{cover:?}");
         assert!(cover.contains("Telearbeitstage"));
         assert!(cover.contains("30 days"));
+    }
+
+    fn entries(count: usize) -> Vec<layout::AppendixEntry> {
+        (1..=count)
+            .map(|n| layout::AppendixEntry {
+                label: format!("B{n} · KZ 720 · Fachbuch {n}"),
+                first_page: 100 + n,
+            })
+            .collect()
+    }
+
+    fn pages_with_appendix(report: &Report, entries: &[layout::AppendixEntry]) -> Vec<String> {
+        pages_of(&write::write_sheets(&layout::pages(
+            report,
+            None,
+            Some(entries),
+        )))
+    }
+
+    #[test]
+    fn the_appendix_index_lists_each_document_with_its_first_page_after_the_report() {
+        let pages = pages_with_appendix(&open_report(), &entries(2));
+
+        assert_eq!(pages.len(), 3);
+        for expected in [
+            "Anhang",
+            "Dokument",
+            "ab Seite",
+            "B1 · KZ 720 · Fachbuch 1",
+            "B2 · KZ 720 · Fachbuch 2",
+            "Seite 3 von 3",
+        ] {
+            assert!(pages[2].contains(expected), "{expected}: {:?}", pages[2]);
+        }
+        let row = |label: &str| {
+            pages[2]
+                .lines()
+                .find(|l| l.contains(label))
+                .and_then(|l| l.split_whitespace().last())
+                .unwrap_or_default()
+                .to_string()
+        };
+        assert_eq!(row("Fachbuch 1"), "101");
+        assert_eq!(row("Fachbuch 2"), "102");
+        assert!(!pages[2].contains("Fortsetzung"));
+    }
+
+    #[test]
+    fn without_an_appendix_the_report_ends_with_its_details() {
+        let without = pages_of(&write::write_sheets(&layout::pages(
+            &open_report(),
+            None,
+            None,
+        )));
+
+        assert_eq!(without.len(), 2);
+        assert!(without.iter().all(|p| !p.contains("Anhang")));
+    }
+
+    #[test]
+    fn forty_entries_fit_one_index_page_and_more_continue_on_further_ones() {
+        for (count, index_pages) in [(1, 1), (40, 1), (41, 2), (80, 2), (81, 3)] {
+            let pages = pages_with_appendix(&open_report(), &entries(count));
+
+            assert_eq!(pages.len(), 2 + index_pages, "{count} entries");
+            assert!(pages[2].contains("Anhang"), "{count}");
+            assert!(!pages[2].contains("Fortsetzung"), "{count}");
+            for page in &pages[3..] {
+                assert!(has_words(page, "Anhang (Fortsetzung)"), "{count}: {page:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_continued_index_page_lists_the_entries_after_the_fortieth() {
+        let pages = pages_with_appendix(&open_report(), &entries(41));
+
+        assert!(pages[2].contains("Fachbuch 40"), "{:?}", pages[2]);
+        assert!(!pages[2].contains("Fachbuch 41"), "{:?}", pages[2]);
+        assert!(
+            has_words(&pages[3], "B41 · KZ 720 · Fachbuch 41"),
+            "{:?}",
+            pages[3]
+        );
+        assert!(has_words(&pages[3], "141"), "{:?}", pages[3]);
+        assert!(has_words(&pages[3], "Seite 4 von 4"), "{:?}", pages[3]);
     }
 
     #[test]

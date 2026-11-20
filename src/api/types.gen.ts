@@ -173,6 +173,15 @@ entryId: string | null,
 lineId: string | null, };
 
 /**
+ * What a bundle of the year would hold, for the export sheet.
+ */
+export type BundleContents = { receipts: number, 
+/**
+ * PDFs the bundle can't find or read; each gets a page saying so.
+ */
+missing: number, payslip: boolean, others: number, };
+
+/**
  * One category of the year with its switch, for the Categories sheet.
  */
 export type CategoryChoice = { key: string, label: string, examples: string | null, shown: boolean, };
@@ -750,7 +759,7 @@ export type NumberFormat = "dot_decimal" | "comma_decimal";
 /**
  * One change to an other document; a blank date clears it.
  */
-export type OtherEdit = { "field": "title", text: string, } | { "field": "date", value: string, } | { "field": "note", text: string, };
+export type OtherEdit = { "field": "title", text: string, } | { "field": "date", value: string, } | { "field": "note", text: string, } | { "field": "exportYear", year: number | null, };
 
 /**
  * The documents of one year, or of none (`year` None) for those without a date.
@@ -767,7 +776,15 @@ export type OtherView = { id: string, title: string,
 /**
  * `YYYY-MM-DD` for the date field; empty without one.
  */
-date: string, note: string, };
+date: string, note: string, 
+/**
+ * The tax year whose report bundle it joins.
+ */
+exportYear: number | null, 
+/**
+ * The tax years it can join, newest first.
+ */
+exportYears: Array<number>, };
 
 /**
  * A new payslip's, document's or other document's id and the label of the change.
@@ -1172,12 +1189,20 @@ remindQuestions: boolean,
 /**
  * The payslip panel beside the tax year page is open.
  */
-payslipPanel: boolean, };
+payslipPanel: boolean, 
+/**
+ * The owner's name on the tax year report's cover; empty leaves it off.
+ */
+reportName: string, 
+/**
+ * The Steuernummer on the tax year report's cover; empty leaves it off.
+ */
+taxNumber: string, };
 
 /**
  * The fields to change; absent ones keep their value.
  */
-export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, numberFormat?: NumberFormat, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, };
+export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, numberFormat?: NumberFormat, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, };
 
 export type SliceView = { year: number, amount: string, 
 /**

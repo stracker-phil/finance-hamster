@@ -102,7 +102,7 @@ export function otherGroup(patch: Partial<OtherGroup> = {}): OtherGroup {
 
 /** A demo other document with a date and a note, with `patch` applied. */
 export function otherView(patch: Partial<OtherView> = {}): OtherView {
-  return { id: "other-1", title: "Demo Lease", date: "2026-11-10", note: "Signed copy", ...patch };
+  return { id: "other-1", title: "Demo Lease", date: "2026-11-10", note: "Signed copy", exportYear: null, exportYears: [2026, 2025], ...patch };
 }
 
 /** A demo vendor of Settings → Vendors, with `patch` applied. */

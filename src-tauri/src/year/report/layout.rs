@@ -92,15 +92,60 @@ impl Pages {
     }
 }
 
-pub fn pages(report: &Report, identity: Option<&str>) -> Vec<Sheet> {
+/// One document in the bundle's appendix and the bundle page it starts on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppendixEntry {
+    pub label: String,
+    pub first_page: usize,
+}
+
+/// Rows of the appendix index per page.
+pub const APPENDIX_ROWS: usize = 40;
+
+/// The report's pages; with `appendix`, an index of the documents that follow it ends the report.
+pub fn pages(
+    report: &Report,
+    identity: Option<&str>,
+    appendix: Option<&[AppendixEntry]>,
+) -> Vec<Sheet> {
     let mut p = Pages::new();
     cover(&mut p, report, identity);
     if report.kennzahlen.iter().any(|k| !k.rows.is_empty()) {
         p.new_page();
         details(&mut p, report);
     }
+    if let Some(entries) = appendix {
+        appendix_index(&mut p, entries);
+    }
     footers(&mut p.sheets, report);
     p.sheets
+}
+
+fn appendix_index(p: &mut Pages, entries: &[AppendixEntry]) {
+    for (i, chunk) in entries.chunks(APPENDIX_ROWS).enumerate() {
+        p.new_page();
+        let title = if i == 0 {
+            "Anhang"
+        } else {
+            "Anhang (Fortsetzung)"
+        };
+        p.text(LEFT, 14.0, Font::HelveticaBold, title);
+        p.down(24.0);
+        p.text(LEFT, 8.0, Font::HelveticaBold, "Dokument");
+        p.right(RIGHT, 8.0, Font::HelveticaBold, "ab Seite");
+        p.rule(4.0, 0.0, 0.6);
+        for entry in chunk {
+            p.down(15.0);
+            p.text(
+                LEFT,
+                9.0,
+                Font::Helvetica,
+                &fit(Font::Helvetica, 9.0, &entry.label, RIGHT - LEFT - 70.0),
+            );
+            p.right(RIGHT, 9.0, Font::Helvetica, &entry.first_page.to_string());
+            p.rule(4.0, LIGHT, 0.4);
+        }
+    }
 }
 
 fn preliminary(report: &Report) -> bool {

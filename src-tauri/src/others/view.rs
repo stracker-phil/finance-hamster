@@ -38,6 +38,10 @@ pub struct OtherView {
     /// `YYYY-MM-DD` for the date field; empty without one.
     pub date: String,
     pub note: String,
+    /// The tax year whose report bundle it joins.
+    pub export_year: Option<i32>,
+    /// The tax years it can join, newest first.
+    pub export_years: Vec<i32>,
 }
 
 fn year_of(row: &OtherRow) -> Option<i32> {
@@ -85,10 +89,18 @@ pub fn view(db: &Db, id: &str) -> AppResult<OtherView> {
             "Dieses Dokument gibt es nicht"
         ))
     })?;
+    let mut export_years: Vec<i32> = db
+        .read(crate::taxyears::rows)?
+        .into_iter()
+        .map(|y| y.year)
+        .collect();
+    export_years.sort_unstable_by(|a, b| b.cmp(a));
     Ok(OtherView {
         id: row.id,
         title: row.title,
         date: row.date.unwrap_or_default(),
         note: row.note,
+        export_year: row.export_year,
+        export_years,
     })
 }

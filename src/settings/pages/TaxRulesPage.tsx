@@ -2,6 +2,8 @@ import { api, type RulesYear } from "../../api";
 import { t, useT } from "../../i18n";
 import { showError, undoToast } from "../../lib/undoToast";
 import { useRulesOverview } from "../../queries/taxYears";
+import { useSettings, useUpdateSettings } from "../../queries/settings";
+import { SavedInput } from "../../components/SavedInput";
 import { useStore } from "../../state/store";
 import { DrillRow, Group, Row } from "../controls";
 
@@ -39,6 +41,23 @@ async function importRules() {
   }
 }
 
+/** The owner's name and tax number for the report's cover; profile settings, empty by default. */
+function ReportIdentity() {
+  const { data: settings } = useSettings();
+  const { mutate } = useUpdateSettings();
+  const text = useT().settings.taxRules;
+  return (
+    <Group title={text.report} anchor="report-identity">
+      <Row label={text.reportName} description={text.reportNameDescription} htmlFor="report-name">
+        <SavedInput id="report-name" className="settings-text" value={settings?.reportName ?? ""} onSave={(reportName) => mutate({ reportName })} />
+      </Row>
+      <Row label={text.taxNumber} description={text.taxNumberDescription} htmlFor="tax-number">
+        <SavedInput id="tax-number" className="settings-text" value={settings?.taxNumber ?? ""} placeholder="12 345/6789" onSave={(taxNumber) => mutate({ taxNumber })} />
+      </Row>
+    </Group>
+  );
+}
+
 /** Settings → Tax Rules: Start for the next year above the years, newest first, so they read in order; each year
  *  opens one level down. Import takes a rules file for any year. */
 export function TaxRulesPage() {
@@ -66,6 +85,7 @@ export function TaxRulesPage() {
           </button>
         </Row>
       </Group>
+      <ReportIdentity />
     </>
   );
 }

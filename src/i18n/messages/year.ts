@@ -21,6 +21,25 @@ export const year = both(
       amountKind: "Amount",
       trip: "Trip",
     },
+    export: {
+      title: (year: number) => `Export Tax Year ${year}`,
+      text: "A German A4 PDF for the tax office: every Kennzahl with the amount to enter, then the rows behind them.",
+      what: "What to export",
+      summary: "Summary",
+      summaryHint: "The Kennzahlen with their sums and the itemized list.",
+      withDocuments: "Summary and Documents",
+      withDocumentsHint: (c: { receipts: number; missing: number; payslip: boolean; others: number }) =>
+        [
+          `Plus ${c.receipts === 1 ? "1 receipt" : `${c.receipts} receipts`}`,
+          c.payslip ? "the L16" : null,
+          c.others > 0 ? (c.others === 1 ? "1 attached document" : `${c.others} attached documents`) : null,
+        ]
+          .filter(Boolean)
+          .join(", ") + (c.missing > 0 ? `; ${c.missing} missing, each gets a page saying so` : "") + ".",
+      cancel: "Cancel",
+      export: "Export…",
+      done: (year: number) => `Exported Tax Year ${year}`,
+    },
     close: {
       cancel: "Cancel",
       title: (year: number) => `Close Tax Year ${year}?`,
@@ -41,7 +60,6 @@ export const year = both(
       reopenTitle: (year: number) => `Reopen Tax Year ${year}?`,
       reopenText: "Its documents and answers can change again. The snapshot taken when it was closed stays.",
       reopenAction: "Reopen",
-      exported: (year: number) => `Exported Tax Year ${year}`,
       log: "Log",
       archive: "Archive",
       export: "Export Tax Year…",
@@ -75,6 +93,25 @@ export const year = both(
       amountKind: "Betrag",
       trip: "Fahrt",
     },
+    export: {
+      title: (year: number) => `Steuerjahr ${year} exportieren`,
+      text: "Ein deutsches A4-PDF fürs Finanzamt: jede Kennzahl mit dem einzutragenden Betrag, danach die Posten dahinter.",
+      what: "Was exportieren",
+      summary: "Zusammenfassung",
+      summaryHint: "Die Kennzahlen mit ihren Summen und die Einzelaufstellung.",
+      withDocuments: "Zusammenfassung und Belege",
+      withDocumentsHint: (c: { receipts: number; missing: number; payslip: boolean; others: number }) =>
+        [
+          `Dazu ${c.receipts === 1 ? "1 Beleg" : `${c.receipts} Belege`}`,
+          c.payslip ? "der Lohnzettel L16" : null,
+          c.others > 0 ? (c.others === 1 ? "1 Anlage" : `${c.others} Anlagen`) : null,
+        ]
+          .filter(Boolean)
+          .join(", ") + (c.missing > 0 ? `; ${c.missing} fehlen und bekommen je eine Hinweisseite` : "") + ".",
+      cancel: "Abbrechen",
+      export: "Exportieren …",
+      done: (year: number) => `Steuerjahr ${year} exportiert`,
+    },
     close: {
       cancel: "Abbrechen",
       title: (year: number) => `Steuerjahr ${year} abschließen?`,
@@ -95,7 +132,6 @@ export const year = both(
       reopenTitle: (year: number) => `Steuerjahr ${year} wieder öffnen?`,
       reopenText: "Seine Belege und Antworten können sich wieder ändern. Der beim Abschließen erstellte Schnappschuss bleibt.",
       reopenAction: "Wieder öffnen",
-      exported: (year: number) => `Steuerjahr ${year} exportiert`,
       log: "Protokoll",
       archive: "Archiv",
       export: "Steuerjahr exportieren …",

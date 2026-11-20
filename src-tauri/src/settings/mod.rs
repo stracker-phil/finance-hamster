@@ -92,6 +92,10 @@ pub struct Settings {
     pub remind_questions: bool,
     /// The payslip panel beside the tax year page is open.
     pub payslip_panel: bool,
+    /// The owner's name on the tax year report's cover; empty leaves it off.
+    pub report_name: String,
+    /// The Steuernummer on the tax year report's cover; empty leaves it off.
+    pub tax_number: String,
 }
 
 impl Default for Settings {
@@ -111,6 +115,8 @@ impl Default for Settings {
             remind_filing: true,
             remind_questions: true,
             payslip_panel: false,
+            report_name: String::new(),
+            tax_number: String::new(),
         }
     }
 }
@@ -134,6 +140,8 @@ pub struct SettingsPatch {
     pub remind_filing: Option<bool>,
     pub remind_questions: Option<bool>,
     pub payslip_panel: Option<bool>,
+    pub report_name: Option<String>,
+    pub tax_number: Option<String>,
 }
 
 impl Settings {
@@ -180,6 +188,24 @@ impl Settings {
         if let Some(open) = patch.payslip_panel {
             self.payslip_panel = open;
         }
+        if let Some(name) = patch.report_name {
+            self.report_name = name.trim().to_string();
+        }
+        if let Some(number) = patch.tax_number {
+            self.tax_number = number.trim().to_string();
+        }
+    }
+
+    /// The report cover's line naming the owner, `Max Muster · Steuernummer 12 345/6789`; None when both are empty.
+    pub fn report_identity(&self) -> Option<String> {
+        let mut parts = Vec::new();
+        if !self.report_name.is_empty() {
+            parts.push(self.report_name.clone());
+        }
+        if !self.tax_number.is_empty() {
+            parts.push(format!("Steuernummer {}", self.tax_number));
+        }
+        (!parts.is_empty()).then(|| parts.join(" · "))
     }
 }
 
@@ -329,7 +355,9 @@ mod tests {
                 "remindGaps": true,
                 "remindFiling": true,
                 "remindQuestions": true,
-                "payslipPanel": false
+                "payslipPanel": false,
+                "reportName": "",
+                "taxNumber": ""
             })
         );
     }
@@ -600,7 +628,9 @@ mod tests {
                 "remindGaps": true,
                 "remindFiling": true,
                 "remindQuestions": true,
-                "payslipPanel": false
+                "payslipPanel": false,
+                "reportName": "",
+                "taxNumber": ""
             })
         );
     }
@@ -798,6 +828,104 @@ mod tests {
         let patch: SettingsPatch =
             serde_json::from_value(json!({ "payslipPanel": false })).unwrap();
         assert_eq!(patch.payslip_panel, Some(false));
+    }
+
+    fn identity_of(name: &str, number: &str) -> Option<String> {
+        Settings {
+            report_name: name.into(),
+            tax_number: number.into(),
+            ..Settings::default()
+        }
+        .report_identity()
+    }
+
+    #[test]
+    fn the_report_name_and_tax_number_start_empty() {
+        let settings = Settings::default();
+
+        assert_eq!(settings.report_name, "");
+        assert_eq!(settings.tax_number, "");
+    }
+
+    #[test]
+    fn the_report_name_and_tax_number_are_trimmed_when_applied() {
+        let mut settings = Settings::default();
+
+        settings.apply(SettingsPatch {
+            report_name: Some("  Max Muster \n".into()),
+            tax_number: Some("\t12 345/6789  ".into()),
+            ..SettingsPatch::default()
+        });
+
+        assert_eq!(settings.report_name, "Max Muster");
+        assert_eq!(settings.tax_number, "12 345/6789");
+    }
+
+    #[test]
+    fn a_blank_report_name_clears_it_and_a_patch_without_it_keeps_it() {
+        let mut settings = Settings {
+            report_name: "Max Muster".into(),
+            tax_number: "12 345/6789".into(),
+            ..Settings::default()
+        };
+
+        settings.apply(SettingsPatch {
+            archive_days: Some(3),
+            ..SettingsPatch::default()
+        });
+        assert_eq!(settings.report_name, "Max Muster");
+        assert_eq!(settings.tax_number, "12 345/6789");
+
+        settings.apply(SettingsPatch {
+            report_name: Some("   ".into()),
+            ..SettingsPatch::default()
+        });
+        assert_eq!(settings.report_name, "");
+        assert_eq!(settings.tax_number, "12 345/6789");
+    }
+
+    #[test]
+    fn the_report_identity_joins_the_name_and_the_tax_number() {
+        for (name, number, expected) in [
+            ("", "", None),
+            ("Max Muster", "", Some("Max Muster")),
+            ("", "12 345/6789", Some("Steuernummer 12 345/6789")),
+            (
+                "Max Muster",
+                "12 345/6789",
+                Some("Max Muster · Steuernummer 12 345/6789"),
+            ),
+        ] {
+            assert_eq!(
+                identity_of(name, number).as_deref(),
+                expected,
+                "{name:?} {number:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_report_name_and_tax_number_belong_to_the_profile_not_the_app() {
+        let dir = temp_config_dir();
+
+        store_in(&dir)
+            .update(SettingsPatch {
+                report_name: Some("Max Muster".into()),
+                tax_number: Some("12 345/6789".into()),
+                ..SettingsPatch::default()
+            })
+            .unwrap();
+
+        let app = read_json(&app_file(&dir));
+        assert_eq!(app.get("reportName"), None);
+        assert_eq!(app.get("taxNumber"), None);
+        let profile = read_json(&profile_file(&dir));
+        assert_eq!(profile["reportName"], json!("Max Muster"));
+        assert_eq!(profile["taxNumber"], json!("12 345/6789"));
+        assert_eq!(
+            store_in(&dir).get().report_identity().as_deref(),
+            Some("Max Muster · Steuernummer 12 345/6789")
+        );
     }
 
     #[test]

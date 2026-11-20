@@ -73,7 +73,6 @@ beforeEach(() => {
   mocked.yearEntryAdd.mockResolvedValue("Add entry");
   mocked.yearEntryDelete.mockResolvedValue("Delete entry");
   mocked.yearEntryAttach.mockResolvedValue("Attach PDF");
-  mocked.yearExportSummary.mockResolvedValue(false);
   mocked.yearCloseCheck.mockResolvedValue({ blockers: [], warnings: [] });
   mocked.yearCategories.mockResolvedValue([]);
   mocked.getSettings.mockResolvedValue(settings());
@@ -1280,7 +1279,6 @@ describe("YearPage", () => {
       mocked.yearClose.mockResolvedValue("Close Tax Year 2026");
       mocked.yearReopen.mockResolvedValue("Reopen Tax Year 2026");
       mocked.yearOpenSnapshot.mockResolvedValue(undefined);
-      mocked.yearExportSummary.mockResolvedValue(false);
     });
 
     it("opens under the button as a menu named after the year", async () => {
@@ -1450,41 +1448,26 @@ describe("YearPage", () => {
     });
 
     describe("Export Tax Year", () => {
-      const exportSummary = async () => {
+      const openSheet = async () => {
         await show();
         await openMenu();
         await userEvent.click(screen.getByRole("menuitem", { name: "Export Tax Year…" }));
+        return within(await screen.findByRole("dialog", { name: "Export Tax Year 2026" }));
       };
 
-      it("is enabled and exports the tax year", async () => {
-        await exportSummary();
+      it("opens the Export sheet of the tax year and closes the menu", async () => {
+        await openSheet();
 
-        expect(mocked.yearExportSummary).toHaveBeenCalledWith(2026);
+        expect(screen.queryByRole("menu")).toBeNull();
       });
 
-      it("says the tax year was exported when a file was saved", async () => {
-        mocked.yearExportSummary.mockResolvedValue(true);
+      it("exports the tax year and says so when the sheet is confirmed", async () => {
+        const sheet = await openSheet();
 
-        await exportSummary();
+        await userEvent.click(sheet.getByRole("button", { name: "Export…" }));
 
         await vi.waitFor(() => expect(toastMessages()).toEqual(["Exported Tax Year 2026"]));
-      });
-
-      it("says nothing when the save dialog was cancelled", async () => {
-        mocked.yearExportSummary.mockResolvedValue(false);
-
-        await exportSummary();
-
-        await vi.waitFor(() => expect(mocked.yearExportSummary).toHaveBeenCalled());
-        expect(toastMessages()).toEqual([]);
-      });
-
-      it("reports a failed export as an error toast", async () => {
-        mocked.yearExportSummary.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
-
-        await exportSummary();
-
-        await vi.waitFor(() => expect(toastMessages()).toEqual(["Disk full"]));
+        expect(mocked.yearExport).toHaveBeenCalledWith(2026, false);
       });
     });
 

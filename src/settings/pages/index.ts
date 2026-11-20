@@ -97,6 +97,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("tax-years", (s) => s.taxRules.years, ["rules", "regeln", "kilometergeld", "kennzahl", "json", "pauschale", "gwg"]),
         row("start-year", (s) => s.taxRules.startButton.replace("…", "").trim(), ["next year", "new year", "nächstes jahr", "neues jahr"]),
         row("import-rules", (s) => s.taxRules.importTitle, ["json", "file", "datei", "import"]),
+        row("report-identity", (s) => s.taxRules.report, ["name", "steuernummer", "tax number", "export", "pdf", "deckblatt", "cover"]),
       ],
     },
     { group: finance, label: (s) => s.taxRules.label, intro: (s) => s.taxRules.intro },

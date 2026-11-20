@@ -328,6 +328,8 @@ pub const MIGRATIONS: &[&str] = &[
     DROP TABLE documents;
     ALTER TABLE documents_new RENAME TO documents;
     CREATE INDEX documents_file_hash ON documents (file_hash);",
+    // 23: the tax year whose report bundle an other document joins, such as a letter for the tax office.
+    "ALTER TABLE others ADD COLUMN export_year INTEGER;",
 ];
 
 pub fn version(conn: &Connection) -> AppResult<usize> {
@@ -668,6 +670,39 @@ mod tests {
         insert("other-1").unwrap();
 
         assert!(insert("other-2").is_err());
+    }
+
+    #[test]
+    fn a_file_at_version_twenty_two_gains_an_empty_export_year_for_its_other_documents() {
+        let dir = temp_config_dir();
+        let mut conn = Connection::open(dir.path().join("v22.sqlite")).unwrap();
+        for sql in &MIGRATIONS[..22] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 22i64).unwrap();
+        conn.execute(
+            "INSERT INTO others (id, title, file, file_hash, created_at) \
+             VALUES ('other-1', 'Policy', 'docs/other/policy.pdf', 'hash-1', 1)",
+            [],
+        )
+        .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(version(&conn).unwrap(), MIGRATIONS.len());
+        let row: (String, Option<i32>) = conn
+            .query_row(
+                "SELECT title, export_year FROM others WHERE id = 'other-1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(row, ("Policy".to_string(), None));
+        conn.execute(
+            "UPDATE others SET export_year = 2026 WHERE id = 'other-1'",
+            [],
+        )
+        .unwrap();
     }
 
     #[test]

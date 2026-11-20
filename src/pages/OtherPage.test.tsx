@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { MenuHost } from "../components/menu";
 import { useStore } from "../state/store";
 import { otherView } from "../test/documents";
 import { renderWithQuery } from "../test/renderWithQuery";
@@ -14,7 +15,12 @@ const mocked = vi.mocked(api, true);
 
 const show = async (patch: Parameters<typeof otherView>[0] = {}) => {
   mocked.otherView.mockResolvedValue(otherView(patch));
-  renderWithQuery(<OtherPage otherId="other-1" />);
+  renderWithQuery(
+    <>
+      <OtherPage otherId="other-1" />
+      <MenuHost />
+    </>,
+  );
   await screen.findByRole("complementary", { name: patch.title ?? "Demo Lease" });
 };
 
@@ -112,6 +118,48 @@ describe("OtherPage", () => {
 
       await vi.waitFor(() => expect(toastMessages()).toEqual(["Rename Demo Lease to Demo Policy"]));
       expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+    });
+  });
+
+  describe("Tax export", () => {
+    const popUp = () => screen.getByRole("button", { name: "Tax export" });
+
+    it("shows Not attached for a document without an export year", async () => {
+      await show();
+
+      expect(popUp().textContent).toContain("Not attached");
+    });
+
+    it("shows the export year the document is attached to", async () => {
+      await show({ exportYear: 2025 });
+
+      expect(popUp().textContent).toContain("Tax Year 2025");
+    });
+
+    it("offers Not attached and each tax year the view lists", async () => {
+      await show();
+
+      await userEvent.click(popUp());
+
+      expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(["Not attached", "Tax Year 2026", "Tax Year 2025"]);
+    });
+
+    it("saves the chosen year", async () => {
+      await show();
+
+      await userEvent.click(popUp());
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "Tax Year 2026" }));
+
+      expect(mocked.otherEdit).toHaveBeenCalledWith("other-1", { field: "exportYear", year: 2026 });
+    });
+
+    it("saves null when Not attached is chosen", async () => {
+      await show({ exportYear: 2026 });
+
+      await userEvent.click(popUp());
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "Not attached" }));
+
+      expect(mocked.otherEdit).toHaveBeenCalledWith("other-1", { field: "exportYear", year: null });
     });
   });
 

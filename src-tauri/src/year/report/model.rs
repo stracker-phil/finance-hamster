@@ -83,6 +83,8 @@ pub enum Proof {
 pub struct Receipt {
     pub number: u32,
     pub kz: String,
+    /// The first row it proves, as the table names it.
+    pub title: String,
     pub source: ReceiptSource,
 }
 
@@ -173,8 +175,9 @@ fn report_row(
             .map(|(_, file)| ReceiptSource::Evidence(file.clone())),
         RowKind::Line => None,
     };
+    let title = euro_after(&row.title);
     let proof = match source {
-        Some(source) => Proof::Receipt(number_of(source, kz, receipts)),
+        Some(source) => Proof::Receipt(number_of(source, kz, &title, receipts)),
         None if row.attach => Proof::Missing,
         None => Proof::NotNeeded,
     };
@@ -184,7 +187,7 @@ fn report_row(
             || "ganzjährig".to_string(),
             |d| d.format("%d.%m.%Y").to_string(),
         ),
-        title: euro_after(&row.title),
+        title,
         detail: euro_after(&without_day(&row.detail, p.date.as_deref())),
         amount: copy_value(p.cents),
         draft: row.draft,
@@ -193,7 +196,7 @@ fn report_row(
 }
 
 /// The receipt's number; a PDF behind several rows keeps the number it got first.
-fn number_of(source: ReceiptSource, kz: &str, receipts: &mut Vec<Receipt>) -> u32 {
+fn number_of(source: ReceiptSource, kz: &str, title: &str, receipts: &mut Vec<Receipt>) -> u32 {
     if let Some(known) = receipts.iter().find(|r| r.source == source) {
         return known.number;
     }
@@ -201,6 +204,7 @@ fn number_of(source: ReceiptSource, kz: &str, receipts: &mut Vec<Receipt>) -> u3
     receipts.push(Receipt {
         number,
         kz: kz.to_string(),
+        title: title.to_string(),
         source,
     });
     number
@@ -526,6 +530,16 @@ mod tests {
             report.receipts[1].source,
             ReceiptSource::Document("doc-a".into())
         );
+    }
+
+    #[test]
+    fn a_receipt_is_titled_like_the_row_it_proves() {
+        let (_dir, db) = rich_year();
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        let titles: Vec<&str> = report.receipts.iter().map(|r| r.title.as_str()).collect();
+        assert_eq!(titles, ["doc-c", "doc-a", "doc-b", "Print shop"]);
     }
 
     #[test]

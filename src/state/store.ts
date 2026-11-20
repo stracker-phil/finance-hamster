@@ -16,7 +16,7 @@ export type SubscriptionSheet =
   | { kind: "edit"; id: string; form: SubscriptionForm }
   | { kind: "plan"; id: string; name: string; currentPlan: string; form: PlanForm; source?: ReviewLine };
 
-export type YearSheet = { kind: "close" | "categories"; year: number };
+export type YearSheet = { kind: "close" | "categories" | "export"; year: number };
 
 /** An overlay above the native PDF preview: a sheet hides it, a popover or float is cut out of it. While a
  *  popover (a menu) is open, clicks on the preview go to the page, so they close it. */
@@ -100,7 +100,7 @@ export interface AppStore {
   /** The open New, Edit or Change Plan sheet of a subscription. */
   subscriptionSheet: SubscriptionSheet | null;
   setSubscriptionSheet: (sheet: SubscriptionSheet | null) => void;
-  /** The open Close Year or Categories sheet of a tax year. */
+  /** The open Close Year, Categories or Export sheet of a tax year. */
   yearSheet: YearSheet | null;
   setYearSheet: (sheet: YearSheet | null) => void;
   setImportPreview: (preview: ImportPreview | null) => void;

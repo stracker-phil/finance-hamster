@@ -10,6 +10,8 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     remindFiling: true,
     remindQuestions: true,
     payslipPanel: false,
+    reportName: "",
+    taxNumber: "",
     ...patch,
   };
 }

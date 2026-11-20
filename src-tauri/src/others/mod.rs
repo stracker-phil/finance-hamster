@@ -26,9 +26,11 @@ pub struct OtherRow {
     pub file: String,
     pub file_hash: String,
     pub created_at: i64,
+    /// The tax year whose report bundle it joins (ADR 0086); None for most.
+    pub export_year: Option<i32>,
 }
 
-const COLUMNS: &str = "id, title, date, note, file, file_hash, created_at";
+const COLUMNS: &str = "id, title, date, note, file, file_hash, created_at, export_year";
 
 fn read_row(r: &rusqlite::Row) -> rusqlite::Result<OtherRow> {
     Ok(OtherRow {
@@ -39,6 +41,7 @@ fn read_row(r: &rusqlite::Row) -> rusqlite::Result<OtherRow> {
         file: r.get(4)?,
         file_hash: r.get(5)?,
         created_at: r.get(6)?,
+        export_year: r.get(7)?,
     })
 }
 

@@ -33,12 +33,7 @@ export async function reopen(year: number) {
   if (confirmed) api.yearReopen(year).then(undoToast).catch(showError);
 }
 
-export function exportYear(year: number) {
-  api
-    .yearExportSummary(year)
-    .then((saved) => saved && useStore.getState().showToast("success", t().year.menu.exported(year)))
-    .catch(showError);
-}
+export const exportYear = (year: number) => useStore.getState().setYearSheet({ kind: "export", year });
 
 export const openLog = (year: number) => useStore.getState().navigate({ page: "log", year });
 export const openArchive = (year: number) => useStore.getState().navigate({ page: "archive", year });

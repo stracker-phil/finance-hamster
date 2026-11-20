@@ -290,9 +290,27 @@ pub async fn year_open_snapshot(state: State<'_, AppState>, year: i32) -> AppRes
     })
 }
 
-/// Asks where to save the year's report PDF and writes it; false when cancelled.
+/// What a bundle of the year's documents would hold.
 #[tauri::command]
-pub async fn year_export_summary(app: AppHandle, year: i32) -> AppResult<bool> {
+pub async fn year_export_contents(
+    state: State<'_, AppState>,
+    year: i32,
+) -> AppResult<report::bundle::BundleContents> {
+    let db = state.db();
+    let made = report::Made::Exported(chrono::Local::now().date_naive());
+    let report = report::build(&db, year, made)?;
+    report::bundle::contents(&db, db.dir(), &report)
+}
+
+/// Asks where to save the year's report PDF, with the documents behind it when `documents`, and writes it;
+/// false when cancelled.
+#[tauri::command]
+pub async fn year_export(app: AppHandle, year: i32, documents: bool) -> AppResult<bool> {
+    let name = if documents {
+        format!("Werbungskosten {year} mit Belegen.pdf")
+    } else {
+        format!("Werbungskosten {year}.pdf")
+    };
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
@@ -300,7 +318,7 @@ pub async fn year_export_summary(app: AppHandle, year: i32) -> AppResult<bool> {
             "Export Tax Year {year}",
             "Steuerjahr {year} exportieren"
         ))
-        .set_file_name(format!("Werbungskosten {year}.pdf"))
+        .set_file_name(name)
         .add_filter("PDF", &["pdf"])
         .save_file(move |path| {
             let _ = tx.send(path);
@@ -315,9 +333,16 @@ pub async fn year_export_summary(app: AppHandle, year: i32) -> AppResult<bool> {
         return Ok(false);
     };
     let state = app.state::<AppState>();
+    let db = state.db();
     let made = report::Made::Exported(chrono::Local::now().date_naive());
-    let report = report::build(&state.db(), year, made)?;
-    write_private_file(&path, &report::pdf(&report, None))?;
+    let report = report::build(&db, year, made)?;
+    let identity = state.settings.get().report_identity();
+    let bytes = if documents {
+        report::bundle::pdf(&db, db.dir(), &report, identity.as_deref())?
+    } else {
+        report::pdf(&report, identity.as_deref())
+    };
+    write_private_file(&path, &bytes)?;
     Ok(true)
 }
 

@@ -18,9 +18,19 @@ use crate::statements::import::slug;
 #[serde(tag = "field", rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub enum OtherEdit {
-    Title { text: String },
-    Date { value: String },
-    Note { text: String },
+    Title {
+        text: String,
+    },
+    Date {
+        value: String,
+    },
+    Note {
+        text: String,
+    },
+    /// The tax year whose report bundle it joins; None leaves it out.
+    ExportYear {
+        year: Option<i32>,
+    },
 }
 
 fn stem(name: &str) -> String {
@@ -71,6 +81,7 @@ pub fn add(
         file,
         file_hash: hash,
         created_at: now,
+        export_year: None,
     };
     let written = db.write(
         Op::new(
@@ -127,6 +138,14 @@ pub fn edit(db: &Db, id: &str, change: &OtherEdit) -> AppResult<Option<Written>>
         OtherEdit::Note { text } => {
             after.note = text.trim().to_string();
             crate::tr!("Change Note of {}", "Notiz von {} ändern", before.title)
+        }
+        OtherEdit::ExportYear { year } => {
+            after.export_year = *year;
+            crate::tr!(
+                "Change Tax Export of {}",
+                "Steuer-Export von {} ändern",
+                before.title
+            )
         }
     };
     if after == before {

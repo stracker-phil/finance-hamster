@@ -1,6 +1,6 @@
-use super::Pdf;
 use super::layout::{self, Glyph};
 use super::write::{self, Font, Page, Run};
+use super::{Part, Pdf, bundle};
 use crate::error::AppError;
 use crate::test_support::statements::{self, demo_month};
 use crate::test_support::temp_config_dir;
@@ -251,6 +251,100 @@ mod layout_margin {
     #[test]
     fn no_lines_stay_no_lines() {
         assert_eq!(layout::trim_margin(Vec::new()), Vec::<String>::new());
+    }
+}
+
+mod bundling {
+    use super::*;
+
+    fn document(text: &str, pages: usize) -> Vec<u8> {
+        let pages: Vec<Page> = (1..=pages)
+            .map(|n| page_of(&format!("{text} {n}")))
+            .collect();
+        write::write(&pages)
+    }
+
+    fn part(text: &str, pages: usize, label: Option<&str>) -> Part {
+        Part {
+            bytes: document(text, pages),
+            label: label.map(String::from),
+        }
+    }
+
+    fn count(haystack: &[u8], needle: &[u8]) -> usize {
+        haystack
+            .windows(needle.len())
+            .filter(|w| *w == needle)
+            .count()
+    }
+
+    #[test]
+    fn the_pages_of_every_part_follow_one_another_in_the_order_of_the_parts() {
+        let bytes = bundle(&[
+            part("Alpha", 2, None),
+            part("Beta", 1, None),
+            part("Gamma", 2, None),
+        ])
+        .expect("bundle");
+
+        let pdf = Pdf::from_bytes(&bytes).expect("opens");
+        assert_eq!(pdf.page_count(), 5);
+        assert_eq!(
+            pdf.text_pages().expect("text"),
+            vec![
+                lines(&["Alpha 1"]),
+                lines(&["Alpha 2"]),
+                lines(&["Beta 1"]),
+                lines(&["Gamma 1"]),
+                lines(&["Gamma 2"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_label_goes_on_the_first_page_of_its_part_only() {
+        let labelled = bundle(&[
+            part("Alpha", 3, Some("B1 · KZ 720")),
+            part("Beta", 2, Some("B2 · KZ 721")),
+        ])
+        .expect("bundle");
+        let plain = bundle(&[part("Alpha", 3, None), part("Beta", 2, None)]).expect("bundle");
+
+        assert_eq!(count(&labelled, b"/FreeText"), 2);
+        assert_eq!(count(&plain, b"/FreeText"), 0);
+        assert_eq!(Pdf::count_of(&labelled), Some(5));
+    }
+
+    #[test]
+    fn a_part_without_a_label_adds_no_annotation() {
+        let bytes = bundle(&[
+            part("Cover", 1, None),
+            part("Alpha", 2, Some("B1 · KZ 720")),
+        ])
+        .expect("bundle");
+
+        assert_eq!(count(&bytes, b"/FreeText"), 1);
+        assert_eq!(Pdf::count_of(&bytes), Some(3));
+    }
+
+    #[test]
+    fn a_part_that_is_not_a_pdf_fails_the_whole_bundle() {
+        let broken = Part {
+            bytes: b"nope".to_vec(),
+            label: Some("B2 · KZ 720".into()),
+        };
+
+        let err = bundle(&[part("Alpha", 1, None), broken]).unwrap_err();
+
+        assert!(matches!(err, AppError::InvalidInput(_)), "{err:?}");
+    }
+
+    #[test]
+    fn count_of_gives_the_pages_of_a_pdf_and_none_for_anything_else() {
+        assert_eq!(Pdf::count_of(&document("Alpha", 3)), Some(3));
+        assert_eq!(Pdf::count_of(&document("Alpha", 1)), Some(1));
+        assert_eq!(Pdf::count_of(b"nope"), None);
+        assert_eq!(Pdf::count_of(b""), None);
     }
 }
 

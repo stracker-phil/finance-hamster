@@ -48,6 +48,18 @@ fn note(text: &str) -> OtherEdit {
     OtherEdit::Note { text: text.into() }
 }
 
+fn export_year(year: Option<i32>) -> OtherEdit {
+    OtherEdit::ExportYear { year }
+}
+
+fn add_tax_year(db: &Db, year: i32) {
+    crate::year::tests::insert(
+        db,
+        crate::taxyears::TABLE,
+        &crate::taxyears::TaxYearRow::new(year, format!("{year} v1"), "{}".into(), 1),
+    );
+}
+
 fn change(db: &Db, id: &str, change: OtherEdit) {
     edit::edit(db, id, &change).unwrap().unwrap();
 }
@@ -103,6 +115,7 @@ mod adding {
                 file: "docs/other/home-policy.pdf".into(),
                 file_hash: file_hash(b"%PDF policy"),
                 created_at: 42,
+                export_year: None,
             }
         );
     }
@@ -346,10 +359,15 @@ mod editing {
         let id = add(&db, &dir, "Police.pdf");
 
         let labels: Vec<String> = with_lang(Language::De, || {
-            [title("Hausrat"), date("2026-11-10"), note("x")]
-                .iter()
-                .map(|c| edit::edit(&db, &id, c).unwrap().unwrap().label)
-                .collect()
+            [
+                title("Hausrat"),
+                date("2026-11-10"),
+                note("x"),
+                export_year(Some(2026)),
+            ]
+            .iter()
+            .map(|c| edit::edit(&db, &id, c).unwrap().unwrap().label)
+            .collect()
         });
 
         assert_eq!(
@@ -358,8 +376,50 @@ mod editing {
                 "Police in Hausrat umbenennen",
                 "Datum von Hausrat ändern",
                 "Notiz von Hausrat ändern",
+                "Steuer-Export von Hausrat ändern",
             ]
         );
+    }
+
+    #[test]
+    fn a_document_joins_a_tax_year_export_and_can_leave_it_again() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, "Policy.pdf");
+        assert_eq!(stored(&db, &id).export_year, None);
+
+        let written = edit::edit(&db, &id, &export_year(Some(2026)))
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored(&db, &id).export_year, Some(2026));
+        assert_eq!(written.label, "Change Tax Export of Policy");
+        assert_eq!(written.tables, vec!["others".to_string()]);
+
+        change(&db, &id, export_year(None));
+        assert_eq!(stored(&db, &id).export_year, None);
+    }
+
+    #[test]
+    fn choosing_the_tax_year_it_already_joins_changes_nothing() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, "Policy.pdf");
+
+        assert_eq!(edit::edit(&db, &id, &export_year(None)).unwrap(), None);
+        change(&db, &id, export_year(Some(2026)));
+        assert_eq!(
+            edit::edit(&db, &id, &export_year(Some(2026))).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn undoing_a_tax_export_change_restores_the_earlier_year() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, "Policy.pdf");
+        change(&db, &id, export_year(Some(2026)));
+
+        db.undo().unwrap().unwrap();
+
+        assert_eq!(stored(&db, &id).export_year, None);
     }
 
     #[test]
@@ -431,6 +491,14 @@ mod editing {
                 date("2026-11-10"),
             ),
             (json!({ "field": "note", "text": "y" }), note("y")),
+            (
+                json!({ "field": "exportYear", "year": 2026 }),
+                export_year(Some(2026)),
+            ),
+            (
+                json!({ "field": "exportYear", "year": null }),
+                export_year(None),
+            ),
         ] {
             assert_eq!(
                 serde_json::from_value::<OtherEdit>(value.clone()).unwrap(),
@@ -654,6 +722,8 @@ mod views {
                 title: "Policy".into(),
                 date: "2026-11-10".into(),
                 note: "Renews in May".into(),
+                export_year: None,
+                export_years: Vec::new(),
             }
         );
     }
@@ -667,8 +737,33 @@ mod views {
 
         assert_eq!(
             value,
-            json!({ "id": id, "title": "Policy", "date": "", "note": "" })
+            json!({
+                "id": id,
+                "title": "Policy",
+                "date": "",
+                "note": "",
+                "exportYear": null,
+                "exportYears": [],
+            })
         );
+    }
+
+    #[test]
+    fn a_view_offers_the_tax_years_newest_first_and_the_year_it_joins() {
+        let (dir, db) = open();
+        let id = add(&db, &dir, "Policy.pdf");
+        for year in [2025, 2027, 2026] {
+            add_tax_year(&db, year);
+        }
+        change(&db, &id, export_year(Some(2026)));
+
+        let view = view::view(&db, &id).unwrap();
+
+        assert_eq!(view.export_years, [2027, 2026, 2025]);
+        assert_eq!(view.export_year, Some(2026));
+        let value = serde_json::to_value(&view).unwrap();
+        assert_eq!(value["exportYear"], json!(2026));
+        assert_eq!(value["exportYears"], json!([2027, 2026, 2025]));
     }
 
     #[test]

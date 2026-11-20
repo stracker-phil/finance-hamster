@@ -81,6 +81,11 @@ impl Pdf {
         Ok(layout::trim_margin(layout::lines(&glyphs(&page))))
     }
 
+    /// The page count of `bytes` as a PDF; None when they aren't one.
+    pub fn count_of(bytes: &[u8]) -> Option<usize> {
+        Pdf::from_bytes(bytes).ok().map(|pdf| pdf.page_count())
+    }
+
     /// The pages in `range` as a PDF of their own, each page copied as it is.
     pub fn extract(&self, range: Range<usize>) -> AppResult<Vec<u8>> {
         // SAFETY: a new, empty document.
@@ -167,6 +172,73 @@ fn glyphs(page: &PDFPage) -> Vec<Glyph> {
 }
 
 /// A `file://` URL for a local path.
+/// One PDF of a bundle, with the label its first page gets in the top margin.
+pub struct Part {
+    pub bytes: Vec<u8>,
+    pub label: Option<String>,
+}
+
+/// The parts' pages one after the other, each part's first page labelled; a part that isn't a readable PDF
+/// fails the whole bundle, so callers put a placeholder page in its place.
+pub fn bundle(parts: &[Part]) -> AppResult<Vec<u8>> {
+    // SAFETY: a new, empty document.
+    let document = unsafe { PDFDocument::new() };
+    let mut at = 0;
+    for part in parts {
+        let pdf = Pdf::from_bytes(&part.bytes)?;
+        for index in 0..pdf.page_count() {
+            let page = pdf.page(index)?.copy();
+            if index == 0
+                && let Some(label) = &part.label
+            {
+                label_page(&page, label);
+            }
+            // SAFETY: `at` is the document's page count, the next free index.
+            unsafe { document.insertPage_atIndex(&page, at) };
+            at += 1;
+        }
+    }
+    // SAFETY: a plain getter; None when PDFKit can't write the document.
+    let data = unsafe { document.dataRepresentation() };
+    data.map(|d| d.to_vec()).ok_or_else(|| {
+        AppError::Internal(crate::tr!(
+            "Couldn't put the PDFs together",
+            "Die PDFs ließen sich nicht zusammenfügen"
+        ))
+    })
+}
+
+/// A small text box at the page's top right, inside its crop.
+fn label_page(page: &PDFPage, label: &str) {
+    use objc2_app_kit::{NSColor, NSFont};
+    use objc2_foundation::{NSPoint, NSRect};
+    use objc2_pdf_kit::{PDFAnnotation, PDFAnnotationSubtypeFreeText};
+    const HEIGHT: f64 = 16.0;
+    // As wide as the text with some room, so the label ends at the page's right edge.
+    let width = f64::from(metrics::width(write::Font::HelveticaBold, 9.0, label)) + 16.0;
+    // SAFETY: plain getters and setters on a page and an annotation made here.
+    unsafe {
+        let crop = page.boundsForBox(PDFDisplayBox::CropBox);
+        let bounds = NSRect::new(
+            NSPoint::new(
+                crop.origin.x + crop.size.width - width - 12.0,
+                crop.origin.y + crop.size.height - HEIGHT - 8.0,
+            ),
+            NSSize::new(width, HEIGHT),
+        );
+        let note = PDFAnnotation::initWithBounds_forType_withProperties(
+            PDFAnnotation::alloc(),
+            bounds,
+            PDFAnnotationSubtypeFreeText,
+            None,
+        );
+        note.setContents(Some(&NSString::from_str(label)));
+        note.setFont(Some(&NSFont::boldSystemFontOfSize(9.0)));
+        note.setColor(&NSColor::colorWithWhite_alpha(1.0, 0.9));
+        page.addAnnotation(&note);
+    }
+}
+
 pub fn file_url(path: &Path) -> Retained<NSURL> {
     NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()))
 }

@@ -158,7 +158,6 @@ describe("runPageCommand", () => {
       queryClient.clear();
       useStore.setState({ yearSheet: null, confirmation: null });
       mocked.listTaxYears.mockResolvedValue(taxYears);
-      mocked.yearExportSummary.mockResolvedValue(false);
       mocked.yearOpenSnapshot.mockResolvedValue(undefined);
       mocked.yearReopen.mockResolvedValue("Reopen Tax Year 2026");
       mocked.settingsShow.mockResolvedValue(undefined);
@@ -190,33 +189,18 @@ describe("runPageCommand", () => {
       await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "archive", year: 2026 }));
     });
 
-    it("exports the tax year in view for year:export and says so when saved", async () => {
-      mocked.yearExportSummary.mockResolvedValue(true);
+    it("sets the export sheet of the year in view for year:export", async () => {
       useStore.setState({ route: { page: "year", year: 2026 } });
 
       runPageCommand("year:export");
 
-      await vi.waitFor(() => expect(mocked.yearExportSummary).toHaveBeenCalledWith(2026));
-      await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "success", message: "Exported Tax Year 2026" }]));
+      await vi.waitFor(() => expect(useStore.getState().yearSheet).toEqual({ kind: "export", year: 2026 }));
     });
 
-    it("shows no toast for year:export when the save dialog is cancelled", async () => {
-      useStore.setState({ route: { page: "year", year: 2026 } });
-
+    it("sets the export sheet of the newest year for year:export outside a year", async () => {
       runPageCommand("year:export");
 
-      await vi.waitFor(() => expect(mocked.yearExportSummary).toHaveBeenCalledWith(2026));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(toasts()).toEqual([]);
-    });
-
-    it("reports a failing year:export as an error toast", async () => {
-      mocked.yearExportSummary.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
-      useStore.setState({ route: { page: "year", year: 2026 } });
-
-      runPageCommand("year:export");
-
-      await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Disk full" }]));
+      await vi.waitFor(() => expect(useStore.getState().yearSheet).toEqual({ kind: "export", year: 2027 }));
     });
 
     it("opens the rules of the year in view in Settings for year:ruleset", async () => {
