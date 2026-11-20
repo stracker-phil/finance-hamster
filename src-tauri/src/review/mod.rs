@@ -3,6 +3,7 @@
 
 mod actions;
 pub mod commands;
+mod scope;
 
 #[cfg(test)]
 mod tests;
@@ -30,6 +31,7 @@ use crate::tr;
 use actions::{
     ActionOption, action_options, checked_item_key, checked_subscription, label, makes_rule,
 };
+pub use scope::ReviewAccount;
 
 /// A line waiting for a decision, as the Review card shows it.
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -90,8 +92,12 @@ pub struct SubscriptionOption {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct ReviewQueue {
-    /// Newest first.
+    /// Newest first; only the chosen account's when Review is narrowed to one.
     pub lines: Vec<ReviewLine>,
+    /// The accounts with waiting lines, in the account list's order, and the chosen one even when it has none.
+    pub accounts: Vec<ReviewAccount>,
+    /// Waiting lines of the other accounts while Review is narrowed to one.
+    pub elsewhere: u32,
     pub items: Vec<ItemOption>,
     pub subscriptions: Vec<SubscriptionOption>,
     /// ANV, Subscription and Ignore.
@@ -147,7 +153,13 @@ struct Earlier {
     title: String,
 }
 
-pub fn queue(db: &Db, format: NumberFormat, order: DateOrder) -> AppResult<ReviewQueue> {
+/// The waiting lines, of `account` only when given.
+pub fn queue(
+    db: &Db,
+    format: NumberFormat,
+    order: DateOrder,
+    account: Option<&str>,
+) -> AppResult<ReviewQueue> {
     let lines = db.read(statements::all_transactions)?;
     let decisions = db.read(rules_store::decisions)?;
     let accounts = db.read(accounts::rows)?;
@@ -169,9 +181,16 @@ pub fn queue(db: &Db, format: NumberFormat, order: DateOrder) -> AppResult<Revie
             );
         }
     }
-    let mut waiting: Vec<ReviewLine> = lines
+    let undecided: Vec<&TransactionRow> = lines
         .iter()
         .filter(|t| !decisions.contains_key(&t.id))
+        .collect();
+    let in_chosen_account = |t: &&TransactionRow| account.is_none_or(|id| t.account_id == id);
+    let elsewhere = undecided.iter().filter(|t| !in_chosen_account(t)).count() as u32;
+    let review_accounts = scope::accounts_with_waiting(&accounts, &undecided, account);
+    let mut waiting: Vec<ReviewLine> = undecided
+        .into_iter()
+        .filter(in_chosen_account)
         .map(|t| {
             let title = title_of(t);
             let key = key_of(&title);
@@ -207,6 +226,8 @@ pub fn queue(db: &Db, format: NumberFormat, order: DateOrder) -> AppResult<Revie
     waiting.reverse();
     Ok(ReviewQueue {
         lines: waiting,
+        accounts: review_accounts,
+        elsewhere,
         items: rules::items(db)?,
         subscriptions: subscription_options(db)?,
         actions: action_options(),

@@ -968,6 +968,8 @@ export type Reminder = "off" | "one_day" | "three_days" | "one_week";
 
 export type ReminderOption = { value: Reminder, label: string, };
 
+export type ReviewAccount = { id: string, name: string, };
+
 /**
  * A line waiting for a decision, as the Review card shows it.
  */
@@ -1007,9 +1009,17 @@ planChanged: PlanChanged | null, };
 
 export type ReviewQueue = { 
 /**
- * Newest first.
+ * Newest first; only the chosen account's when Review is narrowed to one.
  */
-lines: Array<ReviewLine>, items: Array<ItemOption>, subscriptions: Array<SubscriptionOption>, 
+lines: Array<ReviewLine>, 
+/**
+ * The accounts with waiting lines, in the account list's order, and the chosen one even when it has none.
+ */
+accounts: Array<ReviewAccount>, 
+/**
+ * Waiting lines of the other accounts while Review is narrowed to one.
+ */
+elsewhere: number, items: Array<ItemOption>, subscriptions: Array<SubscriptionOption>, 
 /**
  * ANV, Subscription and Ignore.
  */

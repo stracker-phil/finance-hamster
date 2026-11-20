@@ -35,5 +35,5 @@ export const ACTIONS: ActionOption[] = [
 
 /** A demo review queue, with `patch` applied. */
 export function reviewQueue(patch: Partial<ReviewQueue> = {}): ReviewQueue {
-  return { lines: [reviewLine()], items: ITEMS, subscriptions: [], actions: ACTIONS, ...patch };
+  return { lines: [reviewLine()], items: ITEMS, subscriptions: [], actions: ACTIONS, accounts: [], elsewhere: 0, ...patch };
 }

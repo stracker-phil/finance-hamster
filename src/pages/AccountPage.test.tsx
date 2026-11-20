@@ -334,9 +334,17 @@ describe("AccountPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
 
-      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" });
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1", accountId: "acc-1" });
       expect(screen.queryByRole("dialog")).toBeNull();
     });
+
+    it("opens the review without an account from the all-accounts page", async () => {
+      withLine({ status: "review", note: "Waiting for review" });
+      render(<AccountPage accountId={null} />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
+
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" });    });
 
     it("disables the row of a transfer", async () => {
       withLine({ status: "transfer", transfer: true });

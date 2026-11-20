@@ -110,7 +110,7 @@ export const api = {
   rulePreview: (form: RuleForm) => invoke<RulePreview>("rule_preview", { form }),
   /** How many lines changed, in words. */
   rulesRerun: () => invoke<string>("rules_rerun"),
-  reviewQueue: () => invoke<ReviewQueue>("review_queue"),
+  reviewQueue: (accountId: string | null) => invoke<ReviewQueue>("review_queue", { accountId }),
   /** Asks for a PDF and reads it; null when the panel was cancelled. Opened for bank line `lineId` or item
    *  `itemKey`, the preview starts on them. */
   documentAddChoose: (lineId: string | null = null, itemKey: string | null = null) => invoke<AddPreview | null>("document_add_choose", { lineId, itemKey }),

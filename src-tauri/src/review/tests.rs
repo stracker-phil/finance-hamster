@@ -50,7 +50,7 @@ fn imported(statements: &[Statement]) -> (TempDir, Db) {
 }
 
 fn queue_of(db: &Db) -> ReviewQueue {
-    queue(db, NumberFormat::DotDecimal, DateOrder::DayFirst).unwrap()
+    queue(db, NumberFormat::DotDecimal, DateOrder::DayFirst, None).unwrap()
 }
 
 fn titles(queue: &ReviewQueue) -> Vec<&str> {
@@ -332,7 +332,7 @@ fn a_queued_line_shows_its_account_date_amount_raw_text_and_key() {
 fn the_queue_follows_the_number_format_and_date_order() {
     let (_dir, db) = imported(&[october()]);
 
-    let queue = queue(&db, NumberFormat::CommaDecimal, DateOrder::MonthFirst).unwrap();
+    let queue = queue(&db, NumberFormat::CommaDecimal, DateOrder::MonthFirst, None).unwrap();
 
     let line = &waiting(&queue, "NORDWIND SOFTWARE GMBH")[0];
     assert_eq!(
@@ -1357,6 +1357,155 @@ fn a_subscription_decision_with_always_and_a_term_still_makes_no_rule() {
     );
     assert_eq!(rules(&db), vec![]);
     assert_eq!(decision_of(&db, "ARGUS VERSICHERUNG", 9), None);
+}
+
+fn queue_for(db: &Db, account: Option<&str>) -> ReviewQueue {
+    queue(db, NumberFormat::DotDecimal, DateOrder::DayFirst, account).unwrap()
+}
+
+/// The statement as the Household account (`account-2`) printed it, cut to its first `lines` lines.
+fn household(mut statement: Statement, lines: usize) -> Statement {
+    statement.iban = "AT94 1999 9000 0000 0002".into();
+    statement.lines.truncate(lines);
+    statement
+}
+
+/// The statement as the Business account (`account-3`) printed it, cut to its first line.
+fn business(mut statement: Statement) -> Statement {
+    statement.iban = "AT67 1999 9000 0000 0003".into();
+    statement.lines.truncate(1);
+    statement
+}
+
+fn account_names(queue: &ReviewQueue) -> Vec<&str> {
+    queue.accounts.iter().map(|a| a.name.as_str()).collect()
+}
+
+#[test]
+fn narrowed_to_an_account_the_queue_lists_only_its_waiting_lines_newest_first() {
+    let (_dir, db) = imported(&[october(), household(september(), 2)]);
+
+    let queue = queue_for(&db, Some("account-1"));
+
+    assert_eq!(
+        titles(&queue),
+        [
+            "CAFE LINDE DORNBIRN 6850",
+            "BUCHHANDLUNG SEITENWEISE",
+            "LUMEN AI SAN FRANCISCO",
+            "STREAMFLIX WIEN 1010",
+            "TANKSTELLE RHEIN LUSTENAU 6890",
+            "HAUSVERWALTUNG MUSTER",
+            "NORDWIND SOFTWARE GMBH",
+        ]
+    );
+    assert!(queue.lines.iter().all(|l| l.account_name == "Private"));
+
+    let household_queue = queue_for(&db, Some("account-2"));
+    assert_eq!(
+        titles(&household_queue),
+        ["HAUSVERWALTUNG MUSTER", "NORDWIND SOFTWARE GMBH"]
+    );
+    assert!(
+        household_queue
+            .lines
+            .iter()
+            .all(|l| l.account_name == "Household")
+    );
+}
+
+#[test]
+fn elsewhere_counts_the_other_accounts_waiting_lines_only_while_narrowed() {
+    let (_dir, db) = imported(&[october(), household(september(), 2)]);
+
+    for (account, expected) in [
+        (None, 0),
+        (Some("account-1"), 2),
+        (Some("account-2"), 7),
+        (Some("account-3"), 9),
+    ] {
+        assert_eq!(queue_for(&db, account).elsewhere, expected, "{account:?}");
+    }
+}
+
+#[test]
+fn elsewhere_does_not_count_decided_lines() {
+    let (_dir, db) = imported(&[october(), household(september(), 2)]);
+    decide_line(
+        &db,
+        "NORDWIND SOFTWARE GMBH",
+        9,
+        Action::Ignore,
+        None,
+        false,
+    );
+
+    assert_eq!(queue_for(&db, Some("account-1")).elsewhere, 1);
+}
+
+#[test]
+fn the_accounts_are_those_with_waiting_lines_in_the_account_list_order() {
+    let (_dir, db) = imported(&[business(september()), october()]);
+
+    let queue = queue_for(&db, None);
+
+    assert_eq!(account_names(&queue), ["Private", "Business"]);
+    assert_eq!(
+        queue
+            .accounts
+            .iter()
+            .map(|a| a.id.as_str())
+            .collect::<Vec<_>>(),
+        ["account-1", "account-3"]
+    );
+}
+
+#[test]
+fn an_account_whose_lines_are_all_decided_is_left_out_unless_it_is_the_chosen_one() {
+    let (_dir, db) = imported(&[october(), household(september(), 1)]);
+    decide_line(
+        &db,
+        "NORDWIND SOFTWARE GMBH",
+        9,
+        Action::Ignore,
+        None,
+        false,
+    );
+
+    assert_eq!(account_names(&queue_for(&db, None)), ["Private"]);
+    assert_eq!(
+        account_names(&queue_for(&db, Some("account-1"))),
+        ["Private"]
+    );
+
+    let chosen = queue_for(&db, Some("account-2"));
+    assert_eq!(account_names(&chosen), ["Private", "Household"]);
+    assert_eq!(chosen.lines, vec![]);
+    assert_eq!(chosen.elsewhere, 7);
+}
+
+#[test]
+fn without_an_account_all_waiting_lines_are_listed() {
+    let (_dir, db) = imported(&[october(), household(september(), 2)]);
+
+    let queue = queue_for(&db, None);
+
+    assert_eq!(queue.lines.len(), 9);
+    assert_eq!(account_names(&queue), ["Private", "Household"]);
+    assert_eq!(queue.elsewhere, 0);
+}
+
+#[test]
+fn the_review_accounts_travel_with_camel_case_names() {
+    let (_dir, db) = imported(&[october()]);
+
+    let json = serde_json::to_value(queue_for(&db, None)).unwrap();
+
+    assert_eq!(
+        json["accounts"],
+        serde_json::json!([{ "id": "account-1", "name": "Private" }])
+    );
+    assert_eq!(json["elsewhere"], serde_json::json!(0));
 }
 
 #[test]

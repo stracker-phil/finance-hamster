@@ -160,7 +160,7 @@ const resolve = (route: Route): Route => {
     case "year":
       return route.view || current.page !== "year" || current.year !== route.year ? route : { ...route, view: current.view };
     case "review":
-      return route.lineId || current.page !== "review" ? route : current;
+      return route.lineId || current.page !== "review" || current.accountId !== route.accountId ? route : current;
     default:
       return route;
   }

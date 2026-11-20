@@ -20,7 +20,8 @@ const mocked = vi.mocked(api, true);
 function Page() {
   useEvents();
   const route = useStore((s) => s.route);
-  return <ReviewPage lineId={route.page === "review" ? route.lineId : undefined} />;
+  const accountId = route.page === "review" ? route.accountId : undefined;
+  return <ReviewPage key={accountId ?? ""} lineId={route.page === "review" ? route.lineId : undefined} accountId={accountId} />;
 }
 
 const render = () => renderWithQuery(withMenus(<Page />));
@@ -1030,6 +1031,149 @@ describe("ReviewPage", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Back to Today" }));
 
       expect(useStore.getState().route).toEqual({ page: "today" });
+    });
+  });
+
+  describe("narrowed to one account", () => {
+    const ACCOUNTS = [
+      { id: "acc-1", name: "Private" },
+      { id: "acc-2", name: "Business" },
+    ];
+    const accountPicker = () => screen.getByRole("button", { name: "Account" });
+
+    it("asks for every account's lines when the route has no account", async () => {
+      render();
+
+      await waitForLine();
+      expect(mocked.reviewQueue).toHaveBeenCalledWith(null);
+    });
+
+    it("asks for the route's account only", async () => {
+      useStore.setState({ route: { page: "review", accountId: "acc-2" } });
+
+      render();
+
+      await waitForLine();
+      expect(mocked.reviewQueue).toHaveBeenCalledWith("acc-2");
+    });
+
+    it("offers All Accounts and each account when there are two", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ accounts: ACCOUNTS }));
+
+      render();
+
+      await waitForLine();
+      expect(popUpValue("Account")).toBe("All Accounts");
+      expect(await popUpOptions(userEvent, "Account")).toEqual(["All Accounts", "Private", "Business"]);
+    });
+
+    it("shows the chosen account in the selector", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ accounts: ACCOUNTS }));
+      useStore.setState({ route: { page: "review", accountId: "acc-2" } });
+
+      render();
+
+      await waitForLine();
+      expect(popUpValue("Account")).toBe("Business");
+    });
+
+    it("replaces the route with the chosen account and no line when it is picked", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ accounts: ACCOUNTS }));
+      render();
+      await waitForLine();
+
+      await choosePopUp(userEvent, "Account", "Business");
+
+      await waitFor(() => expect(mocked.reviewQueue).toHaveBeenCalledWith("acc-2"));
+      expect(useStore.getState().route).toMatchObject({ page: "review", accountId: "acc-2" });
+    });
+
+    it("drops the account from the route when All Accounts is picked", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ accounts: ACCOUNTS }));
+      useStore.setState({ route: { page: "review", accountId: "acc-2", lineId: "line-1" } });
+      render();
+      await waitForLine();
+
+      await choosePopUp(userEvent, "Account", "All Accounts");
+
+      await waitFor(() => expect(mocked.reviewQueue).toHaveBeenLastCalledWith(null));
+      await waitForLine();
+      await waitFor(() => expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" }));
+    });
+
+    it("keeps the account in the route when a line is skipped and when going back", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ accounts: ACCOUNTS, lines: [reviewLine(), reviewLine({ id: "line-2", title: "Example Cinema" })] }));
+      useStore.setState({ route: { page: "review", accountId: "acc-2" } });
+      render();
+      await waitForLine();
+
+      await userEvent.click(screen.getByRole("button", { name: "Skip →" }));
+      await screen.findByRole("heading", { name: "Example Cinema" });
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-2", accountId: "acc-2" });
+
+      await userEvent.click(screen.getByRole("button", { name: "← Previous" }));
+      await waitForLine();
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1", accountId: "acc-2" });
+    });
+
+    it("hides the selector with one account and no choice", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ accounts: [ACCOUNTS[0]] }));
+
+      render();
+
+      await waitForLine();
+      expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
+    });
+
+    it("keeps the selector with one account once it is chosen, so All Accounts stays reachable", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ accounts: [ACCOUNTS[0]] }));
+      useStore.setState({ route: { page: "review", accountId: "acc-1" } });
+
+      render();
+
+      await waitForLine();
+      expect(accountPicker()).toBeTruthy();
+    });
+
+    describe("when the account has nothing left", () => {
+      beforeEach(() => {
+        mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [], accounts: ACCOUNTS, elsewhere: 3 }));
+        useStore.setState({ route: { page: "review", accountId: "acc-2" } });
+      });
+
+      it("names the account in the title and offers Review All Accounts with the lines waiting elsewhere", async () => {
+        render();
+
+        expect(await screen.findByText("Business: all reviewed")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Review All Accounts (3)" })).toBeTruthy();
+      });
+
+      it("returns to the unnarrowed review when Review All Accounts is clicked", async () => {
+        mocked.reviewQueue.mockImplementation((accountId) => Promise.resolve(accountId === null ? reviewQueue({ accounts: ACCOUNTS }) : reviewQueue({ lines: [], accounts: ACCOUNTS, elsewhere: 3 })));
+        render();
+
+        await userEvent.click(await screen.findByRole("button", { name: "Review All Accounts (3)" }));
+
+        await waitForLine();
+        expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" });
+      });
+
+      it("offers no Review All Accounts when nothing waits elsewhere", async () => {
+        mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [], accounts: ACCOUNTS, elsewhere: 0 }));
+
+        render();
+
+        expect(await screen.findByText("Business: all reviewed")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /Review All Accounts/ })).toBeNull();
+      });
+    });
+
+    it("keeps the plain title when every account is reviewed", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [], accounts: ACCOUNTS }));
+
+      render();
+
+      expect(await screen.findByText("All reviewed")).toBeTruthy();
     });
   });
 });

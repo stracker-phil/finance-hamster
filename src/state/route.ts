@@ -11,8 +11,8 @@ export type Route =
   | { page: "documents"; tab?: DocumentsTab }
   | { page: "statement"; statementId: string }
   | { page: "other"; otherId: string }
-  /** `lineId` is the line Review shows; without it, the first waiting line. */
-  | { page: "review"; lineId?: string }
+  /** `lineId` is the line Review shows; without it, the first waiting line. `accountId` reviews only that account's. */
+  | { page: "review"; lineId?: string; accountId?: string }
   /** `statementId` scrolls to that statement's lines; a null `accountId` lists every account's. */
   | { page: "account"; accountId: string | null; statementId?: string }
   /** `attention` shows only what needs attention of that kind; `view` is the chosen list, else the state's default. */

@@ -9,11 +9,15 @@ use crate::rules::store::Action;
 use crate::state::AppState;
 
 #[tauri::command]
-pub async fn review_queue(state: State<'_, AppState>) -> AppResult<ReviewQueue> {
+pub async fn review_queue(
+    state: State<'_, AppState>,
+    account_id: Option<String>,
+) -> AppResult<ReviewQueue> {
     super::queue(
         &state.db(),
         state.settings.get().number_format,
         DateOrder::system(),
+        account_id.as_deref(),
     )
 }
 
