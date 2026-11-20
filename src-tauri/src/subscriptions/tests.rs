@@ -228,6 +228,12 @@ fn a_plan_covers_the_days_from_its_start_to_its_end_and_an_open_plan_has_no_end(
 fn intervals_and_reminders_travel_as_snake_case_words_and_read_in_words() {
     for (interval, word, months, label) in [
         (Interval::Monthly, "monthly", 1, "Monthly"),
+        (
+            Interval::EveryTwoMonths,
+            "every_two_months",
+            2,
+            "Every 2 Months",
+        ),
         (Interval::Quarterly, "quarterly", 3, "Quarterly"),
         (Interval::Yearly, "yearly", 12, "Yearly"),
     ] {
@@ -458,6 +464,38 @@ fn the_gap_between_two_charges_of_a_plan_is_twenty_days_monthly_sixty_quarterly_
 }
 
 #[test]
+fn a_plan_every_two_months_needs_forty_days_between_two_charges() {
+    for (days, expected) in [(39, Verdict::Nothing), (40, Verdict::Booked)] {
+        let m = streamflix_matchers(false, plan_interval(Interval::EveryTwoMonths));
+        let second = (day(2026, 1, 1) + chrono::Days::new(days)).to_string();
+        let lines = [
+            line("l1", "2026-01-01", -1_000, "STREAMFLIX"),
+            line("l2", &second, -1_000, "STREAMFLIX"),
+        ];
+
+        assert_eq!(verdicts(&m, &lines, &[])[1], expected, "{days}");
+    }
+}
+
+#[test]
+fn charges_about_two_months_apart_are_all_booked_to_a_plan_every_two_months() {
+    let m = matchers(
+        subscription_row("sub-1", "Rundfunk Demo", "RUNDFUNK DEMO"),
+        vec![plan_interval(Interval::EveryTwoMonths)],
+    );
+    let lines = [
+        line("l1", "2026-01-05", -1_000, "RUNDFUNK DEMO"),
+        line("l2", "2026-03-05", -1_000, "RUNDFUNK DEMO"),
+        line("l3", "2026-05-06", -1_000, "RUNDFUNK DEMO"),
+    ];
+
+    assert_eq!(
+        verdicts(&m, &lines, &[]),
+        [Verdict::Booked, Verdict::Booked, Verdict::Booked]
+    );
+}
+
+#[test]
 fn an_odd_amount_the_day_before_an_exact_charge_does_not_take_its_slot() {
     let m = streamflix_matchers(false, plan_interval(Interval::Monthly));
     let lines = [
@@ -664,6 +702,7 @@ fn next_charge(
 fn the_next_charge_is_the_last_charge_plus_the_interval() {
     let sub = subscription_row("s", "S", "S");
     let monthly = plan_row("p", "s", 1_000, "2026-01-01", None);
+    let every_two_months = plan_with(monthly.clone(), Interval::EveryTwoMonths, "EUR");
     let quarterly = plan_with(monthly.clone(), Interval::Quarterly, "EUR");
     let yearly = plan_with(monthly.clone(), Interval::Yearly, "EUR");
     let charges = [
@@ -673,6 +712,7 @@ fn the_next_charge_is_the_last_charge_plus_the_interval() {
 
     for (plan, expected) in [
         (monthly, day(2026, 11, 7)),
+        (every_two_months, day(2026, 12, 7)),
         (quarterly, day(2027, 1, 7)),
         (yearly, day(2027, 10, 7)),
     ] {
@@ -783,6 +823,7 @@ fn the_monthly_cost_divides_the_plans_euro_amount_by_its_interval() {
     let sub = subscription_row("s", "S", "S");
     for (cents, interval, expected) in [
         (1_299, Interval::Monthly, 1_299),
+        (1_836, Interval::EveryTwoMonths, 918),
         (2_997, Interval::Quarterly, 999),
         (12_000, Interval::Yearly, 1_000),
         (10_000, Interval::Yearly, 833),
@@ -1091,6 +1132,21 @@ fn a_hand_decision_is_not_taken_over_by_a_new_subscription() {
 
     assert_eq!(linked_dates(&db, &id), ["2026-09-07"]);
     assert_eq!(decisions(&db)[&october.id].kind, Action::Ignore);
+}
+
+#[test]
+fn a_plan_every_two_months_keeps_its_interval_when_read_back() {
+    let (_dir, db) = imported(&[]);
+    let mut new = form("Rundfunk Demo", "RUNDFUNK DEMO", "18.36");
+    new.interval = Interval::EveryTwoMonths;
+
+    add(&db, &new);
+
+    let (_, plans) = rows(&db);
+    assert_eq!(
+        (plans[0].cents, plans[0].interval),
+        (1_836, Interval::EveryTwoMonths)
+    );
 }
 
 #[test]
@@ -2034,6 +2090,7 @@ fn a_new_sheet_takes_its_interval_from_the_gaps_between_the_matching_lines() {
     for (months, expected) in [
         (vec![10], Interval::Monthly),
         (vec![8, 9, 10], Interval::Monthly),
+        (vec![8, 10], Interval::EveryTwoMonths),
         (vec![4, 7, 10], Interval::Quarterly),
     ] {
         let statements: Vec<Statement> = months.iter().map(|m| month(*m)).collect();
@@ -2080,7 +2137,10 @@ fn a_gap_between_charges_picks_the_nearest_interval() {
     for (days, expected) in [
         (1, Interval::Monthly),
         (45, Interval::Monthly),
-        (46, Interval::Quarterly),
+        (46, Interval::EveryTwoMonths),
+        (61, Interval::EveryTwoMonths),
+        (75, Interval::EveryTwoMonths),
+        (76, Interval::Quarterly),
         (135, Interval::Quarterly),
         (136, Interval::Yearly),
         (400, Interval::Yearly),
@@ -2122,6 +2182,7 @@ fn the_page_offers_the_intervals_and_reminders_with_their_labels() {
         serde_json::to_value(&view.intervals).unwrap(),
         json!([
             { "value": "monthly", "label": "Monthly" },
+            { "value": "every_two_months", "label": "Every 2 Months" },
             { "value": "quarterly", "label": "Quarterly" },
             { "value": "yearly", "label": "Yearly" },
         ])
@@ -2352,6 +2413,7 @@ fn the_amount_names_the_interval() {
     let (_dir, db) = imported(&[]);
     for (interval, expected) in [
         (Interval::Monthly, "€12.99 / month"),
+        (Interval::EveryTwoMonths, "€12.99 / 2 months"),
         (Interval::Quarterly, "€12.99 / quarter"),
         (Interval::Yearly, "€12.99 / year"),
     ] {

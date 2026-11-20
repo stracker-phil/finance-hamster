@@ -184,6 +184,7 @@ pub fn detail(
     let per = current.map_or("", |p| {
         match p.interval {
             Interval::Monthly => Text::new(" / month", " / Monat"),
+            Interval::EveryTwoMonths => Text::new(" / 2 months", " / 2 Monate"),
             Interval::Quarterly => Text::new(" / quarter", " / Quartal"),
             Interval::Yearly => Text::new(" / year", " / Jahr"),
         }

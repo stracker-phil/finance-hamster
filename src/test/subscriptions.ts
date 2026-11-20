@@ -4,6 +4,7 @@ import { ITEMS } from "./review";
 /** The interval choices as Rust sends them, in English. */
 export const INTERVALS: SubscriptionsView["intervals"] = [
   { value: "monthly", label: "Monthly" },
+  { value: "every_two_months", label: "Every 2 Months" },
   { value: "quarterly", label: "Quarterly" },
   { value: "yearly", label: "Yearly" },
 ];

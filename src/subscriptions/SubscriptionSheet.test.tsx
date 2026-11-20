@@ -86,6 +86,18 @@ describe("SubscriptionSheet", () => {
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "5", interval: "yearly", reminder: "one_week", category: "Media", currency: "USD", matchText: "LUMEN" });
     });
 
+    it("sends every_two_months when Every 2 Months is chosen as the repeat interval", async () => {
+      renderSheet();
+      await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
+      await userEvent.type(screen.getByLabelText("Amount"), "20.00");
+
+      await userEvent.click(await screen.findByRole("button", { name: "Every 2 Months" }));
+      await submit();
+
+      expect(screen.getByRole("button", { name: "Every 2 Months" }).getAttribute("aria-pressed")).toBe("true");
+      expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "20.00", interval: "every_two_months" });
+    });
+
     it("shows the reminder the form starts with and keeps it when chosen again", async () => {
       renderSheet();
       await waitFor(() => expect(popUpValue("Reminder")).toBe("3 days before"));

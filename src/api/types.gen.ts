@@ -537,7 +537,7 @@ file: string, };
  */
 export type ImportReady = { preview: ImportPreview | null, error: string | null, };
 
-export type Interval = "monthly" | "quarterly" | "yearly";
+export type Interval = "monthly" | "every_two_months" | "quarterly" | "yearly";
 
 /**
  * One choice of a sheet's interval or reminder control, with its label.

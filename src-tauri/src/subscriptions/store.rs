@@ -15,6 +15,7 @@ pub const PLANS: &str = "plans";
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub enum Interval {
     Monthly,
+    EveryTwoMonths,
     Quarterly,
     Yearly,
 }
@@ -35,7 +36,12 @@ pub struct ReminderOption {
 }
 
 impl Interval {
-    pub const ALL: [Interval; 3] = [Interval::Monthly, Interval::Quarterly, Interval::Yearly];
+    pub const ALL: [Interval; 4] = [
+        Interval::Monthly,
+        Interval::EveryTwoMonths,
+        Interval::Quarterly,
+        Interval::Yearly,
+    ];
 
     pub fn options() -> Vec<IntervalOption> {
         Self::ALL
@@ -51,13 +57,15 @@ impl Interval {
     pub fn from_gap(days: i64) -> Interval {
         match days {
             ..=45 => Interval::Monthly,
-            46..=135 => Interval::Quarterly,
+            46..=75 => Interval::EveryTwoMonths,
+            76..=135 => Interval::Quarterly,
             _ => Interval::Yearly,
         }
     }
 
     fn parse(text: &str) -> Interval {
         match text {
+            "every_two_months" => Interval::EveryTwoMonths,
             "quarterly" => Interval::Quarterly,
             "yearly" => Interval::Yearly,
             _ => Interval::Monthly,
@@ -67,6 +75,7 @@ impl Interval {
     pub fn months(self) -> u32 {
         match self {
             Interval::Monthly => 1,
+            Interval::EveryTwoMonths => 2,
             Interval::Quarterly => 3,
             Interval::Yearly => 12,
         }
@@ -75,6 +84,7 @@ impl Interval {
     pub fn label(self) -> &'static str {
         match self {
             Interval::Monthly => Text::new("Monthly", "Monatlich"),
+            Interval::EveryTwoMonths => Text::new("Every 2 Months", "Zweimonatlich"),
             Interval::Quarterly => Text::new("Quarterly", "Vierteljährlich"),
             Interval::Yearly => Text::new("Yearly", "Jährlich"),
         }

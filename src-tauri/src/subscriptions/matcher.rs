@@ -147,6 +147,7 @@ impl Matchers {
 fn min_days_between(interval: Interval) -> u32 {
     match interval {
         Interval::Monthly => 20,
+        Interval::EveryTwoMonths => 40,
         Interval::Quarterly => 60,
         Interval::Yearly => 240,
     }
