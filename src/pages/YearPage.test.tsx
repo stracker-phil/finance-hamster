@@ -1354,11 +1354,11 @@ describe("YearPage", () => {
     const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
 
     describe("of an open year", () => {
-      it("lists Log, Archive, Export Summary PDF, Tax Rules and Close Year", async () => {
+      it("lists Log, Archive, Export Tax Year, Tax Rules and Close Year", async () => {
         await show({ archived: 3 });
         await openMenu();
 
-        expect(itemNames()).toEqual(["Choose Categories…", "Log", "Archive", "Export Summary PDF…", "Tax Rules…", "Close Year…"]);
+        expect(itemNames()).toEqual(["Choose Categories…", "Log", "Archive", "Export Tax Year…", "Tax Rules…", "Close Year…"]);
       });
 
       it("opens the Categories sheet of the year with a switch per category and closes it with Done", async () => {
@@ -1402,7 +1402,7 @@ describe("YearPage", () => {
       it("lists Open Snapshot PDF and Reopen Year but no Close Year", async () => {
         await showClosed();
 
-        expect(itemNames()).toEqual(["Choose Categories…", "Log", "Archive", "Export Summary PDF…", "Tax Rules…", "Open Snapshot PDF", "Reopen Year…"]);
+        expect(itemNames()).toEqual(["Choose Categories…", "Log", "Archive", "Export Tax Year…", "Tax Rules…", "Open Snapshot PDF", "Reopen Year…"]);
       });
 
       it("opens the snapshot PDF of the year", async () => {
@@ -1449,25 +1449,25 @@ describe("YearPage", () => {
       });
     });
 
-    describe("Export Summary PDF", () => {
+    describe("Export Tax Year", () => {
       const exportSummary = async () => {
         await show();
         await openMenu();
-        await userEvent.click(screen.getByRole("menuitem", { name: "Export Summary PDF…" }));
+        await userEvent.click(screen.getByRole("menuitem", { name: "Export Tax Year…" }));
       };
 
-      it("is enabled and exports the summary of the year", async () => {
+      it("is enabled and exports the tax year", async () => {
         await exportSummary();
 
         expect(mocked.yearExportSummary).toHaveBeenCalledWith(2026);
       });
 
-      it("says the summary was exported when a file was saved", async () => {
+      it("says the tax year was exported when a file was saved", async () => {
         mocked.yearExportSummary.mockResolvedValue(true);
 
         await exportSummary();
 
-        await vi.waitFor(() => expect(toastMessages()).toEqual(["Exported the Tax Year 2026 summary"]));
+        await vi.waitFor(() => expect(toastMessages()).toEqual(["Exported Tax Year 2026"]));
       });
 
       it("says nothing when the save dialog was cancelled", async () => {

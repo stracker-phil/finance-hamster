@@ -2,6 +2,7 @@
 //! to PNG. Files are opened read-only and never changed; a page range can be copied into a new PDF.
 
 pub mod layout;
+pub mod metrics;
 pub mod write;
 
 #[cfg(test)]

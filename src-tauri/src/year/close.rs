@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::page::{self, AttentionKind, RowKind, YearPage};
-use super::report;
+use super::report::{self, Made};
 use crate::date::DateOrder;
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::documents::store as documents;
@@ -17,6 +17,7 @@ use crate::error::{AppError, AppResult};
 use crate::settings::NumberFormat;
 use crate::store::json_file::write_private_file;
 use crate::taxyears::{self, TaxYearRow, YearState};
+use chrono::NaiveDate;
 
 pub const SNAPSHOTS: &str = "snapshots";
 const FOLDER: &str = "snapshots";
@@ -128,10 +129,11 @@ fn free_name(config_dir: &Path, year: i32) -> String {
 }
 
 /// Writes the summary PDF; returns its path relative to the data folder.
-fn write_summary(config_dir: &Path, page: &YearPage, stamp: &str) -> AppResult<String> {
-    let file = free_name(config_dir, page.year);
+fn write_summary(db: &Db, config_dir: &Path, year: i32, closed_on: NaiveDate) -> AppResult<String> {
+    let report = report::build(db, year, Made::Closing(closed_on))?;
+    let file = free_name(config_dir, year);
     let path = config_dir.join(&file);
-    write_private_file(&path, &report::summary_pdf(page, stamp))?;
+    write_private_file(&path, &report::pdf(&report, None))?;
     Ok(file)
 }
 
@@ -168,7 +170,7 @@ fn snapshot_documents(db: &Db, page: &YearPage) -> AppResult<Vec<SnapshotDocumen
         .collect())
 }
 
-/// Closes an open year: writes its summary PDF and the snapshot row in one op; `stamp` dates the summary.
+/// Closes an open year: writes its summary PDF, dated `closed_on`, and the snapshot row in one op.
 #[allow(clippy::too_many_arguments)]
 pub fn close(
     db: &Db,
@@ -176,7 +178,7 @@ pub fn close(
     year: i32,
     number: NumberFormat,
     order: DateOrder,
-    stamp: &str,
+    closed_on: NaiveDate,
     now: i64,
     source: Source,
 ) -> AppResult<Written> {
@@ -196,7 +198,7 @@ pub fn close(
             "Vor dem Abschließen: {blockers}"
         )));
     }
-    let file = write_summary(config_dir, &page, stamp)?;
+    let file = write_summary(db, config_dir, year, closed_on)?;
     let snapshot = SnapshotRow {
         id: uuid::Uuid::new_v4().to_string(),
         year,
@@ -275,7 +277,9 @@ mod tests {
     use crate::year::page::{AttentionView, QuestionView};
     use crate::year::tests::{add_document, open_year};
 
-    const STAMP: &str = "Closed 13 Nov 2026";
+    fn closed_on() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 11, 13).unwrap()
+    }
 
     fn bare_page(attention: &[AttentionKind], questions: &[bool]) -> YearPage {
         YearPage {
@@ -339,7 +343,7 @@ mod tests {
             2026,
             NumberFormat::DotDecimal,
             DateOrder::DayFirst,
-            STAMP,
+            closed_on(),
             now,
             Source::Ui,
         )
@@ -610,15 +614,22 @@ mod tests {
     }
 
     #[test]
-    fn closing_writes_the_summary_pdf_the_page_would_export() {
+    fn closing_writes_the_summary_pdf_the_report_would_export() {
         let (dir, db) = two_documents_year();
-        let page = year_page(&db);
 
         close_2026(&db, dir.path(), 500).unwrap();
 
         let bytes = std::fs::read(dir.path().join("snapshots/2026-summary.pdf")).unwrap();
-        assert_eq!(bytes, report::summary_pdf(&page, STAMP));
-        assert_eq!(Pdf::from_bytes(&bytes).unwrap().page_count(), 1);
+        let expected = report::pdf(
+            &report::build(&db, 2026, Made::Closing(closed_on())).unwrap(),
+            None,
+        );
+        assert_eq!(bytes, expected);
+        let pages = Pdf::from_bytes(&bytes).unwrap().text_pages().unwrap();
+        assert!(
+            pages[0].join("\n").contains("Abgeschlossen am 13.11.2026"),
+            "{pages:?}"
+        );
     }
 
     #[test]
@@ -696,7 +707,7 @@ mod tests {
             2031,
             NumberFormat::DotDecimal,
             DateOrder::DayFirst,
-            STAMP,
+            closed_on(),
             1,
             Source::Ui,
         );

@@ -1,5 +1,5 @@
-//! A small PDF writer: A4 pages of positioned text in the standard fonts, WinAnsi-encoded. Enough for
-//! synthetic statements and the year summary; no images, no compression.
+//! A small PDF writer: A4 pages of positioned text in the standard fonts, WinAnsi-encoded, with lines and
+//! shaded boxes for tables. Enough for synthetic statements and the year report; no images, no compression.
 
 use std::fmt::Write as _;
 
@@ -53,6 +53,33 @@ pub struct Run {
 
 pub type Page = Vec<Run>;
 
+/// A straight line, `width` points thick, in a gray from 0 (black) to 1 (white).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stroke {
+    pub from: (f32, f32),
+    pub to: (f32, f32),
+    pub width: f32,
+    pub gray: f32,
+}
+
+/// A filled box from its bottom left corner, in a gray from 0 (black) to 1 (white).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fill {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub gray: f32,
+}
+
+/// A page with shapes under its text.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sheet {
+    pub fills: Vec<Fill>,
+    pub strokes: Vec<Stroke>,
+    pub runs: Vec<Run>,
+}
+
 /// A character in WinAnsiEncoding; anything it lacks becomes `?`.
 fn win_ansi(c: char) -> u8 {
     match c {
@@ -93,9 +120,26 @@ fn literal(text: &str) -> String {
     out
 }
 
-fn content(page: &Page) -> String {
+fn content(sheet: &Sheet) -> String {
     let mut out = String::new();
-    for run in page {
+    for f in &sheet.fills {
+        let _ = writeln!(
+            out,
+            "{:.2} g {:.2} {:.2} {:.2} {:.2} re f",
+            f.gray, f.x, f.y, f.width, f.height
+        );
+    }
+    for s in &sheet.strokes {
+        let _ = writeln!(
+            out,
+            "{:.2} G {:.2} w {:.2} {:.2} m {:.2} {:.2} l S",
+            s.gray, s.width, s.from.0, s.from.1, s.to.0, s.to.1
+        );
+    }
+    if !sheet.fills.is_empty() {
+        out.push_str("0 g\n");
+    }
+    for run in &sheet.runs {
         let _ = writeln!(
             out,
             "BT /{} {:.2} Tf {:.2} {:.2} Td {} Tj ET",
@@ -114,10 +158,22 @@ const FIRST_FONT_OBJECT: usize = 3;
 /// The document's bytes. Object numbers: 1 catalog, 2 page tree, then the fonts, then a page and its content
 /// stream per page.
 pub fn write(pages: &[Page]) -> Vec<u8> {
+    let sheets: Vec<Sheet> = pages
+        .iter()
+        .map(|runs| Sheet {
+            runs: runs.clone(),
+            ..Sheet::default()
+        })
+        .collect();
+    write_sheets(&sheets)
+}
+
+/// The document's bytes for pages with shapes.
+pub fn write_sheets(pages: &[Sheet]) -> Vec<u8> {
     serialize(&objects(pages))
 }
 
-fn objects(pages: &[Page]) -> Vec<String> {
+fn objects(pages: &[Sheet]) -> Vec<String> {
     let first_page = FIRST_FONT_OBJECT + Font::ALL.len();
     let mut objects: Vec<String> = Vec::new();
     objects.push("<< /Type /Catalog /Pages 2 0 R >>".into());
@@ -173,4 +229,94 @@ fn serialize(objects: &[String]) -> Vec<u8> {
         "trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
     );
     out.into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::platform::pdf::Pdf;
+
+    fn run(y: f32, font: Font, text: &str) -> Run {
+        Run {
+            x: 50.0,
+            y,
+            size: 10.0,
+            font,
+            text: text.into(),
+        }
+    }
+
+    fn text_of(bytes: &[u8]) -> Vec<String> {
+        Pdf::from_bytes(bytes)
+            .unwrap()
+            .text_pages()
+            .unwrap()
+            .into_iter()
+            .map(|lines| lines.join("\n"))
+            .collect()
+    }
+
+    #[test]
+    fn a_sheet_with_a_fill_a_stroke_and_text_is_a_pdf_with_readable_text() {
+        let sheet = Sheet {
+            fills: vec![Fill {
+                x: 46.0,
+                y: 700.0,
+                width: 500.0,
+                height: 20.0,
+                gray: 0.9,
+            }],
+            strokes: vec![Stroke {
+                from: (50.0, 690.0),
+                to: (545.0, 690.0),
+                width: 0.5,
+                gray: 0.5,
+            }],
+            runs: vec![run(705.0, Font::HelveticaBold, "Beispiel Übersicht")],
+        };
+
+        let bytes = write_sheets(&[sheet]);
+
+        assert!(bytes.starts_with(b"%PDF-1.4"));
+        let pdf = Pdf::from_bytes(&bytes).unwrap();
+        assert_eq!(pdf.page_count(), 1);
+        assert!(text_of(&bytes)[0].contains("Beispiel Übersicht"));
+    }
+
+    #[test]
+    fn plain_runs_are_written_one_page_each() {
+        let bytes = write(&[
+            vec![run(780.0, Font::Courier, "Erste Seite")],
+            vec![run(780.0, Font::Helvetica, "Zweite Seite")],
+        ]);
+
+        assert_eq!(Pdf::from_bytes(&bytes).unwrap().page_count(), 2);
+        let pages = text_of(&bytes);
+        assert!(pages[0].contains("Erste Seite"), "{pages:?}");
+        assert!(pages[1].contains("Zweite Seite"), "{pages:?}");
+    }
+
+    #[test]
+    fn plain_runs_and_a_sheet_of_the_same_runs_give_the_same_bytes() {
+        let runs = vec![run(780.0, Font::Courier, "Gleich")];
+
+        assert_eq!(
+            write(&[runs.clone()]),
+            write_sheets(&[Sheet {
+                runs,
+                ..Sheet::default()
+            }])
+        );
+    }
+
+    #[test]
+    fn brackets_and_backslashes_in_text_do_not_break_the_page() {
+        let bytes = write(&[vec![run(780.0, Font::Helvetica, "Summe (brutto) a\\b")]]);
+
+        let pages = text_of(&bytes);
+        assert_eq!(pages.len(), 1);
+        for word in ["Summe", "brutto"] {
+            assert!(pages[0].contains(word), "{word}: {:?}", pages[0]);
+        }
+    }
 }

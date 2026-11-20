@@ -2670,7 +2670,7 @@ fn closed_subscription_year() -> (TempDir, Db) {
         2026,
         NumberFormat::DotDecimal,
         DateOrder::DayFirst,
-        "Closed 13 Nov 2026",
+        chrono::NaiveDate::from_ymd_opt(2026, 11, 13).unwrap(),
         500,
         Source::Ui,
     )

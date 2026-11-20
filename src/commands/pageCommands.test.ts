@@ -190,14 +190,14 @@ describe("runPageCommand", () => {
       await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "archive", year: 2026 }));
     });
 
-    it("exports the summary of the year in view for year:export and says so when saved", async () => {
+    it("exports the tax year in view for year:export and says so when saved", async () => {
       mocked.yearExportSummary.mockResolvedValue(true);
       useStore.setState({ route: { page: "year", year: 2026 } });
 
       runPageCommand("year:export");
 
       await vi.waitFor(() => expect(mocked.yearExportSummary).toHaveBeenCalledWith(2026));
-      await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "success", message: "Exported the Tax Year 2026 summary" }]));
+      await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "success", message: "Exported Tax Year 2026" }]));
     });
 
     it("shows no toast for year:export when the save dialog is cancelled", async () => {

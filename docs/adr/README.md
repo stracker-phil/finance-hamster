@@ -94,3 +94,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0082](0082-a-standing-invoice-has-a-document-per-year.md) | A standing invoice has a document per tax year | Accepted (2026-11-20) |
 | [0083](0083-the-line-picker-offers-the-documents-year.md) | The line picker offers the document's year | Accepted (2026-11-20) |
 | [0084](0084-review-can-be-narrowed-to-one-account.md) | Review can be narrowed to one account | Accepted (2026-11-20) |
+| [0085](0085-the-tax-year-report-is-german-and-lists-every-kennzahl.md) | The tax year report is German and lists every Kennzahl | Accepted (2026-11-20) |

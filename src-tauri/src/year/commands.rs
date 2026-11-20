@@ -13,6 +13,7 @@ use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
+use crate::store::json_file::write_private_file;
 use crate::taxrules::model::Ruleset;
 use crate::taxyears;
 
@@ -230,14 +231,6 @@ pub async fn year_evidence_open(
     })
 }
 
-fn stamp(prefix: &str) -> String {
-    let today = chrono::Local::now().date_naive();
-    format!(
-        "{prefix} {}",
-        crate::date::day_month_year(today, DateOrder::system())
-    )
-}
-
 #[tauri::command]
 pub async fn year_close_check(state: State<'_, AppState>, year: i32) -> AppResult<CloseCheck> {
     let page = page::page(
@@ -264,7 +257,7 @@ pub async fn year_close(
         year,
         state.settings.get().number_format,
         DateOrder::system(),
-        &stamp(&crate::tr!("Closed on", "Abgeschlossen am")),
+        chrono::Local::now().date_naive(),
         chrono::Utc::now().timestamp_millis(),
         Source::Ui,
     )?;
@@ -297,20 +290,17 @@ pub async fn year_open_snapshot(state: State<'_, AppState>, year: i32) -> AppRes
     })
 }
 
-/// Asks where to save the year's summary PDF and writes it; false when cancelled.
+/// Asks where to save the year's report PDF and writes it; false when cancelled.
 #[tauri::command]
 pub async fn year_export_summary(app: AppHandle, year: i32) -> AppResult<bool> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
         .set_title(crate::tr!(
-            "Export Summary PDF",
-            "Zusammenfassung als PDF exportieren"
+            "Export Tax Year {year}",
+            "Steuerjahr {year} exportieren"
         ))
-        .set_file_name(crate::tr!(
-            "Tax year {year} summary.pdf",
-            "Steuerjahr {year} Zusammenfassung.pdf"
-        ))
+        .set_file_name(format!("Werbungskosten {year}.pdf"))
         .add_filter("PDF", &["pdf"])
         .save_file(move |path| {
             let _ = tx.send(path);
@@ -325,17 +315,9 @@ pub async fn year_export_summary(app: AppHandle, year: i32) -> AppResult<bool> {
         return Ok(false);
     };
     let state = app.state::<AppState>();
-    let page = page::page(
-        &state.db(),
-        year,
-        "",
-        state.settings.get().number_format,
-        DateOrder::system(),
-    )?;
-    std::fs::write(
-        &path,
-        report::summary_pdf(&page, &stamp(&crate::tr!("Exported on", "Exportiert am"))),
-    )?;
+    let made = report::Made::Exported(chrono::Local::now().date_naive());
+    let report = report::build(&state.db(), year, made)?;
+    write_private_file(&path, &report::pdf(&report, None))?;
     Ok(true)
 }
 
