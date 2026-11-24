@@ -1,4 +1,5 @@
-//! The years the Accounts page steps through: every tax year and every year with any data.
+//! The years the Accounts page steps through: every tax year and every year with any data from the first tax
+//! year on.
 
 use std::collections::BTreeSet;
 
@@ -24,6 +25,8 @@ pub fn shown(conn: &Connection, this_year: i32) -> AppResult<Vec<i32>> {
     let mut years: BTreeSet<i32> = query
         .query_map([], |row| row.get::<_, i32>(0))?
         .collect::<Result<_, _>>()?;
+    let tracked = crate::taxyears::TrackedFrom::load(conn)?;
+    years.retain(|y| tracked.keeps_year(*y));
     years.insert(this_year);
     Ok(years.into_iter().collect())
 }

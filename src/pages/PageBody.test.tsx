@@ -118,6 +118,15 @@ describe("PageBody", () => {
     expect(await screen.findByRole("heading", { name: "Example Bookshop" })).toBeTruthy();
   });
 
+  it("shows the Review page narrowed to the batch of the review route", async () => {
+    mocked.reviewQueue.mockResolvedValue(reviewQueue());
+
+    renderWithQuery(<PageBody route={{ page: "review", batch: { query: "market", lineFilter: { open: false, conditions: [] } } }} />);
+
+    expect(await screen.findByText("1 filtered line needs your decision")).toBeTruthy();
+    expect(mocked.reviewQueue).toHaveBeenCalledWith(null, "market", { open: false, conditions: [] });
+  });
+
   it("shows the Log of the year on the log route", async () => {
     mocked.yearLog.mockResolvedValue([historyEntry({ document: "Example Market" })]);
 

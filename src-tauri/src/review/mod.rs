@@ -27,11 +27,12 @@ use crate::subscriptions::{
     self,
     matcher::{self, Assignment, Matchers, charged_in},
 };
+use crate::taxyears::TrackedFrom;
 use crate::tr;
 use actions::{
     ActionOption, action_options, checked_item_key, checked_subscription, label, makes_rule,
 };
-pub use scope::ReviewAccount;
+pub use scope::{ReviewAccount, Scope};
 
 /// A line waiting for a decision, as the Review card shows it.
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -43,7 +44,7 @@ pub struct ReviewLine {
     /// The account tile's letter and color, by the account's place in the account list.
     pub account_letter: String,
     pub account_tone: i64,
-    /// `Tue, 10 Nov`.
+    /// `Tue, 10 Nov 2026`.
     pub date: String,
     pub title: String,
     pub amount: String,
@@ -92,11 +93,11 @@ pub struct SubscriptionOption {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct ReviewQueue {
-    /// Newest first; only the chosen account's when Review is narrowed to one.
+    /// Newest first; only those of the scope: the chosen account's, those the Account page's filter kept.
     pub lines: Vec<ReviewLine>,
     /// The accounts with waiting lines, in the account list's order, and the chosen one even when it has none.
     pub accounts: Vec<ReviewAccount>,
-    /// Waiting lines of the other accounts while Review is narrowed to one.
+    /// Waiting lines outside the scope.
     pub elsewhere: u32,
     pub items: Vec<ItemOption>,
     pub subscriptions: Vec<SubscriptionOption>,
@@ -126,14 +127,16 @@ pub fn key_of(title: &str) -> String {
     }
 }
 
+/// The waiting lines per account, without those before the first tax year.
 pub fn undecided_by_account(conn: &Connection) -> AppResult<HashMap<String, u32>> {
+    let tracked = TrackedFrom::load(conn)?;
     let mut query = conn.prepare(&format!(
         "SELECT t.account_id, COUNT(*) FROM {} t LEFT JOIN {} d ON d.id = t.id \
-         WHERE d.id IS NULL GROUP BY t.account_id",
+         WHERE d.id IS NULL AND (?1 IS NULL OR t.value_date >= ?1) GROUP BY t.account_id",
         statements::TRANSACTIONS,
         rules_store::DECISIONS
     ))?;
-    let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    let rows = query.query_map([tracked.day()], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -153,13 +156,14 @@ struct Earlier {
     title: String,
 }
 
-/// The waiting lines, of `account` only when given.
+/// The waiting lines from the first tax year on, those of `scope` in `lines`.
 pub fn queue(
     db: &Db,
     format: NumberFormat,
     order: DateOrder,
-    account: Option<&str>,
+    scope: &Scope,
 ) -> AppResult<ReviewQueue> {
+    let tracked = db.read(TrackedFrom::load)?;
     let lines = db.read(statements::all_transactions)?;
     let decisions = db.read(rules_store::decisions)?;
     let accounts = db.read(accounts::rows)?;
@@ -183,14 +187,14 @@ pub fn queue(
     }
     let undecided: Vec<&TransactionRow> = lines
         .iter()
-        .filter(|t| !decisions.contains_key(&t.id))
+        .filter(|t| !decisions.contains_key(&t.id) && tracked.keeps(&t.value_date))
         .collect();
-    let in_chosen_account = |t: &&TransactionRow| account.is_none_or(|id| t.account_id == id);
-    let elsewhere = undecided.iter().filter(|t| !in_chosen_account(t)).count() as u32;
-    let review_accounts = scope::accounts_with_waiting(&accounts, &undecided, account);
+    let elsewhere = undecided.iter().filter(|t| !scope.keeps(t)).count() as u32;
+    let review_accounts =
+        scope::accounts_with_waiting(&accounts, &undecided, scope.account.as_deref());
     let mut waiting: Vec<ReviewLine> = undecided
         .into_iter()
-        .filter(in_chosen_account)
+        .filter(|t| scope.keeps(t))
         .map(|t| {
             let title = title_of(t);
             let key = key_of(&title);
@@ -207,7 +211,7 @@ pub fn queue(
                 account_name,
                 account_tone,
                 date: date::parse(&t.value_date)
-                    .map(|d| date::weekday_short(d, order))
+                    .map(|d| date::weekday_short_year(d, order))
                     .unwrap_or_default(),
                 amount: format_signed(&Money::eur(t.cents), format),
                 raw: raw_text(t),

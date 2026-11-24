@@ -1016,7 +1016,7 @@ export type ReviewLine = { id: string, accountName: string,
  */
 accountLetter: string, accountTone: number, 
 /**
- * `Tue, 10 Nov`.
+ * `Tue, 10 Nov 2026`.
  */
 date: string, title: string, amount: string, 
 /**
@@ -1046,7 +1046,7 @@ planChanged: PlanChanged | null, };
 
 export type ReviewQueue = { 
 /**
- * Newest first; only the chosen account's when Review is narrowed to one.
+ * Newest first; only those of the scope: the chosen account's, those the Account page's filter kept.
  */
 lines: Array<ReviewLine>, 
 /**
@@ -1054,7 +1054,7 @@ lines: Array<ReviewLine>,
  */
 accounts: Array<ReviewAccount>, 
 /**
- * Waiting lines of the other accounts while Review is narrowed to one.
+ * Waiting lines outside the scope.
  */
 elsewhere: number, items: Array<ItemOption>, subscriptions: Array<SubscriptionOption>, 
 /**

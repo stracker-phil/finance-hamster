@@ -7,7 +7,7 @@ import { useReviewQueue } from "../queries/review";
 import { lineChoices, planChoices, SKIP_KEY, type Choice } from "../review/choices";
 import { decideError, decideLine } from "../review/decide";
 import { NEW_SUBSCRIPTION, ReviewCard } from "../review/ReviewCard";
-import type { Route } from "../state/route";
+import type { ReviewBatch, Route } from "../state/route";
 import { useStore } from "../state/store";
 import { useT } from "../i18n";
 import { changePlan, newSubscriptionFrom } from "../subscriptions/flow";
@@ -21,13 +21,13 @@ function finish(to: Route) {
 }
 
 /** Shows `lineId` in place of the current line: a choice within the page, so Back and a return find it again. */
-const show = (lineId: string, accountId?: string) => useStore.getState().replaceRoute({ page: "review", lineId, accountId });
+const show = (lineId: string, accountId?: string, batch?: ReviewBatch) => useStore.getState().replaceRoute({ page: "review", lineId, accountId, batch });
 
 /** Reviews only `accountId`'s lines, or every account's without one, from its first waiting line. */
 const chooseAccount = (accountId?: string) => useStore.getState().replaceRoute({ page: "review", accountId });
 
-/** Done with the chosen account, or with all; `elsewhere` lines of other accounts still wait. */
-function AllReviewed({ decided, rules, account, elsewhere }: { decided: number; rules: number; account?: string; elsewhere: number }) {
+/** Done with the chosen account or batch, or with all; `elsewhere` lines outside them still wait. */
+function AllReviewed({ decided, rules, account, batched, elsewhere }: { decided: number; rules: number; account?: string; batched: boolean; elsewhere: number }) {
   const text = useT().pages.review;
   const line = decided === 0 ? text.noneWaiting : text.decided(decided, rules);
   const more = elsewhere > 0;
@@ -36,7 +36,7 @@ function AllReviewed({ decided, rules, account, elsewhere }: { decided: number; 
       <span className="review-done__tile">
         <Check size={22} strokeWidth={2.6} />
       </span>
-      <div className="empty-page__title">{account ? text.allReviewedIn(account) : text.allReviewed}</div>
+      <div className="empty-page__title">{batched ? text.allFilteredReviewed : account ? text.allReviewedIn(account) : text.allReviewed}</div>
       <div>{line}</div>
       <div className="review-done__actions">
         <button className="btn" onClick={() => finish({ page: "statements" })}>
@@ -47,7 +47,7 @@ function AllReviewed({ decided, rules, account, elsewhere }: { decided: number; 
         </button>
         {more && (
           <button className="btn btn--primary" onClick={() => chooseAccount()}>
-            {text.reviewAll(elsewhere)}
+            {batched ? text.reviewRest(elsewhere) : text.reviewAll(elsewhere)}
           </button>
         )}
       </div>
@@ -64,8 +64,8 @@ function AccountChoice({ accountId, accounts }: { accountId?: string; accounts: 
 }
 
 /** One waiting line at a time: the route's, else the one at the place of the line just decided. */
-export function ReviewPage({ lineId, accountId }: { lineId?: string; accountId?: string }) {
-  const { data } = useReviewQueue(accountId);
+export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; accountId?: string; batch?: ReviewBatch }) {
+  const { data } = useReviewQueue(accountId, batch);
   /** Where the current line stood, for when it leaves the queue. */
   const lastIndex = useRef(0);
   const [picks, setPicks] = useState<Record<string, string>>({});
@@ -86,8 +86,8 @@ export function ReviewPage({ lineId, accountId }: { lineId?: string; accountId?:
   const line = lines[index] as ReviewLine | undefined;
   useEffect(() => {
     lastIndex.current = index;
-    if (line && line.id !== lineId) show(line.id, accountId);
-  }, [index, line, lineId, accountId]);
+    if (line && line.id !== lineId) show(line.id, accountId, batch);
+  }, [index, line, lineId, accountId, batch]);
   const current: ReviewLine | undefined = line && notThis[line.id] ? { ...line, planChanged: null } : line;
 
   const itemOf = (line: ReviewLine) => items[line.id] ?? line.itemKey ?? "";
@@ -161,10 +161,10 @@ export function ReviewPage({ lineId, accountId }: { lineId?: string; accountId?:
     if (chosen && !chosen.blocked && !busy) chosen.run();
   };
   const skip = () => {
-    if (lines.length > 0) show(lines[(index + 1) % lines.length].id, accountId);
+    if (lines.length > 0) show(lines[(index + 1) % lines.length].id, accountId, batch);
   };
   const previous = () => {
-    if (index > 0) show(lines[index - 1].id, accountId);
+    if (index > 0) show(lines[index - 1].id, accountId, batch);
   };
 
   usePageKeys({ ...Object.fromEntries(shown.map((c) => [c.key.toLowerCase(), () => pick(c.key)])), enter: confirm, [SKIP_KEY.toLowerCase()]: skip });
@@ -172,7 +172,7 @@ export function ReviewPage({ lineId, accountId }: { lineId?: string; accountId?:
   if (!data) return null;
   const accountName = data.accounts.find((a) => a.id === accountId)?.name;
   const pickable = data.accounts.length > 1 || accountId !== undefined;
-  if (!current) return <AllReviewed decided={session.decided} rules={session.rules} account={accountName} elsewhere={data.elsewhere} />;
+  if (!current) return <AllReviewed decided={session.decided} rules={session.rules} account={accountName} batched={batch !== undefined} elsewhere={data.elsewhere} />;
   const total = session.decided + lines.length;
   return (
     <div className="page-scroll review">
@@ -182,7 +182,12 @@ export function ReviewPage({ lineId, accountId }: { lineId?: string; accountId?:
       <div className="review__column">
         <div className="review__count">
           {pickable && <AccountChoice accountId={accountId} accounts={data.accounts} />}
-          <span>{text.count(lines.length)}</span>
+          <span>{batch ? text.countFiltered(lines.length) : text.count(lines.length)}</span>
+          {batch && (
+            <button type="button" className="link-btn" onClick={() => show(current.id, accountId)}>
+              {text.showAllWaiting}
+            </button>
+          )}
         </div>
         <ReviewCard
           line={current}

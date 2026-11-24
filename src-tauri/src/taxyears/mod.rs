@@ -124,6 +124,32 @@ pub fn closed_years(conn: &Connection) -> AppResult<std::collections::HashSet<i3
         .collect())
 }
 
+/// The day bank lines count from: 1 January of the earliest tax year. Older lines belong to no year the owner
+/// works on, so the lists of lines leave them out; without any tax year every line counts.
+pub struct TrackedFrom(Option<String>);
+
+impl TrackedFrom {
+    pub fn load(conn: &Connection) -> AppResult<TrackedFrom> {
+        let first: Option<i32> =
+            conn.query_row(&format!("SELECT MIN(year) FROM {TABLE}"), [], |r| r.get(0))?;
+        Ok(TrackedFrom(first.map(|year| format!("{year}-01-01"))))
+    }
+
+    /// Whether a `yyyy-mm-dd` date is on or after the first tracked day.
+    pub fn keeps(&self, date: &str) -> bool {
+        self.0.as_deref().is_none_or(|from| date >= from)
+    }
+
+    pub fn keeps_year(&self, year: i32) -> bool {
+        self.keeps(&format!("{year}-12-31"))
+    }
+
+    /// The first tracked day, for SQL; None keeps every line.
+    pub fn day(&self) -> Option<&str> {
+        self.0.as_deref()
+    }
+}
+
 /// Whether a `yyyy-mm-dd` date falls in one of `closed`.
 pub fn in_closed(closed: &std::collections::HashSet<i32>, date: &str) -> bool {
     date.get(..4)
@@ -584,6 +610,60 @@ mod tests {
     #[test]
     fn no_date_is_in_a_closed_year_when_none_is_closed() {
         assert!(!in_closed(&std::collections::HashSet::new(), "2025-06-06"));
+    }
+
+    #[test]
+    fn lines_count_from_1_january_of_the_earliest_tax_year() {
+        let (_dir, db) = setup();
+        add_years(
+            &db,
+            &[
+                (2026, YearState::Open),
+                (2025, YearState::Closed),
+                (2027, YearState::Open),
+            ],
+        );
+
+        let tracked = db.read(TrackedFrom::load).unwrap();
+
+        assert_eq!(tracked.day(), Some("2025-01-01"));
+        for (date, expected) in [
+            ("2024-12-31", false),
+            ("2025-01-01", true),
+            ("2025-06-15", true),
+            ("2027-12-31", true),
+        ] {
+            assert_eq!(tracked.keeps(date), expected, "{date}");
+        }
+    }
+
+    #[test]
+    fn a_year_is_tracked_from_the_earliest_tax_year_on() {
+        let (_dir, db) = setup();
+        add_years(&db, &[(2025, YearState::Open), (2026, YearState::Open)]);
+
+        let tracked = db.read(TrackedFrom::load).unwrap();
+
+        for (year, expected) in [
+            (2023, false),
+            (2024, false),
+            (2025, true),
+            (2026, true),
+            (2030, true),
+        ] {
+            assert_eq!(tracked.keeps_year(year), expected, "{year}");
+        }
+    }
+
+    #[test]
+    fn every_date_and_year_is_tracked_without_a_tax_year() {
+        let (_dir, db) = setup();
+
+        let tracked = db.read(TrackedFrom::load).unwrap();
+
+        assert_eq!(tracked.day(), None);
+        assert!(tracked.keeps("1999-01-01"));
+        assert!(tracked.keeps_year(1999));
     }
 
     #[test]

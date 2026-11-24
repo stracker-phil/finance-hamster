@@ -118,10 +118,52 @@ fn documents_without_a_pay_date_and_others_without_a_date_add_no_year() {
 }
 
 #[test]
+fn years_before_the_first_tax_year_are_dropped() {
+    let cases = [
+        ("statement", statement("2018-03-01", "2018-03-31", "s1")),
+        ("transaction", transaction("2018-05-17")),
+        ("document pay date", document("2018-06-02")),
+        ("entry", entry(2018)),
+        ("payslip", payslip(2018)),
+        ("other with a date", other("2018-09-30")),
+    ];
+    for (kind, sql) in cases {
+        let conn = empty();
+        conn.execute_batch(&tax_year(2024)).unwrap();
+        conn.execute_batch(&sql).unwrap();
+
+        assert_eq!(
+            shown(&conn, THIS_YEAR).unwrap(),
+            [2024, THIS_YEAR],
+            "{kind}"
+        );
+    }
+}
+
+#[test]
+fn a_statement_spanning_the_first_tax_year_boundary_keeps_only_the_tracked_year() {
+    let conn = empty();
+    conn.execute_batch(&tax_year(2024)).unwrap();
+    conn.execute_batch(&statement("2023-12-20", "2024-01-19", "s1"))
+        .unwrap();
+
+    assert_eq!(shown(&conn, THIS_YEAR).unwrap(), [2024, THIS_YEAR]);
+}
+
+#[test]
+fn this_year_stays_even_when_it_is_before_the_first_tax_year() {
+    let conn = empty();
+    conn.execute_batch(&tax_year(2028)).unwrap();
+
+    assert_eq!(shown(&conn, THIS_YEAR).unwrap(), [THIS_YEAR, 2028]);
+}
+
+#[test]
 fn years_come_oldest_first_without_duplicates_and_this_year_stays_in_place() {
     let conn = empty();
     for sql in [
         tax_year(2027),
+        tax_year(2021),
         entry(2021),
         payslip(2021),
         statement("2024-01-01", "2024-01-31", "s1"),

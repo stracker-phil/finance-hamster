@@ -8,6 +8,7 @@ import { api } from "../api";
 import { useEvents } from "../queries/useEvents";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
+import { EMPTY_FILTER } from "../statements/filter/conditions";
 import { choose as choosePopUp, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ACTIONS, reviewLine, reviewQueue } from "../test/review";
@@ -21,7 +22,7 @@ function Page() {
   useEvents();
   const route = useStore((s) => s.route);
   const accountId = route.page === "review" ? route.accountId : undefined;
-  return <ReviewPage key={accountId ?? ""} lineId={route.page === "review" ? route.lineId : undefined} accountId={accountId} />;
+  return <ReviewPage key={accountId ?? ""} lineId={route.page === "review" ? route.lineId : undefined} accountId={accountId} batch={route.page === "review" ? route.batch : undefined} />;
 }
 
 const render = () => renderWithQuery(withMenus(<Page />));
@@ -1045,7 +1046,7 @@ describe("ReviewPage", () => {
       render();
 
       await waitForLine();
-      expect(mocked.reviewQueue).toHaveBeenCalledWith(null);
+      expect(mocked.reviewQueue).toHaveBeenCalledWith(null, "", EMPTY_FILTER);
     });
 
     it("asks for the route's account only", async () => {
@@ -1054,7 +1055,7 @@ describe("ReviewPage", () => {
       render();
 
       await waitForLine();
-      expect(mocked.reviewQueue).toHaveBeenCalledWith("acc-2");
+      expect(mocked.reviewQueue).toHaveBeenCalledWith("acc-2", "", EMPTY_FILTER);
     });
 
     it("offers All Accounts and each account when there are two", async () => {
@@ -1084,7 +1085,7 @@ describe("ReviewPage", () => {
 
       await choosePopUp(userEvent, "Account", "Business");
 
-      await waitFor(() => expect(mocked.reviewQueue).toHaveBeenCalledWith("acc-2"));
+      await waitFor(() => expect(mocked.reviewQueue).toHaveBeenCalledWith("acc-2", "", EMPTY_FILTER));
       expect(useStore.getState().route).toMatchObject({ page: "review", accountId: "acc-2" });
     });
 
@@ -1096,7 +1097,7 @@ describe("ReviewPage", () => {
 
       await choosePopUp(userEvent, "Account", "All Accounts");
 
-      await waitFor(() => expect(mocked.reviewQueue).toHaveBeenLastCalledWith(null));
+      await waitFor(() => expect(mocked.reviewQueue).toHaveBeenLastCalledWith(null, "", EMPTY_FILTER));
       await waitForLine();
       await waitFor(() => expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" }));
     });
@@ -1174,6 +1175,107 @@ describe("ReviewPage", () => {
       render();
 
       expect(await screen.findByText("All reviewed")).toBeTruthy();
+    });
+  });
+
+  describe("narrowed to the filtered lines of the Account page", () => {
+    const BATCH = { query: "market", lineFilter: { open: false, conditions: [{ field: "amount", op: "above", value: "10" }] } } as const;
+    const TWO = () => reviewQueue({ lines: [reviewLine(), reviewLine({ id: "line-2", title: "Example Cinema" })] });
+    const inBatch = (patch: Partial<Extract<Route, { page: "review" }>> = {}) => useStore.setState({ route: { page: "review", accountId: "acc-1", batch: { query: BATCH.query, lineFilter: { ...BATCH.lineFilter, conditions: [...BATCH.lineFilter.conditions] } }, ...patch } });
+
+    it("asks for the batch's lines with its query and line filter", async () => {
+      inBatch();
+
+      render();
+
+      await waitForLine();
+      expect(mocked.reviewQueue).toHaveBeenCalledWith("acc-1", "market", BATCH.lineFilter);
+    });
+
+    it("counts the filtered lines that need a decision", async () => {
+      mocked.reviewQueue.mockResolvedValue(TWO());
+      inBatch();
+
+      render();
+
+      expect(await screen.findByText("2 filtered lines need your decision")).toBeTruthy();
+    });
+
+    it("says a single filtered line needs a decision in the singular", async () => {
+      inBatch();
+
+      render();
+
+      expect(await screen.findByText("1 filtered line needs your decision")).toBeTruthy();
+    });
+
+    it("offers no Show All without a batch", async () => {
+      render();
+
+      await waitForLine();
+      expect(screen.queryByRole("button", { name: "Show All" })).toBeNull();
+    });
+
+    it("drops the batch but keeps the line and account when Show All is clicked", async () => {
+      mocked.reviewQueue.mockResolvedValue(TWO());
+      inBatch({ lineId: "line-2" });
+      render();
+      await screen.findByText("2 filtered lines need your decision");
+
+      await userEvent.click(screen.getByRole("button", { name: "Show All" }));
+
+      expect(await screen.findByText("2 lines need your decision")).toBeTruthy();
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-2", accountId: "acc-1" });
+      expect(useStore.getState().route).not.toHaveProperty("batch", expect.anything());
+    });
+
+    it("keeps the batch in the route when a line is skipped and when going back", async () => {
+      mocked.reviewQueue.mockResolvedValue(TWO());
+      inBatch();
+      render();
+      await waitForLine();
+
+      await userEvent.click(screen.getByRole("button", { name: "Skip →" }));
+      await screen.findByRole("heading", { name: "Example Cinema" });
+      expect(useStore.getState().route).toMatchObject({ lineId: "line-2", batch: { query: "market" } });
+
+      await userEvent.click(screen.getByRole("button", { name: "← Previous" }));
+      await waitForLine();
+      expect(useStore.getState().route).toMatchObject({ lineId: "line-1", batch: { query: "market" } });
+    });
+
+    describe("when no filtered line is left", () => {
+      it("says the filtered lines are reviewed and offers Review the Rest with the lines waiting elsewhere", async () => {
+        mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [], elsewhere: 4 }));
+        inBatch();
+
+        render();
+
+        expect(await screen.findByText("All filtered lines reviewed")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Review the Rest (4)" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /Review All Accounts/ })).toBeNull();
+      });
+
+      it("reviews the rest without the batch when Review the Rest is clicked", async () => {
+        mocked.reviewQueue.mockImplementation((_account, query) => Promise.resolve(query === "" ? reviewQueue() : reviewQueue({ lines: [], elsewhere: 1 })));
+        inBatch();
+        render();
+
+        await userEvent.click(await screen.findByRole("button", { name: "Review the Rest (1)" }));
+
+        await waitForLine();
+        expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" });
+      });
+
+      it("offers no Review the Rest when nothing waits elsewhere", async () => {
+        mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [], elsewhere: 0 }));
+        inBatch();
+
+        render();
+
+        expect(await screen.findByText("All filtered lines reviewed")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /Review the Rest/ })).toBeNull();
+      });
     });
   });
 });

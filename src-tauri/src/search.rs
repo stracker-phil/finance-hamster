@@ -191,11 +191,12 @@ pub fn elsewhere(
             "{n} andere Dokumente"
         )
     }));
+    let tracked = db.read(crate::taxyears::TrackedFrom::load)?;
     let lines = db.read(statements::all_transactions)?;
     for account in db.read(accounts::rows)? {
         let count = lines
             .iter()
-            .filter(|t| t.account_id == account.id)
+            .filter(|t| t.account_id == account.id && tracked.keeps(&t.value_date))
             .filter(|t| filter.keeps([title_of(t).as_str(), t.text.as_str()]))
             .count();
         if count > 0 {
@@ -617,6 +618,45 @@ mod tests {
                     },
                 },
             ]
+        );
+    }
+
+    #[test]
+    fn lines_before_the_first_tax_year_are_not_counted_and_an_account_with_only_such_lines_is_left_out()
+     {
+        let (_dir, db) = open_year();
+        add_statement(
+            &db,
+            "statement-1",
+            "account-1",
+            1,
+            &[
+                debit("l-1", "2025-12-31", -4_690, "Lastschrift SEITENWEISE"),
+                debit("l-2", "2026-01-01", -1_000, "Lastschrift SEITENWEISE"),
+            ],
+        );
+        let household = |id: &str, date: &str| crate::statements::store::TransactionRow {
+            statement_id: "statement-2".into(),
+            account_id: "account-2".into(),
+            ..debit(id, date, -900, "Lastschrift SEITENWEISE")
+        };
+        add_statement(
+            &db,
+            "statement-2",
+            "account-2",
+            1,
+            &[household("l-3", "2025-06-10")],
+        );
+
+        assert_eq!(
+            found(&db, "seitenweise"),
+            vec![Elsewhere {
+                label: "1 line".into(),
+                place: "Private".into(),
+                target: Target::Account {
+                    account_id: "account-1".into(),
+                },
+            }]
         );
     }
 

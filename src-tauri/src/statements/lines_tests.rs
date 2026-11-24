@@ -215,6 +215,70 @@ fn consecutive_statements_across_a_year_boundary_miss_nothing() {
 }
 
 #[test]
+fn a_statement_entirely_before_the_first_tax_year_is_left_out() {
+    let (dir, db) = open_with_accounts_and_year();
+    let december = demo_month(12, 2025, 12, 141_230);
+    import_statement(&db, dir.path(), &december);
+    import_statement(
+        &db,
+        dir.path(),
+        &demo_month(1, 2026, 1, december.new_balance()),
+    );
+
+    let page = lines_of(&db, "account-1");
+
+    let labels: Vec<&str> = page.groups.iter().map(|g| g.label.as_str()).collect();
+    assert_eq!(labels, ["Nr. 001/2026"]);
+    let months: Vec<&str> = page.months.iter().map(|m| m.value.as_str()).collect();
+    assert_eq!(months, ["2026-01"]);
+}
+
+#[test]
+fn a_statement_spanning_the_first_tax_year_shows_only_its_lines_and_months_from_that_year_on() {
+    let (dir, db) = open_with_accounts_and_year();
+    import_statement(&db, dir.path(), &super::import_tests::two_year_statement());
+
+    let page = lines_of(&db, "account-1");
+
+    assert_eq!(page.groups.len(), 1);
+    assert_eq!(page.groups[0].count, "7 lines");
+    assert_eq!(page.groups[0].lines.len(), 7);
+    assert_eq!(
+        page.groups[0]
+            .lines
+            .iter()
+            .filter(|l| l.title == "STREAMFLIX WIEN 1010")
+            .count(),
+        1
+    );
+    let months: Vec<&str> = page.months.iter().map(|m| m.value.as_str()).collect();
+    assert_eq!(months, ["2026-01"]);
+}
+
+#[test]
+fn the_list_of_all_accounts_also_leaves_out_lines_before_the_first_tax_year() {
+    let (dir, db) = open_with_accounts_and_year();
+    import_statement(&db, dir.path(), &super::import_tests::two_year_statement());
+
+    let page = page_of(&db, None, "", &LineFilter::default());
+
+    assert_eq!(page.groups.len(), 1);
+    assert_eq!(page.groups[0].lines.len(), 7);
+}
+
+#[test]
+fn every_statement_and_line_shows_when_no_tax_year_exists() {
+    let (dir, db) = open_with_accounts();
+    import_statement(&db, dir.path(), &super::import_tests::two_year_statement());
+
+    let page = lines_of(&db, "account-1");
+
+    assert_eq!(page.groups[0].lines.len(), 8);
+    let months: Vec<&str> = page.months.iter().map(|m| m.value.as_str()).collect();
+    assert_eq!(months, ["2026-01", "2025-12"]);
+}
+
+#[test]
 fn lines_show_their_day_title_foreign_amount_signed_amount_and_flags() {
     let (_dir, db) = seeded();
 

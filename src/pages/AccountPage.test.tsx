@@ -344,7 +344,38 @@ describe("AccountPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
 
-      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" });    });
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1" });
+    });
+
+    it("carries the header filter text into the review as a batch", async () => {
+      withLine({ status: "review", note: "Waiting for review" });
+      useStore.setState({ filter: "market" });
+      render(<AccountPage accountId="acc-1" />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
+
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1", accountId: "acc-1", batch: { query: "market", lineFilter: EMPTY_FILTER } });
+    });
+
+    it("carries a line filter into the review as a batch", async () => {
+      const lineFilter = { open: false, conditions: [{ field: "amount", op: "above", value: "10" }] } as const;
+      withLine({ status: "review", note: "Waiting for review" });
+      useStore.setState({ lineFilter: { open: false, conditions: [...lineFilter.conditions] } });
+      render(<AccountPage accountId="acc-1" />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
+
+      expect(useStore.getState().route).toEqual({ page: "review", lineId: "line-1", accountId: "acc-1", batch: { query: "", lineFilter } });
+    });
+
+    it("opens the review without a batch when nothing narrows the lines", async () => {
+      withLine({ status: "review", note: "Waiting for review" });
+      render(<AccountPage accountId="acc-1" />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
+
+      expect(useStore.getState().route).not.toHaveProperty("batch", expect.anything());
+    });
 
     it("disables the row of a transfer", async () => {
       withLine({ status: "transfer", transfer: true });

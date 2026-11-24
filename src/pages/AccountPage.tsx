@@ -24,8 +24,12 @@ export function AccountPage({ accountId, statementId }: { accountId: string | nu
   useEffect(() => {
     if (loaded && statementId && useStore.getState().scroll === 0) document.getElementById(`statement-${statementId}`)?.scrollIntoView?.({ block: "start" });
   }, [loaded, statementId]);
-  // A transfer between own accounts is decided by the app; a line still waiting goes to Review, of this account only.
-  const open = (line: LineView) => (line.status === "review" ? navigate({ page: "review", lineId: line.id, accountId: accountId ?? undefined }) : setChanging(line));
+  // A transfer between own accounts is decided by the app; a line still waiting goes to Review, of this account and
+  // this filter only.
+  const open = (line: LineView) =>
+    line.status === "review"
+      ? navigate({ page: "review", lineId: line.id, accountId: accountId ?? undefined, batch: narrowed ? { query: filter, lineFilter } : undefined })
+      : setChanging(line);
   if (error) return <EmptyPage title={text.missingTitle} text={text.missingText} />;
   if (data && data.groups.length === 0) return narrowed ? <EmptyPage title={text.noMatchTitle} text={text.noMatchText} /> : <EmptyPage title={text.emptyTitle} text={text.emptyText} />;
   return (

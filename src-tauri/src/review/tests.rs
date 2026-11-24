@@ -5,8 +5,8 @@ use tempfile::TempDir;
 use chrono::NaiveDate;
 
 use super::{
-    PlanChanged, ReviewLine, ReviewQueue, decide, decide_as, key_of, queue, rule_term, title_of,
-    undecided_by_account,
+    PlanChanged, ReviewLine, ReviewQueue, Scope, decide, decide_as, key_of, queue, rule_term,
+    title_of, undecided_by_account,
 };
 use crate::date::DateOrder;
 use crate::db::{Db, Source, Written};
@@ -17,6 +17,7 @@ use crate::statements::import;
 use crate::statements::import_tests::{
     october, open_with_accounts, open_with_accounts_and_year, set_year_state,
 };
+use crate::statements::line_filter::{AmountOp, DateOp, Direction, LineCondition, LineFilter};
 use crate::statements::store::{self as statements, TransactionRow};
 use crate::subscriptions::store as subscription_store;
 use crate::taxyears::YearState;
@@ -50,7 +51,13 @@ fn imported(statements: &[Statement]) -> (TempDir, Db) {
 }
 
 fn queue_of(db: &Db) -> ReviewQueue {
-    queue(db, NumberFormat::DotDecimal, DateOrder::DayFirst, None).unwrap()
+    queue(
+        db,
+        NumberFormat::DotDecimal,
+        DateOrder::DayFirst,
+        &Scope::default(),
+    )
+    .unwrap()
 }
 
 fn titles(queue: &ReviewQueue) -> Vec<&str> {
@@ -306,7 +313,7 @@ fn a_queued_line_shows_its_account_date_amount_raw_text_and_key() {
             account_name: "Private".into(),
             account_letter: "P".into(),
             account_tone: 0,
-            date: "Thu, 1 Oct".into(),
+            date: "Thu, 1 Oct 2026".into(),
             title: "NORDWIND SOFTWARE GMBH".into(),
             amount: "+€2,850.00".into(),
             raw: "GEHALT 10/2026\nNORDWIND SOFTWARE GMBH\n260101000000001\nGEHALT 10/2026".into(),
@@ -321,7 +328,7 @@ fn a_queued_line_shows_its_account_date_amount_raw_text_and_key() {
     assert_eq!(
         (card.date.as_str(), card.amount.as_str(), card.raw.as_str()),
         (
-            "Wed, 7 Oct",
+            "Wed, 7 Oct 2026",
             "−€12.99",
             "E-COMM 12,99 AT K1 06.10. 00:00\nSTREAMFLIX WIEN 1010 040"
         )
@@ -332,12 +339,18 @@ fn a_queued_line_shows_its_account_date_amount_raw_text_and_key() {
 fn the_queue_follows_the_number_format_and_date_order() {
     let (_dir, db) = imported(&[october()]);
 
-    let queue = queue(&db, NumberFormat::CommaDecimal, DateOrder::MonthFirst, None).unwrap();
+    let queue = queue(
+        &db,
+        NumberFormat::CommaDecimal,
+        DateOrder::MonthFirst,
+        &Scope::default(),
+    )
+    .unwrap();
 
     let line = &waiting(&queue, "NORDWIND SOFTWARE GMBH")[0];
     assert_eq!(
         (line.date.as_str(), line.amount.as_str()),
-        ("Thu, Oct 1", "+€2.850,00")
+        ("Thu, Oct 1, 2026", "+€2.850,00")
     );
 }
 
@@ -1360,7 +1373,13 @@ fn a_subscription_decision_with_always_and_a_term_still_makes_no_rule() {
 }
 
 fn queue_for(db: &Db, account: Option<&str>) -> ReviewQueue {
-    queue(db, NumberFormat::DotDecimal, DateOrder::DayFirst, account).unwrap()
+    queue(
+        db,
+        NumberFormat::DotDecimal,
+        DateOrder::DayFirst,
+        &Scope::account(account),
+    )
+    .unwrap()
 }
 
 /// The statement as the Household account (`account-2`) printed it, cut to its first `lines` lines.
@@ -1506,6 +1525,223 @@ fn the_review_accounts_travel_with_camel_case_names() {
         serde_json::json!([{ "id": "account-1", "name": "Private" }])
     );
     assert_eq!(json["elsewhere"], serde_json::json!(0));
+}
+
+fn december_2025() -> Statement {
+    demo_month(12, 2025, 12, 141_230)
+}
+
+fn queue_in(db: &Db, scope: &Scope) -> ReviewQueue {
+    queue(db, NumberFormat::DotDecimal, DateOrder::DayFirst, scope).unwrap()
+}
+
+#[test]
+fn lines_before_the_first_tax_year_are_not_queued_nor_counted_elsewhere() {
+    let (_dir, db) = imported(&[december_2025(), october()]);
+
+    for scope in [Scope::default(), Scope::account(Some("account-1"))] {
+        let queue = queue_in(&db, &scope);
+
+        assert_eq!(queue.lines.len(), 7);
+        assert!(
+            queue.lines.iter().all(|l| !l.date.ends_with("2025")),
+            "{:?}",
+            scope.account
+        );
+        assert_eq!(queue.elsewhere, 0, "{:?}", scope.account);
+    }
+}
+
+#[test]
+fn an_account_with_only_lines_before_the_first_tax_year_is_not_listed_for_them() {
+    let (_dir, db) = imported(&[household(december_2025(), 2), business(october())]);
+
+    let queue = queue_for(&db, None);
+
+    assert_eq!(account_names(&queue), ["Business"]);
+    assert_eq!(titles(&queue), ["NORDWIND SOFTWARE GMBH"]);
+}
+
+#[test]
+fn the_first_day_of_the_first_tax_year_is_still_queued() {
+    let (_dir, db) = imported(&[demo_month(1, 2026, 1, 141_230)]);
+
+    let queue = queue_of(&db);
+
+    assert!(titles(&queue).contains(&"NORDWIND SOFTWARE GMBH"));
+    assert_eq!(queue.lines.len(), 7);
+}
+
+#[test]
+fn every_line_is_queued_when_no_tax_year_exists() {
+    let (dir, db) = open_with_accounts();
+    import_all(&db, &dir, &[december_2025(), october()]);
+
+    assert_eq!(queue_of(&db).lines.len(), 14);
+}
+
+#[test]
+fn waiting_lines_before_the_first_tax_year_are_not_counted_per_account() {
+    let (dir, db) = imported(&[october()]);
+    import_all(&db, &dir, &[household(december_2025(), 2)]);
+
+    assert_eq!(
+        db.read(undecided_by_account).unwrap(),
+        HashMap::from([("account-1".to_string(), 7)])
+    );
+}
+
+#[test]
+fn an_account_with_only_older_waiting_lines_has_no_count() {
+    let (_dir, db) = imported(&[december_2025()]);
+
+    assert_eq!(db.read(undecided_by_account).unwrap(), HashMap::new());
+}
+
+fn scope_with_query(query: &str) -> Scope {
+    Scope {
+        query: query.into(),
+        ..Scope::default()
+    }
+}
+
+#[test]
+fn the_query_narrows_the_queue_by_merchant_counterparty_and_booking_text_ignoring_case_and_accents()
+{
+    let (_dir, db) = imported(&[october()]);
+
+    for (query, expected) in [
+        ("streamflix", vec!["STREAMFLIX WIEN 1010"]),
+        ("  Nordwind ", vec!["NORDWIND SOFTWARE GMBH"]),
+        ("miete", vec!["HAUSVERWALTUNG MUSTER"]),
+        ("café linde", vec!["CAFE LINDE DORNBIRN 6850"]),
+        ("no such text", vec![]),
+    ] {
+        let queue = queue_in(&db, &scope_with_query(query));
+
+        assert_eq!(titles(&queue), expected, "{query:?}");
+        assert_eq!(queue.elsewhere, 7 - expected.len() as u32, "{query:?}");
+    }
+}
+
+#[test]
+fn an_empty_query_keeps_every_waiting_line() {
+    let (_dir, db) = imported(&[october()]);
+
+    let queue = queue_in(&db, &scope_with_query("   "));
+
+    assert_eq!(queue.lines.len(), 7);
+    assert_eq!(queue.elsewhere, 0);
+}
+
+fn scope_with_conditions(conditions: Vec<LineCondition>) -> Scope {
+    Scope {
+        filter: LineFilter {
+            open: false,
+            conditions,
+        },
+        today: NaiveDate::from_ymd_opt(2026, 10, 7).unwrap(),
+        ..Scope::default()
+    }
+}
+
+#[test]
+fn filter_conditions_narrow_the_queue_and_the_rest_counts_elsewhere() {
+    let (_dir, db) = imported(&[october()]);
+    let date = |op, value: &str| LineCondition::Date {
+        op,
+        value: value.into(),
+    };
+
+    for (condition, expected) in [
+        (
+            LineCondition::Amount {
+                op: AmountOp::Above,
+                value: "50".into(),
+            },
+            vec![
+                "TANKSTELLE RHEIN LUSTENAU 6890",
+                "HAUSVERWALTUNG MUSTER",
+                "NORDWIND SOFTWARE GMBH",
+            ],
+        ),
+        (
+            LineCondition::Direction {
+                value: Direction::Incoming,
+            },
+            vec!["NORDWIND SOFTWARE GMBH"],
+        ),
+        (
+            date(DateOp::Before, "2026-10-04"),
+            vec!["HAUSVERWALTUNG MUSTER", "NORDWIND SOFTWARE GMBH"],
+        ),
+        (
+            date(DateOp::After, "2026-10-14"),
+            vec!["CAFE LINDE DORNBIRN 6850"],
+        ),
+        (
+            date(DateOp::LastDays, "3"),
+            vec!["STREAMFLIX WIEN 1010", "TANKSTELLE RHEIN LUSTENAU 6890"],
+        ),
+    ] {
+        let queue = queue_in(&db, &scope_with_conditions(vec![condition.clone()]));
+
+        assert_eq!(titles(&queue), expected, "{condition:?}");
+        assert_eq!(queue.elsewhere, 7 - expected.len() as u32, "{condition:?}");
+    }
+}
+
+#[test]
+fn every_condition_must_hold_for_a_line_to_stay_in_the_queue() {
+    let (_dir, db) = imported(&[october()]);
+    let scope = scope_with_conditions(vec![
+        LineCondition::Amount {
+            op: AmountOp::Above,
+            value: "50".into(),
+        },
+        LineCondition::Direction {
+            value: Direction::Outgoing,
+        },
+    ]);
+
+    let queue = queue_in(&db, &scope);
+
+    assert_eq!(
+        titles(&queue),
+        ["TANKSTELLE RHEIN LUSTENAU 6890", "HAUSVERWALTUNG MUSTER"]
+    );
+    assert_eq!(queue.elsewhere, 5);
+}
+
+#[test]
+fn the_account_the_query_and_the_filter_narrow_together() {
+    let (_dir, db) = imported(&[october(), household(september(), 2)]);
+    let scope = Scope {
+        account: Some("account-1".into()),
+        query: "nordwind".into(),
+        ..scope_with_conditions(vec![LineCondition::Direction {
+            value: Direction::Incoming,
+        }])
+    };
+
+    let queue = queue_in(&db, &scope);
+
+    assert_eq!(titles(&queue), ["NORDWIND SOFTWARE GMBH"]);
+    assert!(queue.lines.iter().all(|l| l.account_name == "Private"));
+    assert_eq!(queue.elsewhere, 8);
+}
+
+#[test]
+fn a_scope_of_an_account_alone_keeps_that_accounts_lines_whatever_their_text() {
+    let (_dir, db) = imported(&[october(), household(september(), 2)]);
+
+    let queue = queue_in(&db, &Scope::account(Some("account-2")));
+
+    assert_eq!(
+        titles(&queue),
+        ["HAUSVERWALTUNG MUSTER", "NORDWIND SOFTWARE GMBH"]
+    );
+    assert_eq!(queue.elsewhere, 7);
 }
 
 #[test]

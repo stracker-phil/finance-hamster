@@ -250,7 +250,8 @@ fn line_view(
 }
 
 /// The account's lines grouped by statement, newest first; every account's when `account_id` is None, their
-/// statements interleaved by end date. A statement without a line left after `query` and `filter` is left out.
+/// statements interleaved by end date. Lines before the first tax year are left out, and so is a statement
+/// without a line left after `query` and `filter`.
 pub fn account_lines(
     db: &Db,
     account_id: Option<&str>,
@@ -291,6 +292,7 @@ pub fn account_lines(
             has_receipt: paying.contains(&t.id),
         }
     };
+    let tracked = db.read(crate::taxyears::TrackedFrom::load)?;
     let text = crate::filter::Filter::new(query);
     let narrowed = !text.is_empty() || filter.narrows();
     let mut months = BTreeSet::new();
@@ -308,7 +310,14 @@ pub fn account_lines(
             .collect();
         for (s, older) in statements.into_iter().zip(olders) {
             let missing_before = older.as_ref().and_then(|o| missing_between(o, &s));
-            let all = db.read(|c| store::transactions_of(c, &s.id))?;
+            if !tracked.keeps(&s.to_date) {
+                continue;
+            }
+            let all: Vec<TransactionRow> = db
+                .read(|c| store::transactions_of(c, &s.id))?
+                .into_iter()
+                .filter(|t| tracked.keeps(&t.value_date))
+                .collect();
             months.extend(
                 all.iter()
                     .filter_map(|t| t.value_date.get(..7).map(str::to_string)),

@@ -1,4 +1,7 @@
-import type { AttentionKind, DocumentsTab, PdfSource, YearView } from "../api";
+import type { AttentionKind, DocumentsTab, LineFilter, PdfSource, YearView } from "../api";
+
+/** The Account page's filter text and filter that Review was started from; it shows only the lines they keep. */
+export type ReviewBatch = { query: string; lineFilter: LineFilter };
 
 /** Every page of the main window and what it needs to show. */
 export type Route =
@@ -11,8 +14,9 @@ export type Route =
   | { page: "documents"; tab?: DocumentsTab }
   | { page: "statement"; statementId: string }
   | { page: "other"; otherId: string }
-  /** `lineId` is the line Review shows; without it, the first waiting line. `accountId` reviews only that account's. */
-  | { page: "review"; lineId?: string; accountId?: string }
+  /** `lineId` is the line Review shows; without it, the first waiting line. `accountId` reviews only that account's,
+   *  `batch` only the lines a filtered Account page listed. */
+  | { page: "review"; lineId?: string; accountId?: string; batch?: ReviewBatch }
   /** `statementId` scrolls to that statement's lines; a null `accountId` lists every account's. */
   | { page: "account"; accountId: string | null; statementId?: string }
   /** `attention` shows only what needs attention of that kind; `view` is the chosen list, else the state's default. */

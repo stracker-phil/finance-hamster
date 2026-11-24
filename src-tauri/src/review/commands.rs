@@ -1,23 +1,31 @@
 use tauri::{AppHandle, State};
 
-use super::ReviewQueue;
+use super::{ReviewQueue, Scope};
 use crate::date::DateOrder;
 use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::AppResult;
 use crate::rules::store::Action;
 use crate::state::AppState;
+use crate::statements::line_filter::LineFilter;
 
 #[tauri::command]
 pub async fn review_queue(
     state: State<'_, AppState>,
     account_id: Option<String>,
+    query: String,
+    filter: LineFilter,
 ) -> AppResult<ReviewQueue> {
     super::queue(
         &state.db(),
         state.settings.get().number_format,
         DateOrder::system(),
-        account_id.as_deref(),
+        &Scope {
+            account: account_id,
+            query,
+            filter,
+            today: chrono::Local::now().date_naive(),
+        },
     )
 }
 
