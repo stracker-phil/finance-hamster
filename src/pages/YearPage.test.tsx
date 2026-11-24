@@ -1467,7 +1467,7 @@ describe("YearPage", () => {
         await userEvent.click(sheet.getByRole("button", { name: "Export…" }));
 
         await vi.waitFor(() => expect(toastMessages()).toEqual(["Exported Tax Year 2026"]));
-        expect(mocked.yearExport).toHaveBeenCalledWith(2026, false);
+        expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false });
       });
     });
 

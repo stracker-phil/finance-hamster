@@ -27,15 +27,13 @@ export const year = both(
       what: "What to export",
       summary: "Summary",
       summaryHint: "The Kennzahlen with their sums and the itemized list.",
-      withDocuments: "Summary and Documents",
-      withDocumentsHint: (c: { receipts: number; missing: number; payslip: boolean; others: number }) =>
-        [
-          `Plus ${c.receipts === 1 ? "1 receipt" : `${c.receipts} receipts`}`,
-          c.payslip ? "the L16" : null,
-          c.others > 0 ? (c.others === 1 ? "1 attached document" : `${c.others} attached documents`) : null,
-        ]
-          .filter(Boolean)
-          .join(", ") + (c.missing > 0 ? `; ${c.missing} missing, each gets a page saying so` : "") + ".",
+      receipts: "Documents",
+      receiptsHint: (c: { receipts: number; missing: number; payslip: boolean }) =>
+        `${c.receipts === 1 ? "1 receipt" : `${c.receipts} receipts`} linked to the Kennzahlen${c.payslip ? " and the L16" : ""}` +
+        (c.missing > 0 ? `; ${c.missing} missing, each gets a page saying so` : "") +
+        ".",
+      others: "Other Documents",
+      othersHint: (c: { others: number }) => `${c.others === 1 ? "1 document" : `${c.others} documents`} set for this tax year.`,
       cancel: "Cancel",
       export: "Export…",
       done: (year: number) => `Exported Tax Year ${year}`,
@@ -99,15 +97,13 @@ export const year = both(
       what: "Was exportieren",
       summary: "Zusammenfassung",
       summaryHint: "Die Kennzahlen mit ihren Summen und die Einzelaufstellung.",
-      withDocuments: "Zusammenfassung und Belege",
-      withDocumentsHint: (c: { receipts: number; missing: number; payslip: boolean; others: number }) =>
-        [
-          `Dazu ${c.receipts === 1 ? "1 Beleg" : `${c.receipts} Belege`}`,
-          c.payslip ? "der Lohnzettel L16" : null,
-          c.others > 0 ? (c.others === 1 ? "1 Anlage" : `${c.others} Anlagen`) : null,
-        ]
-          .filter(Boolean)
-          .join(", ") + (c.missing > 0 ? `; ${c.missing} fehlen und bekommen je eine Hinweisseite` : "") + ".",
+      receipts: "Belege",
+      receiptsHint: (c: { receipts: number; missing: number; payslip: boolean }) =>
+        `${c.receipts === 1 ? "1 Beleg" : `${c.receipts} Belege`} zu den Kennzahlen${c.payslip ? " und der Lohnzettel L16" : ""}` +
+        (c.missing > 0 ? `; ${c.missing} fehlen und bekommen je eine Hinweisseite` : "") +
+        ".",
+      others: "Andere Dokumente",
+      othersHint: (c: { others: number }) => `${c.others === 1 ? "1 Dokument" : `${c.others} Dokumente`} für dieses Steuerjahr vorgesehen.`,
       cancel: "Abbrechen",
       export: "Exportieren …",
       done: (year: number) => `Steuerjahr ${year} exportiert`,

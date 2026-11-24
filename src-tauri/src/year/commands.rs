@@ -302,11 +302,15 @@ pub async fn year_export_contents(
     report::bundle::contents(&db, db.dir(), &report)
 }
 
-/// Asks where to save the year's report PDF, with the documents behind it when `documents`, writes it and shows
-/// it in Finder; false when cancelled.
+/// Asks where to save the year's report PDF, followed by the documents of `parts`, writes it and shows it in
+/// Finder; false when cancelled.
 #[tauri::command]
-pub async fn year_export(app: AppHandle, year: i32, documents: bool) -> AppResult<bool> {
-    let name = if documents {
+pub async fn year_export(
+    app: AppHandle,
+    year: i32,
+    parts: report::bundle::BundleParts,
+) -> AppResult<bool> {
+    let name = if parts.any() {
         format!("Arbeitnehmerveranlagung {year} mit Belegen.pdf")
     } else {
         format!("Arbeitnehmerveranlagung {year}.pdf")
@@ -337,8 +341,8 @@ pub async fn year_export(app: AppHandle, year: i32, documents: bool) -> AppResul
     let made = report::Made::Exported(chrono::Local::now().date_naive());
     let report = report::build(&db, year, made)?;
     let identity = state.settings.get().report_identity();
-    let bytes = if documents {
-        report::bundle::pdf(&db, db.dir(), &report, identity.as_deref())?
+    let bytes = if parts.any() {
+        report::bundle::pdf(&db, db.dir(), &report, identity.as_deref(), parts)?
     } else {
         report::pdf(&report, identity.as_deref())
     };

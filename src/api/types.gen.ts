@@ -182,6 +182,19 @@ export type BundleContents = { receipts: number,
 missing: number, payslip: boolean, others: number, };
 
 /**
+ * What the export adds to the report; the report itself always comes first.
+ */
+export type BundleParts = { 
+/**
+ * The receipts behind the Kennzahlen and the year's L16.
+ */
+receipts: boolean, 
+/**
+ * The other documents set for the year.
+ */
+others: boolean, };
+
+/**
  * One category of the year with its switch, for the Categories sheet.
  */
 export type CategoryChoice = { key: string, label: string, examples: string | null, shown: boolean, };

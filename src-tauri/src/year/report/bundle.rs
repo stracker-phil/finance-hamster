@@ -1,11 +1,11 @@
-//! The report with the PDFs behind it, for the tax office (ADR 0086): the report and its appendix index, then
-//! each receipt in its number's order, the year's L16 and the other documents the owner set for the year, by
-//! date. Each document's first page is labelled as the index names it, an other document's with its note; a
+//! The report with the PDFs behind it, for the tax office (ADR 0086, ADR 0091): the report and its appendix
+//! index, then each receipt in its number's order and the year's L16, and the other documents the owner set for
+//! the year, by date; the export picks either group or both. Each document's first page is labelled as the index names it, an other document's with its note; a
 //! PDF that is gone gets a page saying so.
 
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::layout::{self, AppendixEntry, NOTE_LINES};
@@ -28,6 +28,23 @@ pub struct BundleContents {
     pub missing: u32,
     pub payslip: bool,
     pub others: u32,
+}
+
+/// What the export adds to the report; the report itself always comes first.
+#[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub struct BundleParts {
+    /// The receipts behind the Kennzahlen and the year's L16.
+    pub receipts: bool,
+    /// The other documents set for the year.
+    pub others: bool,
+}
+
+impl BundleParts {
+    pub fn any(self) -> bool {
+        self.receipts || self.others
+    }
 }
 
 /// One document of the appendix.
@@ -57,8 +74,18 @@ impl Item {
     }
 }
 
-fn items(db: &Db, report: &Report) -> AppResult<Vec<Item>> {
+fn items(db: &Db, report: &Report, parts: BundleParts) -> AppResult<Vec<Item>> {
     let mut items = Vec::new();
+    if parts.receipts {
+        receipt_items(db, report, &mut items)?;
+    }
+    if parts.others {
+        other_items(db, report, &mut items)?;
+    }
+    Ok(items)
+}
+
+fn receipt_items(db: &Db, report: &Report, items: &mut Vec<Item>) -> AppResult<()> {
     for r in &report.receipts {
         let file = match &r.source {
             ReceiptSource::Document(id) => db
@@ -84,6 +111,10 @@ fn items(db: &Db, report: &Report) -> AppResult<Vec<Item>> {
             note: None,
         });
     }
+    Ok(())
+}
+
+fn other_items(db: &Db, report: &Report, items: &mut Vec<Item>) -> AppResult<()> {
     let mut attached: Vec<_> = db
         .read(others::others)?
         .into_iter()
@@ -102,7 +133,7 @@ fn items(db: &Db, report: &Report) -> AppResult<Vec<Item>> {
             note: (!other.note.is_empty()).then_some(other.note),
         });
     }
-    Ok(items)
+    Ok(())
 }
 
 /// The item's PDF, or None when it is gone or unreadable.
@@ -114,7 +145,11 @@ fn read(config_dir: &Path, item: &Item) -> Option<Vec<u8>> {
 }
 
 pub fn contents(db: &Db, config_dir: &Path, report: &Report) -> AppResult<BundleContents> {
-    let items = items(db, report)?;
+    let all = BundleParts {
+        receipts: true,
+        others: true,
+    };
+    let items = items(db, report, all)?;
     let year = report.year;
     let others = db
         .read(others::others)?
@@ -158,13 +193,15 @@ fn placeholder(item: &Item) -> Vec<u8> {
     }])
 }
 
+/// The report followed by the `parts` it asks for.
 pub fn pdf(
     db: &Db,
     config_dir: &Path,
     report: &Report,
     identity: Option<&str>,
+    parts: BundleParts,
 ) -> AppResult<Vec<u8>> {
-    let items = items(db, report)?;
+    let items = items(db, report, parts)?;
     let documents: Vec<Vec<u8>> = items
         .iter()
         .map(|item| read(config_dir, item).unwrap_or_else(|| placeholder(item)))
@@ -209,6 +246,11 @@ mod tests {
     use crate::year::tests::{add_document, insert, open_year};
 
     const MISSING_NOTE: &str = "Die PDF-Datei fehlt im Datenordner oder ist nicht lesbar.";
+
+    const ALL: BundleParts = BundleParts {
+        receipts: true,
+        others: true,
+    };
 
     fn pdf_of(text: &str, pages: usize) -> Vec<u8> {
         let pages: Vec<Page> = (1..=pages)
@@ -337,7 +379,7 @@ mod tests {
         attach(&db, &dir, "Altbrief", Some(2025), 2);
         attach(&db, &dir, "Handbuch", None, 3);
 
-        let bytes = pdf(&db, dir.path(), &report_of(&db), None).unwrap();
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
         let pages = pages_of(&bytes);
         assert_eq!(pages.len(), 8);
@@ -375,6 +417,111 @@ mod tests {
         let everything = pages.join("\n");
         assert!(!everything.contains("Altbrief"), "{everything:?}");
         assert!(!everything.contains("Handbuch"), "{everything:?}");
+    }
+
+    /// Two receipts (4 pages), the L16 and one other document for 2026.
+    fn year_with_every_kind() -> (TempDir, Db) {
+        let (dir, db) = year_with_two_documents();
+        put_documents(&dir);
+        annual_payslip(&db, Some("docs/payslips/l16.pdf"));
+        put(&dir, "docs/payslips/l16.pdf", &pdf_of("Lohnzettel", 1));
+        attach(&db, &dir, "Brief", Some(2026), 1);
+        (dir, db)
+    }
+
+    #[test]
+    fn with_only_receipts_the_receipts_and_the_payslip_are_appended_and_the_others_left_out() {
+        let (dir, db) = year_with_every_kind();
+        let parts = BundleParts {
+            receipts: true,
+            others: false,
+        };
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap();
+
+        let pages = pages_of(&bytes);
+        assert_eq!(pages.len(), 7);
+        let index = &pages[2];
+        for (label, first_page) in [
+            ("B1 · KZ 720 · doc-a", "4"),
+            ("B2 · KZ 721 · doc-b", "6"),
+            ("Lohnzettel (L16) 2026", "7"),
+        ] {
+            assert_eq!(first_page_of(index, label), first_page, "{label}");
+        }
+        assert!(!index.contains("A1"), "{index:?}");
+        assert!(pages[3].contains("Rechnung A 1"), "{:?}", pages[3]);
+        assert!(pages[6].contains("Lohnzettel 1"), "{:?}", pages[6]);
+        assert!(!pages.join("\n").contains("Brief"));
+    }
+
+    #[test]
+    fn with_only_others_the_other_documents_are_appended_without_receipts_or_payslip() {
+        let (dir, db) = year_with_every_kind();
+        let parts = BundleParts {
+            receipts: false,
+            others: true,
+        };
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap();
+
+        let pages = pages_of(&bytes);
+        assert_eq!(pages.len(), 4);
+        let index = &pages[2];
+        assert_eq!(first_page_of(index, "A1 · Brief"), "4");
+        assert!(!index.contains("B1"), "{index:?}");
+        assert!(!index.contains("B2"), "{index:?}");
+        assert!(!index.contains("Lohnzettel"), "{index:?}");
+        assert!(pages[3].contains("Brief 1"), "{:?}", pages[3]);
+        let everything = pages.join("\n");
+        assert!(!everything.contains("Rechnung"), "{everything:?}");
+        assert!(!everything.contains("Lohnzettel 1"), "{everything:?}");
+    }
+
+    #[test]
+    fn with_neither_part_the_output_is_the_report_alone() {
+        let (dir, db) = year_with_every_kind();
+        let report = report_of(&db);
+
+        let bytes = pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap();
+
+        let pages = pages_of(&bytes);
+        assert_eq!(pages.len(), 2);
+        let everything = pages.join("\n");
+        assert!(!everything.contains("ab Seite"), "{everything:?}");
+        assert!(!everything.contains("Rechnung"), "{everything:?}");
+        assert!(!everything.contains("Brief"), "{everything:?}");
+    }
+
+    #[test]
+    fn any_is_true_when_receipts_or_others_are_picked() {
+        for (receipts, others, expected) in [
+            (false, false, false),
+            (true, false, true),
+            (false, true, true),
+            (true, true, true),
+        ] {
+            let parts = BundleParts { receipts, others };
+            assert_eq!(
+                parts.any(),
+                expected,
+                "receipts {receipts}, others {others}"
+            );
+        }
+    }
+
+    #[test]
+    fn parts_deserialize_from_camel_case_names() {
+        let parts: BundleParts =
+            serde_json::from_value(json!({ "receipts": true, "others": false })).unwrap();
+
+        assert_eq!(
+            parts,
+            BundleParts {
+                receipts: true,
+                others: false
+            }
+        );
     }
 
     #[test]
@@ -425,7 +572,7 @@ mod tests {
         let report = report_of(&db);
 
         let counted = contents(&db, dir.path(), &report).unwrap();
-        let pages = pages_of(&pdf(&db, dir.path(), &report, None).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report, None, ALL).unwrap());
 
         assert_eq!(
             counted,
@@ -475,7 +622,7 @@ mod tests {
         let report = report_of(&db);
 
         let counted = contents(&db, dir.path(), &report).unwrap();
-        let pages = pages_of(&pdf(&db, dir.path(), &report, None).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report, None, ALL).unwrap());
 
         assert_eq!(
             counted,
@@ -498,7 +645,7 @@ mod tests {
         let report = report_of(&db);
 
         let counted = contents(&db, dir.path(), &report).unwrap();
-        let pages = pages_of(&pdf(&db, dir.path(), &report, None).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report, None, ALL).unwrap());
 
         assert!(!counted.payslip);
         assert_eq!(counted.missing, 0);
@@ -521,7 +668,7 @@ mod tests {
         let tied = attach(&db, &dir, "Zusatz", Some(2026), 4);
         dated(&db, &tied, "2026-09-01");
 
-        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
 
         assert_eq!(pages.len(), 6);
         for (label, first_page) in [
@@ -555,7 +702,7 @@ mod tests {
         let letter = attach(&db, &dir, "Brief", Some(2026), 1);
         noted(&db, &letter, "Quittung\nStromrechnung");
 
-        let bytes = pdf(&db, dir.path(), &report_of(&db), None).unwrap();
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
         let pages = pages_of(&bytes);
         let index = &pages[2];
@@ -578,7 +725,7 @@ mod tests {
         let letter = attach(&db, &dir, "Brief", Some(2026), 1);
         noted(&db, &letter, "Quittung");
 
-        let bytes = pdf(&db, dir.path(), &report_of(&db), None).unwrap();
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
         let index = pages_of(&bytes).remove(2);
         let rows: Vec<&str> = index
@@ -598,7 +745,7 @@ mod tests {
         let (dir, db) = open_year();
         attach(&db, &dir, "Brief", Some(2026), 1);
 
-        let bytes = pdf(&db, dir.path(), &report_of(&db), None).unwrap();
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
         let index = pages_of(&bytes).remove(1);
         assert_eq!(index.lines().filter(|l| l.contains("Brief")).count(), 1);
@@ -613,7 +760,7 @@ mod tests {
             noted(&db, &id, note);
         }
 
-        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
 
         assert_eq!(pages.len(), 9);
         assert!(!pages[1].contains("Fortsetzung"), "{:?}", pages[1]);
@@ -647,7 +794,7 @@ mod tests {
             attach(&db, &dir, &format!("Anlage {n}"), Some(2026), n);
         }
 
-        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
 
         assert_eq!(pages.len(), 44);
         assert!(pages[1].contains("Anhang"), "{:?}", pages[1]);

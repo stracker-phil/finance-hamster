@@ -95,8 +95,9 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0083](0083-the-line-picker-offers-the-documents-year.md) | The line picker offers the document's year | Accepted (2026-11-20) |
 | [0084](0084-review-can-be-narrowed-to-one-account.md) | Review can be narrowed to one account | Accepted (2026-11-20) |
 | [0085](0085-the-tax-year-report-is-german-and-lists-every-kennzahl.md) | The tax year report is German and lists every Kennzahl | Accepted (2026-11-20); number format and cover superseded by 0088 |
-| [0086](0086-the-tax-year-bundle-holds-every-receipt-once.md) | The tax year bundle holds every receipt once | Accepted (2026-11-20) |
+| [0086](0086-the-tax-year-bundle-holds-every-receipt-once.md) | The tax year bundle holds every receipt once | Accepted (2026-11-20); groups chosen separately by 0091 |
 | [0087](0087-links-open-pages-and-never-change-anything.md) | Links open pages and never change anything | Accepted (2026-11-20) |
 | [0088](0088-the-report-is-headed-as-the-arbeitnehmerveranlagung.md) | The report is headed as the Arbeitnehmerveranlagung | Accepted (2026-11-20) |
 | [0089](0089-other-documents-are-named-by-date-and-title-and-carry-their-note.md) | Other documents are named by date and title and carry their note into the bundle | Accepted (2026-11-21) |
 | [0090](0090-lines-before-the-first-tax-year-stay-out-of-the-lists.md) | Lines before the first tax year stay out of the lists | Accepted (2026-11-24) |
+| [0091](0091-the-export-picks-receipts-and-other-documents-separately.md) | The export picks receipts and other documents separately | Accepted (2026-11-24) |
