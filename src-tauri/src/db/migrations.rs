@@ -1,7 +1,7 @@
 //! The schema as numbered migrations under `PRAGMA user_version` (ADR 0012). A migration is never edited once
 //! released; a change is a new one at the end.
 
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 use crate::error::{AppError, AppResult};
 use crate::tr;
@@ -357,7 +357,7 @@ pub fn migrate(conn: &mut Connection) -> AppResult<()> {
 
 fn apply(conn: &mut Connection, current: usize) -> AppResult<()> {
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(current) {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(sql)?;
         let broken: Option<String> = tx
             .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))

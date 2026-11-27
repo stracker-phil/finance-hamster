@@ -231,6 +231,69 @@ fn a_failed_write_is_not_undoable() {
     assert_eq!(db.undo().unwrap(), None);
 }
 
+fn count_things(conn: &Connection) -> AppResult<i64> {
+    Ok(conn.query_row("SELECT COUNT(*) FROM things", [], |r| r.get(0))?)
+}
+
+#[test]
+fn write_with_applies_the_op_built_from_the_rows_it_read() {
+    let (_dir, db) = open();
+    db.write(insert("a", "Rent", 100), Source::Ui).unwrap();
+    let journal_before = journal_rows(&db);
+
+    let written = db
+        .write_with(Source::Ui, |conn| {
+            let next = format!("n{}", count_things(conn)?);
+            Ok(insert(&next, "Gym", 200))
+        })
+        .unwrap();
+
+    assert_eq!(
+        written,
+        Written {
+            label: "Add Gym".into(),
+            tables: vec!["things".into()]
+        }
+    );
+    assert_eq!(
+        things(&db),
+        vec![row("a", "Rent", 100), row("n1", "Gym", 200)]
+    );
+    assert_eq!(journal_rows(&db), journal_before + 4);
+}
+
+#[test]
+fn write_with_changes_nothing_when_building_fails() {
+    let (_dir, db) = open();
+
+    let err = db
+        .write_with(Source::Ui, |_| {
+            Err(AppError::InvalidInput("not allowed".into()))
+        })
+        .unwrap_err();
+
+    assert!(matches!(err, AppError::InvalidInput(_)), "{err:?}");
+    assert_eq!(things(&db), vec![]);
+    assert_eq!(journal_rows(&db), 0);
+    assert_eq!(db.undo().unwrap(), None);
+}
+
+#[test]
+fn write_with_joins_the_undo_history_only_for_undoable_sources() {
+    let (_dir, db) = open();
+
+    db.write_with(Source::App, |_| Ok(insert("a", "Rent", 100)))
+        .unwrap();
+    assert_eq!(db.undo().unwrap(), None);
+    assert_eq!(things(&db), vec![row("a", "Rent", 100)]);
+
+    db.write_with(Source::Ui, |_| Ok(insert("b", "Gym", 200)))
+        .unwrap();
+    let undone = db.undo().unwrap().unwrap();
+    assert_eq!(undone.label, "Add Gym");
+    assert_eq!(things(&db), vec![row("a", "Rent", 100)]);
+}
+
 #[test]
 fn an_op_without_changes_is_invalid_input() {
     let (_dir, db) = open();

@@ -14,7 +14,7 @@ mod tests;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
 pub use change::{Change, Row};
@@ -105,6 +105,9 @@ fn restrict_to_owner(path: &Path) -> AppResult<()> {
     Ok(())
 }
 
+/// How long a statement waits for another connection's lock before it fails.
+const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub struct Db {
     conn: Mutex<Connection>,
     /// The profile folder the file lives in, with the PDFs that belong to its rows.
@@ -122,6 +125,7 @@ impl Db {
         let path = dir.join(FILE_NAME);
         let mut conn = Connection::open(&path)?;
         restrict_to_owner(&path)?;
+        conn.busy_timeout(BUSY_TIMEOUT)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         migrations::migrate(&mut conn)?;
@@ -154,6 +158,23 @@ impl Db {
         // ops in the order they were written.
         let mut history = self.history.lock_unpoisoned();
         let written = self.apply(&op, source)?;
+        if source.is_undoable() {
+            history.push(op);
+        }
+        Ok(written)
+    }
+
+    /// Builds the op from the rows as they are and applies it with no write in between: for a change allowed
+    /// only while a condition on other rows holds.
+    pub fn write_with(
+        &self,
+        source: Source,
+        build: impl FnOnce(&Connection) -> AppResult<Op>,
+    ) -> AppResult<Written> {
+        let mut history = self.history.lock_unpoisoned();
+        let mut conn = self.conn.lock_unpoisoned();
+        let op = build(&conn)?;
+        let written = self.apply_locked(&mut conn, &op, source)?;
         if source.is_undoable() {
             history.push(op);
         }
@@ -198,14 +219,17 @@ impl Db {
     }
 
     fn apply(&self, op: &Op, source: Source) -> AppResult<Written> {
+        self.apply_locked(&mut self.conn.lock_unpoisoned(), op, source)
+    }
+
+    fn apply_locked(&self, conn: &mut Connection, op: &Op, source: Source) -> AppResult<Written> {
         if op.changes.is_empty() {
             return Err(AppError::InvalidInput(tr!(
                 "Nothing to change",
                 "Nichts zu ändern"
             )));
         }
-        let mut conn = self.conn.lock_unpoisoned();
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut fields = Vec::new();
         for change in &op.changes {
             frozen::check(&tx, change)?;
@@ -219,7 +243,7 @@ impl Db {
         };
         journal::record(&tx, &header, &fields)?;
         tx.commit()?;
-        self.mirror(&conn);
+        self.mirror(conn);
         Ok(Written {
             label: op.label.clone(),
             tables: op.tables(),

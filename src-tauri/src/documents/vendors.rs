@@ -1,6 +1,7 @@
 //! Settings → Vendors: each vendor with its documents and item; set a default item, rename, merge into another,
 //! delete one no document uses.
 
+use rusqlite::Connection;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -76,7 +77,11 @@ pub fn view(db: &Db) -> AppResult<VendorsView> {
 }
 
 fn vendor(db: &Db, id: &str) -> AppResult<VendorRow> {
-    db.read(store::vendors)?
+    db.read(|conn| vendor_in(conn, id))
+}
+
+fn vendor_in(conn: &Connection, id: &str) -> AppResult<VendorRow> {
+    store::vendors(conn)?
         .into_iter()
         .find(|v| v.id == id)
         .ok_or_else(|| AppError::NotFound(tr!("No vendor {id}", "Kein Händler {id}")))
@@ -214,22 +219,23 @@ pub fn merge(db: &Db, from: &str, into: &str, source: Source) -> AppResult<Writt
     db.write(op, source)
 }
 
+/// Checked and deleted with no write in between, so a document saved meanwhile never loses its vendor.
 pub fn delete(db: &Db, id: &str, source: Source) -> AppResult<Written> {
-    let gone = vendor(db, id)?;
-    if db
-        .read(store::documents)?
-        .iter()
-        .any(|d| d.vendor_id.as_deref() == Some(id))
-    {
-        return Err(AppError::InvalidInput(tr!(
-            "{} has documents; merge it into another vendor instead",
-            "{} hat Belege; führe ihn stattdessen mit einem anderen Händler zusammen",
-            gone.name
-        )));
-    }
-    let op = Op::new(
-        tr!("Delete Vendor {}", "Händler löschen: {}", gone.name),
-        vec![Change::delete(store::VENDORS, &gone)?],
-    );
-    db.write(op, source)
+    db.write_with(source, |conn| {
+        let gone = vendor_in(conn, id)?;
+        if store::documents(conn)?
+            .iter()
+            .any(|d| d.vendor_id.as_deref() == Some(id))
+        {
+            return Err(AppError::InvalidInput(tr!(
+                "{} has documents; merge it into another vendor instead",
+                "{} hat Belege; führe ihn stattdessen mit einem anderen Händler zusammen",
+                gone.name
+            )));
+        }
+        Ok(Op::new(
+            tr!("Delete Vendor {}", "Händler löschen: {}", gone.name),
+            vec![Change::delete(store::VENDORS, &gone)?],
+        ))
+    })
 }

@@ -89,7 +89,8 @@ Everything lives in the config dir (ADR 0012), 0700 with files 0600; each person
 The first launch with profiles moves the data above from the config dir into the first profile
 (`profiles::open`).
 
-- **SQLite** through rusqlite (bundled), WAL, one writer and readers on blocking threads, numbered embedded
+- **SQLite** through rusqlite (bundled), WAL, one writer and readers on blocking threads, writes and migration
+  steps in immediate transactions with a 5 s busy timeout, numbered embedded
   migrations under `PRAGMA user_version`; a newer file is refused.
 - **Write path** (ADR 0007, ADR 0015): every change is an `Op` with an inverse, applied by `Db::write` in one
   transaction that also writes its `journal` rows. A draft document's file is renamed just before its op
