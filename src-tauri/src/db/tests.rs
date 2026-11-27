@@ -291,6 +291,23 @@ fn undo_restores_the_previous_state_and_returns_the_label() {
 }
 
 #[test]
+fn two_undos_at_once_undo_the_one_change_only_once() {
+    let (_dir, db) = open();
+    db.write(insert("a", "Rent", 100), Source::Seed).unwrap();
+    db.write(rename("a", "Rent", "Flat"), Source::Ui).unwrap();
+
+    let results: Vec<Option<Written>> = std::thread::scope(|scope| {
+        let first = scope.spawn(|| db.undo().unwrap());
+        let second = scope.spawn(|| db.undo().unwrap());
+        vec![first.join().unwrap(), second.join().unwrap()]
+    });
+
+    assert_eq!(results.iter().filter(|r| r.is_some()).count(), 1);
+    assert_eq!(results.iter().filter(|r| r.is_none()).count(), 1);
+    assert_eq!(things(&db), vec![row("a", "Rent", 100)]);
+}
+
+#[test]
 fn redo_applies_the_undone_change_again() {
     let (_dir, db) = open();
     db.write(insert("a", "Rent", 100), Source::Ui).unwrap();

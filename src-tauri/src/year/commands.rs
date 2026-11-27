@@ -13,7 +13,7 @@ use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
-use crate::store::json_file::write_private_file;
+use crate::store::json_file::write_file_atomically;
 use crate::taxrules::model::Ruleset;
 use crate::taxyears;
 
@@ -346,7 +346,8 @@ pub async fn year_export(
     } else {
         report::pdf(&report, identity.as_deref())
     };
-    write_private_file(&path, &bytes)?;
+    // The owner's folder keeps its permissions: only the app's own folders are made private.
+    write_file_atomically(&path, &bytes)?;
     // The PDF is saved by now; a failed reveal must not report the export as failed.
     if let Err(e) = tauri_plugin_opener::reveal_item_in_dir(&path) {
         log::warn!("Couldn't show the exported PDF in Finder: {e}");

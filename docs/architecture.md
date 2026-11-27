@@ -88,8 +88,11 @@ The first launch with profiles moves the data above from the config dir into the
 - **SQLite** through rusqlite (bundled), WAL, one writer and readers on blocking threads, numbered embedded
   migrations under `PRAGMA user_version`; a newer file is refused.
 - **Write path** (ADR 0007, ADR 0015): every change is an `Op` with an inverse, applied by `Db::write` in one
-  transaction that also writes its `journal` rows and any atomic file move of a draft document. After the
-  commit the rows are appended to `journal.jsonl` and the op's events are emitted.
+  transaction that also writes its `journal` rows. A draft document's file is renamed just before its op
+  (`documents::files::relocate`); a write that then fails leaves a file the document is found by through
+  its hash. After the commit the rows are appended to `journal.jsonl` and the op's events are emitted. The
+  undo history stays locked while an op, an undo or a redo is applied, so two at once never act on the same
+  op.
 - **Money** is integer cents plus a currency code; foreign-currency lines also keep the original amount,
   rate and fee. Bank dates are `YYYY-MM-DD` text.
 - **Statement lines** are parsed once at import, stored with the parser layout version and never re-parsed.
@@ -135,7 +138,7 @@ Rust (`src-tauri/src/`):
 | `review/` | Review: `queue` (undecided lines from the first tax year on, newest first, within a `scope::Scope`: one account and, when Review started from a filtered Account page, that page's filter text and line filter (ADR 0090); with the key, suggestion and last item for it; the accounts with waiting lines and the count waiting elsewhere, ADR 0084), `plan_changed`, the active subscriptions for the Subscription choice and `actions.rs`' `action_options` (ANV, Subscription, Ignore with their names, whether Always makes a rule with them, `makes_rule`, and the message while their pick is missing, the same one `decide` refuses with; Review and the Account page's Change sheet both read them); `decide`/`decide_as` (a hand decision, optionally with an "Always do this" rule applied to the other lines in the same op; the rule matches `rule_term`: text the owner selected on the card, which must be in the line, else the title's key), `undecided_by_account` |
 | `preview/` | PDFs by id (`PdfSource`, `resolve`), the `pdf_view_*` commands, `check_pdf` (`pdf_view_show` refuses a missing file or one without a `%PDF` header as NotFound), `sequence.rs` (`pdf_sequence`: every PDF of a kind in the order of the list it was opened from, from that list's own function with its filter, so stepping follows what the list showed; a document opened from a tax year steps through what `year::page` shows, carried slices included, by Kennzahl or by month) and the `pdf-page://` scheme serving page PNGs (in the CSP's `img-src`) |
 | `notify.rs` | `Notifier`: records every notification; `deliver` also shows it in the notification center in release builds |
-| `profiles/` | `profiles.json` and the profile folders: `open` (the first profile takes over older data), `create`, `add`, `activate`, `rename`, `named`; `cli.rs` answers `hamster profile`; `switch.rs` (`prepare`, `switch`); commands `profiles_list`, `profile_create`, `profile_switch`, `profile_rename` and the `profiles_changed` and `profile_switched` events |
+| `profiles/` | `profiles.json` and the profile folders: `open` (the first profile takes over older data; a `profiles.json` that lists nothing is rebuilt from the profile folders holding a database), `create`, `add`, `activate`, `rename`, `named`; `cli.rs` answers `hamster profile`; `switch.rs` (`prepare`, `switch`); commands `profiles_list`, `profile_create`, `profile_switch`, `profile_rename` and the `profiles_changed` and `profile_switched` events |
 | `settings/` | `settings.json`, split between the config dir (`APP_WIDE`) and the profile: language, appearance, accent, number format, original currency, own transfers, days in the Archive (`SettingsStore`, `get_settings`, `update_settings`) |
 | `instance.rs`, `ipc/` | single instance: lock file, Unix socket, one JSON line per request |
 | `remote/` | handles each `IpcMessage` from another process |
@@ -143,7 +146,7 @@ Rust (`src-tauri/src/`):
 | `links/` | links to pages (ADR 0087): `place.rs` (`Place`, every page as the window's routes name it, `Link` with the profile and filter text), `url.rs` (`to_url`, `parse`), `Here` (the page the window last reported, `link_here`), `here` (the link and `[title](url)` for `hamster link` and Copy Link), `open` (switches the profile when needed, then queues the page); the macOS open-URL event and `hamster open` call it |
 | `window/` | showing and hiding windows; `settings.rs` opens Settings at a page; `navigation.rs` keeps webviews on app pages |
 | `error.rs`, `events.rs`, `lock.rs`, `state.rs`, `handlers.rs` | `AppError`, event names, poison-tolerant locks, managed state, the command list |
-| `store/` | `json_file.rs`: private dir creation, `write_private_file` (0600, temp + rename; every PDF the app keeps goes through it), `JsonFile` (atomic JSON files, broken ones moved aside as `.corrupt`) |
+| `store/` | `json_file.rs`: private dir creation, `write_private_file` (0600, temp + rename; every PDF the app keeps goes through it), `write_file_atomically` (the same without touching the folder, for the export into a folder of the owner's), `JsonFile` (atomic JSON files, broken ones moved aside as `.corrupt`) |
 | `dev/` | debug-only hooks: window frame, background launches, `eval` |
 | `test_support/` | fixtures for tests; `statements.rs` builds synthetic statements in the Digitales Banking layout (fixtures, demo data, the debug build's sample document); `demo/` seeds the debug build's made-up data on its first launch (`SEEDERS`; the demo rules decide some lines; `demo/documents.rs` adds three invented invoices; `demo/statements.rs` imports a year of statements through the real pipeline, Household missing February) and `reset` backs `hamster dev seed --yes` |
 | `../tests/no_network.rs` | no network crate in `Cargo.toml` or the resolved dependency tree (ADR 0016) |

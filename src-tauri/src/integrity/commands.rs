@@ -18,8 +18,11 @@ pub async fn files_verify(
 ) -> AppResult<FileCheck> {
     let db = state.db();
     let check = super::verify(&db, db.dir(), chrono::Utc::now().timestamp_millis())?;
-    last.set(check.clone());
-    let _ = app.emit(FILES_CHECKED, ());
+    // A switch during the check must not show the old profile's problems.
+    if state.db().dir() == db.dir() {
+        last.set(check.clone());
+        let _ = app.emit(FILES_CHECKED, ());
+    }
     Ok(check)
 }
 

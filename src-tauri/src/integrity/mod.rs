@@ -12,7 +12,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::db::Db;
-use crate::documents::files::{find_by_hash, same_file};
+use crate::documents::files::{same_file, stored_hashes};
 use crate::documents::store as documents;
 use crate::documents::title_of;
 use crate::error::AppResult;
@@ -106,11 +106,16 @@ pub fn verify(db: &Db, config_dir: &Path, now: i64) -> AppResult<FileCheck> {
     let mut checked = 0;
     let mut problems = Vec::new();
     let vendors = db.read(documents::vendors)?;
+    // Read on the first document in trouble only: hashing all of `docs/` again per document is the slow part.
+    let elsewhere = std::cell::OnceCell::new();
     for doc in db.read(documents::documents)? {
         checked += 1;
         // A draft's file moves with its facts; found by its hash under `docs/`, it is in place.
-        let trouble = file_trouble(config_dir, &doc.file, &doc.file_hash)
-            .filter(|_| find_by_hash(config_dir, &doc.file_hash).is_none());
+        let trouble = file_trouble(config_dir, &doc.file, &doc.file_hash).filter(|_| {
+            !elsewhere
+                .get_or_init(|| stored_hashes(config_dir))
+                .contains(&doc.file_hash)
+        });
         if let Some(trouble) = trouble {
             problems.push(FileProblem {
                 trouble,
@@ -259,6 +264,36 @@ mod tests {
         let check = verify(&db, dir.path(), NOW).unwrap();
 
         assert_eq!((check.checked, check.problems), (1, vec![]));
+    }
+
+    #[test]
+    fn every_missing_document_is_reported_and_a_moved_one_is_not() {
+        let (dir, db) = open_with_accounts();
+        let (a, b, c) = (
+            "docs/2026/2026-11-10-invoice-a.pdf",
+            "docs/2026/2026-11-10-invoice-b.pdf",
+            "docs/2026/2026-11-10-invoice-c.pdf",
+        );
+        add_document(&db, dir.path(), "invoice-a", a, b"%PDF invoice a");
+        add_document(&db, dir.path(), "invoice-b", b, b"%PDF invoice b");
+        add_document(&db, dir.path(), "invoice-c", c, b"%PDF invoice c");
+        std::fs::remove_file(dir.path().join(a)).unwrap();
+        std::fs::remove_file(dir.path().join(b)).unwrap();
+        write_file(dir.path(), "docs/inbox/renamed.pdf", b"%PDF invoice c");
+        std::fs::remove_file(dir.path().join(c)).unwrap();
+
+        let check = verify(&db, dir.path(), NOW).unwrap();
+
+        let mut problems = check.problems;
+        problems.sort_by(|x, y| x.file.cmp(&y.file));
+        assert_eq!(check.checked, 3);
+        assert_eq!(
+            problems,
+            vec![
+                problem(FileTrouble::Missing, a, "Document · invoice-a"),
+                problem(FileTrouble::Missing, b, "Document · invoice-b"),
+            ]
+        );
     }
 
     #[test]

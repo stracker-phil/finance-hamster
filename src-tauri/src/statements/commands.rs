@@ -36,7 +36,7 @@ fn prepare(app: &AppHandle, path: &std::path::Path) -> AppResult<ImportPreview> 
         .unwrap_or_default();
     let token = state.imports.put(prepared.clone());
     batch::preview(
-        &state.db(),
+        &db,
         token,
         file_name,
         &prepared,

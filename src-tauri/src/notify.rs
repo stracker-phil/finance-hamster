@@ -17,7 +17,8 @@ pub struct Notifier {
 
 impl Notifier {
     pub fn post(&self, notification: Notification) {
-        log::info!("Notification recorded: {}", notification.title);
+        // Titles name subscriptions and accounts, which stay out of the log.
+        log::info!("Notification recorded");
         self.recorded.lock_unpoisoned().push(notification);
     }
 

@@ -150,30 +150,36 @@ impl Db {
     /// Applies `op` and its journal rows in one transaction; nothing changes when any part fails. A write from
     /// the owner or an import becomes the newest undoable change.
     pub fn write(&self, op: Op, source: Source) -> AppResult<Written> {
+        // Locked while the op is applied (history first, then the connection), so the undo stack holds the
+        // ops in the order they were written.
+        let mut history = self.history.lock_unpoisoned();
         let written = self.apply(&op, source)?;
         if source.is_undoable() {
-            self.history.lock_unpoisoned().push(op);
+            history.push(op);
         }
         Ok(written)
     }
 
     /// Undoes the newest change as a new, journaled op; `None` when there is nothing to undo.
     pub fn undo(&self) -> AppResult<Option<Written>> {
-        let Some(op) = self.history.lock_unpoisoned().last_done().cloned() else {
+        // Locked from picking the op to marking it, so two undos at once never invert the same op.
+        let mut history = self.history.lock_unpoisoned();
+        let Some(op) = history.last_done().cloned() else {
             return Ok(None);
         };
         let written = self.apply(&op.inverse(), Source::Undo)?;
-        self.history.lock_unpoisoned().mark_undone();
+        history.mark_undone();
         Ok(Some(written))
     }
 
     /// Applies the newest undone change again; `None` when there is nothing to redo.
     pub fn redo(&self) -> AppResult<Option<Written>> {
-        let Some(op) = self.history.lock_unpoisoned().last_undone().cloned() else {
+        let mut history = self.history.lock_unpoisoned();
+        let Some(op) = history.last_undone().cloned() else {
             return Ok(None);
         };
         let written = self.apply(&op, Source::Redo)?;
-        self.history.lock_unpoisoned().mark_redone();
+        history.mark_redone();
         Ok(Some(written))
     }
 

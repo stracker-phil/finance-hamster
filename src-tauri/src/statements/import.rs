@@ -132,7 +132,7 @@ pub(super) fn prepare_pages(
             "{label} von {name} ist schon importiert"
         )));
     }
-    let file = free_file(config_dir, &account, &parsed, &hash);
+    let file = free_file(config_dir, &account, &parsed, &hash, &[]);
     Ok(Pending {
         bytes,
         hash,
@@ -185,12 +185,14 @@ pub(super) fn is_imported(
         .any(|s| s.year == parsed.year && s.number == parsed.number))
 }
 
-/// `statements/<year>/<account>-<nr>.pdf`, year of the statement's end; a taken name gets `-2`, `-3`.
+/// `statements/<year>/<account>-<nr>.pdf`, year of the statement's end; a taken name gets `-2`, `-3`. A name
+/// is taken by a file with other bytes or by one of `earlier`, the statements of the same batch read so far.
 pub(super) fn free_file(
     config_dir: &Path,
     account: &AccountRow,
     parsed: &ParsedStatement,
     hash: &str,
+    earlier: &[Pending],
 ) -> String {
     let base = format!(
         "{FOLDER}/{}/{}-{:03}",
@@ -203,7 +205,8 @@ pub(super) fn free_file(
     loop {
         let path = config_dir.join(&name);
         let same = std::fs::read(&path).is_ok_and(|bytes| super::file_hash(&bytes) == hash);
-        if !path.exists() || same {
+        let promised = earlier.iter().any(|p| p.file == name && p.hash != hash);
+        if (!path.exists() || same) && !promised {
             return name;
         }
         name = format!("{base}-{n}.pdf");
@@ -288,6 +291,14 @@ pub(super) fn statement_changes(
 pub(super) fn copy_file(config_dir: &Path, pending: &Pending) -> AppResult<Option<PathBuf>> {
     let path = config_dir.join(&pending.file);
     if path.exists() {
+        // The name was free when the file was read; another statement imported since may have taken it.
+        // Its PDF must not stand in for this one.
+        if !std::fs::read(&path).is_ok_and(|bytes| super::file_hash(&bytes) == pending.hash) {
+            return Err(AppError::Io(tr!(
+                "Another statement was saved under this file name meanwhile; import this one again",
+                "Unter diesem Dateinamen wurde inzwischen ein anderer Auszug gespeichert; importiere diesen noch einmal"
+            )));
+        }
         return Ok(None);
     }
     write_private_file(&path, &pending.bytes)?;

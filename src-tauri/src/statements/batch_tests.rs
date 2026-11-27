@@ -302,6 +302,49 @@ fn a_batch_orders_accounts_by_name_before_numbers() {
 }
 
 #[test]
+fn two_accounts_whose_names_slug_alike_get_different_file_names_in_one_batch() {
+    use crate::accounts::{self, AccountRow};
+    use crate::db::{Change, Op};
+    let (dir, db) = open_with_accounts();
+    let before = db
+        .read(accounts::rows)
+        .unwrap()
+        .into_iter()
+        .find(|a| a.id == "account-2")
+        .unwrap();
+    let after = AccountRow {
+        name: "PRIVATE".into(),
+        ..before.clone()
+    };
+    db.write(
+        Op::new(
+            "Rename account",
+            vec![Change::update(accounts::TABLE, &before, &after).unwrap()],
+        ),
+        Source::Seed,
+    )
+    .unwrap();
+    let mut second = demo_month(10, 2026, 10, 50_000);
+    second.iban = "AT94 1999 9000 0000 0002".into();
+
+    let prepared = prepare(
+        &db,
+        dir.path(),
+        &[demo_month(10, 2026, 10, 141_230), second],
+    );
+
+    let mut files: Vec<&str> = prepared.statements.iter().map(|p| p.file.as_str()).collect();
+    files.sort();
+    assert_eq!(
+        files,
+        [
+            "statements/2026/private-010-2.pdf",
+            "statements/2026/private-010.pdf"
+        ]
+    );
+}
+
+#[test]
 fn a_statement_that_is_already_imported_is_left_out_and_named() {
     let (dir, db) = open_with_accounts();
     let months = three_months();

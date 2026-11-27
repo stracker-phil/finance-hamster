@@ -111,8 +111,9 @@ impl Pdf {
         // SAFETY: plain getters and PDFKit's own thumbnail renderer.
         let image = unsafe {
             let bounds = page.boundsForBox(PDFDisplayBox::CropBox);
-            let scale = max_width / bounds.size.width.max(1.0);
-            let size = NSSize::new(max_width, (bounds.size.height * scale).round());
+            let (width, height) =
+                thumbnail_size(bounds.size.width, bounds.size.height, max_width);
+            let size = NSSize::new(width, height);
             page.thumbnailOfSize_forBox(size, PDFDisplayBox::CropBox)
         };
         let failed = || {
@@ -132,6 +133,23 @@ impl Pdf {
         };
         Ok(png.ok_or_else(failed)?.to_vec())
     }
+}
+
+/// The tallest thumbnail, as a multiple of its width: a page with an extreme crop box must not ask for a
+/// bitmap of gigabytes.
+const MAX_ASPECT: f64 = 4.0;
+
+/// The thumbnail's pixel size for a page of `page_width` × `page_height` points: `max_width` wide in the
+/// page's proportions, and for a page taller than `MAX_ASPECT` times its width, that tall and narrower.
+fn thumbnail_size(page_width: f64, page_height: f64, max_width: f64) -> (f64, f64) {
+    let page_width = page_width.max(1.0);
+    let page_height = page_height.max(1.0);
+    let max_height = max_width * MAX_ASPECT;
+    let scale = (max_width / page_width).min(max_height / page_height);
+    (
+        (page_width * scale).round().max(1.0),
+        (page_height * scale).round().max(1.0),
+    )
 }
 
 /// Every visible character of the page with its box. The characters come from the page's text, where PDFKit

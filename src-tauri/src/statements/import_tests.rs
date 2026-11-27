@@ -415,6 +415,53 @@ fn committing_over_a_leftover_file_with_the_same_content_does_not_rewrite_it() {
 }
 
 #[test]
+fn committing_over_a_file_with_other_content_fails_and_leaves_that_file_unchanged() {
+    let (dir, db) = open_with_accounts();
+    let pending = prepared(&db, dir.path(), &october());
+    let path = dir.path().join(&pending.file);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, b"saved by another import").unwrap();
+
+    let result = import::commit(&db, dir.path(), pending, NOW, Source::Import);
+
+    assert!(matches!(result, Err(AppError::Io(_))), "{result:?}");
+    assert_eq!(std::fs::read(&path).unwrap(), b"saved by another import");
+    assert_eq!(count(&db, store::STATEMENTS), 0);
+}
+
+#[test]
+fn a_file_name_promised_to_an_earlier_statement_with_another_hash_is_skipped() {
+    let (dir, db) = open_with_accounts();
+    let earlier = prepared(&db, dir.path(), &october());
+
+    let other = import::free_file(
+        dir.path(),
+        &earlier.account,
+        &earlier.parsed,
+        "another-hash",
+        std::slice::from_ref(&earlier),
+    );
+    let same = import::free_file(
+        dir.path(),
+        &earlier.account,
+        &earlier.parsed,
+        &earlier.hash,
+        std::slice::from_ref(&earlier),
+    );
+    let alone = import::free_file(
+        dir.path(),
+        &earlier.account,
+        &earlier.parsed,
+        "another-hash",
+        &[],
+    );
+
+    assert_eq!(other, "statements/2026/private-010-2.pdf");
+    assert_eq!(same, "statements/2026/private-010.pdf");
+    assert_eq!(alone, "statements/2026/private-010.pdf");
+}
+
+#[test]
 fn a_failed_import_removes_the_pdf_it_just_copied() {
     let (dir, db) = open_with_accounts();
     let statement = october();

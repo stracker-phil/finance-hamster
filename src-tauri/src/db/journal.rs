@@ -41,9 +41,12 @@ pub struct OpHeader<'a> {
 
 /// Records every field of one op inside its transaction.
 pub fn record(tx: &Transaction, header: &OpHeader, fields: &[FieldChange]) -> AppResult<()> {
-    let op: i64 = tx.query_row("SELECT COALESCE(MAX(op), 0) + 1 FROM journal", [], |row| {
-        row.get(0)
-    })?;
+    // Op numbers grow with `seq`, so the newest row holds the highest one; `MAX(op)` would read every row.
+    let op: i64 = tx.query_row(
+        "SELECT COALESCE((SELECT op FROM journal ORDER BY seq DESC LIMIT 1), 0) + 1",
+        [],
+        |row| row.get(0),
+    )?;
     let mut insert = tx.prepare_cached(
         "INSERT INTO journal (op, at, label, source, entity, entity_id, field, old, new)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -86,11 +89,33 @@ pub fn entries_after(conn: &Connection, seq: i64) -> AppResult<Vec<Entry>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The last `seq` the file holds; 0 for a missing or empty file. Lines that do not parse, such as a torn last line, are skipped.
+/// How much of the file's end `last_mirrored` reads before it falls back to the whole file.
+const TAIL_BYTES: u64 = 64 * 1024;
+
+/// The last `seq` the file holds; 0 for a missing or empty file. Lines that do not parse, such as a torn last
+/// line, are skipped. Entries are appended in `seq` order, so the file's end answers; the whole file is read
+/// only when no line there parses.
 pub fn last_mirrored(path: &Path) -> AppResult<i64> {
-    let Ok(file) = std::fs::File::open(path) else {
+    let Ok(mut file) = std::fs::File::open(path) else {
         return Ok(0);
     };
+    let len = file.metadata()?.len();
+    if len > TAIL_BYTES {
+        file.seek(SeekFrom::Start(len - TAIL_BYTES))?;
+        let mut tail = Vec::new();
+        file.read_to_end(&mut tail)?;
+        // The first piece is the rest of a line that started before the tail.
+        let last = tail
+            .split(|byte| *byte == b'\n')
+            .skip(1)
+            .filter_map(|line| serde_json::from_slice::<Entry>(line).ok())
+            .map(|entry| entry.seq)
+            .max();
+        if let Some(last) = last {
+            return Ok(last);
+        }
+        file.seek(SeekFrom::Start(0))?;
+    }
     let mut last = 0;
     for line in BufReader::new(file).lines() {
         if let Ok(entry) = serde_json::from_str::<Entry>(&line?) {
@@ -332,6 +357,76 @@ mod tests {
         let complete = serde_json::to_string(&entries_after(&conn, 0).unwrap()[0]).unwrap();
         std::fs::write(&path, format!("{complete}\n{{\"seq\":2,\"op\"")).unwrap();
         assert_eq!(last_mirrored(&path).unwrap(), 1);
+    }
+
+    #[test]
+    fn op_numbers_keep_counting_after_many_ops() {
+        let mut conn = connection();
+        for n in 0..60 {
+            record_op(
+                &mut conn,
+                &format!("Change {n}"),
+                &[field("name", None, Some(json!(n)))],
+            );
+        }
+
+        let ops: Vec<i64> = entries_after(&conn, 0)
+            .unwrap()
+            .iter()
+            .map(|e| e.op)
+            .collect();
+        assert_eq!(ops, (1..=60).collect::<Vec<i64>>());
+    }
+
+    fn entry_line(seq: i64) -> String {
+        serde_json::to_string(&Entry {
+            seq,
+            op: seq,
+            at: 1_700_000_000_000,
+            label: "Add Rent".into(),
+            source: "ui".into(),
+            entity: "things".into(),
+            id: "a".into(),
+            field: "name".into(),
+            old: None,
+            new: Some(json!("Rent")),
+        })
+        .unwrap()
+    }
+
+    fn entry_lines(count: i64) -> String {
+        (1..=count).map(|seq| entry_line(seq) + "\n").collect()
+    }
+
+    #[test]
+    fn last_mirrored_of_a_file_larger_than_the_tail_is_its_last_seq() {
+        let dir = temp_config_dir();
+        let path = dir.path().join(FILE_NAME);
+        let text = entry_lines(800);
+        assert!(text.len() as u64 > TAIL_BYTES);
+        std::fs::write(&path, text).unwrap();
+
+        assert_eq!(last_mirrored(&path).unwrap(), 800);
+    }
+
+    #[test]
+    fn last_mirrored_of_a_large_file_ignores_a_torn_last_line() {
+        let dir = temp_config_dir();
+        let path = dir.path().join(FILE_NAME);
+        let text = entry_lines(800) + r#"{"seq":801,"op""#;
+        std::fs::write(&path, text).unwrap();
+
+        assert_eq!(last_mirrored(&path).unwrap(), 800);
+    }
+
+    #[test]
+    fn last_mirrored_reads_the_whole_file_when_its_end_holds_no_parseable_line() {
+        let dir = temp_config_dir();
+        let path = dir.path().join(FILE_NAME);
+        let filler = "x".repeat(TAIL_BYTES as usize + 1000);
+        std::fs::write(&path, format!("{}{filler}\n", entry_lines(5))).unwrap();
+
+        assert_eq!(last_mirrored(&path).unwrap(), 5);
     }
 
     #[test]

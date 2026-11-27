@@ -361,6 +361,29 @@ mod bundling {
     }
 }
 
+mod thumbnails {
+    use super::super::thumbnail_size;
+
+    #[test]
+    fn a_page_is_scaled_to_the_wanted_width_in_its_own_proportions() {
+        assert_eq!(thumbnail_size(595.0, 842.0, 600.0), (600.0, 849.0));
+    }
+
+    #[test]
+    fn a_page_taller_than_four_times_its_width_is_capped_in_height_and_narrowed() {
+        assert_eq!(thumbnail_size(1000.0, 8000.0, 600.0), (300.0, 2400.0));
+        assert_eq!(thumbnail_size(3.0, 14400.0, 600.0), (1.0, 2400.0));
+    }
+
+    #[test]
+    fn a_degenerate_page_still_gives_a_pixel() {
+        for (width, height) in [(0.0, 0.0), (-5.0, 100.0), (100.0, 0.0)] {
+            let (w, h) = thumbnail_size(width, height, 600.0);
+            assert!(w >= 1.0 && h >= 1.0, "{width}x{height} gave {w}x{h}");
+        }
+    }
+}
+
 mod pdf {
     use super::*;
 

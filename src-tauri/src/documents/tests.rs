@@ -198,6 +198,37 @@ fn copy_in_writes_the_bytes_to_the_inbox_under_the_original_name() {
 }
 
 #[test]
+fn stored_hashes_hold_the_hash_of_every_file_under_docs_however_deep() {
+    let dir = crate::test_support::temp_config_dir();
+    for (name, bytes) in [
+        ("docs/inbox/a.pdf", b"%PDF a".as_slice()),
+        ("docs/2026/2026-11-10-shop.pdf", b"%PDF b"),
+        ("docs/2026/deeper/c.pdf", b"%PDF c"),
+    ] {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+    std::fs::create_dir_all(dir.path().join("statements/2026")).unwrap();
+    std::fs::write(dir.path().join("statements/2026/s.pdf"), b"%PDF s").unwrap();
+
+    let hashes = files::stored_hashes(dir.path());
+
+    let expected: std::collections::HashSet<String> = [b"%PDF a".as_slice(), b"%PDF b", b"%PDF c"]
+        .iter()
+        .map(|bytes| file_hash(bytes))
+        .collect();
+    assert_eq!(hashes, expected);
+}
+
+#[test]
+fn stored_hashes_of_a_folder_without_docs_is_empty() {
+    let dir = crate::test_support::temp_config_dir();
+
+    assert!(files::stored_hashes(dir.path()).is_empty());
+}
+
+#[test]
 fn a_copied_invoice_is_private_and_a_second_copy_of_the_same_file_leaves_it_as_it_is() {
     use std::os::unix::fs::PermissionsExt;
     let dir = crate::test_support::temp_config_dir();

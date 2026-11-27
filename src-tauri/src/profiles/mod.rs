@@ -79,7 +79,10 @@ pub fn load(root: &Path) -> Profiles {
 pub fn open(root: &Path, first_name: &str) -> AppResult<Active> {
     let mut profiles = load(root);
     if profiles.profiles.is_empty() {
-        profiles = adopt_existing_data(root, first_name)?;
+        profiles = match relist_folders(root, first_name)? {
+            Some(found) => found,
+            None => adopt_existing_data(root, first_name)?,
+        };
     } else if !profiles.profiles.iter().any(|p| p.id == profiles.active) {
         profiles.active = profiles.profiles[0].id.clone();
         file(root).save(&profiles)?;
@@ -91,6 +94,57 @@ pub fn open(root: &Path, first_name: &str) -> AppResult<Active> {
         id: profiles.active,
         dir,
     })
+}
+
+/// The list rebuilt from the profile folders that hold a database, for a `profiles.json` that is gone or
+/// was moved aside as broken: the data must not vanish behind a new empty profile. The names are lost, so
+/// the folders are called `first_name`, `first_name 2`, … in the order they were made, and the one used
+/// last is the active one. None when no folder holds a database.
+fn relist_folders(root: &Path, first_name: &str) -> AppResult<Option<Profiles>> {
+    let Ok(entries) = std::fs::read_dir(root.join(FOLDER)) else {
+        return Ok(None);
+    };
+    let mut found = Vec::new();
+    for entry in entries.flatten() {
+        let Ok(meta) = entry.path().join(crate::db::FILE_NAME).metadata() else {
+            continue;
+        };
+        let Some(id) = entry.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        let made = meta.created().unwrap_or(std::time::UNIX_EPOCH);
+        let used = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+        found.push((made, used, id));
+    }
+    if found.is_empty() {
+        return Ok(None);
+    }
+    found.sort();
+    let active = found
+        .iter()
+        .max_by_key(|(_, used, _)| *used)
+        .map(|(_, _, id)| id.clone())
+        .unwrap_or_default();
+    let profiles = Profiles {
+        active,
+        profiles: found
+            .into_iter()
+            .enumerate()
+            .map(|(i, (_, _, id))| Profile {
+                id,
+                name: match i {
+                    0 => first_name.to_string(),
+                    _ => format!("{first_name} {}", i + 1),
+                },
+            })
+            .collect(),
+    };
+    log::warn!(
+        "{FILE_NAME} listed no profile; rebuilt it from {} profile folder(s)",
+        profiles.profiles.len()
+    );
+    file(root).save(&profiles)?;
+    Ok(Some(profiles))
 }
 
 /// Makes the first profile, named `first_name`, from the data in `root`.

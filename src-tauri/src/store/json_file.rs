@@ -113,13 +113,22 @@ impl JsonFile {
 }
 
 /// Writes `bytes` to `path` readable only by the user: a 0600 temp file beside it, synced, then renamed over
-/// it, so a crash leaves either the old file or the whole new one, never half of one. Creates the folder.
+/// it, so a crash leaves either the old file or the whole new one, never half of one. Creates the folder
+/// and makes it private, so this is for the app's own folders only; a file the owner saves elsewhere goes
+/// through `write_file_atomically`.
 pub fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         create_private_dir(dir)?;
     }
+    write_file_atomically(path, bytes)
+}
+
+/// Writes `bytes` to `path` (0600) through a synced temp file beside it and a rename, leaving the folder as
+/// it is. The temp file has a name of its own and is never an existing file, so two writers of one path
+/// cannot share it and nothing else in the folder is overwritten.
+pub fn write_file_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".tmp");
+    name.push(format!(".{}.tmp", uuid::Uuid::new_v4().simple()));
     let tmp = path.with_file_name(name);
     let written = write_synced(&tmp, bytes).and_then(|()| fs::rename(&tmp, path));
     if written.is_err() {
@@ -131,8 +140,7 @@ pub fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = fs::OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(0o600)
         .open(path)?;
     file.write_all(bytes)?;
@@ -171,6 +179,16 @@ mod tests {
 
     fn chmod(path: &Path, mode: u32) {
         fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    fn temp_files(dir: &Path) -> Vec<String> {
+        let mut found: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect();
+        found.sort();
+        found
     }
 
     fn mode_of(path: &Path) -> u32 {
@@ -309,7 +327,7 @@ mod tests {
         file.save(&Doc::default()).unwrap();
 
         assert!(dir.path().join("doc.json").exists());
-        assert!(!dir.path().join("doc.json.tmp").exists());
+        assert_eq!(temp_files(dir.path()), Vec::<String>::new());
     }
 
     #[test]
@@ -345,7 +363,60 @@ mod tests {
 
         assert_eq!(fs::read(&path).unwrap(), b"short");
         assert_eq!(mode_of(&path), 0o600);
-        assert!(!dir.path().join("note.bin.tmp").exists());
+        assert_eq!(temp_files(dir.path()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn writing_atomically_leaves_the_folder_permissions_alone() {
+        let dir = temp_config_dir();
+        let open = dir.path().join("export");
+        fs::create_dir(&open).unwrap();
+        chmod(&open, 0o755);
+        let path = open.join("report.pdf");
+
+        write_file_atomically(&path, b"%PDF demo").unwrap();
+
+        assert_eq!(fs::read(&path).unwrap(), b"%PDF demo");
+        assert_eq!(mode_of(&path), 0o600);
+        assert_eq!(mode_of(&open), 0o755);
+        assert_eq!(temp_files(&open), Vec::<String>::new());
+    }
+
+    #[test]
+    fn writing_atomically_replaces_an_existing_file_entirely() {
+        let dir = temp_config_dir();
+        let path = dir.path().join("report.pdf");
+        fs::write(&path, b"a much longer first version").unwrap();
+
+        write_file_atomically(&path, b"short").unwrap();
+
+        assert_eq!(fs::read(&path).unwrap(), b"short");
+        assert_eq!(mode_of(&path), 0o600);
+    }
+
+    #[test]
+    fn writing_atomically_never_touches_a_file_named_like_the_old_temp_name() {
+        let dir = temp_config_dir();
+        let path = dir.path().join("report.pdf");
+        let neighbour = dir.path().join("report.pdf.tmp");
+        fs::write(&neighbour, b"someone else's file").unwrap();
+
+        write_file_atomically(&path, b"new").unwrap();
+
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert_eq!(fs::read(&neighbour).unwrap(), b"someone else's file");
+    }
+
+    #[test]
+    fn a_private_file_makes_an_open_folder_private() {
+        let dir = temp_config_dir();
+        let open = dir.path().join("open");
+        fs::create_dir(&open).unwrap();
+        chmod(&open, 0o755);
+
+        write_private_file(&open.join("note.bin"), b"x").unwrap();
+
+        assert_eq!(mode_of(&open), 0o700);
     }
 
     #[test]

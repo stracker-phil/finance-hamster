@@ -49,7 +49,7 @@ pub fn prepare(db: &Db, config_dir: &Path, bytes: Vec<u8>) -> AppResult<Prepared
         }
         let (bytes, parsed) = copy_checked(&pdf, range.clone(), &parsed)?;
         let hash = super::file_hash(&bytes);
-        let file = import::free_file(config_dir, &account, &parsed, &hash);
+        let file = import::free_file(config_dir, &account, &parsed, &hash, &statements);
         statements.push(Pending {
             bytes,
             hash,

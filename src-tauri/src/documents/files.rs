@@ -99,12 +99,27 @@ pub fn copy_beside(
     Ok(name)
 }
 
-/// The file with `hash` somewhere under `docs/`, for a path that no longer holds it.
-pub fn find_by_hash(config_dir: &Path, hash: &str) -> Option<PathBuf> {
-    find_unheld(config_dir, hash, &HashSet::new())
+/// The hash of every file under `docs/`, read once for a check of many documents.
+pub fn stored_hashes(config_dir: &Path) -> HashSet<String> {
+    fn walk(dir: &Path, hashes: &mut HashSet<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, hashes);
+            } else if let Ok(bytes) = std::fs::read(&path) {
+                hashes.insert(crate::statements::file_hash(&bytes));
+            }
+        }
+    }
+    let mut hashes = HashSet::new();
+    walk(&config_dir.join(FOLDER), &mut hashes);
+    hashes
 }
 
-/// Like `find_by_hash`, leaving out the files `held` names.
+/// The file with `hash` somewhere under `docs/`, leaving out the files `held` names.
 fn find_unheld(config_dir: &Path, hash: &str, held: &HashSet<String>) -> Option<PathBuf> {
     fn walk(root: &Path, dir: &Path, hash: &str, held: &HashSet<String>) -> Option<PathBuf> {
         for entry in std::fs::read_dir(dir).ok()?.flatten() {

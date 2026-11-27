@@ -239,6 +239,19 @@ mod tests {
         db.write(Op::new("Add", changes), Source::Ui).unwrap();
     }
 
+    #[test]
+    fn a_charge_has_a_positive_outflow_and_a_credit_a_negative_one() {
+        let charge = transaction_row("charge", "s1", 1, 1);
+        let credit = TransactionRow {
+            cents: 500,
+            ..transaction_row("credit", "s1", 1, 2)
+        };
+
+        assert_eq!(charge.outflow_cents(), 1_299);
+        assert_eq!(credit.outflow_cents(), -500);
+        assert_eq!(net_outflow(&[charge, credit]), 799);
+    }
+
     fn statements_of_account(db: &Db, account_id: &str) -> Vec<(i32, u32)> {
         db.read(|c| statements_of(c, account_id))
             .unwrap()

@@ -234,6 +234,109 @@ fn the_profile_folder_is_under_profiles_by_id() {
     );
 }
 
+fn profile_folder(root: &Path, id: &str, with_database: bool) {
+    let folder = dir(root, id);
+    std::fs::create_dir_all(&folder).unwrap();
+    if with_database {
+        std::fs::write(folder.join("hamster.sqlite"), "").unwrap();
+    }
+}
+
+fn folder_names(root: &Path) -> Vec<String> {
+    let mut found: Vec<String> = std::fs::read_dir(root.join(FOLDER))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    found.sort();
+    found
+}
+
+fn pause() {
+    std::thread::sleep(std::time::Duration::from_millis(30));
+}
+
+#[test]
+fn a_missing_profiles_file_is_rebuilt_from_the_folders_that_hold_a_database() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    profile_folder(root, "zeta", true);
+    pause();
+    profile_folder(root, "alpha", true);
+
+    let active = open(root, "Demo").unwrap();
+
+    let expected = vec![
+        Profile {
+            id: "zeta".into(),
+            name: "Demo".into(),
+        },
+        Profile {
+            id: "alpha".into(),
+            name: "Demo 2".into(),
+        },
+    ];
+    assert_eq!(load(root).profiles, expected);
+    assert!(expected.iter().any(|p| p.id == active.id));
+    assert_eq!(load(root).active, active.id);
+    assert_eq!(active.dir, root.join("profiles").join(&active.id));
+    assert_eq!(folder_names(root), ["alpha", "zeta"]);
+}
+
+#[test]
+fn a_profiles_file_without_profiles_is_rebuilt_from_the_folders_too() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    std::fs::write(root.join(FILE_NAME), r#"{"active":"","profiles":[]}"#).unwrap();
+    profile_folder(root, "only", true);
+
+    let active = open(root, "Demo").unwrap();
+
+    assert_eq!(active.id, "only");
+    assert!(active.first);
+    assert_eq!(
+        load(root),
+        Profiles {
+            active: "only".into(),
+            profiles: vec![Profile {
+                id: "only".into(),
+                name: "Demo".into()
+            }],
+        }
+    );
+    assert_eq!(folder_names(root), ["only"]);
+}
+
+#[test]
+fn a_folder_without_a_database_is_not_listed() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    profile_folder(root, "empty", false);
+    profile_folder(root, "kept", true);
+
+    open(root, "Demo").unwrap();
+
+    assert_eq!(names(root), ["Demo"]);
+    assert_eq!(load(root).profiles[0].id, "kept");
+}
+
+#[test]
+fn without_any_folder_that_holds_a_database_the_data_in_root_is_adopted() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    profile_folder(root, "empty", false);
+    write_old_data(root);
+
+    let active = open(root, "Demo").unwrap();
+
+    assert_ne!(active.id, "empty");
+    assert_eq!(names(root), ["Demo"]);
+    assert!(!root.join("hamster.sqlite").exists());
+    assert_eq!(
+        std::fs::read_to_string(active.dir.join("hamster.sqlite")).unwrap(),
+        "hamster.sqlite"
+    );
+}
+
 #[test]
 fn loading_without_a_file_gives_no_profiles() {
     let dir = temp_config_dir();
