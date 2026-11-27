@@ -36,10 +36,11 @@ fn read(app: &AppHandle, path: &Path) -> AppResult<AddPreview> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "document.pdf".into());
-    let pending = add::prepare(&state.db(), bytes, name)?;
-    let token = state.adds.put(pending.clone());
+    let db = state.db();
+    let pending = add::prepare(&db, bytes, name)?;
+    let token = state.queue_add(&db, pending.clone())?;
     add::preview(
-        &state.db(),
+        &db,
         token,
         &pending,
         state.settings.get().number_format,

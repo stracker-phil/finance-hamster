@@ -45,7 +45,8 @@ These rules hold everywhere in the code. Keep them when you change things.
   Commands take the open profile's database once (`AppState::db`, which knows its `dir`), so a row and its PDF
   always go to the same profile. `profiles::switch::switch` opens another profile in place: the new database
   opens and `profiles.json` changes first, then `AppState::open_profile` swaps the database, the profile
-  half of the settings and the notices and drops what waited in the Import and Add queues; the preview closes,
+  half of the settings and the notices and drops what waited in the Import and Add queues (a file still being
+  read when the switch came is refused, `AppState::queue_import` and `queue_add`); the preview closes,
   the file check runs again and `profile_switched` makes the page drop every query and go back to Today.
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
   only Quit ends the app.

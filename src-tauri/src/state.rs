@@ -4,15 +4,23 @@ use std::path::Path;
 use std::sync::{Arc, RwLock};
 
 use crate::db::Db;
-use crate::documents::add::AddQueue;
-use crate::error::AppResult;
+use crate::documents::add::{AddPending, AddQueue};
+use crate::error::{AppError, AppResult};
 use crate::launch::LaunchQueue;
 use crate::lock::{MutexExt, RwLockExt};
 use crate::notify::Notifier;
 use crate::settings::{self, SettingsStore};
-use crate::statements::import::ImportQueue;
+use crate::statements::import::{ImportQueue, Prepared};
 use crate::store::json_file::JsonFile;
+use crate::tr;
 use crate::year::evidence::EvidenceQueue;
+
+fn profile_switched() -> AppError {
+    AppError::NotFound(tr!(
+        "Another profile was opened while the file was read; choose it again",
+        "Während die Datei gelesen wurde, wurde ein anderes Profil geöffnet; wähle sie noch einmal"
+    ))
+}
 
 pub struct AppState {
     pub launches: LaunchQueue,
@@ -55,10 +63,35 @@ impl AppState {
         self.settings
             .open_profile(JsonFile::new(db.dir().join(settings::FILE_NAME)));
         *self.notices.lock_unpoisoned() = notices;
+        // The database first, so a file queued after the clear is refused by `queue_import` and `queue_add`.
+        *self.db.write_unpoisoned() = Arc::new(db);
         self.imports.clear();
         self.adds.clear();
         self.evidence.clear();
-        *self.db.write_unpoisoned() = Arc::new(db);
+    }
+
+    /// Keeps a statement file read with `db` under a token, refused when another profile opened meanwhile.
+    pub fn queue_import(&self, db: &Db, prepared: Prepared) -> AppResult<String> {
+        let token = self.imports.put(prepared);
+        if self.is_open(db) {
+            return Ok(token);
+        }
+        self.imports.take(&token);
+        Err(profile_switched())
+    }
+
+    /// Keeps a document read with `db` under a token, refused when another profile opened meanwhile.
+    pub fn queue_add(&self, db: &Db, pending: AddPending) -> AppResult<String> {
+        let token = self.adds.put(pending);
+        if self.is_open(db) {
+            return Ok(token);
+        }
+        self.adds.take(&token);
+        Err(profile_switched())
+    }
+
+    fn is_open(&self, db: &Db) -> bool {
+        self.db().dir() == db.dir()
     }
 
     /// The open profile's id, the name of its folder.
@@ -237,5 +270,67 @@ mod tests {
 
         assert!(state.imports.take(&import_token).is_none());
         assert!(state.adds.take(&add_token).is_none());
+    }
+
+    fn demo_pending() -> AddPending {
+        AddPending {
+            bytes: b"%PDF-1.4 demo".to_vec(),
+            hash: "hash".into(),
+            original_name: "invoice.pdf".into(),
+            guess: Guess::default(),
+        }
+    }
+
+    fn demo_prepared() -> Prepared {
+        let (statements_dir, statements_db) = open_with_accounts();
+        import::prepare(
+            &statements_db,
+            statements_dir.path(),
+            demo_month(1, 2026, 9, 100_000).pdf(),
+        )
+        .unwrap()
+        .into()
+    }
+
+    #[test]
+    fn a_statement_read_with_the_open_profile_is_queued_under_a_token() {
+        let (_root, _first, state) = open_state();
+
+        let token = state.queue_import(&state.db(), demo_prepared()).unwrap();
+
+        assert!(state.imports.take(&token).is_some());
+    }
+
+    #[test]
+    fn a_document_read_with_the_open_profile_is_queued_under_a_token() {
+        let (_root, _first, state) = open_state();
+
+        let token = state.queue_add(&state.db(), demo_pending()).unwrap();
+
+        assert!(state.adds.take(&token).is_some());
+    }
+
+    #[test]
+    fn a_statement_read_before_a_profile_switch_is_refused_as_not_found() {
+        let (root, _first, state) = open_state();
+        let before = state.db();
+        let second = profile_folder(root.path(), "second");
+        state.open_profile(Db::open(&second).unwrap(), vec![]);
+
+        let err = state.queue_import(&before, demo_prepared()).unwrap_err();
+
+        assert!(matches!(err, AppError::NotFound(_)));
+    }
+
+    #[test]
+    fn a_document_read_before_a_profile_switch_is_refused_as_not_found() {
+        let (root, _first, state) = open_state();
+        let before = state.db();
+        let second = profile_folder(root.path(), "second");
+        state.open_profile(Db::open(&second).unwrap(), vec![]);
+
+        let err = state.queue_add(&before, demo_pending()).unwrap_err();
+
+        assert!(matches!(err, AppError::NotFound(_)));
     }
 }
