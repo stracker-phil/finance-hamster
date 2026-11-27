@@ -447,7 +447,10 @@ mod tests {
             },
         );
 
-        assert_eq!(due_with(&db, &Settings::default(), today(), "plan:"), vec![]);
+        assert_eq!(
+            due_with(&db, &Settings::default(), today(), "plan:"),
+            vec![]
+        );
     }
 
     #[test]

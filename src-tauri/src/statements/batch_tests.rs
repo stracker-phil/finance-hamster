@@ -333,7 +333,11 @@ fn two_accounts_whose_names_slug_alike_get_different_file_names_in_one_batch() {
         &[demo_month(10, 2026, 10, 141_230), second],
     );
 
-    let mut files: Vec<&str> = prepared.statements.iter().map(|p| p.file.as_str()).collect();
+    let mut files: Vec<&str> = prepared
+        .statements
+        .iter()
+        .map(|p| p.file.as_str())
+        .collect();
     files.sort();
     assert_eq!(
         files,

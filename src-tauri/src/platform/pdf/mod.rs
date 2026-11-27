@@ -111,8 +111,7 @@ impl Pdf {
         // SAFETY: plain getters and PDFKit's own thumbnail renderer.
         let image = unsafe {
             let bounds = page.boundsForBox(PDFDisplayBox::CropBox);
-            let (width, height) =
-                thumbnail_size(bounds.size.width, bounds.size.height, max_width);
+            let (width, height) = thumbnail_size(bounds.size.width, bounds.size.height, max_width);
             let size = NSSize::new(width, height);
             page.thumbnailOfSize_forBox(size, PDFDisplayBox::CropBox)
         };
