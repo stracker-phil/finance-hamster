@@ -329,6 +329,54 @@ fn a_closed_year_refuses_removing_or_moving_what_counts_in_it() {
     assert_eq!(count(&db, "documents"), 3);
 }
 
+fn with_work_share(mut row: Value, share: i64) -> Value {
+    row["work_share"] = json!(share);
+    row
+}
+
+#[test]
+fn a_document_counts_in_the_closed_year_of_its_linked_line_not_only_of_its_payment_date() {
+    let (_dir, db) = world();
+    db.write(
+        insert("document_links", &link("link-1", "doc-2026", "line-2025")),
+        Source::Seed,
+    )
+    .unwrap();
+    close(&db, 2025);
+    let linked = document("doc-2026", "draft", Some("2026-03-03"));
+
+    assert_eq!(
+        refusal(db.write(
+            update("documents", &linked, &with_work_share(linked.clone(), 50)),
+            Source::Ui
+        )),
+        CLOSED_2025
+    );
+}
+
+#[test]
+fn a_document_paid_in_an_open_year_and_linked_to_open_lines_only_can_still_change() {
+    let (_dir, db) = world();
+    db.write(
+        insert("document_links", &link("link-1", "doc-2026", "line-2026")),
+        Source::Seed,
+    )
+    .unwrap();
+    close(&db, 2025);
+    let linked = document("doc-2026", "draft", Some("2026-03-03"));
+    let unlinked = document("doc-2026-b", "draft", Some("2026-04-04"));
+    db.write(insert("documents", &unlinked), Source::Seed)
+        .unwrap();
+
+    for (name, before) in [("linked", linked), ("unlinked", unlinked)] {
+        db.write(
+            update("documents", &before, &with_work_share(before.clone(), 50)),
+            Source::Ui,
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+    }
+}
+
 #[test]
 fn removing_or_changing_a_decision_that_counted_is_refused_in_a_closed_year() {
     let (_dir, db) = world();

@@ -159,6 +159,24 @@ pub fn paid_cents(doc: &DocumentRow, lines: &[TransactionRow]) -> Option<i64> {
     }
 }
 
+/// Every document's linked lines by document id, oldest first, for a list of many documents: the links are
+/// read once, not once per document.
+pub fn lines_by_document(
+    db: &Db,
+) -> AppResult<std::collections::HashMap<String, Vec<TransactionRow>>> {
+    let mut by_document: std::collections::HashMap<String, Vec<TransactionRow>> =
+        std::collections::HashMap::new();
+    for link in db.read(store::links)? {
+        if let Some(line) = db.read(|c| statements::transaction_by_id(c, &link.transaction_id))? {
+            by_document.entry(link.document_id).or_default().push(line);
+        }
+    }
+    for lines in by_document.values_mut() {
+        lines.sort_by(|a, b| a.value_date.cmp(&b.value_date));
+    }
+    Ok(by_document)
+}
+
 pub fn linked_lines(db: &Db, doc_id: &str) -> AppResult<Vec<TransactionRow>> {
     let mut lines = Vec::new();
     for link in db.read(store::links)? {

@@ -33,7 +33,10 @@ fn years_of(tx: &Transaction, table: &str, row: &Row) -> AppResult<Vec<i32>> {
     let text = |key: &str| row.get(key).and_then(Value::as_str);
     Ok(match table {
         "documents" if text("state") != Some("excluded") => {
-            year_of(text("pay_date")).into_iter().collect()
+            // A document counts in the years of its linked lines, which may differ from its payment date's.
+            let mut years: Vec<i32> = year_of(text("pay_date")).into_iter().collect();
+            years.extend(linked_line_years(tx, text("id"))?);
+            years
         }
         "document_links" => {
             let mut years: Vec<i32> = line_year(tx, text("transaction_id"))?.into_iter().collect();
@@ -88,6 +91,20 @@ fn line_year(tx: &Transaction, id: Option<&str>) -> AppResult<Option<i32>> {
         )
         .optional()?;
     Ok(year_of(date.as_deref()))
+}
+
+fn linked_line_years(tx: &Transaction, document: Option<&str>) -> AppResult<Vec<i32>> {
+    let Some(id) = document else {
+        return Ok(Vec::new());
+    };
+    let mut query = tx.prepare_cached(
+        "SELECT t.value_date FROM document_links l JOIN transactions t ON t.id = l.transaction_id
+         WHERE l.document_id = ?",
+    )?;
+    let dates = query
+        .query_map([id], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(dates.iter().filter_map(|d| year_of(Some(d))).collect())
 }
 
 /// A linked document counts in its payment year unless it is excluded.

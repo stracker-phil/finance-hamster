@@ -79,11 +79,14 @@ fn price_changes(db: &Db) -> AppResult<Vec<Due>> {
     let matchers = db.read(Matchers::load)?;
     let decided = db.read(decisions::decisions)?;
     let lines = db.read(statements::all_transactions)?;
+    // Lines before the first tax year are in no list (ADR 0090), so nothing could be reviewed.
+    let tracked = db.read(crate::taxyears::TrackedFrom::load)?;
     let asked = matchers.assign(&lines, &matcher::taken(decided.values()), |t| {
         !decided.contains_key(&t.id)
     });
     Ok(lines
         .iter()
+        .filter(|t| tracked.keeps(&t.value_date))
         .filter_map(|t| {
             let (sub, _) = asked.asks_about(&t.id)?;
             Some(due(
@@ -431,6 +434,20 @@ mod tests {
                 ),
             }]
         );
+    }
+
+    #[test]
+    fn a_line_before_the_first_tax_year_raises_no_price_change_reminder() {
+        let (_dir, db) = imported(&[demo_month(10, 2025, 10, 141_230)]);
+        add(
+            &db,
+            &SubscriptionForm {
+                start: "2025-01-01".into(),
+                ..lumen_form()
+            },
+        );
+
+        assert_eq!(due_with(&db, &Settings::default(), today(), "plan:"), vec![]);
     }
 
     #[test]

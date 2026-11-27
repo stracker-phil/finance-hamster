@@ -115,6 +115,7 @@ fn document_rows(
 ) -> AppResult<()> {
     let vendors = db.read(documents::vendors)?;
     let links = db.read(documents::links)?;
+    let mut rulesets = rules::Rulesets::default();
     for doc in db.read(documents::documents)? {
         if doc.state == DocState::Excluded {
             if doc.pay_date.as_deref().is_some_and(|d| in_year(d, year)) {
@@ -145,7 +146,7 @@ fn document_rows(
                 lines.push(line);
             }
         }
-        match spread_in(db, &doc, &lines, year)? {
+        match spread_in(db, &mut rulesets, &doc, &lines, year)? {
             Spreading::Whole => {}
             Spreading::OtherYear => continue,
             Spreading::Here(spread) => {
@@ -228,6 +229,7 @@ enum Spreading {
 /// Whether the document is depreciated, and its slice in `year`. The purchase year's rules decide.
 fn spread_in(
     db: &Db,
+    rulesets: &mut rules::Rulesets,
     doc: &DocumentRow,
     lines: &[TransactionRow],
     year: i32,
@@ -247,14 +249,14 @@ fn spread_in(
     let Some(paid) = paid.filter(|&p| p > 0) else {
         return Ok(Spreading::Whole);
     };
-    let Some(ruleset) = rules::ruleset_for_year(db, day.year())? else {
+    let Some(ruleset) = rulesets.for_year(db, day.year())? else {
         return Ok(Spreading::Whole);
     };
     let Some(item) = countable(&ruleset.items, Some(key)) else {
         return Ok(Spreading::Whole);
     };
     let cost = anv_cents(paid, doc.work_share);
-    match depreciation::schedule(cost, day, item, &ruleset, doc.useful_life) {
+    match depreciation::schedule(cost, day, item, ruleset, doc.useful_life) {
         Schedule::Full => Ok(Spreading::Whole),
         Schedule::Spread { years, slices, .. } => {
             Ok(match slices.iter().find(|s| s.year == year) {

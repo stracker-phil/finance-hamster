@@ -369,6 +369,29 @@ fn there_are_no_rules_for_a_year_while_no_tax_year_exists() {
 }
 
 #[test]
+fn the_rulesets_of_a_view_give_what_ruleset_for_year_gives_every_time_it_is_asked() {
+    let (_dir, db) = setup();
+    add_year(&db, 2025, YearState::Closed, "Alt");
+    let mut rulesets = super::Rulesets::default();
+
+    for year in [2025, 2026, 2024, 2030, 2025, 2030] {
+        assert_eq!(
+            rulesets.for_year(&db, year).unwrap().cloned(),
+            super::ruleset_for_year(&db, year).unwrap(),
+            "{year}"
+        );
+    }
+}
+
+#[test]
+fn the_rulesets_of_a_view_have_none_while_no_tax_year_exists() {
+    let (_dir, db) = open_with_accounts();
+    let mut rulesets = super::Rulesets::default();
+
+    assert_eq!(rulesets.for_year(&db, 2026).unwrap(), None);
+}
+
+#[test]
 fn item_options_leave_out_hidden_items_and_carry_the_plain_label() {
     let ruleset: crate::taxrules::model::Ruleset =
         serde_json::from_value(rules_json(2026, "Fachliteratur")).unwrap();

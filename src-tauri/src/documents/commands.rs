@@ -145,7 +145,7 @@ pub async fn document_estimate(
     let share = amounts::default_work_share(ruleset.as_ref(), item_key.as_deref());
     Ok(Some(amounts::estimate(
         ruleset.as_ref(),
-        line.cents,
+        line.outflow_cents(),
         item_key.as_deref(),
         share,
         state.settings.get().number_format,

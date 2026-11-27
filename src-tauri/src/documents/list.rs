@@ -8,7 +8,7 @@ use ts_rs::TS;
 use super::amounts::anv_cents;
 use super::store::{self, DocState, DocumentRow, VendorRow};
 use super::title_of;
-use super::view::{linked_lines, paid_cents};
+use super::view::{lines_by_document, paid_cents};
 use crate::date::{self, DateOrder};
 use crate::db::Db;
 use crate::error::AppResult;
@@ -127,13 +127,15 @@ pub fn documents(
 ) -> AppResult<Vec<DocumentGroup>> {
     let vendors: Vec<VendorRow> = db.read(store::vendors)?;
     let mut listed: Vec<Listed> = Vec::new();
+    let lines_of = lines_by_document(db)?;
+    let mut rulesets = rules::Rulesets::default();
     for doc in db.read(store::documents)? {
         if doc.state == DocState::Excluded {
             continue;
         }
-        let lines = linked_lines(db, &doc.id)?;
+        let lines = lines_of.get(&doc.id).map_or(&[][..], Vec::as_slice);
         let title = title_of(&doc, &vendors);
-        let paid = paid_cents(&doc, &lines);
+        let paid = paid_cents(&doc, lines);
         if !matches(&doc, &title, paid, query, format) {
             continue;
         }
@@ -143,8 +145,9 @@ pub fn documents(
             .and_then(date::parse)
             .map(|d| d.year());
         let item = match (year, &doc.item_key) {
-            (Some(y), Some(key)) => rules::ruleset_for_year(db, y)?
-                .and_then(|r| r.items.into_iter().find(|i| &i.key == key))
+            (Some(y), Some(key)) => rulesets
+                .for_year(db, y)?
+                .and_then(|r| r.items.iter().find(|i| &i.key == key))
                 .map(|i| i.display_label().to_string()),
             _ => None,
         };

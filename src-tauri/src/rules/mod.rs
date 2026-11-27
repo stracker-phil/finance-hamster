@@ -84,6 +84,22 @@ pub fn ruleset_for_year(db: &Db, year: i32) -> AppResult<Option<Ruleset>> {
     }
 }
 
+/// The rules by tax year for one view over many rows: each year's rules are read and parsed once.
+#[derive(Default)]
+pub struct Rulesets(std::collections::HashMap<i32, Option<Ruleset>>);
+
+impl Rulesets {
+    /// As `ruleset_for_year`.
+    pub fn for_year(&mut self, db: &Db, year: i32) -> AppResult<Option<&Ruleset>> {
+        use std::collections::hash_map::Entry;
+        Ok(match self.0.entry(year) {
+            Entry::Occupied(known) => known.into_mut(),
+            Entry::Vacant(unknown) => unknown.insert(ruleset_for_year(db, year)?),
+        }
+        .as_ref())
+    }
+}
+
 /// The visible items of a ruleset, as pickers show them.
 pub fn item_options(ruleset: &Ruleset) -> Vec<ItemOption> {
     ruleset
