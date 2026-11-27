@@ -1,7 +1,6 @@
 import { PopUpButton } from "../components/menu";
 import { useId, useState } from "react";
 import { Check, FileText, TriangleAlert } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 import { api, toAppError, type AddPreview, type LineChoice } from "../api";
 import { Modal } from "../components/Modal";
 import { useStore, type AddKind } from "../state/store";
@@ -9,6 +8,7 @@ import { useT } from "../i18n";
 import { AddOtherFields, AddPayslipFields } from "../payslips/AddPayslipFields";
 import { Segmented } from "../settings/controls";
 import { undoToast } from "../lib/undoToast";
+import { useDocumentEstimate } from "../queries/documents";
 
 function AddDocumentFile({ preview }: { preview: AddPreview }) {
   const text = useT().documents.add;
@@ -69,10 +69,7 @@ export function AddDocumentSheet({ preview }: { preview: AddPreview }) {
   const [kind, setKind] = useState<AddKind>(useStore.getState().addKind);
   const text = useT().documents.add;
   const payslipText = useT().payslips;
-  const { data: estimate } = useQuery({
-    queryKey: ["document-estimate", lineId, itemKey],
-    queryFn: () => api.documentEstimate(lineId, itemKey || null),
-  });
+  const { data: estimate } = useDocumentEstimate(lineId, itemKey);
 
   const close = () => {
     void api.documentAddCancel(preview.token).catch(() => {});

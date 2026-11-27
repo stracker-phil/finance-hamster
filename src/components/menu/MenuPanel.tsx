@@ -45,6 +45,7 @@ export function MenuPanel({ entries, label, placement, initial, onChoose }: Prop
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) return;
     switch (e.key) {
       case "ArrowDown":
         setActive(nextEnabled(enabled, active, 1));

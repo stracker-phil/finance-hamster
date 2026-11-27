@@ -61,7 +61,7 @@ function FilterField({ page }: { page: Route["page"] }) {
             if (e.key === "Escape" && filter) {
               e.stopPropagation();
               setFilter("");
-            } else if (e.key === "Enter" && (e.metaKey || !scoped) && filter.trim()) {
+            } else if (e.key === "Enter" && !e.nativeEvent.isComposing && (e.metaKey || !scoped) && filter.trim()) {
               e.preventDefault();
               useStore.getState().searchEverywhere(filter);
             }

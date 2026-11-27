@@ -9,6 +9,7 @@ export const HISTORY_KEY = ["document-history"] as const;
 export const LOG_KEY = ["year-log"] as const;
 export const ARCHIVE_KEY = ["archive"] as const;
 export const DELETIONS_KEY = ["deletions"] as const;
+export const ESTIMATE_KEY = ["document-estimate"] as const;
 
 export const useDocument = (id: string, enabled = true) => useQuery({ queryKey: [...DOCUMENT_KEY, id], queryFn: () => api.documentView(id), enabled, meta: { quiet: true } });
 
@@ -24,5 +25,9 @@ export const useDocumentHistory = (id: string) => useQuery({ queryKey: [...HISTO
 export const useYearLog = (year: number, query = "") => useQuery({ queryKey: [...LOG_KEY, year, query], queryFn: () => api.yearLog(year, query), placeholderData: (previous) => previous });
 
 export const useArchive = (year: number) => useQuery({ queryKey: [...ARCHIVE_KEY, year], queryFn: () => api.archiveList(year) });
+
+/** The Add sheet's estimate for the paying line and item; it follows the year's rules. */
+export const useDocumentEstimate = (lineId: string | null, itemKey: string) =>
+  useQuery({ queryKey: [...ESTIMATE_KEY, lineId, itemKey], queryFn: () => api.documentEstimate(lineId, itemKey || null) });
 
 export const useDeletions = () => useQuery({ queryKey: DELETIONS_KEY, queryFn: api.deletionLog });

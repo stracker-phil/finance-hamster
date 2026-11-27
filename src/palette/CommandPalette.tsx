@@ -23,6 +23,8 @@ interface Option {
   key: string;
   label: string;
   hint?: string;
+  /** A match for the text before the one typed, shown until the new matches arrive. */
+  stale?: boolean;
   go: () => void;
 }
 
@@ -32,13 +34,14 @@ function Palette() {
   const text = useT().shell.palette;
   const [query, setQuery] = useState(() => useStore.getState().paletteQuery);
   const [active, setActive] = useState(0);
-  const { data: elsewhere = [] } = useElsewhere(query);
+  const { data: elsewhere = [], isPlaceholderData: elsewhereIsOld } = useElsewhere(query);
   const results: Option[] = [
     ...ranked(withoutPalette(data), query, (c) => [c.title, c.id]).map((c) => ({ key: c.id, label: c.title, hint: c.shortcut ?? undefined, go: () => run(c.id) })),
     ...elsewhere.map((match, i) => ({
       key: `match-${i}`,
       label: match.label,
       hint: match.place,
+      stale: elsewhereIsOld,
       go: () => {
         close();
         useStore.getState().navigate(routeOf(match.target));
@@ -52,9 +55,9 @@ function Palette() {
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
       if (count > 0) setActive((picked + step + count) % count);
-    } else if (e.key === "Enter" && results[picked]) {
+    } else if (e.key === "Enter" && !e.nativeEvent.isComposing && results[picked]) {
       e.preventDefault();
-      results[picked].go();
+      if (!results[picked].stale) results[picked].go();
     }
   };
   return (

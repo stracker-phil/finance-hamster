@@ -49,6 +49,7 @@ export function AddEntry({ year, item, onDone }: { year: number; item: EntryTarg
   };
   const onKey = (e: React.KeyboardEvent) => {
     // Return on a button presses that button; its click does the rest.
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) add();
     if (e.key === "Escape") onDone();
   };

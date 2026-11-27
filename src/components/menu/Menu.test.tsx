@@ -156,6 +156,29 @@ describe("Menu", () => {
       expect(menu()).toBeNull();
     });
 
+    it("ignores Enter while an input method is composing, and chooses on the next Enter", async () => {
+      render(<Harness />);
+      await userEvent.click(opener());
+
+      fireEvent.keyDown(row("Archive"), { key: "Enter", isComposing: true });
+
+      expect(screen.getByText("Chose nothing")).toBeTruthy();
+      expect(menu()).toBeTruthy();
+
+      await userEvent.keyboard("{Enter}");
+
+      expect(screen.getByText("Chose Archive")).toBeTruthy();
+    });
+
+    it("ignores arrow keys while an input method is composing", async () => {
+      render(<Harness />);
+      await userEvent.click(opener());
+
+      fireEvent.keyDown(row("Archive"), { key: "ArrowDown", isComposing: true });
+
+      expect(row("Archive")).toHaveFocus();
+    });
+
     it("chooses the highlighted row on Space and stays closed when the key is released", async () => {
       render(<Harness />);
       await userEvent.click(opener());

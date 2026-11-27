@@ -8,7 +8,7 @@ import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { account } from "../test/accounts";
 import { renderWithQuery } from "../test/renderWithQuery";
-import { accountStatements, archivedDocument, deletionView, documentGroup, documentRow, documentView, historyEntry, lineChoice, otherGroup, otherListRow, otherView, statementListRow, statementView, vendorView, vendorsView } from "../test/documents";
+import { accountStatements, archivedDocument, deletionView, documentGroup, estimate, documentRow, documentView, historyEntry, lineChoice, otherGroup, otherListRow, otherView, statementListRow, statementView, vendorView, vendorsView } from "../test/documents";
 import { fileProblem, lastFileCheck, statusGroup } from "../test/integrity";
 import { payslipView, payslipsYear } from "../test/payslips";
 import { ruleForm, ruleView, rulesView } from "../test/lineRules";
@@ -19,7 +19,7 @@ import { step, todayView } from "../test/today";
 import { categoryChoice, elsewhere, yearPage } from "../test/year";
 import { useAccounts } from "./accounts";
 import { useCommands } from "./commands";
-import { useArchive, useDeletions, useDocument, useDocumentHistory, useDocumentLineOptions, useDocuments, useVendors, useYearLog } from "./documents";
+import { useArchive, useDeletions, useDocument, useDocumentEstimate, useDocumentHistory, useDocumentLineOptions, useDocuments, useVendors, useYearLog } from "./documents";
 import { useLastFileCheck, useStatus } from "./integrity";
 import { useLineRules, useRulePreview } from "./lineRules";
 import { usePayslip, usePayslipsYear } from "./payslips";
@@ -380,6 +380,26 @@ describe("useEvents", () => {
       for (const key of Object.keys(shown) as (keyof typeof shown)[]) {
         if (!(refreshed as readonly string[]).includes(key)) expect(screen.getByText(shown[key][0])).toBeTruthy();
       }
+    });
+  });
+
+  describe("document estimate", () => {
+    function EstimateProbe() {
+      useEvents();
+      const { data } = useDocumentEstimate("line-1", "kz-169");
+      return <p>Estimate: {data?.anv}</p>;
+    }
+
+    it.each([["tax_years", true], ["documents", false]] as const)("when data_changed names the %s table, refetches the estimate: %s", async (table, refreshed) => {
+      mocked.documentEstimate.mockResolvedValue(estimate({ anv: "€72.74" }));
+      renderWithQuery(<EstimateProbe />);
+      await screen.findByText("Estimate: €72.74");
+      mocked.documentEstimate.mockResolvedValue(estimate({ anv: "€80.00" }));
+
+      await emitDataChanged([table]);
+
+      if (refreshed) expect(await screen.findByText("Estimate: €80.00")).toBeTruthy();
+      else expect(screen.getByText("Estimate: €72.74")).toBeTruthy();
     });
   });
 

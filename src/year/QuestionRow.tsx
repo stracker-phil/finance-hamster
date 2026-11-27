@@ -32,7 +32,7 @@ export function QuestionRow({ year, question }: { year: number; question: Questi
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
           }}
         />
         {question.unit && <span>{question.unit}</span>}

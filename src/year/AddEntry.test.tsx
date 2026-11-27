@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -112,6 +112,15 @@ describe("AddEntry", () => {
 
     await vi.waitFor(() => expect(mocked.yearEntryAdd).toHaveBeenCalledWith(2026, expect.objectContaining({ kind: "amount", text: "Desk lamp" })));
     expect(mocked.yearEntryAdd.mock.calls).toHaveLength(1);
+  });
+
+  it("adds nothing when Return confirms an input method's composition in a text field", async () => {
+    renderEntry(<AddEntry year={2026} item={item} onDone={() => {}} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "Desk lamp");
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Note" }), { key: "Enter", isComposing: true });
+
+    expect(mocked.yearEntryAdd).not.toHaveBeenCalled();
   });
 
   it("disables Add while the entry is being added and enables it again, with the message, after a failure", async () => {

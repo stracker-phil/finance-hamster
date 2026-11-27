@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -131,6 +131,20 @@ describe("CommandPalette", () => {
     expect(useStore.getState().paletteOpen).toBe(false);
   });
 
+  it("ignores Enter while an input method is composing text, and runs the command on the next Enter", async () => {
+    await openPalette();
+    await userEvent.type(search(), "settings");
+
+    fireEvent.keyDown(search(), { key: "Enter", isComposing: true });
+
+    expect(mocked.runCommand).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(mocked.runCommand).toHaveBeenCalledWith("app:settings");
+  });
+
   it("runs the best match of the query on Enter", async () => {
     await openPalette();
 
@@ -190,6 +204,28 @@ describe("CommandPalette", () => {
 
       await vi.waitFor(() => expect(mocked.searchElsewhere).toHaveBeenCalledWith("pixelf"));
       expect(screen.getByRole("option", { name: /Pixelforge Ltd\. invoice/ })).toBeTruthy();
+    });
+
+    it("does not open a previous query's match on Enter until the new query's matches arrive", async () => {
+      let answer!: (matches: ReturnType<typeof elsewhere>[]) => void;
+      mocked.searchElsewhere.mockImplementation((query) => (query === "zzzz" ? Promise.resolve([elsewhere()]) : new Promise<ReturnType<typeof elsewhere>[]>((resolve) => (answer = resolve))));
+      useStore.setState({ paletteOpen: true, paletteQuery: "zzzz" });
+      renderWithQuery(<CommandPalette />);
+      await pixelforge();
+      await userEvent.type(search(), "y");
+      await vi.waitFor(() => expect(mocked.searchElsewhere).toHaveBeenCalledWith("zzzzy"));
+
+      await userEvent.keyboard("{Enter}");
+
+      expect(useStore.getState().route).toEqual(HOME);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+
+      await act(async () => answer([elsewhere({ label: "4 lines", place: "Private", target: { page: "account", accountId: "acc-1" } })]));
+      await option(/4 lines/);
+      await userEvent.keyboard("{Enter}");
+
+      expect(useStore.getState().route).toEqual({ page: "account", accountId: "acc-1" });
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("shows no matches for an empty query", async () => {
