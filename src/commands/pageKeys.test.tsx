@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useStore } from "../state/store";
@@ -79,6 +79,17 @@ describe("usePageKeys", () => {
 
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalled();
+  });
+
+  it("ignores the auto-repeat of a held key but answers a fresh press", () => {
+    const approve = vi.fn();
+    render(<Page keys={{ a: approve }} />);
+
+    fireEvent.keyDown(document.body, { key: "a", repeat: true });
+    expect(approve).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: "a" });
+    expect(approve).toHaveBeenCalled();
   });
 
   it("stops listening on unmount", async () => {
@@ -228,6 +239,17 @@ describe("useOptionDigits", () => {
     await userEvent.keyboard("{Alt>}1{/Alt}");
 
     expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("ignores the auto-repeat of a held ⌥ digit but answers a fresh press", () => {
+    const choose = vi.fn();
+    render(<Digits choose={choose} />);
+
+    fireEvent.keyDown(document.body, { key: "1", code: "Digit1", altKey: true, repeat: true });
+    expect(choose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: "1", code: "Digit1", altKey: true });
+    expect(choose).toHaveBeenCalledWith(0);
   });
 
   it("ignores digits while inactive", async () => {

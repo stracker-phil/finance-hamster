@@ -9,6 +9,7 @@ import { useRulesOverview, useRulesYear } from "../../queries/taxYears";
 import { CategorySwitches } from "../../year/CategorySwitches";
 import { Group, Row } from "../controls";
 import { describeYear } from "./TaxRulesPage";
+import { useOneAtATime } from "../../lib/oneAtATime";
 
 /** One value; saved when it loses focus or on Return, only when it changed; a refused value stays as typed. */
 function FieldRow({ year, field, editable }: { year: number; field: RulesField; editable: boolean }) {
@@ -58,15 +59,18 @@ function JsonSheet({ year, onClose }: { year: number; onClose: () => void }) {
   const check = () => {
     if (json !== null) api.rulesPreviewJson(year, json).then(setPreview).catch(showError);
   };
+  const once = useOneAtATime();
   const save = () => {
     if (json === null) return;
-    api
-      .rulesSetJson(year, json)
-      .then((label) => {
-        undoToast(label);
-        onClose();
-      })
-      .catch(showError);
+    once(() =>
+      api
+        .rulesSetJson(year, json)
+        .then((label) => {
+          undoToast(label);
+          onClose();
+        })
+        .catch(showError),
+    );
   };
   return (
     <Modal labelledBy={id} className="sheet rules-json" onClose={onClose}>

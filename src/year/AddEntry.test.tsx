@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,6 +81,51 @@ describe("AddEntry", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe("Enter an amount");
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("adds one entry when Return is pressed on the focused Add button", async () => {
+    const onDone = vi.fn();
+    renderEntry(<AddEntry year={2026} item={item} onDone={onDone} />);
+    screen.getByRole("button", { name: "Add" }).focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(mocked.yearEntryAdd.mock.calls).toHaveLength(1);
+  });
+
+  it("adds no entry when Return is pressed on the PDF button, which only chooses the file", async () => {
+    mocked.yearEvidenceChoose.mockResolvedValue(null);
+    renderEntry(<AddEntry year={2026} item={item} onDone={() => {}} />);
+    screen.getByRole("button", { name: "PDF…" }).focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    await vi.waitFor(() => expect(mocked.yearEvidenceChoose).toHaveBeenCalled());
+    expect(mocked.yearEntryAdd).not.toHaveBeenCalled();
+  });
+
+  it("adds the entry when Return is pressed in a text field", async () => {
+    renderEntry(<AddEntry year={2026} item={item} onDone={() => {}} />);
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "Desk lamp{Enter}");
+
+    await vi.waitFor(() => expect(mocked.yearEntryAdd).toHaveBeenCalledWith(2026, expect.objectContaining({ kind: "amount", text: "Desk lamp" })));
+    expect(mocked.yearEntryAdd.mock.calls).toHaveLength(1);
+  });
+
+  it("disables Add while the entry is being added and enables it again, with the message, after a failure", async () => {
+    let fail!: (reason: unknown) => void;
+    mocked.yearEntryAdd.mockImplementation(() => new Promise<string>((_resolve, reject) => (fail = reject)));
+    renderEntry(<AddEntry year={2026} item={item} onDone={() => {}} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add" }).disabled).toBe(true);
+
+    await act(async () => fail({ kind: "invalid_input", message: "Enter an amount", code: null }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Enter an amount");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add" }).disabled).toBe(false);
   });
 
   it("closes on Escape without adding", async () => {

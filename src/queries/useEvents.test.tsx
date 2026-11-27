@@ -11,7 +11,7 @@ import { renderWithQuery } from "../test/renderWithQuery";
 import { accountStatements, archivedDocument, deletionView, documentGroup, documentRow, documentView, historyEntry, lineChoice, otherGroup, otherListRow, otherView, statementListRow, statementView, vendorView, vendorsView } from "../test/documents";
 import { fileProblem, lastFileCheck, statusGroup } from "../test/integrity";
 import { payslipView, payslipsYear } from "../test/payslips";
-import { ruleView, rulesView } from "../test/lineRules";
+import { ruleForm, ruleView, rulesView } from "../test/lineRules";
 import { reviewLine, reviewQueue } from "../test/review";
 import { accountCoverage, accountLines, coverage, lineView, statementGroup } from "../test/statements";
 import { matchCount, subscriptionDetail, subscriptionForm, subscriptionsView } from "../test/subscriptions";
@@ -21,7 +21,7 @@ import { useAccounts } from "./accounts";
 import { useCommands } from "./commands";
 import { useArchive, useDeletions, useDocument, useDocumentHistory, useDocumentLineOptions, useDocuments, useVendors, useYearLog } from "./documents";
 import { useLastFileCheck, useStatus } from "./integrity";
-import { useLineRules } from "./lineRules";
+import { useLineRules, useRulePreview } from "./lineRules";
 import { usePayslip, usePayslipsYear } from "./payslips";
 import { useProfiles } from "./profiles";
 import { useReviewQueue } from "./review";
@@ -293,6 +293,38 @@ describe("useEvents", () => {
       await emitDataChanged(["documents"]);
 
       expect(screen.getByText("Rules: Bank text contains ALPENMARKT")).toBeTruthy();
+    });
+
+    describe("rule preview", () => {
+      function PreviewProbe() {
+        useEvents();
+        const { data } = useRulePreview(ruleForm());
+        return <p>Preview: {data?.text}</p>;
+      }
+
+      const preview = (text: string) => mocked.rulePreview.mockResolvedValue({ count: 1, text, examples: [] });
+
+      it.each(["transactions", "decisions", "rules"])("refetches the preview when data_changed names the %s table", async (table) => {
+        preview("Old matches");
+        renderWithQuery(<PreviewProbe />);
+        await screen.findByText("Preview: Old matches");
+        preview("New matches");
+
+        await emitDataChanged([table]);
+
+        expect(await screen.findByText("Preview: New matches")).toBeTruthy();
+      });
+
+      it("keeps the preview when data_changed names an unrelated table", async () => {
+        preview("Old matches");
+        renderWithQuery(<PreviewProbe />);
+        await screen.findByText("Preview: Old matches");
+        preview("New matches");
+
+        await emitDataChanged(["documents"]);
+
+        expect(screen.getByText("Preview: Old matches")).toBeTruthy();
+      });
     });
   });
 

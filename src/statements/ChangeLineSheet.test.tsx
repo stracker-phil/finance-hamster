@@ -207,6 +207,15 @@ describe("ChangeLineSheet", () => {
       expect(mocked.reviewDecide).toHaveBeenCalledWith("line-4", "anv", "kz-169", null, false, null);
     });
 
+    it("sends one decision when Save is double-clicked", async () => {
+      mocked.reviewDecide.mockReturnValue(new Promise(() => {}));
+      renderSheet({ id: "line-4", status: "review", action: "ignore" });
+
+      await userEvent.dblClick(save());
+
+      expect(mocked.reviewDecide.mock.calls).toEqual([["line-4", "ignore", null, null, false, null]]);
+    });
+
     it("keeps the sheet open and shows the error inline, with no toast, when saving fails", async () => {
       mocked.reviewDecide.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       const onClose = renderSheet({ status: "review", action: "ignore" });

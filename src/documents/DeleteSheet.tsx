@@ -3,6 +3,7 @@ import { api, toAppError, type ArchivedDocument } from "../api";
 import { Modal } from "../components/Modal";
 import { useStore } from "../state/store";
 import { useT } from "../i18n";
+import { useOneAtATime } from "../lib/oneAtATime";
 
 /** Deletes an excluded document for good: names the file, asks for a reason and an explicit understanding. */
 export function DeleteSheet({ doc, onClose }: { doc: ArchivedDocument; onClose: () => void }) {
@@ -11,17 +12,20 @@ export function DeleteSheet({ doc, onClose }: { doc: ArchivedDocument; onClose: 
   const [understood, setUnderstood] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = useT().documents.delete;
+  const once = useOneAtATime();
   const remove = () => {
-    api
-      .documentDelete(doc.id, reason, understood)
-      .then((label) => {
-        useStore.getState().showToast("success", label);
-        onClose();
-      })
-      .catch((e: unknown) => {
-        const failure = toAppError(e);
-        setError(failure.field?.message ?? failure.message);
-      });
+    once(() =>
+      api
+        .documentDelete(doc.id, reason, understood)
+        .then((label) => {
+          useStore.getState().showToast("success", label);
+          onClose();
+        })
+        .catch((e: unknown) => {
+          const failure = toAppError(e);
+          setError(failure.field?.message ?? failure.message);
+        }),
+    );
   };
   return (
     <Modal role="alertdialog" labelledBy={id} className="sheet--narrow" onClose={onClose}>

@@ -1,9 +1,9 @@
 import { PopUpButton } from "../components/menu";
 import type { RefObject } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
-import { api, type ItemOption, type ReviewLine, type SubscriptionOption } from "../api";
+import { type ItemOption, type ReviewLine, type SubscriptionOption } from "../api";
 import { useT } from "../i18n";
+import { useRulePreview } from "../queries/lineRules";
 import { accountTone } from "../lib/accountTone";
 import { selectedIn } from "../lib/selection";
 import type { Choice } from "./choices";
@@ -39,7 +39,7 @@ interface Props {
 /** How many lines the term matches now, so the owner sees what Always would decide. */
 function TermMatches({ term }: { term: string }) {
   const form = { contains: [term], amount: null, tolerance: null, accountId: null, ownCounterparty: false, action: "ignore" as const, itemKey: null };
-  const { data } = useQuery({ queryKey: ["review-term", term], queryFn: () => api.rulePreview(form), placeholderData: (previous) => previous });
+  const { data } = useRulePreview(form);
   return <span>{data?.text ?? ""}</span>;
 }
 

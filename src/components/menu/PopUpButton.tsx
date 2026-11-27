@@ -1,5 +1,5 @@
 import { ChevronsUpDown } from "lucide-react";
-import { useState, type Ref } from "react";
+import { useCallback, useState, type Ref } from "react";
 import { useStore } from "../../state/store";
 
 export interface PopUpOption<T extends string | number> {
@@ -24,6 +24,15 @@ interface Props<T extends string | number> {
  *  choice, so choosing never resizes it. */
 export function PopUpButton<T extends string | number>({ value, options, onChange, id, "aria-label": label, "aria-invalid": invalid, disabled, className, ref }: Props<T>) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
+  // One function across renders: a new one each time would detach and attach the button on every commit.
+  const attach = useCallback(
+    (element: HTMLButtonElement | null) => {
+      setButton(element);
+      if (typeof ref === "function") ref(element);
+      else if (ref) ref.current = element;
+    },
+    [ref],
+  );
   const open = useStore((s) => button !== null && s.menu?.at === button);
   const current = options.find((o) => o.value === value);
 
@@ -41,11 +50,7 @@ export function PopUpButton<T extends string | number>({ value, options, onChang
 
   return (
     <button
-      ref={(element) => {
-        setButton(element);
-        if (typeof ref === "function") ref(element);
-        else if (ref) ref.current = element;
-      }}
+      ref={attach}
       type="button"
       id={id}
       className={className ? `field popup-button ${className}` : "field popup-button"}

@@ -76,8 +76,11 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
   /** Lines answered "No, not this subscription": asked like any other. */
   const [notThis, setNotThis] = useState<Record<string, true>>({});
   const [session, setSession] = useState({ decided: 0, rules: 0 });
-  const [error, setError] = useState<string | null>(null);
+  /** The refusal of one line's decision; another line's card never shows it. */
+  const [failure, setFailure] = useState<{ lineId: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Lines decided but still in the queue until it is read again: a second Return must not decide them twice. */
+  const sent = useRef(new Set<string>());
   const itemSelect = useRef<HTMLButtonElement>(null);
   const text = useT().pages.review;
   const lines = data?.lines ?? [];
@@ -89,6 +92,10 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
     if (line && line.id !== lineId) show(line.id, accountId, batch);
   }, [index, line, lineId, accountId, batch]);
   const current: ReviewLine | undefined = line && notThis[line.id] ? { ...line, planChanged: null } : line;
+  const error = failure && failure.lineId === current?.id ? failure.message : null;
+  useEffect(() => {
+    sent.current.clear();
+  }, [data]);
 
   const itemOf = (line: ReviewLine) => items[line.id] ?? line.itemKey ?? "";
 
@@ -99,18 +106,20 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
   const term = current ? (chosenTerm ?? current.key) : "";
 
   const sendDecision = (action: Action, subscriptionId: string | null) => {
-    if (!current || busy) return;
+    if (!current || busy || sent.current.has(current.id)) return;
+    const decided = current.id;
     const rule = alwaysOn && (data?.actions.find((a) => a.action === action)?.makesRule ?? false);
     setBusy(true);
-    setError(null);
+    setFailure(null);
     decideLine({ lineId: current.id, action, itemKey: itemOf(current) || null, subscriptionId, always: alwaysOn, term: chosenTerm })
       .then((label) => {
+        sent.current.add(decided);
         setSession((s) => ({ decided: s.decided + 1, rules: s.rules + (rule ? 1 : 0) }));
         undoToast(label);
       })
       .catch((e: unknown) => {
         const failure = decideError(e);
-        setError(failure.message);
+        setFailure({ lineId: decided, message: failure.message });
         if (failure.field === "review.item") itemSelect.current?.focus();
       })
       .finally(() => setBusy(false));
@@ -122,7 +131,7 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
     api
       .subscriptionDetail(plan.subscriptionId)
       .then((detail) => changePlan(detail, line))
-      .catch((e: unknown) => setError(toAppError(e).message));
+      .catch((e: unknown) => setFailure({ lineId: line.id, message: toAppError(e).message }));
   };
 
   const choices = (line: ReviewLine): Choice[] => {
@@ -154,7 +163,7 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
 
   const pick = (key: string) => {
     if (!current) return;
-    setError(null);
+    setFailure(null);
     setPicks((m) => ({ ...m, [current.id]: key }));
   };
   const confirm = () => {
@@ -209,7 +218,7 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
           onSubscription={(id) => setSubscriptions((m) => ({ ...m, [current.id]: id }))}
           onAlways={(on) => setAlways((m) => ({ ...m, [current.id]: on }))}
           onTerm={(text) => {
-            setError(null);
+            setFailure(null);
             setTerms(({ [current.id]: _, ...rest }) => (text === null || text.toUpperCase() === current.key ? rest : { ...rest, [current.id]: text.toUpperCase() }));
           }}
         />

@@ -52,6 +52,16 @@ describe("ExcludeSheet", () => {
     expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["success", "Excluded Demo Cloud Ltd"]]);
   });
 
+  it("sends one exclusion when the Exclude button is double-clicked", async () => {
+    mocked.documentStep.mockReturnValue(new Promise(() => {}));
+    open();
+    await userEvent.type(screen.getByLabelText("Reason"), "Duplicate");
+
+    await userEvent.dblClick(screen.getByRole("button", { name: "Exclude" }));
+
+    expect(mocked.documentStep.mock.calls).toEqual([["doc-1", { kind: "exclude", reason: "Duplicate" }]]);
+  });
+
   it("shows a field error as an alert and stays open", async () => {
     mocked.documentStep.mockRejectedValue({ kind: "invalid_input", message: "reason: Too long", code: null, field: { path: "reason", message: "Too long" } });
     open();

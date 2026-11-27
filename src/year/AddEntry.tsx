@@ -18,12 +18,15 @@ export function AddEntry({ year, item, onDone }: { year: number; item: EntryTarg
   const [value, setValue] = useState("");
   const [evidence, setEvidence] = useState<EvidenceChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const words = useT().year.entry;
 
   const entry = (): NewEntry =>
     trip ? { kind: "trip", itemKey: item.key, date, km: value, text } : { kind: "amount", itemKey: item.key, date, amount: value, text, evidence: evidence?.token ?? null };
 
   const add = () => {
+    if (busy) return;
+    setBusy(true);
     api
       .yearEntryAdd(year, entry())
       .then((label) => {
@@ -33,6 +36,7 @@ export function AddEntry({ year, item, onDone }: { year: number; item: EntryTarg
       .catch((e: unknown) => {
         const failure = toAppError(e);
         setError(failure.field?.message ?? failure.message);
+        setBusy(false);
       });
   };
   const choose = () => {
@@ -44,7 +48,8 @@ export function AddEntry({ year, item, onDone }: { year: number; item: EntryTarg
       .catch(showError);
   };
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") add();
+    // Return on a button presses that button; its click does the rest.
+    if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) add();
     if (e.key === "Escape") onDone();
   };
 
@@ -70,7 +75,7 @@ export function AddEntry({ year, item, onDone }: { year: number; item: EntryTarg
             {evidence?.fileName ?? words.pdf}
           </button>
         )}
-        <button className="btn btn--small btn--primary" onClick={add}>
+        <button className="btn btn--small btn--primary" onClick={add} disabled={busy}>
           {words.add}
         </button>
       </div>

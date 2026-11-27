@@ -3,6 +3,7 @@ import { api, toAppError } from "../api";
 import { Modal } from "../components/Modal";
 import { useStore } from "../state/store";
 import { useT } from "../i18n";
+import { useOneAtATime } from "../lib/oneAtATime";
 
 /** Excludes a document with a reason: it leaves every total and list and shows only in its year's Archive. */
 export function ExcludeSheet({ documentId, title, onClose }: { documentId: string; title: string; onClose: () => void }) {
@@ -10,17 +11,20 @@ export function ExcludeSheet({ documentId, title, onClose }: { documentId: strin
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const text = useT().documents.exclude;
+  const once = useOneAtATime();
   const exclude = () => {
-    api
-      .documentStep(documentId, { kind: "exclude", reason })
-      .then((label) => {
-        useStore.getState().showToast("success", label);
-        onClose();
-      })
-      .catch((e: unknown) => {
-        const failure = toAppError(e);
-        setError(failure.field?.message ?? failure.message);
-      });
+    once(() =>
+      api
+        .documentStep(documentId, { kind: "exclude", reason })
+        .then((label) => {
+          useStore.getState().showToast("success", label);
+          onClose();
+        })
+        .catch((e: unknown) => {
+          const failure = toAppError(e);
+          setError(failure.field?.message ?? failure.message);
+        }),
+    );
   };
   return (
     <Modal labelledBy={id} className="sheet--narrow" onClose={onClose}>

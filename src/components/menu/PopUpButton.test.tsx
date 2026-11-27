@@ -165,4 +165,28 @@ describe("PopUpButton", () => {
 
     expect(ref.current).toBe(button());
   });
+
+  it("keeps an object ref on its button after its menu opened and closed", async () => {
+    const ref = createRef<HTMLButtonElement>();
+    render(<Harness ref={ref} />);
+
+    await userEvent.click(button());
+    expect(screen.getByRole("menu", { name: "Period" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+
+    expect(ref.current).toBe(button());
+  });
+
+  it("hands its button to a function ref and never detaches it while the parent re-renders", async () => {
+    const ref = vi.fn();
+    const { rerender } = render(<Harness ref={ref} />);
+    expect(ref).toHaveBeenLastCalledWith(button());
+
+    rerender(<Harness ref={ref} />);
+    await userEvent.click(button());
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Yearly" }));
+
+    expect(ref).not.toHaveBeenCalledWith(null);
+    expect(ref).toHaveBeenLastCalledWith(button());
+  });
 });

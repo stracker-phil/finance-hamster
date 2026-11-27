@@ -180,6 +180,18 @@ describe("CommandPalette", () => {
       expect(optionNames()).toEqual(["Go to Today⌘1", "Go to Subscriptions⌘2", "Pixelforge Ltd. invoiceTax year 2026"]);
     });
 
+    it("keeps the previous matches listed while the next query's matches load", async () => {
+      mocked.searchElsewhere.mockImplementation((query) => (query === "pixel" ? Promise.resolve([elsewhere()]) : new Promise(() => {})));
+      useStore.setState({ paletteOpen: true, paletteQuery: "pixel" });
+      renderWithQuery(<CommandPalette />);
+      await pixelforge();
+
+      await userEvent.type(search(), "f");
+
+      await vi.waitFor(() => expect(mocked.searchElsewhere).toHaveBeenCalledWith("pixelf"));
+      expect(screen.getByRole("option", { name: /Pixelforge Ltd\. invoice/ })).toBeTruthy();
+    });
+
     it("shows no matches for an empty query", async () => {
       mocked.searchElsewhere.mockResolvedValue([elsewhere()]);
 

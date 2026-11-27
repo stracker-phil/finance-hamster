@@ -9,6 +9,7 @@ import { showError, undoToast } from "../lib/undoToast";
 import { useOther } from "../queries/others";
 import { useStore } from "../state/store";
 import { EmptyPage } from "./EmptyPage";
+import { useOneAtATime } from "../lib/oneAtATime";
 
 const FIELDS = ["other.title", "other.date"];
 
@@ -19,15 +20,18 @@ export function OtherPage({ otherId }: { otherId: string }) {
   const { errors, save } = useFieldSave((change: OtherEdit) => api.otherEdit(otherId, change), FIELDS);
   const text = useT().payslips;
   const titles = useT().shell.titles;
+  const once = useOneAtATime();
   if (isError) return <EmptyPage title={text.otherMissingTitle} text={text.missingText} />;
   const remove = () => {
-    api
-      .otherDelete(otherId)
-      .then((label) => {
-        undoToast(label);
-        useStore.getState().leave({ forget: true });
-      })
-      .catch(showError);
+    once(() =>
+      api
+        .otherDelete(otherId)
+        .then((label) => {
+          undoToast(label);
+          useStore.getState().leave({ forget: true });
+        })
+        .catch(showError),
+    );
   };
   return (
     <DetailLayout source={{ kind: "other", id: otherId }} label={doc?.title ?? titles.other}>

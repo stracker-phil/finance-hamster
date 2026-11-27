@@ -8,6 +8,7 @@ import { undoToast } from "../../lib/undoToast";
 import { matching } from "../../lib/rank";
 import { useStore } from "../../state/store";
 import { Group, Row, SettingsSearch } from "../controls";
+import { useOneAtATime } from "../../lib/oneAtATime";
 
 interface VendorSheetProps {
   vendor: VendorView;
@@ -25,18 +26,21 @@ function VendorSheet({ vendor, others, items, onClose }: VendorSheetProps) {
   const [item, setItem] = useState(vendor.defaultItemKey ?? "");
   const [into, setInto] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const once = useOneAtATime();
   /** One change, one undo step: the name and the default item are saved together. */
   const run = (change: VendorChange) => {
-    api
-      .vendorChange(vendor.id, change)
-      .then((label) => {
-        if (label) undoToast(label);
-        onClose();
-      })
-      .catch((e: unknown) => {
-        const failure = toAppError(e);
-        setError(failure.field?.message ?? failure.message);
-      });
+    once(() =>
+      api
+        .vendorChange(vendor.id, change)
+        .then((label) => {
+          if (label) undoToast(label);
+          onClose();
+        })
+        .catch((e: unknown) => {
+          const failure = toAppError(e);
+          setError(failure.field?.message ?? failure.message);
+        }),
+    );
   };
   const save = () => run({ kind: "save", name, key: item || null });
   const merge = async () => {

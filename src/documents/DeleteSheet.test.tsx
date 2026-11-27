@@ -84,6 +84,17 @@ describe("DeleteSheet", () => {
     expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["success", "Deleted Sample Books"]]);
   });
 
+  it("sends one delete when the Delete button is double-clicked", async () => {
+    mocked.documentDelete.mockReturnValue(new Promise(() => {}));
+    open();
+    await userEvent.type(screen.getByLabelText("Reason"), "Scanned twice");
+    await userEvent.click(screen.getByRole("checkbox", { name: "I understand this can't be undone" }));
+
+    await userEvent.dblClick(screen.getByRole("button", { name: "Delete" }));
+
+    expect(mocked.documentDelete.mock.calls).toEqual([["doc-3", "Scanned twice", true]]);
+  });
+
   it("shows the error as an alert and stays open", async () => {
     mocked.documentDelete.mockRejectedValue({ kind: "invalid_input", message: "Too early to delete", code: null });
     open();

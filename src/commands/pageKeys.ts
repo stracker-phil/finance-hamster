@@ -21,7 +21,8 @@ const pressesControl = (e: KeyboardEvent) =>
   (e.key === "Enter" || e.key === " ") && e.target instanceof Element && e.target.closest("button, a, [role=menuitem], [role=option]") !== null;
 
 /** Calls the latest `handle` for each key press the page may answer: none while typing, while something covers the
- *  page or once another listener took it. `handle` returns whether it used the key. */
+ *  page or once another listener took it, and none for a held key's repeats (a held Return must not decide line
+ *  after line). `handle` returns whether it used the key. */
 function usePageKeydown(handle: (e: KeyboardEvent) => boolean, active: boolean) {
   const current = useRef(handle);
   useEffect(() => {
@@ -30,7 +31,7 @@ function usePageKeydown(handle: (e: KeyboardEvent) => boolean, active: boolean) 
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || isTypingTarget(e.target) || keysCovered()) return;
+      if (e.repeat || e.defaultPrevented || isTypingTarget(e.target) || keysCovered()) return;
       if (current.current(e)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);

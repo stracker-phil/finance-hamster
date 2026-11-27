@@ -315,6 +315,31 @@ describe("ReviewPage", () => {
       expect(mocked.reviewDecide).not.toHaveBeenCalled();
     });
 
+    it("decides nothing for the repeats of a held Return, only for a fresh press", async () => {
+      render();
+      await waitForLine();
+      await userEvent.keyboard("i");
+
+      fireEvent.keyDown(document.body, { key: "Enter", repeat: true });
+      fireEvent.keyDown(document.body, { key: "Enter", repeat: true });
+      expect(mocked.reviewDecide).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(document.body, { key: "Enter" });
+      expect(mocked.reviewDecide).toHaveBeenCalledWith("line-1", "ignore", null, null, false, null);
+    });
+
+    it("sends one decision for a line when Return is pressed again before the queue is read anew", async () => {
+      render();
+      await waitForLine();
+      await userEvent.keyboard("i");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(useStore.getState().toasts).toHaveLength(1));
+
+      await userEvent.keyboard("{Enter}");
+
+      expect(mocked.reviewDecide.mock.calls).toHaveLength(1);
+    });
+
     it("toasts the returned label with an Undo that undoes the decision", async () => {
       mocked.undo.mockResolvedValue("ANV: Example Bookshop");
       mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [reviewLine({ suggestion: "anv", itemKey: "kz-720" })] }));
@@ -392,6 +417,23 @@ describe("ReviewPage", () => {
       expect((await screen.findByRole("alert")).textContent).toBe("Disk full");
       expect(screen.getByRole("heading", { name: "Example Bookshop" })).toBeTruthy();
       expect(useStore.getState().toasts).toEqual([]);
+    });
+
+    it("shows a refusal on that line's card only, not on the line skipped to", async () => {
+      mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [reviewLine(), reviewLine({ id: "line-2", title: "Example Cinema" })] }));
+      mocked.reviewDecide.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      render();
+      await waitForLine();
+      await choose("Ignore (I)");
+      await confirm("Ignore Line");
+      await screen.findByRole("alert");
+
+      await userEvent.click(screen.getByRole("button", { name: "Skip →" }));
+      await screen.findByRole("heading", { name: "Example Cinema" });
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      await userEvent.click(screen.getByRole("button", { name: "← Previous" }));
+      expect((await screen.findByRole("alert")).textContent).toBe("Disk full");
     });
 
     it("clears a refusal when another choice is picked", async () => {

@@ -237,6 +237,15 @@ describe("OtherPage", () => {
       expect(useStore.getState().forward).toEqual([]);
     });
 
+    it("sends one delete when the button is double-clicked", async () => {
+      mocked.otherDelete.mockReturnValue(new Promise(() => {}));
+      await show();
+
+      await userEvent.dblClick(screen.getByRole("button", { name: "Delete Document" }));
+
+      expect(mocked.otherDelete.mock.calls).toEqual([["other-1"]]);
+    });
+
     it("stays on the document and reports an error toast when the delete is refused", async () => {
       mocked.otherDelete.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       await show();

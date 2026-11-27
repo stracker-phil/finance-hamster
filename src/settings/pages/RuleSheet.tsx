@@ -1,10 +1,10 @@
 import { PopUpButton } from "../../components/menu";
-import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { api, toAppError, type ItemOption, type RuleForm, type RuleView } from "../../api";
 import { Modal } from "../../components/Modal";
 import { t, useT } from "../../i18n";
 import { useAccounts } from "../../queries/accounts";
+import { useRulePreview } from "../../queries/lineRules";
 import { undoToast } from "../../lib/undoToast";
 import { useStore } from "../../state/store";
 import { Segmented } from "../controls";
@@ -25,7 +25,7 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const draft = { ...form, contains: contains.split(",") };
-  const { data: preview } = useQuery({ queryKey: ["rule-preview", draft], queryFn: () => api.rulePreview(draft), placeholderData: (previous) => previous });
+  const { data: preview } = useRulePreview(draft);
   const set = (patch: Partial<RuleForm>) => setForm((f) => ({ ...f, ...patch }));
   const text = (value: string) => (value.trim() === "" ? null : value);
 

@@ -165,6 +165,16 @@ describe("VendorsPage", () => {
       expect(toasts()).toEqual([]);
     });
 
+    it("sends one change when Save is double-clicked", async () => {
+      mocked.vendorChange.mockReturnValue(new Promise(() => {}));
+      renderPage();
+      await openSheet();
+
+      await userEvent.dblClick(screen.getByRole("button", { name: "Save" }));
+
+      expect(mocked.vendorChange.mock.calls).toEqual([["ven-1", { kind: "save", name: "Demo Cloud Ltd", key: null }]]);
+    });
+
     it("closes on Cancel without saving", async () => {
       renderPage();
       await openSheet();

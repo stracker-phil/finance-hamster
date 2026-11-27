@@ -9,6 +9,7 @@ import { useReviewQueue } from "../queries/review";
 import { decideError, decideLine } from "../review/decide";
 import { Segmented } from "../settings/controls";
 import { useStore } from "../state/store";
+import { useOneAtATime } from "../lib/oneAtATime";
 
 /** Decides an already decided line again: ANV with its item, a subscription, or Ignore. */
 export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: () => void }) {
@@ -32,13 +33,16 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
     onClose();
     useStore.getState().navigate({ page: "document", documentId, year: null });
   };
+  const once = useOneAtATime();
   const save = () => {
-    decideLine({ lineId: line.id, action, itemKey: action === "anv" ? itemKey : null, subscriptionId: action === "subscription" ? subscriptionId : null, always: false, term: null })
-      .then((label) => {
-        undoToast(label);
-        onClose();
-      })
-      .catch((e: unknown) => setError(decideError(e).message));
+    once(() =>
+      decideLine({ lineId: line.id, action, itemKey: action === "anv" ? itemKey : null, subscriptionId: action === "subscription" ? subscriptionId : null, always: false, term: null })
+        .then((label) => {
+          undoToast(label);
+          onClose();
+        })
+        .catch((e: unknown) => setError(decideError(e).message)),
+    );
   };
   return (
     <Modal labelledBy={id} className="sheet--narrow change-line" onClose={onClose}>

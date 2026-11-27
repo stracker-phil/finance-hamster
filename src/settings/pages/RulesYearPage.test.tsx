@@ -313,6 +313,17 @@ describe("RulesYearPage", () => {
       expect(screen.getByLabelText("Home office limit")).toBeTruthy();
     });
 
+    it("sends the JSON once when Save is double-clicked", async () => {
+      mocked.rulesSetJson.mockReturnValue(new Promise(() => {}));
+      await openJson();
+      await userEvent.click(button("Check"));
+      await waitFor(() => expect(button("Save")).toBeEnabled());
+
+      await userEvent.dblClick(button("Save"));
+
+      expect(mocked.rulesSetJson.mock.calls).toEqual([[2026, "demo-json"]]);
+    });
+
     it("keeps the sheet open and shows the error when saving fails", async () => {
       mocked.rulesSetJson.mockRejectedValue({ kind: "invalid_input", message: "Rules are not valid", code: null });
       await openJson();
