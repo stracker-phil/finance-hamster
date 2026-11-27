@@ -39,7 +39,10 @@ These rules hold everywhere in the code. Keep them when you change things.
 - One process holds the window(s); the same binary is the CLI. The first process binds `hamster.sock` and
   holds `hamster.lock` in the config dir; a second one hands its request over and exits
   (ADR 0009). A process that finds the lock taken but nobody listening waits for the lock (a holder still
-  starting or quitting).
+  starting or quitting); one that cannot take the lock at all exits, so it never opens the data beside the app.
+  The socket serves at most 32 connections at once; a malformed line is logged by its kind only, text from
+  another process or the page is capped and escaped first (`handlers.rs` `sanitize_log_text`).
+- The log folder (`lib.rs` `log_dir`) is made private before the log plugin starts.
 - The app works in one profile at a time (ADR 0060, ADR 0061). `profiles::open` picks it at launch and
   `profiles::switch::prepare` readies it (demo data in debug builds, built-in rules, the current tax year).
   Commands take the open profile's database once (`AppState::db`, which knows its `dir`), so a row and its PDF
@@ -146,7 +149,7 @@ Rust (`src-tauri/src/`):
 | `launch.rs` | launch events queued for the page (`take_launch_events`), a link's page among them |
 | `links/` | links to pages (ADR 0087): `place.rs` (`Place`, every page as the window's routes name it, `Link` with the profile and filter text), `url.rs` (`to_url`, `parse`), `Here` (the page the window last reported, `link_here`), `here` (the link and `[title](url)` for `hamster link` and Copy Link), `open` (switches the profile when needed, then queues the page); the macOS open-URL event and `hamster open` call it |
 | `window/` | showing and hiding windows; `settings.rs` opens Settings at a page; `navigation.rs` keeps webviews on app pages |
-| `error.rs`, `events.rs`, `lock.rs`, `state.rs`, `handlers.rs` | `AppError`, event names, poison-tolerant locks, managed state, the command list |
+| `error.rs`, `events.rs`, `lock.rs`, `state.rs`, `handlers.rs` | `AppError`, event names, poison-tolerant locks, managed state, the command list (with `backup_included`, `tmutil` bounded by a timeout, and `sanitize_log_text`) |
 | `store/` | `json_file.rs`: private dir creation, `write_private_file` (0600, temp + rename; every PDF the app keeps goes through it), `write_file_atomically` (the same without touching the folder, for the export into a folder of the owner's), `JsonFile` (atomic JSON files, broken ones moved aside as `.corrupt`) |
 | `dev/` | debug-only hooks: window frame, background launches, `eval` |
 | `test_support/` | fixtures for tests; `statements.rs` builds synthetic statements in the Digitales Banking layout (fixtures, demo data, the debug build's sample document); `demo/` seeds the debug build's made-up data on its first launch (`SEEDERS`; the demo rules decide some lines; `demo/documents.rs` adds three invented invoices; `demo/statements.rs` imports a year of statements through the real pipeline, Household missing February) and `reset` backs `hamster dev seed --yes` |

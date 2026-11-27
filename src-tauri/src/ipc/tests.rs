@@ -328,6 +328,46 @@ async fn two_clients_at_once_are_both_served() {
     assert_eq!(received, vec![first, second]);
 }
 
+#[tokio::test]
+async fn a_connection_over_the_limit_is_closed_unanswered_and_serving_resumes_when_others_close() {
+    use std::time::Duration;
+
+    let dir = temp_config_dir();
+    let socket = dir.path().join("hamster.sock");
+    let mut rx = serve_into_channel(&socket);
+
+    let mut idle = Vec::new();
+    for _ in 0..32 {
+        idle.push(tokio::net::UnixStream::connect(&socket).await.unwrap());
+    }
+
+    let line = format!("{}\n", serde_json::to_string(&activate()).unwrap());
+    let refused = tokio::time::timeout(
+        Duration::from_secs(5),
+        raw_exchange(&socket, line.as_bytes()),
+    )
+    .await
+    .expect("the server closes the extra connection without waiting for it");
+    assert_eq!(refused, "");
+
+    drop(idle);
+    let mut answer = String::new();
+    for _ in 0..50 {
+        answer = tokio::time::timeout(
+            Duration::from_secs(5),
+            raw_exchange(&socket, line.as_bytes()),
+        )
+        .await
+        .unwrap();
+        if !answer.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(answer, "ok\n");
+    assert_eq!(rx.recv().await.unwrap(), activate());
+}
+
 #[test]
 fn message_kinds_name_the_variant_without_its_payload() {
     for (message, kind) in [

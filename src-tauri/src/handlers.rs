@@ -142,15 +142,26 @@ fn show_data_folder(app: tauri::AppHandle) -> crate::error::AppResult<()> {
     crate::commands::handlers::show_data_folder(&app)
 }
 
-/// Whether Time Machine backs up the data folder; None when `tmutil` can't say (no backup set up).
+const TMUTIL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Whether Time Machine backs up the data folder; None when `tmutil` can't say (no backup set up) or doesn't
+/// answer in time.
 #[tauri::command]
-fn backup_included() -> Option<bool> {
-    let output = std::process::Command::new("/usr/bin/tmutil")
+async fn backup_included() -> Option<bool> {
+    let output = tokio::process::Command::new("/usr/bin/tmutil")
         .arg("isexcluded")
         .arg(crate::config_dir())
-        .output()
+        .kill_on_drop(true)
+        .output();
+    let output = tokio::time::timeout(TMUTIL_TIMEOUT, output)
+        .await
+        .ok()?
         .ok()?;
-    let text = String::from_utf8_lossy(&output.stdout);
+    backup_state(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// `tmutil isexcluded`'s answer: Some(true) when included, Some(false) when excluded.
+fn backup_state(text: &str) -> Option<bool> {
     if text.contains("[Included]") {
         Some(true)
     } else if text.contains("[Excluded]") {
@@ -163,5 +174,66 @@ fn backup_included() -> Option<bool> {
 /// Writes a page error (a crash, an e2e result) to the app's log, where scripts and bug reports find it.
 #[tauri::command]
 fn log_frontend_error(message: String) {
-    log::error!("Page: {message}");
+    log::error!("Page: {}", sanitize_log_text(&message));
+}
+
+const MAX_LOGGED_BYTES: usize = 4096;
+
+/// Bounds text from the page or another process and escapes line breaks, so it cannot flood the log or forge
+/// log lines.
+pub fn sanitize_log_text(text: &str) -> String {
+    text[..text.floor_char_boundary(MAX_LOGGED_BYTES)]
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_breaks_in_logged_text_are_escaped() {
+        assert_eq!(
+            sanitize_log_text("first\nsecond\r\nthird"),
+            "first\\nsecond\\r\\nthird"
+        );
+    }
+
+    #[test]
+    fn short_text_is_logged_unchanged() {
+        assert_eq!(sanitize_log_text("Rent 12 €"), "Rent 12 €");
+        assert_eq!(sanitize_log_text(""), "");
+    }
+
+    #[test]
+    fn long_text_is_capped_at_4096_bytes() {
+        assert_eq!(sanitize_log_text(&"a".repeat(5000)), "a".repeat(4096));
+    }
+
+    #[test]
+    fn capping_never_splits_a_multi_byte_character() {
+        for (unit, kept) in [("ä", 2048), ("€", 1365)] {
+            let capped = sanitize_log_text(&unit.repeat(3000));
+            assert_eq!(capped, unit.repeat(kept), "{unit}");
+            assert!(capped.len() <= 4096, "{unit}");
+        }
+    }
+
+    #[test]
+    fn backup_state_reads_the_tmutil_answer() {
+        for (output, expected) in [
+            (
+                "[Included]    /Users/demo/Library/Application Support/com.example.hamster\n",
+                Some(true),
+            ),
+            (
+                "[Excluded]    /Users/demo/Library/Application Support/com.example.hamster\n",
+                Some(false),
+            ),
+            ("", None),
+            ("tmutil: no such file or directory\n", None),
+        ] {
+            assert_eq!(backup_state(output), expected, "{output}");
+        }
+    }
 }

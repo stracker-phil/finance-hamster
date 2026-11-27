@@ -13,17 +13,14 @@ const LOCK_POLL: Duration = Duration::from_millis(200);
 const LOCK_POLLS: u32 = 25;
 
 /// Exits when a running instance takes the message; otherwise returns the instance lock, held for the
-/// app's lifetime so two launches that both find no listener can't both start. `None` when the lock
-/// cannot be taken at all.
-pub fn forward_or_lock(config_dir: &Path, socket: &Path, message: &IpcMessage) -> Option<File> {
+/// app's lifetime so two launches that both find no listener can't both start. A lock that cannot be taken
+/// at all ends the launch: without it a second process could open and repair the data beside the app.
+pub fn forward_or_lock(config_dir: &Path, socket: &Path, message: &IpcMessage) -> File {
     forward(socket, message);
     match lock_instance(config_dir) {
-        Ok(Some(lock)) => Some(lock),
+        Ok(Some(lock)) => lock,
         Ok(None) => wait_for_instance(config_dir, socket, message),
-        Err(e) => {
-            eprintln!("Cannot lock the Hamster instance: {e}");
-            None
-        }
+        Err(e) => fail(&format!("Cannot lock the Hamster instance: {e}")),
     }
 }
 
@@ -53,15 +50,39 @@ fn forward(socket: &Path, message: &IpcMessage) {
 
 /// The lock holder may still be starting up and not listen yet, or be quitting; the lock is taken once it is
 /// free.
-fn wait_for_instance(config_dir: &Path, socket: &Path, message: &IpcMessage) -> Option<File> {
+fn wait_for_instance(config_dir: &Path, socket: &Path, message: &IpcMessage) -> File {
     for _ in 0..LOCK_POLLS {
         std::thread::sleep(LOCK_POLL);
         forward(socket, message);
         if let Ok(Some(lock)) = lock_instance(config_dir) {
-            return Some(lock);
+            return lock;
         }
     }
     fail("Another Hamster is starting but does not answer")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::temp_config_dir;
+
+    #[test]
+    fn a_folder_that_does_not_exist_cannot_be_locked() {
+        let dir = temp_config_dir();
+        assert!(lock_instance(&dir.path().join("missing")).is_err());
+    }
+
+    #[test]
+    fn the_lock_is_held_by_one_process_until_it_is_dropped() {
+        let dir = temp_config_dir();
+
+        let first = lock_instance(dir.path()).unwrap();
+        assert!(first.is_some());
+        assert!(lock_instance(dir.path()).unwrap().is_none());
+
+        drop(first);
+        assert!(lock_instance(dir.path()).unwrap().is_some());
+    }
 }
 
 /// Sends a subcommand's message to the running app and prints its answer; returns the exit code, or

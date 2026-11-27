@@ -76,6 +76,14 @@ pub fn config_dir() -> PathBuf {
     home.join("Library/Application Support").join(IDENTIFIER)
 }
 
+/// Where the log plugin writes, as Tauri's `app_log_dir` names it on macOS.
+pub fn log_dir() -> PathBuf {
+    let Some(home) = std::env::home_dir() else {
+        fail("Cannot locate the home directory for Hamster's logs");
+    };
+    home.join("Library/Logs").join(IDENTIFIER)
+}
+
 pub fn socket_path() -> PathBuf {
     config_dir().join(SOCKET_NAME)
 }
@@ -212,6 +220,16 @@ mod tests {
     #[test]
     fn identifier_matches_the_tauri_config_of_this_build() {
         assert_eq!(IDENTIFIER, active_config()["identifier"].as_str().unwrap());
+    }
+
+    #[test]
+    fn log_dir_is_the_library_logs_folder_of_the_active_identifier() {
+        let identifier = active_config()["identifier"].as_str().unwrap().to_string();
+        assert!(
+            log_dir().ends_with(Path::new("Library/Logs").join(identifier)),
+            "{:?}",
+            log_dir()
+        );
     }
 
     #[test]

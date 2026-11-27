@@ -22,6 +22,10 @@ pub fn start(
     log_level: LogLevel,
     hidden: bool,
 ) {
+    // The log plugin would create its folder with default modes.
+    if let Err(e) = crate::store::json_file::create_private_dir(&crate::log_dir()) {
+        eprintln!("Cannot create the log folder: {e}");
+    }
     tauri::Builder::default()
         .manage(state)
         .manage(crate::integrity::LastCheck::default())
