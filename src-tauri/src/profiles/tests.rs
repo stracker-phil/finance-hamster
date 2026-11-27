@@ -337,6 +337,92 @@ fn without_any_folder_that_holds_a_database_the_data_in_root_is_adopted() {
     );
 }
 
+fn root_entries(root: &Path) -> Vec<String> {
+    let mut found: Vec<String> = std::fs::read_dir(root)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn adding_a_profile_without_a_profiles_file_keeps_the_existing_folders_listed() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    profile_folder(root, "zeta", true);
+    pause();
+    profile_folder(root, "alpha", true);
+
+    let added = add(root, "Second").unwrap();
+
+    let saved = load(root);
+    let mut ids: Vec<&str> = saved.profiles.iter().map(|p| p.id.as_str()).collect();
+    ids.sort();
+    let mut expected = vec!["alpha", "zeta", added.id.as_str()];
+    expected.sort();
+    assert_eq!(ids, expected);
+    assert_eq!(saved.profiles.last(), Some(&added));
+    assert_eq!(added.name, "Second");
+}
+
+#[test]
+fn loading_a_missing_file_rebuilds_the_single_folder_with_a_database_and_saves_it() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    profile_folder(root, "only", true);
+
+    let loaded = load(root);
+
+    let expected = Profiles {
+        active: "only".into(),
+        profiles: vec![Profile {
+            id: "only".into(),
+            name: default_name(),
+        }],
+    };
+    assert_eq!(loaded, expected);
+    let saved: Profiles =
+        serde_json::from_str(&std::fs::read_to_string(root.join(FILE_NAME)).unwrap()).unwrap();
+    assert_eq!(saved, expected);
+}
+
+#[test]
+fn peeking_at_an_unparsable_file_gives_no_profiles_and_leaves_the_file_as_it_was() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    std::fs::write(root.join(FILE_NAME), "{ not json").unwrap();
+    profile_folder(root, "only", true);
+
+    let peeked = peek(root);
+
+    assert_eq!(peeked, Profiles::default());
+    assert_eq!(std::fs::read(root.join(FILE_NAME)).unwrap(), b"{ not json");
+    assert_eq!(root_entries(root), [FOLDER, FILE_NAME]);
+}
+
+#[test]
+fn peeking_at_a_valid_file_gives_its_content() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    let saved = Profiles {
+        active: "b".into(),
+        profiles: vec![
+            Profile {
+                id: "a".into(),
+                name: "Demo".into(),
+            },
+            Profile {
+                id: "b".into(),
+                name: "Alex".into(),
+            },
+        ],
+    };
+    file(root).save(&saved).unwrap();
+
+    assert_eq!(peek(root), saved);
+}
+
 #[test]
 fn loading_without_a_file_gives_no_profiles() {
     let dir = temp_config_dir();

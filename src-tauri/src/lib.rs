@@ -160,8 +160,7 @@ pub fn run() {
     let hidden = matches!(message, IpcMessage::Activate { hidden: true });
     let _instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
     i18n::set(settings::app_language(&config_dir));
-    let first_name = tr!("My Profile", "Mein Profil");
-    let active = match profiles::open(&config_dir, &first_name) {
+    let active = match profiles::open(&config_dir, &profiles::default_name()) {
         Ok(active) => active,
         Err(e) => fail(&format!("Hamster can't open its profile: {e}")),
     };

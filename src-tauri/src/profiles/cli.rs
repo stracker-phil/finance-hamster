@@ -17,14 +17,14 @@ pub enum ProfileRequest {
     Rename { name: String, to: String },
 }
 
-/// Applies `request` to `profiles.json`: `list` answers with every profile and the active id, the others with
-/// the profile they touched. A switch only names the profile the next launch opens.
+/// Applies `request` to `profiles.json`: `list` answers with every profile and the active id, read without
+/// touching the file, the others with the profile they touched. A switch only names the profile the next launch
+/// opens.
 pub fn answer(root: &Path, request: &ProfileRequest) -> AppResult<Value> {
-    let profiles = super::load(root);
     match request {
-        ProfileRequest::List => json(&profiles),
+        ProfileRequest::List => json(&super::peek(root)),
         ProfileRequest::Switch { name } => {
-            let profile = super::named(&profiles, name)?;
+            let profile = super::named(&super::load(root), name)?;
             super::activate(root, &profile.id)?;
             json(&profile)
         }
@@ -37,7 +37,7 @@ pub fn answer(root: &Path, request: &ProfileRequest) -> AppResult<Value> {
             json(&profile)
         }
         ProfileRequest::Rename { name, to } => {
-            let profile = super::named(&profiles, name)?;
+            let profile = super::named(&super::load(root), name)?;
             let renamed = super::rename(root, &profile.id, to)?;
             json(&super::named(&renamed, to)?)
         }

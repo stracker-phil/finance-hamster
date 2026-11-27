@@ -71,18 +71,46 @@ fn file(root: &Path) -> JsonFile {
     JsonFile::new(root.join(FILE_NAME))
 }
 
+/// The name of the first profile, and of the folders a lost list is rebuilt from.
+pub fn default_name() -> String {
+    tr!("My Profile", "Mein Profil")
+}
+
+/// The list in `profiles.json`; one that is gone or lists nothing is rebuilt from the profile folders first,
+/// so no change saves a short list over the data.
 pub fn load(root: &Path) -> Profiles {
-    file(root).load()
+    load_naming(root, &default_name())
+}
+
+fn load_naming(root: &Path, first_name: &str) -> Profiles {
+    let profiles: Profiles = file(root).load();
+    if !profiles.profiles.is_empty() {
+        return profiles;
+    }
+    match relist_folders(root, first_name) {
+        Ok(Some(found)) => found,
+        Ok(None) => profiles,
+        Err(e) => {
+            log::warn!("Cannot rebuild {FILE_NAME}: {:?}", e.kind());
+            profiles
+        }
+    }
+}
+
+/// The list as `profiles.json` holds it, read without moving a broken file aside or rebuilding a lost one:
+/// for the CLI's `list`, which may run beside the app that owns the file.
+pub fn peek(root: &Path) -> Profiles {
+    std::fs::read_to_string(root.join(FILE_NAME))
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
 }
 
 /// Opens the active profile, creating its folder; an unknown active id falls back to the first profile.
 pub fn open(root: &Path, first_name: &str) -> AppResult<Active> {
-    let mut profiles = load(root);
+    let mut profiles = load_naming(root, first_name);
     if profiles.profiles.is_empty() {
-        profiles = match relist_folders(root, first_name)? {
-            Some(found) => found,
-            None => adopt_existing_data(root, first_name)?,
-        };
+        profiles = adopt_existing_data(root, first_name)?;
     } else if !profiles.profiles.iter().any(|p| p.id == profiles.active) {
         profiles.active = profiles.profiles[0].id.clone();
         file(root).save(&profiles)?;

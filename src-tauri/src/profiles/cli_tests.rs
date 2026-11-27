@@ -50,6 +50,19 @@ fn list_answers_the_active_id_and_every_profile() {
 }
 
 #[test]
+fn list_on_an_unparsable_profiles_file_answers_no_profiles_and_leaves_the_file_in_place() {
+    let dir = temp_config_dir();
+    let path = dir.path().join(crate::profiles::FILE_NAME);
+    std::fs::write(&path, "{ not json").unwrap();
+
+    let answer = answer(dir.path(), &ProfileRequest::List).unwrap();
+
+    assert_eq!(answer, json!({ "active": "", "profiles": [] }));
+    assert_eq!(std::fs::read(&path).unwrap(), b"{ not json");
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
 fn switch_activates_the_profile_found_ignoring_case_and_spaces() {
     let (dir, demo) = setup();
     let alex = crate::profiles::add(dir.path(), "Alex").unwrap();
