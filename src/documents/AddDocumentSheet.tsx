@@ -119,15 +119,6 @@ export function AddDocumentSheet({ preview }: { preview: AddPreview }) {
               <input id={`${id}-vendor`} className="field" value={vendor} placeholder={text.vendorPlaceholder} aria-invalid={!!fieldError("document.vendor")} onChange={(e) => setVendor(e.target.value)} />
               {preview.vendorFromPdf && vendor === preview.vendor && <span className="add-doc__hint">{text.fromPdf}</span>}
             </div>
-            {(preview.invoice || preview.invoiceAmount) && (
-              <>
-                <span>{text.invoice}</span>
-                <div className="add-doc__invoice">
-                  {preview.invoice && <span>{preview.invoice}</span>}
-                  {preview.invoiceAmount && <span className="add-doc__amount">{preview.invoiceAmount}</span>}
-                </div>
-              </>
-            )}
             <label htmlFor={`${id}-item`}>{text.item}</label>
             <div className="add-doc__field">
               <PopUpButton
@@ -139,14 +130,6 @@ export function AddDocumentSheet({ preview }: { preview: AddPreview }) {
               />
               {preview.itemWhy && itemKey === preview.itemKey && <span className="add-doc__hint">{preview.itemWhy}</span>}
             </div>
-            {estimate && (
-              <>
-                <span>{text.workShare}</span>
-                <span className="add-doc__hint">
-                  {estimate.workShare} %{estimate.shareHint ? ` · ${estimate.shareHint}` : ""}
-                </span>
-              </>
-            )}
           </div>
           <h3 className="add-doc__heading">{text.paidWith}</h3>
           <PaidWithPicker lines={preview.lines} value={lineId} onChange={setLineId} />

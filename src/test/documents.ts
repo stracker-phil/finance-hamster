@@ -135,8 +135,6 @@ export function addPreview(patch: Partial<AddPreview> = {}): AddPreview {
     nearDuplicate: null,
     vendor: "Demo Cloud Ltd",
     vendorFromPdf: true,
-    invoice: "DEM-2026-1109 · 9 Nov 2026",
-    invoiceAmount: "USD 129.00",
     items: [
       { key: "kz-169", label: "KZ 169 · Digital work equipment", kz: "169" },
       { key: "kz-720", label: "KZ 720 · Training", kz: "720" },

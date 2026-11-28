@@ -40,19 +40,21 @@ const addButton = () => screen.getByRole("button", { name: "Add Document" });
 
 describe("AddDocumentSheet", () => {
   describe("what was read", () => {
-    it("shows the file, the invoice and its amount", () => {
+    it("shows the file name", () => {
       renderSheet();
 
       expect(screen.getByRole("dialog", { name: "Add document" })).toBeTruthy();
       expect(screen.getByText("invoice-demo-1109.pdf")).toBeTruthy();
-      expect(screen.getByText("DEM-2026-1109 · 9 Nov 2026")).toBeTruthy();
-      expect(screen.getByText("USD 129.00")).toBeTruthy();
     });
 
-    it("leaves out the invoice row when the PDF gave neither a number nor an amount", () => {
-      renderSheet(addPreview({ invoice: null, invoiceAmount: null }));
+    it("shows no read-only Invoice or Work share row, only the editable vendor, item and Paid with", () => {
+      renderSheet();
 
       expect(screen.queryAllByText("Invoice").filter((el) => el.tagName !== "BUTTON")).toEqual([]);
+      expect(screen.queryByText("Work share")).toBeNull();
+      expect(vendor()).toBeTruthy();
+      expect(popUpValue("Item")).toBe("KZ 169 · Digital work equipment");
+      expect(screen.getByRole("radiogroup", { name: "Paid with" })).toBeTruthy();
     });
 
     it("says nothing similar was added before", () => {
@@ -161,19 +163,11 @@ describe("AddDocumentSheet", () => {
   });
 
   describe("estimate", () => {
-    it("asks for the preselected line and item, and shows the work share, its hint and what counts", async () => {
+    it("asks for the preselected line and item, and shows what counts", async () => {
       renderSheet();
 
-      expect(await screen.findByText("60 % · from the item: 40 % private")).toBeTruthy();
-      expect(screen.getByText(/Counts as €72.74 \(€121.23 × 60 %\)\. It is saved as a draft; finish it whenever you like\./)).toBeTruthy();
+      expect(await screen.findByText(/Counts as €72.74 \(€121.23 × 60 %\)\. It is saved as a draft; finish it whenever you like\./)).toBeTruthy();
       expect(mocked.documentEstimate).toHaveBeenCalledWith("line-1", "kz-169");
-    });
-
-    it("shows the work share without a hint when there is none", async () => {
-      mocked.documentEstimate.mockResolvedValue(estimate({ shareHint: null }));
-      renderSheet();
-
-      expect(await screen.findByText("60 %")).toBeTruthy();
     });
 
     it("shows the GWG text as a plain hint without an icon when the estimate has one", async () => {
@@ -198,7 +192,7 @@ describe("AddDocumentSheet", () => {
 
       await waitFor(() => expect(mocked.documentEstimate).toHaveBeenCalled());
       expect(screen.getByText("It is saved as a draft; finish it whenever you like.")).toBeTruthy();
-      expect(screen.queryByText("Work share")).toBeNull();
+      expect(screen.queryByText(/Counts as/)).toBeNull();
     });
   });
 

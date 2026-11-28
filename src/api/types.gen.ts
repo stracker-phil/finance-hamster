@@ -106,15 +106,7 @@ nearDuplicate: string | null, vendor: string | null,
 /**
  * Read from the PDF, not one of the known vendors.
  */
-vendorFromPdf: boolean, 
-/**
- * `VEC-2026-1109 · 9 Nov 2026`.
- */
-invoice: string | null, 
-/**
- * `USD 129.00`.
- */
-invoiceAmount: string | null, items: Array<ItemOption>, itemKey: string | null, 
+vendorFromPdf: boolean, items: Array<ItemOption>, itemKey: string | null, 
 /**
  * `last used for Pixelforge Ltd.`.
  */

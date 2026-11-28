@@ -644,7 +644,7 @@ fn a_pdf_already_added_is_refused_with_its_title() {
 }
 
 #[test]
-fn an_unknown_vendor_is_suggested_from_the_pdf_with_its_invoice_facts() {
+fn an_unknown_vendor_is_suggested_from_the_pdf() {
     let (_dir, db) = setup();
     let pending = pixelforge_pending(&db);
 
@@ -656,8 +656,6 @@ fn an_unknown_vendor_is_suggested_from_the_pdf_with_its_invoice_facts() {
             near_duplicate: None,
             vendor: Some("Pixelforge Ltd.".into()),
             vendor_from_pdf: true,
-            invoice: Some("PF-2026-1109 · 9 Nov 2026".into()),
-            invoice_amount: Some("USD 129.00".into()),
             items: vec![
                 ItemOption {
                     key: "books".into(),
@@ -678,36 +676,6 @@ fn an_unknown_vendor_is_suggested_from_the_pdf_with_its_invoice_facts() {
 }
 
 #[test]
-fn the_preview_reads_dates_and_amounts_in_the_chosen_formats() {
-    let (_dir, db) = setup();
-    let pending = pixelforge_pending(&db);
-
-    let preview = preview_in(
-        &db,
-        &pending,
-        NumberFormat::CommaDecimal,
-        DateOrder::MonthFirst,
-    );
-
-    assert_eq!(
-        preview.invoice.as_deref(),
-        Some("PF-2026-1109 · Nov 9, 2026")
-    );
-    assert_eq!(preview.invoice_amount.as_deref(), Some("USD 129,00"));
-}
-
-#[test]
-fn an_invoice_without_a_printed_currency_shows_euro() {
-    let (_dir, db) = setup();
-    let pending = pending(&db, pdf_with(&["Nordbook", "Total 5,00"]), "nordbook.pdf");
-
-    let preview = preview_of(&db, &pending);
-
-    assert_eq!(preview.invoice_amount.as_deref(), Some("€5.00"));
-    assert_eq!(preview.invoice, None);
-}
-
-#[test]
 fn a_pdf_without_readable_facts_gives_an_empty_preview() {
     let (_dir, db) = setup();
     let pending = pending(&db, pdf_with(&["12345"]), "scan.pdf");
@@ -716,8 +684,6 @@ fn a_pdf_without_readable_facts_gives_an_empty_preview() {
 
     assert_eq!(preview.vendor, None);
     assert!(!preview.vendor_from_pdf);
-    assert_eq!(preview.invoice, None);
-    assert_eq!(preview.invoice_amount, None);
     assert_eq!(preview.lines, vec![]);
 }
 
@@ -970,8 +936,6 @@ fn an_add_preview_and_input_travel_in_camel_case() {
             "nearDuplicate": null,
             "vendor": "Pixelforge Ltd.",
             "vendorFromPdf": true,
-            "invoice": "PF-2026-1109 · 9 Nov 2026",
-            "invoiceAmount": "USD 129.00",
             "items": [
                 { "key": "books", "label": "Books", "kz": "720" },
                 { "key": "phone", "label": "Phone", "kz": "721" }

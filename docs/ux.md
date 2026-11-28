@@ -75,6 +75,9 @@ before the filter field, so the field and + New keep their place on every page.
   Statement, Line, Subscription, Plan, Pool, Kennzahl, Tax year); accessible names follow the visible labels.
 - Demo data in every picture.
 - All configuration lives in Settings.
+- A sheet asks only what it needs and shows no read-only field the owner would change later elsewhere: the
+  Add document sheet has vendor, item and the paying line; the work share and the invoice amount are set on
+  the Document page.
 
 ## Stable controls
 - A click never changes what is under the cursor; a toggle toggles back; only closing an overlay or

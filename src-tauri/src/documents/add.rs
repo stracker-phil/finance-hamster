@@ -17,7 +17,6 @@ use crate::date::{self, DateOrder};
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
 use crate::lock::MutexExt;
-use crate::money::{Money, format_money};
 use crate::platform::pdf::Pdf;
 use crate::rules::{self, ItemOption};
 use crate::settings::NumberFormat;
@@ -72,10 +71,6 @@ pub struct AddPreview {
     pub vendor: Option<String>,
     /// Read from the PDF, not one of the known vendors.
     pub vendor_from_pdf: bool,
-    /// `VEC-2026-1109 · 9 Nov 2026`.
-    pub invoice: Option<String>,
-    /// `USD 129.00`.
-    pub invoice_amount: Option<String>,
     pub items: Vec<ItemOption>,
     pub item_key: Option<String>,
     /// `last used for Pixelforge Ltd.`.
@@ -206,30 +201,12 @@ pub fn preview(
     let known = g.vendor.as_deref().and_then(|n| find_vendor(&vendors, n));
     let (item_key, item_why) = item_for(db, known)?;
     let account_names = payments::account_names(db)?;
-    let invoice = [
-        g.invoice_number.clone(),
-        g.invoice_date.map(|d| date::day_month_year(d, order)),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" · ");
     Ok(AddPreview {
         token,
         file_name: pending.original_name.clone(),
         near_duplicate: near_duplicate(db, g)?,
         vendor: known.map(|v| v.name.clone()).or_else(|| g.vendor.clone()),
         vendor_from_pdf: known.is_none() && g.vendor.is_some(),
-        invoice: (!invoice.is_empty()).then_some(invoice),
-        invoice_amount: g.amount_cents.map(|cents| {
-            format_money(
-                &Money {
-                    cents,
-                    currency: currency_of(g),
-                },
-                format,
-            )
-        }),
         items: rules::items(db)?,
         item_key,
         item_why,
