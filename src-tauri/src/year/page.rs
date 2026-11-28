@@ -263,7 +263,7 @@ pub fn page(
         refund_estimate: estimate::refund(db, year, &ruleset, &facts.placed, format)?,
         kennzahlen,
         filing_order: filing.into_iter().map(|(_, key)| key).collect(),
-        months: summary::months(&in_view, format),
+        months: summary::months(&in_view, &facts.payments, format),
         entry_date: entry_date(year, today),
         questions,
         archived: facts.archived as u32,

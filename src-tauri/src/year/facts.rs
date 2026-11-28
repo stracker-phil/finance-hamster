@@ -1,9 +1,12 @@
 //! Gathering what counts in a tax year: its documents (placed by their payments in the year) and the ANV bank
 //! lines without a document, amounts and trips (`rows`), plus what still needs attention.
 
+use std::collections::HashMap;
+
 use chrono::Datelike;
 
 use super::page::{AttentionKind, AttentionView, RowKind, YearRow};
+use super::payments;
 use super::rows;
 use crate::date::{self, DateOrder};
 use crate::db::Db;
@@ -54,6 +57,8 @@ pub struct Placed {
 #[derive(Default)]
 pub struct Facts {
     pub placed: Vec<Placed>,
+    /// A document's payments in the year by its id, when it has linked lines.
+    pub payments: HashMap<String, Vec<payments::Payment>>,
     pub attention: Vec<AttentionView>,
     pub drafts: usize,
     pub finished: usize,
@@ -182,9 +187,12 @@ fn document_rows(
             .map(|l| l.value_date.clone())
             .min()
             .unwrap_or(pay_date);
-        facts
-            .placed
-            .push(placed_document(&doc, item, title, day, paid, format, order));
+        let placed = placed_document(&doc, item, title, day, paid, format, order);
+        if !this_year.is_empty() {
+            let payments = payments::of(&doc, &this_year, placed.cents, format, order);
+            facts.payments.insert(doc.id.clone(), payments);
+        }
+        facts.placed.push(placed);
     }
     Ok(())
 }

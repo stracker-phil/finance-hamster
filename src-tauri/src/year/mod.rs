@@ -9,8 +9,11 @@ pub mod estimate;
 pub mod evidence;
 pub mod facts;
 pub mod hidden;
+#[cfg(test)]
+mod months_tests;
 pub mod notes;
 pub mod page;
+mod payments;
 pub mod report;
 mod rows;
 pub mod summary;

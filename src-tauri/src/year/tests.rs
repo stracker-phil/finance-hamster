@@ -1447,7 +1447,7 @@ fn a_document_paid_over_several_payments_counts_only_its_lines_in_this_year() {
 }
 
 #[test]
-fn a_document_is_listed_under_the_month_of_its_first_payment_in_this_year() {
+fn a_document_is_listed_in_the_month_of_each_of_its_payments_in_this_year() {
     let (_dir, db) = open_year();
     add_lines(
         &db,
@@ -1478,7 +1478,13 @@ fn a_document_is_listed_under_the_month_of_its_first_payment_in_this_year() {
             )
         })
         .collect();
-    assert_eq!(months, [("January", "€30.00", vec!["5 Jan"])]);
+    assert_eq!(
+        months,
+        [
+            ("January", "€20.00", vec!["5 Jan"]),
+            ("March", "€10.00", vec!["3 Mar"]),
+        ]
+    );
 }
 
 #[test]

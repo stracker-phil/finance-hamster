@@ -194,8 +194,9 @@ function MonthList({ year, months, open }: { year: number; months: MonthView[]; 
             <span className="kennzahl__name">{month.label}</span>
             <span className="year-row__amount">{month.total}</span>
           </div>
-          {month.rows.map((row) => (
-            <Row key={row.id} row={row} year={year} withAmount open={open} />
+          {month.rows.map((row, i) => (
+            // A document paid in several lines can show more than once in a month.
+            <Row key={`${row.id}-${i}`} row={row} year={year} withAmount open={open} />
           ))}
         </section>
       ))}

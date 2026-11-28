@@ -8,7 +8,8 @@ use chrono::Datelike;
 use super::entries;
 use super::facts::{Facts, Placed, eur, is_countable};
 use super::notes;
-use super::page::{AddKind, KennzahlView, MonthView, QuestionView};
+use super::page::{AddKind, KennzahlView, MonthView, QuestionView, YearRow};
+use super::payments::Payment;
 use crate::date;
 use crate::money::{copy_value, format_plain};
 use crate::payslips::HomeOffice;
@@ -197,17 +198,40 @@ pub fn kennzahlen(
         .collect()
 }
 
-/// "Whole year" first (rows without a month, such as slices of earlier purchases), then each month.
-pub fn months(placed: &[&Placed], format: NumberFormat) -> Vec<MonthView> {
+fn month_of(date: Option<&str>) -> u32 {
+    date.and_then(date::parse).map_or(0, |day| day.month())
+}
+
+/// "Whole year" first (rows without a month, such as slices of earlier purchases), then each month. A document
+/// with linked lines shows once per line, in the month the money left (`payments`).
+pub fn months(
+    placed: &[&Placed],
+    payments: &HashMap<String, Vec<Payment>>,
+    format: NumberFormat,
+) -> Vec<MonthView> {
     // Month 0 holds the whole-year rows.
-    let mut by_month: BTreeMap<u32, Vec<&Placed>> = BTreeMap::new();
+    let mut by_month: BTreeMap<u32, Vec<(i64, YearRow)>> = BTreeMap::new();
     for p in placed {
-        let month = p
-            .date
-            .as_deref()
-            .and_then(date::parse)
-            .map_or(0, |day| day.month());
-        by_month.entry(month).or_default().push(p);
+        match payments.get(&p.row.id) {
+            Some(lines) => {
+                for line in lines {
+                    let row = YearRow {
+                        detail: line.detail.clone(),
+                        amount: eur(line.cents, format),
+                        ..p.row.clone()
+                    };
+                    let month = month_of(Some(&line.date));
+                    by_month.entry(month).or_default().push((line.cents, row));
+                }
+            }
+            None => {
+                let month = month_of(p.date.as_deref());
+                by_month
+                    .entry(month)
+                    .or_default()
+                    .push((p.cents, p.row.clone()));
+            }
+        }
     }
     by_month
         .into_iter()
@@ -217,8 +241,8 @@ pub fn months(placed: &[&Placed], format: NumberFormat) -> Vec<MonthView> {
             } else {
                 date::month_name(month).to_string()
             },
-            total: eur(rows.iter().map(|p| p.cents).sum(), format),
-            rows: rows.into_iter().map(|p| p.row.clone()).collect(),
+            total: eur(rows.iter().map(|(cents, _)| cents).sum(), format),
+            rows: rows.into_iter().map(|(_, row)| row).collect(),
         })
         .collect()
 }
