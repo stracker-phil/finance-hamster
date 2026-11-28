@@ -162,7 +162,7 @@ describe("DocumentForm", () => {
       expect(useStore.getState().toasts).toEqual([]);
     });
 
-    it("links the chosen line from the picker and closes it", async () => {
+    it("links the chosen line from the picker and keeps it open", async () => {
       mocked.documentLineOptions.mockResolvedValue([lineChoice({ id: "line-9", title: "Example Market" })]);
       renderForm({ lines: [] });
       await userEvent.click(screen.getByRole("button", { name: "Link a Bank Line…" }));
@@ -170,7 +170,20 @@ describe("DocumentForm", () => {
       await userEvent.click(await screen.findByRole("option", { name: /Example Market/ }));
 
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "link", line: "line-9" });
-      expect(screen.queryByRole("dialog", { name: "Link a bank line" })).toBeNull();
+      expect(screen.getByRole("dialog", { name: "Link a bank line" })).toBeTruthy();
+    });
+
+    it("unlinks a checked line when it is clicked again in the picker", async () => {
+      mocked.documentLineOptions.mockResolvedValue([lineChoice({ id: "line-9", title: "Example Market" })]);
+      renderForm({ lines: [] });
+      await userEvent.click(screen.getByRole("button", { name: "Link a Bank Line…" }));
+      const row = await screen.findByRole("option", { name: /Example Market/ });
+      await userEvent.click(row);
+
+      await userEvent.click(row);
+
+      expect(mocked.documentEdit).toHaveBeenLastCalledWith("doc-1", { field: "unlink", line: "line-9" });
+      expect(row.getAttribute("aria-selected")).toBe("false");
     });
   });
 

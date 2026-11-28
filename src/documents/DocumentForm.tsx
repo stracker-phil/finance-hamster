@@ -48,11 +48,9 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
               <LinePicker
                 documentId={doc.id}
                 year={doc.year}
+                linked={doc.lines.map((line) => line.id)}
                 onClose={() => setPicking(false)}
-                onPick={(line) => {
-                  setPicking(false);
-                  save({ field: "link", line });
-                }}
+                onToggle={(line, link) => save(link ? { field: "link", line } : { field: "unlink", line })}
               />
             )}
             <FieldError message={errors["document.lines"]} />

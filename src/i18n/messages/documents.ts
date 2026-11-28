@@ -100,6 +100,8 @@ export const documents = both(
       lines: "Bank lines",
       noMatch: "No bank line matches",
       noLikely: "No likely bank line; search to find one",
+      hint: "Click lines to link or unlink them.",
+      done: "Done",
     },
   },
   {
@@ -201,6 +203,8 @@ export const documents = both(
       lines: "Buchungen",
       noMatch: "Keine Buchung passt",
       noLikely: "Keine passende Buchung; such, um eine zu finden",
+      hint: "Klick Buchungen an, um sie zu verknüpfen oder zu lösen.",
+      done: "Fertig",
     },
   },
 );

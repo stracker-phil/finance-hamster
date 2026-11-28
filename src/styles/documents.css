@@ -32,7 +32,7 @@
 .doc-form__currency { width: 64px; text-transform: uppercase; }
 .doc-form__amount { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
 /* The payments span the form: date first, so a standing invoice's months read down the list. */
-.doc-lines { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 8px; max-height: 236px; overflow-y: auto; }
+.doc-lines { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 8px; }
 .doc-lines__row { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px 0 10px; color: var(--text); }
 .doc-lines__row + .doc-lines__row { border-top: 1px solid var(--hairline); }
 .doc-lines__day { flex: none; width: 100px; font-variant-numeric: tabular-nums; }
@@ -57,6 +57,9 @@
 .line-picker__row { flex: none; display: flex; align-items: center; gap: 10px; height: auto; min-height: 30px; padding: 6px 8px; text-align: left; }
 .line-picker__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; color: var(--text); }
 .line-picker__text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-picker__box { flex: none; width: 14px; height: 14px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--panel-bg); }
+.line-picker__box--on { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 2px var(--panel-bg); }
+.line-picker__footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 0; }
 .line-picker__empty { padding: 10px; font-size: 12px; color: var(--text-muted); }
 .docs-page { max-width: 900px; margin: 0 auto; padding: 28px 32px 40px; }
 .docs-page .big-search { margin-bottom: 26px; }
