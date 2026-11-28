@@ -93,5 +93,8 @@
 .notes-editor .cm-line { padding: 0 14px; }
 .notes-editor .cm-placeholder { color: var(--text-tertiary); }
 .year-notes__shortcuts { margin: 6px 2px 0; }
-.year-notes__archived { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
-.year-notes__archived .pdf-preview { flex: none; height: 640px; }
+.year-notes__archived { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; }
+.year-notes__archived .pdf-preview { flex: 1 1 auto; min-height: 360px; }
+.year-layout__main--fill { display: flex; flex-direction: column; }
+.year-layout__main--fill > .year-page { flex: 1 0 auto; width: 100%; display: flex; flex-direction: column; padding-bottom: 20px; }
+.year-layout__main--fill .year-switch { align-self: flex-start; }
