@@ -50,8 +50,6 @@ pub struct ReportKennzahl {
     pub copy: String,
     /// Reported by others: listed for reference, never entered.
     pub reported: bool,
-    /// The rules' note for filing it.
-    pub hint: Option<String>,
     pub rows: Vec<ReportRow>,
 }
 
@@ -130,7 +128,6 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
             name: view.name.clone(),
             copy: parse_cents(&view.copy).map_or_else(|| view.copy.clone(), grouped),
             reported: view.reported,
-            hint: view.hint.as_deref().map(euro_after),
             rows,
         });
     }

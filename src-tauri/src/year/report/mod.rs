@@ -1,6 +1,7 @@
 //! The tax year report as a PDF (ADR 0085), for Export Tax Year and for the snapshot taken on closing.
 
 pub mod bundle;
+mod details;
 mod layout;
 pub mod model;
 
@@ -15,8 +16,11 @@ pub fn pdf(report: &Report, identity: Option<&str>) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use chrono::NaiveDate;
 
+    use super::details::{Appendix, AppendixDocument};
     use super::model::{Proof, ReportKennzahl, ReportRow};
     use super::*;
     use crate::platform::pdf::Pdf;
@@ -45,7 +49,6 @@ mod tests {
             name: name.into(),
             copy: copy.into(),
             reported: false,
-            hint: None,
             rows,
         }
     }
@@ -115,25 +118,50 @@ mod tests {
         }
     }
 
+    /// The cover's status line, its words joined by single spaces.
+    fn status_of(cover: &str) -> String {
+        cover
+            .lines()
+            .find(|l| l.contains("Regelwerk"))
+            .unwrap_or_else(|| panic!("no status line: {cover:?}"))
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// The last word of the first line of `page` that contains `text`.
+    fn last_word(page: &str, text: &str) -> String {
+        page.lines()
+            .find(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("no line with {text}: {page:?}"))
+            .split_whitespace()
+            .last()
+            .unwrap()
+            .to_string()
+    }
+
     #[test]
-    fn an_exported_open_year_is_marked_preliminary_on_the_cover_and_every_footer() {
+    fn an_exported_open_year_is_a_draft_in_the_status_line_and_every_footer() {
         let pages = pages_of(&pdf(&open_report(), None));
 
-        assert!(has_words(&pages[0], "VORLÄUFIG"), "{:?}", pages[0]);
-        assert!(pages[0].contains("Exportiert am 20.11.2026"));
+        assert_eq!(
+            status_of(&pages[0]),
+            "Exportiert am 20.11.2026 · Regelwerk 2026 v1 · Entwurf"
+        );
         for page in &pages {
             assert!(
                 has_words(
                     page,
-                    "Arbeitnehmerveranlagung 2026 · Werbungskosten · VORLÄUFIG"
+                    "Arbeitnehmerveranlagung 2026 · Werbungskosten · Entwurf"
                 ),
                 "{page:?}"
             );
+            assert!(!page.contains("VORLÄUFIG"), "{page:?}");
         }
     }
 
     #[test]
-    fn the_footer_of_a_final_report_has_no_preliminary_mark() {
+    fn the_footer_of_a_final_report_has_no_draft_mark() {
         let closing = report(Made::Closing(date(13, 11)), YearState::Open, 1);
 
         let pages = pages_of(&pdf(&closing, None));
@@ -143,12 +171,12 @@ mod tests {
                 has_words(page, "Arbeitnehmerveranlagung 2026 · Werbungskosten"),
                 "{page:?}"
             );
-            assert!(!page.contains("VORLÄUFIG"), "{page:?}");
+            assert!(!page.contains("Entwurf"), "{page:?}");
         }
     }
 
     #[test]
-    fn the_cover_opens_with_the_date_and_ruleset_then_the_headline_and_the_form() {
+    fn the_cover_runs_from_the_headline_and_the_form_down_to_the_status_line_above_the_footer() {
         let pages = pages_of(&pdf(&open_report(), Some(IDENTITY)));
         let lines: Vec<&str> = pages[0].lines().collect();
         let at = |text: &str| {
@@ -159,13 +187,13 @@ mod tests {
         };
 
         let order = [
-            at("Exportiert am 20.11.2026"),
-            at("Regelwerk 2026 v1"),
             at("Arbeitnehmerveranlagung 2026"),
             at("Werbungskosten · Formular L1"),
             at("Mira Beispiel"),
             at("Steuernummer 00 000/0000"),
             at("Kennzahlen für FinanzOnline"),
+            at("Exportiert am 20.11.2026 · Regelwerk 2026 v1 · Entwurf"),
+            at("Seite 1 von 2"),
         ];
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
     }
@@ -200,32 +228,36 @@ mod tests {
     }
 
     #[test]
-    fn a_closing_snapshot_names_the_closing_date_and_is_not_preliminary() {
+    fn a_closing_snapshot_names_the_closing_date_and_the_ruleset_only() {
         let closing = report(Made::Closing(date(13, 11)), YearState::Open, 1);
 
         let pages = pages_of(&pdf(&closing, None));
 
-        assert!(
-            pages[0].contains("Abgeschlossen am 13.11.2026"),
-            "{:?}",
-            pages[0]
+        assert_eq!(
+            status_of(&pages[0]),
+            "Abgeschlossen am 13.11.2026 · Regelwerk 2026 v1"
         );
-        assert!(pages.iter().all(|p| !p.contains("VORLÄUFIG")), "{pages:?}");
     }
 
     #[test]
-    fn an_export_of_a_closed_year_says_so_and_is_not_preliminary() {
+    fn an_export_of_a_closed_year_says_so_once_in_the_status_line_and_is_no_draft() {
         let closed = report(Made::Exported(date(20, 11)), YearState::Closed, 1);
 
         let pages = pages_of(&pdf(&closed, None));
 
-        assert!(
-            pages[0].contains("Steuerjahr abgeschlossen"),
-            "{:?}",
-            pages[0]
+        assert_eq!(
+            status_of(&pages[0]),
+            "Exportiert am 20.11.2026 · Regelwerk 2026 v1 · Steuerjahr abgeschlossen"
         );
-        assert!(pages[0].contains("Exportiert am 20.11.2026"));
-        assert!(pages.iter().all(|p| !p.contains("VORLÄUFIG")), "{pages:?}");
+        assert_eq!(pages[0].matches("Steuerjahr abgeschlossen").count(), 1);
+        assert!(pages.iter().all(|p| !p.contains("Entwurf")), "{pages:?}");
+    }
+
+    #[test]
+    fn the_cover_has_no_hints_section() {
+        let pages = pages_of(&pdf(&open_report(), None));
+
+        assert!(!pages[0].contains("Hinweise"), "{:?}", pages[0]);
     }
 
     #[test]
@@ -358,164 +390,175 @@ mod tests {
         assert!(cover.contains("30 days"));
     }
 
-    fn entries(count: usize) -> Vec<layout::AppendixEntry> {
-        (1..=count)
-            .map(|n| layout::AppendixEntry {
-                label: format!("B{n} · KZ 720 · Fachbuch {n}"),
-                note: None,
-                first_page: 100 + n,
-            })
-            .collect()
+    fn document(n: usize) -> AppendixDocument {
+        AppendixDocument {
+            code: format!("A{n}"),
+            date: "03.04.2026".into(),
+            title: format!("Anlage {n}"),
+            note: None,
+            first_page: 100 + n,
+        }
     }
 
-    /// `count` entries that each carry a note of `lines` short lines, `Zeile 1`, `Zeile 2`, ….
-    fn noted_entries(count: usize, lines: usize) -> Vec<layout::AppendixEntry> {
+    /// `count` documents that each carry a note of `lines` short lines, `Zeile 1`, `Zeile 2`, ….
+    fn noted_documents(count: usize, lines: usize) -> Vec<AppendixDocument> {
         let note = (1..=lines)
             .map(|n| format!("Zeile {n}"))
             .collect::<Vec<_>>()
             .join("\n");
-        entries(count)
-            .into_iter()
-            .map(|entry| layout::AppendixEntry {
+        (1..=count)
+            .map(|n| AppendixDocument {
                 note: Some(note.clone()),
-                ..entry
+                ..document(n)
             })
             .collect()
     }
 
-    fn pages_with_appendix(report: &Report, entries: &[layout::AppendixEntry]) -> Vec<String> {
+    fn appendix_of(documents: Vec<AppendixDocument>) -> Appendix {
+        Appendix {
+            receipts: BTreeMap::from([(1, 3)]),
+            documents,
+        }
+    }
+
+    fn pages_with_appendix(report: &Report, appendix: &Appendix) -> Vec<String> {
         pages_of(&write::write_sheets(&layout::pages(
             report,
             None,
-            Some(entries),
+            Some(appendix),
         )))
     }
 
     #[test]
-    fn the_appendix_index_lists_each_document_with_its_first_page_after_the_report() {
-        let pages = pages_with_appendix(&open_report(), &entries(2));
+    fn with_an_appendix_each_row_shows_its_receipts_first_page_or_a_dash() {
+        let mut report = open_report();
+        report.kennzahlen[0].rows = vec![
+            row(1),
+            row(2),
+            ReportRow {
+                proof: Proof::NotNeeded,
+                title: "Fahrt".into(),
+                ..row(3)
+            },
+        ];
 
-        assert_eq!(pages.len(), 3);
-        for expected in [
-            "Anhang",
-            "Dokument",
-            "ab Seite",
-            "B1 · KZ 720 · Fachbuch 1",
-            "B2 · KZ 720 · Fachbuch 2",
-            "Seite 3 von 3",
-        ] {
-            assert!(pages[2].contains(expected), "{expected}: {:?}", pages[2]);
-        }
-        let row = |label: &str| {
-            pages[2]
-                .lines()
-                .find(|l| l.contains(label))
-                .and_then(|l| l.split_whitespace().last())
-                .unwrap_or_default()
-                .to_string()
+        let pages = pages_with_appendix(&report, &appendix_of(vec![]));
+
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[1].matches("Seite").count(), 2, "{:?}", pages[1]);
+        assert_eq!(last_word(&pages[1], "Fachbuch 1"), "3");
+        assert_eq!(last_word(&pages[1], "Fachbuch 2"), "–");
+        assert_eq!(last_word(&pages[1], "Fahrt"), "–");
+    }
+
+    #[test]
+    fn without_an_appendix_there_is_no_page_column_and_no_further_documents() {
+        let pages = pages_of(&pdf(&open_report(), None));
+
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[1].matches("Seite").count(), 1, "{:?}", pages[1]);
+        assert_eq!(last_word(&pages[1], "Fachbuch 1"), "B1");
+        assert!(!pages[1].contains("Weitere Dokumente"), "{:?}", pages[1]);
+    }
+
+    #[test]
+    fn further_documents_follow_the_kennzahl_groups_with_code_date_title_and_page() {
+        let l16 = AppendixDocument {
+            code: "L16".into(),
+            date: String::new(),
+            title: "Lohnzettel (L16) 2026".into(),
+            first_page: 7,
+            ..document(0)
         };
-        assert_eq!(row("Fachbuch 1"), "101");
-        assert_eq!(row("Fachbuch 2"), "102");
-        assert!(!pages[2].contains("Fortsetzung"));
+        let letter = AppendixDocument {
+            title: "Brief".into(),
+            first_page: 8,
+            ..document(1)
+        };
+
+        let pages = pages_with_appendix(&open_report(), &appendix_of(vec![l16, letter]));
+
+        assert_eq!(pages.len(), 2);
+        let page = &pages[1];
+        let at = |text: &str| {
+            page.find(text)
+                .unwrap_or_else(|| panic!("{text}: {page:?}"))
+        };
+        assert!(at("KZ 720 · Books") < at("Weitere Dokumente"), "{page:?}");
+        assert!(at("Weitere Dokumente") < at("Lohnzettel"), "{page:?}");
+        assert!(at("Lohnzettel") < at("Brief"), "{page:?}");
+        assert_eq!(last_word(page, "Lohnzettel"), "7");
+        assert_eq!(last_word(page, "Brief"), "8");
+        let letter_line = page.lines().find(|l| l.contains("Brief")).unwrap();
+        assert!(has_words(letter_line, "03.04.2026 A1"), "{letter_line:?}");
     }
 
     #[test]
-    fn without_an_appendix_the_report_ends_with_its_details() {
-        let without = pages_of(&write::write_sheets(&layout::pages(
-            &open_report(),
-            None,
-            None,
-        )));
+    fn a_year_without_rows_still_gets_a_detail_page_when_there_are_further_documents() {
+        let empty = report(Made::Exported(date(20, 11)), YearState::Open, 0);
 
-        assert_eq!(without.len(), 2);
-        assert!(without.iter().all(|p| !p.contains("Anhang")));
+        let with_documents = pages_with_appendix(&empty, &appendix_of(vec![document(1)]));
+        let without_documents = pages_with_appendix(&empty, &appendix_of(vec![]));
+
+        assert_eq!(with_documents.len(), 2);
+        assert!(has_words(&with_documents[1], "Einzelaufstellung"));
+        assert!(has_words(&with_documents[1], "Weitere Dokumente"));
+        assert!(!with_documents[1].contains("KZ 720"));
+        assert_eq!(without_documents.len(), 1);
     }
 
     #[test]
-    fn forty_entries_fit_one_index_page_and_more_continue_on_further_ones() {
-        for (count, index_pages) in [(1, 1), (40, 1), (41, 2), (80, 2), (81, 3)] {
-            let pages = pages_with_appendix(&open_report(), &entries(count));
+    fn a_documents_note_is_wrapped_under_its_title_and_capped_at_six_lines() {
+        let appendix = appendix_of(noted_documents(1, 10));
 
-            assert_eq!(pages.len(), 2 + index_pages, "{count} entries");
-            assert!(pages[2].contains("Anhang"), "{count}");
-            assert!(!pages[2].contains("Fortsetzung"), "{count}");
-            for page in &pages[3..] {
-                assert!(has_words(page, "Anhang (Fortsetzung)"), "{count}: {page:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_continued_index_page_lists_the_entries_after_the_fortieth() {
-        let pages = pages_with_appendix(&open_report(), &entries(41));
-
-        assert!(pages[2].contains("Fachbuch 40"), "{:?}", pages[2]);
-        assert!(!pages[2].contains("Fachbuch 41"), "{:?}", pages[2]);
-        assert!(
-            has_words(&pages[3], "B41 · KZ 720 · Fachbuch 41"),
-            "{:?}",
-            pages[3]
-        );
-        assert!(has_words(&pages[3], "141"), "{:?}", pages[3]);
-        assert!(has_words(&pages[3], "Seite 4 von 4"), "{:?}", pages[3]);
-    }
-
-    #[test]
-    fn a_note_is_printed_line_by_line_under_its_entry_label() {
-        let mut list = entries(2);
-        list[0].note = Some("Quittung\nStromrechnung".into());
-
-        let page = pages_with_appendix(&open_report(), &list).remove(2);
+        let page = pages_with_appendix(&open_report(), &appendix).remove(1);
 
         let at = |text: &str| {
             page.find(text)
                 .unwrap_or_else(|| panic!("{text}: {page:?}"))
         };
-        assert!(at("Fachbuch 1") < at("Quittung"), "{page:?}");
-        assert!(at("Quittung") < at("Stromrechnung"), "{page:?}");
-        assert!(at("Stromrechnung") < at("Fachbuch 2"), "{page:?}");
-    }
-
-    #[test]
-    fn a_note_is_capped_at_six_lines_ending_in_an_ellipsis() {
-        let page = pages_with_appendix(&open_report(), &noted_entries(1, 10)).remove(2);
-
-        for shown in ["Zeile 1", "Zeile 5", "Zeile 6 …"] {
-            assert!(page.contains(shown), "{shown}: {page:?}");
-        }
+        assert!(at("Anlage 1") < at("Zeile 1"), "{page:?}");
+        assert!(at("Zeile 1") < at("Zeile 6 …"), "{page:?}");
         assert!(!page.contains("Zeile 7"), "{page:?}");
     }
 
     #[test]
-    fn an_entry_takes_one_index_line_plus_its_note_lines() {
-        for (count, lines, index_pages) in [(10, 3, 1), (11, 3, 2), (5, 6, 1), (6, 6, 2)] {
-            let pages = pages_with_appendix(&open_report(), &noted_entries(count, lines));
+    fn documents_with_long_notes_fill_the_table_before_it_continues() {
+        let fits = pages_with_appendix(
+            &report(Made::Exported(date(20, 11)), YearState::Open, 0),
+            &appendix_of(noted_documents(8, 6)),
+        );
+        let overflows = pages_with_appendix(
+            &report(Made::Exported(date(20, 11)), YearState::Open, 0),
+            &appendix_of(noted_documents(9, 6)),
+        );
 
-            assert_eq!(
-                pages.len(),
-                2 + index_pages,
-                "{count} entries with {lines} note lines"
-            );
-        }
+        assert_eq!(fits.len(), 2);
+        assert_eq!(overflows.len(), 3);
     }
 
     #[test]
-    fn an_entry_whose_note_does_not_fit_moves_whole_to_the_continuation_page() {
-        let pages = pages_with_appendix(&open_report(), &noted_entries(14, 2));
+    fn a_document_whose_note_does_not_fit_moves_whole_to_the_continued_group() {
+        let empty = report(Made::Exported(date(20, 11)), YearState::Open, 0);
 
-        assert_eq!(pages.len(), 4);
-        assert!(pages[2].contains("Fachbuch 13"), "{:?}", pages[2]);
-        assert!(!pages[2].contains("Fachbuch 14"), "{:?}", pages[2]);
+        let pages = pages_with_appendix(&empty, &appendix_of(noted_documents(19, 2)));
+
+        assert_eq!(pages.len(), 3);
+        assert!(pages[1].contains("Anlage 18"), "{:?}", pages[1]);
+        assert!(!pages[1].contains("Anlage 19"), "{:?}", pages[1]);
+        assert!(!pages[1].contains("Fortsetzung"), "{:?}", pages[1]);
+        let continued = &pages[2];
         assert!(
-            has_words(&pages[3], "Anhang (Fortsetzung)"),
-            "{:?}",
-            pages[3]
+            has_words(continued, "Weitere Dokumente (Fortsetzung)"),
+            "{continued:?}"
         );
-        let continued = &pages[3];
-        let label = continued.find("Fachbuch 14").expect("entry 14");
+        for head in ["Datum", "Beschreibung", "Beleg", "Seite"] {
+            assert!(has_words(continued, head), "{head}: {continued:?}");
+        }
+        let title = continued.find("Anlage 19").expect("document 19");
         let note = continued.find("Zeile 1").expect("its note");
-        assert!(label < note, "{continued:?}");
-        assert!(has_words(continued, "114"), "{continued:?}");
+        assert!(title < note, "{continued:?}");
+        assert_eq!(last_word(continued, "Anlage 19"), "119");
     }
 
     #[test]

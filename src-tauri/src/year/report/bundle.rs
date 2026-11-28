@@ -1,5 +1,5 @@
-//! The report with the PDFs behind it, for the tax office (ADR 0086, ADR 0091): the report and its appendix
-//! index, then each receipt in its number's order and the year's L16, and the other documents the owner set for
+//! The report with the PDFs behind it, for the tax office (ADR 0086, ADR 0091, ADR 0099): the report, whose
+//! detail table names each document's page, then each receipt in its number's order and the year's L16, and the other documents the owner set for
 //! the year, by date; the export picks either group or both. Each document's first page is stamped with its
 //! number, an other document's also with its note; a PDF that is gone gets a page saying so.
 
@@ -8,7 +8,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::layout::{self, AppendixEntry, NOTE_LINES};
+use super::details::{Appendix, AppendixDocument, NOTE_LINES};
+use super::layout;
 use super::model::{ReceiptSource, Report};
 use crate::db::Db;
 use crate::documents::store as documents;
@@ -48,13 +49,26 @@ impl BundleParts {
 
 /// One document of the appendix.
 struct Item {
-    /// As the index lists it, `B3 · KZ 720 · Rechnung Buchhandlung`.
+    /// As a placeholder page heads it, `B3 · KZ 720 · Rechnung Buchhandlung`.
     label: String,
+    listed: Listed,
     /// As its first page is labelled, `B3 · KZ 720`.
     stamp: String,
     /// Relative to the data folder.
     file: Option<String>,
     note: Option<String>,
+}
+
+/// How the detail table lists an item.
+enum Listed {
+    /// Under the rows it proves.
+    Receipt(u32),
+    /// Under Weitere Dokumente.
+    Document {
+        code: String,
+        date: String,
+        title: String,
+    },
 }
 
 impl Item {
@@ -91,6 +105,7 @@ fn receipt_items(db: &Db, report: &Report, items: &mut Vec<Item>) -> AppResult<(
         let stamp = format!("B{} · KZ {}", r.number, r.kz);
         items.push(Item {
             label: format!("{stamp} · {}", r.title),
+            listed: Listed::Receipt(r.number),
             stamp,
             file,
             note: None,
@@ -99,8 +114,14 @@ fn receipt_items(db: &Db, report: &Report, items: &mut Vec<Item>) -> AppResult<(
     if let Some(l16) = db.read(|c| payslips::annual(c, report.year))?
         && l16.file.is_some()
     {
+        let title = format!("Lohnzettel (L16) {}", report.year);
         items.push(Item {
-            label: format!("Lohnzettel (L16) {}", report.year),
+            listed: Listed::Document {
+                code: "L16".to_string(),
+                date: String::new(),
+                title: title.clone(),
+            },
+            label: title,
             stamp: format!("L16 {}", report.year),
             file: l16.file,
             note: None,
@@ -120,10 +141,19 @@ fn other_items(db: &Db, report: &Report, items: &mut Vec<Item>) -> AppResult<()>
         (a.date.is_none(), &a.date, a.created_at).cmp(&(b.date.is_none(), &b.date, b.created_at))
     });
     for (i, other) in attached.into_iter().enumerate() {
-        let stamp = format!("A{} · Anlage", i + 1);
+        let code = format!("A{}", i + 1);
         items.push(Item {
-            label: format!("A{} · {}", i + 1, other.title),
-            stamp,
+            label: format!("{code} · {}", other.title),
+            stamp: format!("{code} · Anlage"),
+            listed: Listed::Document {
+                code,
+                date: other
+                    .date
+                    .as_deref()
+                    .and_then(crate::date::parse)
+                    .map_or_else(String::new, layout::day),
+                title: other.title,
+            },
             file: Some(other.file),
             note: (!other.note.is_empty()).then_some(other.note),
         });
@@ -188,6 +218,27 @@ fn placeholder(item: &Item) -> Vec<u8> {
     }])
 }
 
+/// The items as the detail table lists them, each on its page of `first_pages` (0 while unknown).
+fn appendix_of(items: &[Item], first_pages: &[usize]) -> Appendix {
+    let mut appendix = Appendix::default();
+    for (i, item) in items.iter().enumerate() {
+        let first_page = first_pages.get(i).copied().unwrap_or(0);
+        match &item.listed {
+            Listed::Receipt(number) => {
+                appendix.receipts.insert(*number, first_page);
+            }
+            Listed::Document { code, date, title } => appendix.documents.push(AppendixDocument {
+                code: code.clone(),
+                date: date.clone(),
+                title: title.clone(),
+                note: item.note.clone(),
+                first_page,
+            }),
+        }
+    }
+    appendix
+}
+
 /// The report followed by the `parts` it asks for.
 pub fn pdf(
     db: &Db,
@@ -201,23 +252,17 @@ pub fn pdf(
         .iter()
         .map(|item| read(config_dir, item).unwrap_or_else(|| placeholder(item)))
         .collect();
-    let mut entries: Vec<AppendixEntry> = items
-        .iter()
-        .map(|item| AppendixEntry {
-            label: item.label.clone(),
-            note: item.note.clone(),
-            first_page: 0,
-        })
-        .collect();
-    // The page numbers don't change how the index breaks, so a draft gives its length.
-    let mut next = layout::pages(report, identity, Some(&entries)).len() + 1;
-    for (entry, bytes) in entries.iter_mut().zip(&documents) {
-        entry.first_page = next;
+    // The page numbers don't change how the table breaks, so a draft with none gives the report's length.
+    let draft = appendix_of(&items, &[]);
+    let mut first_pages = Vec::with_capacity(items.len());
+    let mut next = layout::pages(report, identity, Some(&draft)).len() + 1;
+    for bytes in &documents {
+        first_pages.push(next);
         next += Pdf::count_of(bytes).unwrap_or(1);
     }
-    let appendix = (!entries.is_empty()).then_some(entries.as_slice());
+    let appendix = (!items.is_empty()).then(|| appendix_of(&items, &first_pages));
     let mut parts = vec![Part {
-        bytes: write::write_sheets(&layout::pages(report, identity, appendix)),
+        bytes: write::write_sheets(&layout::pages(report, identity, appendix.as_ref())),
         label: None,
     }];
     parts.extend(items.iter().zip(documents).map(|(item, bytes)| Part {
@@ -283,12 +328,12 @@ mod tests {
         words.split_whitespace().all(|w| found.contains(&w))
     }
 
-    /// The page number the index row with `label` ends in.
-    fn first_page_of(index: &str, label: &str) -> String {
-        index
+    /// The page number the detail table row with the word `code` (`B1`, `A2`, `L16`) ends in.
+    fn first_page_of(details: &str, code: &str) -> String {
+        details
             .lines()
-            .find(|l| l.contains(label))
-            .unwrap_or_else(|| panic!("no index row {label}: {index:?}"))
+            .find(|l| l.split_whitespace().any(|w| w == code))
+            .unwrap_or_else(|| panic!("no table row {code}: {details:?}"))
             .split_whitespace()
             .last()
             .unwrap()
@@ -365,7 +410,7 @@ mod tests {
     }
 
     #[test]
-    fn the_bundle_holds_the_report_its_index_and_every_document_in_order() {
+    fn the_bundle_holds_the_report_with_its_page_numbers_and_every_document_in_order() {
         let (dir, db) = year_with_two_documents();
         put_documents(&dir);
         annual_payslip(&db, Some("docs/payslips/l16.pdf"));
@@ -377,31 +422,26 @@ mod tests {
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
         let pages = pages_of(&bytes);
-        assert_eq!(pages.len(), 8);
+        assert_eq!(pages.len(), 7);
         assert!(
             has_words(&pages[0], "Arbeitnehmerveranlagung 2026"),
             "{:?}",
             pages[0]
         );
-        assert!(pages[1].contains("Einzelaufstellung"), "{:?}", pages[1]);
-        let index = &pages[2];
-        assert!(index.contains("Anhang"), "{index:?}");
-        assert!(index.contains("ab Seite"), "{index:?}");
-        assert!(index.contains("Seite 3 von 3"), "{index:?}");
-        for (label, first_page) in [
-            ("B1 · KZ 720 · doc-a", "4"),
-            ("B2 · KZ 721 · doc-b", "6"),
-            ("Lohnzettel (L16) 2026", "7"),
-            ("A1 · Brief", "8"),
-        ] {
-            assert_eq!(first_page_of(index, label), first_page, "{label}");
+        let details = &pages[1];
+        assert!(details.contains("Einzelaufstellung"), "{details:?}");
+        assert!(details.contains("Weitere Dokumente"), "{details:?}");
+        assert!(details.contains("Seite 2 von 2"), "{details:?}");
+        assert!(!details.contains("Anhang"), "{details:?}");
+        for (code, first_page) in [("B1", "3"), ("B2", "5"), ("L16", "6"), ("A1", "7")] {
+            assert_eq!(first_page_of(details, code), first_page, "{code}");
         }
         for (page, expected) in [
-            (3, "Rechnung A 1"),
-            (4, "Rechnung A 2"),
-            (5, "Rechnung B 1"),
-            (6, "Lohnzettel 1"),
-            (7, "Brief 1"),
+            (2, "Rechnung A 1"),
+            (3, "Rechnung A 2"),
+            (4, "Rechnung B 1"),
+            (5, "Lohnzettel 1"),
+            (6, "Brief 1"),
         ] {
             assert!(
                 pages[page].contains(expected),
@@ -435,18 +475,14 @@ mod tests {
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap();
 
         let pages = pages_of(&bytes);
-        assert_eq!(pages.len(), 7);
-        let index = &pages[2];
-        for (label, first_page) in [
-            ("B1 · KZ 720 · doc-a", "4"),
-            ("B2 · KZ 721 · doc-b", "6"),
-            ("Lohnzettel (L16) 2026", "7"),
-        ] {
-            assert_eq!(first_page_of(index, label), first_page, "{label}");
+        assert_eq!(pages.len(), 6);
+        let details = &pages[1];
+        for (code, first_page) in [("B1", "3"), ("B2", "5"), ("L16", "6")] {
+            assert_eq!(first_page_of(details, code), first_page, "{code}");
         }
-        assert!(!index.contains("A1"), "{index:?}");
-        assert!(pages[3].contains("Rechnung A 1"), "{:?}", pages[3]);
-        assert!(pages[6].contains("Lohnzettel 1"), "{:?}", pages[6]);
+        assert!(!details.contains("A1"), "{details:?}");
+        assert!(pages[2].contains("Rechnung A 1"), "{:?}", pages[2]);
+        assert!(pages[5].contains("Lohnzettel 1"), "{:?}", pages[5]);
         assert!(!pages.join("\n").contains("Brief"));
     }
 
@@ -461,13 +497,13 @@ mod tests {
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap();
 
         let pages = pages_of(&bytes);
-        assert_eq!(pages.len(), 4);
-        let index = &pages[2];
-        assert_eq!(first_page_of(index, "A1 · Brief"), "4");
-        assert!(!index.contains("B1"), "{index:?}");
-        assert!(!index.contains("B2"), "{index:?}");
-        assert!(!index.contains("Lohnzettel"), "{index:?}");
-        assert!(pages[3].contains("Brief 1"), "{:?}", pages[3]);
+        assert_eq!(pages.len(), 3);
+        let details = &pages[1];
+        assert_eq!(first_page_of(details, "A1"), "3");
+        assert_eq!(first_page_of(details, "B1"), "–");
+        assert_eq!(first_page_of(details, "B2"), "–");
+        assert!(!details.contains("Lohnzettel"), "{details:?}");
+        assert!(pages[2].contains("Brief 1"), "{:?}", pages[2]);
         let everything = pages.join("\n");
         assert!(!everything.contains("Rechnung"), "{everything:?}");
         assert!(!everything.contains("Lohnzettel 1"), "{everything:?}");
@@ -483,7 +519,8 @@ mod tests {
         let pages = pages_of(&bytes);
         assert_eq!(pages.len(), 2);
         let everything = pages.join("\n");
-        assert!(!everything.contains("ab Seite"), "{everything:?}");
+        assert!(!everything.contains("Weitere Dokumente"), "{everything:?}");
+        assert_eq!(pages[1].matches("Seite").count(), 1, "{:?}", pages[1]);
         assert!(!everything.contains("Rechnung"), "{everything:?}");
         assert!(!everything.contains("Brief"), "{everything:?}");
     }
@@ -578,18 +615,14 @@ mod tests {
                 others: 0,
             }
         );
-        assert_eq!(pages.len(), 7);
-        for (page, label) in [(3, "B1 · KZ 720 · doc-a"), (4, "B2 · KZ 721 · doc-b")] {
+        assert_eq!(pages.len(), 6);
+        for (page, label) in [(2, "B1 · KZ 720 · doc-a"), (3, "B2 · KZ 721 · doc-b")] {
             assert!(has_words(&pages[page], MISSING_NOTE), "{:?}", pages[page]);
             assert!(has_words(&pages[page], label), "{label}: {:?}", pages[page]);
         }
-        assert!(pages[5].contains("Lohnzettel 1"), "{:?}", pages[5]);
-        for (label, first_page) in [
-            ("B1 · KZ 720 · doc-a", "4"),
-            ("B2 · KZ 721 · doc-b", "5"),
-            ("Lohnzettel (L16) 2026", "6"),
-        ] {
-            assert_eq!(first_page_of(&pages[2], label), first_page, "{label}");
+        assert!(pages[4].contains("Lohnzettel 1"), "{:?}", pages[4]);
+        for (code, first_page) in [("B1", "3"), ("B2", "4"), ("L16", "5")] {
+            assert_eq!(first_page_of(&pages[1], code), first_page, "{code}");
         }
     }
 
@@ -612,7 +645,7 @@ mod tests {
     }
 
     #[test]
-    fn without_anything_to_append_the_report_has_no_index() {
+    fn without_anything_to_append_or_list_the_report_is_the_cover_alone() {
         let (dir, db) = open_year();
         let report = report_of(&db);
 
@@ -630,7 +663,7 @@ mod tests {
         );
         assert_eq!(pages.len(), 1);
         assert!(pages[0].contains("Seite 1 von 1"), "{:?}", pages[0]);
-        assert!(!pages.join("\n").contains("Anhang"));
+        assert!(!pages[0].contains("Einzelaufstellung"), "{:?}", pages[0]);
     }
 
     #[test]
@@ -644,7 +677,7 @@ mod tests {
 
         assert!(!counted.payslip);
         assert_eq!(counted.missing, 0);
-        assert!(!pages.join("\n").contains("Anhang"));
+        assert!(!pages.join("\n").contains("Weitere Dokumente"), "{pages:?}");
     }
 
     fn noted(db: &Db, id: &str, text: &str) {
@@ -666,13 +699,15 @@ mod tests {
         let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
 
         assert_eq!(pages.len(), 6);
-        for (label, first_page) in [
-            ("A1 · Brief", "3"),
-            ("A2 · Notiz", "4"),
-            ("A3 · Zusatz", "5"),
-            ("A4 · Mappe", "6"),
+        for (code, title, first_page) in [
+            ("A1", "Brief", "3"),
+            ("A2", "Notiz", "4"),
+            ("A3", "Zusatz", "5"),
+            ("A4", "Mappe", "6"),
         ] {
-            assert_eq!(first_page_of(&pages[1], label), first_page, "{label}");
+            assert_eq!(first_page_of(&pages[1], code), first_page, "{code}");
+            let row = pages[1].lines().find(|l| l.contains(title)).unwrap();
+            assert!(has_words(row, code), "{title}: {row:?}");
         }
         for (page, expected) in [
             (2, "Brief 1"),
@@ -689,7 +724,7 @@ mod tests {
     }
 
     #[test]
-    fn an_other_documents_note_is_listed_under_it_in_the_index() {
+    fn an_other_documents_note_is_listed_under_it_in_the_table() {
         let (dir, db) = year_with_two_documents();
         put_documents(&dir);
         annual_payslip(&db, Some("docs/payslips/l16.pdf"));
@@ -700,19 +735,19 @@ mod tests {
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
         let pages = pages_of(&bytes);
-        let index = &pages[2];
+        let details = &pages[1];
         let at = |text: &str| {
-            index
+            details
                 .find(text)
-                .unwrap_or_else(|| panic!("{text}: {index:?}"))
+                .unwrap_or_else(|| panic!("{text}: {details:?}"))
         };
-        assert!(at("A1 · Brief") < at("Quittung"), "{index:?}");
-        assert!(at("Quittung") < at("Stromrechnung"), "{index:?}");
-        assert_eq!(index.matches("Quittung").count(), 1, "{index:?}");
+        assert!(at("Brief") < at("Quittung"), "{details:?}");
+        assert!(at("Quittung") < at("Stromrechnung"), "{details:?}");
+        assert_eq!(details.matches("Quittung").count(), 1, "{details:?}");
     }
 
     #[test]
-    fn receipts_and_the_payslip_have_no_note_lines_in_the_index_or_on_their_pages() {
+    fn receipts_and_the_payslip_have_no_note_lines_in_the_table_or_on_their_pages() {
         let (dir, db) = year_with_two_documents();
         put_documents(&dir);
         annual_payslip(&db, Some("docs/payslips/l16.pdf"));
@@ -722,17 +757,16 @@ mod tests {
 
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
-        let index = pages_of(&bytes).remove(2);
-        let rows: Vec<&str> = index
+        let details = pages_of(&bytes).remove(1);
+        let rows: Vec<&str> = details
             .lines()
-            .skip_while(|l| !l.contains("B1 · KZ 720"))
-            .take(5)
+            .skip_while(|l| !l.contains("Lohnzettel (L16) 2026"))
+            .take(3)
             .collect();
-        assert!(rows[0].contains("B1 · KZ 720 · doc-a"), "{rows:?}");
-        assert!(rows[1].contains("B2 · KZ 721 · doc-b"), "{rows:?}");
-        assert!(rows[2].contains("Lohnzettel (L16) 2026"), "{rows:?}");
-        assert!(rows[3].contains("A1 · Brief"), "{rows:?}");
-        assert!(rows[4].contains("Quittung"), "{rows:?}");
+        assert!(rows[0].contains("Lohnzettel (L16) 2026"), "{rows:?}");
+        assert!(rows[1].contains("Brief"), "{rows:?}");
+        assert!(rows[2].contains("Quittung"), "{rows:?}");
+        assert_eq!(details.matches("Quittung").count(), 1, "{details:?}");
     }
 
     fn squares_in(bytes: &[u8]) -> usize {
@@ -773,44 +807,40 @@ mod tests {
     }
 
     #[test]
-    fn a_document_without_a_note_takes_one_index_line() {
+    fn a_document_without_a_note_takes_one_table_line() {
         let (dir, db) = open_year();
         attach(&db, &dir, "Brief", Some(2026), 1);
 
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
-        let index = pages_of(&bytes).remove(1);
-        assert_eq!(index.lines().filter(|l| l.contains("Brief")).count(), 1);
+        let details = pages_of(&bytes).remove(1);
+        assert_eq!(details.lines().filter(|l| l.contains("Brief")).count(), 1);
     }
 
     #[test]
-    fn notes_that_push_the_index_to_a_second_page_shift_every_first_page() {
+    fn notes_that_push_the_table_to_a_second_page_shift_every_first_page() {
         let (dir, db) = open_year();
         let note = "Zeile 1\nZeile 2\nZeile 3\nZeile 4\nZeile 5\nZeile 6";
-        for n in 1..=6 {
+        for n in 1..=9 {
             let id = attach(&db, &dir, &format!("Anlage {n}"), Some(2026), n);
             noted(&db, &id, note);
         }
 
         let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
 
-        assert_eq!(pages.len(), 9);
+        assert_eq!(pages.len(), 12);
         assert!(!pages[1].contains("Fortsetzung"), "{:?}", pages[1]);
         assert!(
-            has_words(&pages[2], "Anhang (Fortsetzung)"),
+            has_words(&pages[2], "Weitere Dokumente (Fortsetzung)"),
             "{:?}",
             pages[2]
         );
-        assert!(pages[1].contains("A5 · Anlage 5"), "{:?}", pages[1]);
-        assert!(!pages[1].contains("A6 · Anlage 6"), "{:?}", pages[1]);
-        for (index, label, first_page) in [
-            (1, "A1 · Anlage 1", "4"),
-            (1, "A5 · Anlage 5", "8"),
-            (2, "A6 · Anlage 6", "9"),
-        ] {
-            assert_eq!(first_page_of(&pages[index], label), first_page, "{label}");
+        assert!(pages[1].contains("Anlage 8"), "{:?}", pages[1]);
+        assert!(!pages[1].contains("Anlage 9"), "{:?}", pages[1]);
+        for (page, code, first_page) in [(1, "A1", "4"), (1, "A8", "11"), (2, "A9", "12")] {
+            assert_eq!(first_page_of(&pages[page], code), first_page, "{code}");
         }
-        for (page, expected) in [(3, "Anlage 1 1"), (7, "Anlage 5 1"), (8, "Anlage 6 1")] {
+        for (page, expected) in [(3, "Anlage 1 1"), (10, "Anlage 8 1"), (11, "Anlage 9 1")] {
             assert!(
                 pages[page].contains(expected),
                 "{expected}: {:?}",
@@ -820,28 +850,27 @@ mod tests {
     }
 
     #[test]
-    fn more_than_forty_documents_continue_the_index_and_shift_the_page_numbers() {
+    fn many_documents_continue_the_table_and_shift_the_page_numbers() {
         let (dir, db) = open_year();
-        for n in 1..=41 {
+        for n in 1..=60 {
             attach(&db, &dir, &format!("Anlage {n}"), Some(2026), n);
         }
 
         let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
 
-        assert_eq!(pages.len(), 44);
-        assert!(pages[1].contains("Anhang"), "{:?}", pages[1]);
+        assert_eq!(pages.len(), 63);
+        assert!(pages[1].contains("Weitere Dokumente"), "{:?}", pages[1]);
         assert!(!pages[1].contains("Fortsetzung"));
         assert!(
-            has_words(&pages[2], "Anhang (Fortsetzung)"),
+            has_words(&pages[2], "Weitere Dokumente (Fortsetzung)"),
             "{:?}",
             pages[2]
         );
         assert!(has_words(&pages[1], "Seite 2 von 3"), "{:?}", pages[1]);
         assert!(has_words(&pages[2], "Seite 3 von 3"), "{:?}", pages[2]);
-        assert_eq!(first_page_of(&pages[1], "A1 · Anlage 1"), "4");
-        assert_eq!(first_page_of(&pages[1], "A40 · Anlage 40"), "43");
-        assert_eq!(first_page_of(&pages[2], "A41 · Anlage 41"), "44");
+        assert_eq!(first_page_of(&pages[1], "A1"), "4");
+        assert_eq!(first_page_of(&pages[2], "A60"), "63");
         assert!(pages[3].contains("Anlage 1 1"), "{:?}", pages[3]);
-        assert!(pages[43].contains("Anlage 41 1"), "{:?}", pages[43]);
+        assert!(pages[62].contains("Anlage 60 1"), "{:?}", pages[62]);
     }
 }

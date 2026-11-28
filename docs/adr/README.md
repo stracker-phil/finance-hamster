@@ -108,3 +108,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0096](0096-months-follow-the-money.md) | The Months view follows the money | Accepted (2026-11-28) |
 | [0097](0097-a-bank-line-without-its-invoice-offers-every-fix.md) | A bank line without its invoice offers every fix in one menu | Accepted (2026-11-28) |
 | [0098](0098-a-bundled-documents-note-is-framed-under-its-stamp.md) | A bundled document's note is framed under its stamp | Accepted (2026-11-28) |
+| [0099](0099-the-report-cover-states-only-what-to-enter.md) | The report's cover states only what to enter; one table lists rows and documents | Accepted (2026-11-28) |
