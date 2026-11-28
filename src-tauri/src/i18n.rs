@@ -94,6 +94,18 @@ macro_rules! tr_plural {
     };
 }
 
+/// `A`, `A and B`, `A, B and C`.
+pub fn joined(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => {
+            let rest = rest.join(", ");
+            crate::tr!("{rest} and {last}", "{rest} und {last}")
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -176,6 +188,31 @@ mod tests {
             });
             assert_eq!(english, en, "{n}");
             assert_eq!(german, de, "{n}");
+        }
+    }
+
+    #[test]
+    fn joined_lists_names_with_commas_and_the_languages_and_before_the_last() {
+        let names = |count: usize| -> Vec<String> {
+            ["Private", "Household", "Business"][..count]
+                .iter()
+                .map(|n| (*n).to_string())
+                .collect()
+        };
+        for (count, en, de) in [
+            (0, "", ""),
+            (1, "Private", "Private"),
+            (2, "Private and Household", "Private und Household"),
+            (
+                3,
+                "Private, Household and Business",
+                "Private, Household und Business",
+            ),
+        ] {
+            let english = with_lang(Language::En, || joined(&names(count)));
+            let german = with_lang(Language::De, || joined(&names(count)));
+            assert_eq!(english, en, "{count}");
+            assert_eq!(german, de, "{count}");
         }
     }
 }

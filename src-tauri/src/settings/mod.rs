@@ -86,6 +86,8 @@ pub struct Settings {
     pub import_after_days: u32,
     /// A notification when the statements of an account have a gap.
     pub remind_gaps: bool,
+    /// From the 7th, every 48 hours until the previous month is imported and reviewed.
+    pub remind_month: bool,
     /// On 1 March, once the previous tax year can be closed.
     pub remind_filing: bool,
     /// In December, a look at the open tax year before it ends (named for its first use, the year check).
@@ -112,6 +114,7 @@ impl Default for Settings {
             remind_price_changes: true,
             import_after_days: 30,
             remind_gaps: true,
+            remind_month: true,
             remind_filing: true,
             remind_questions: true,
             payslip_panel: false,
@@ -137,6 +140,7 @@ pub struct SettingsPatch {
     pub remind_price_changes: Option<bool>,
     pub import_after_days: Option<u32>,
     pub remind_gaps: Option<bool>,
+    pub remind_month: Option<bool>,
     pub remind_filing: Option<bool>,
     pub remind_questions: Option<bool>,
     pub payslip_panel: Option<bool>,
@@ -178,6 +182,9 @@ impl Settings {
         }
         if let Some(on) = patch.remind_gaps {
             self.remind_gaps = on;
+        }
+        if let Some(on) = patch.remind_month {
+            self.remind_month = on;
         }
         if let Some(on) = patch.remind_filing {
             self.remind_filing = on;
@@ -353,6 +360,7 @@ mod tests {
                 "remindPriceChanges": true,
                 "importAfterDays": 30,
                 "remindGaps": true,
+                "remindMonth": true,
                 "remindFiling": true,
                 "remindQuestions": true,
                 "payslipPanel": false,
@@ -386,6 +394,7 @@ mod tests {
                 default_reminder: Some(Reminder::OneWeek),
                 remind_price_changes: Some(false),
                 remind_gaps: Some(false),
+                remind_month: Some(false),
                 remind_filing: Some(false),
                 remind_questions: Some(false),
                 ..SettingsPatch::default()
@@ -398,6 +407,7 @@ mod tests {
                 default_reminder: Reminder::OneWeek,
                 remind_price_changes: false,
                 remind_gaps: false,
+                remind_month: false,
                 remind_filing: false,
                 remind_questions: false,
                 ..Settings::default()
@@ -412,6 +422,7 @@ mod tests {
             "remindPriceChanges": false,
             "importAfterDays": 10,
             "remindGaps": false,
+            "remindMonth": false,
             "remindFiling": false,
             "remindQuestions": false
         }))
@@ -421,6 +432,7 @@ mod tests {
         assert_eq!(patch.remind_price_changes, Some(false));
         assert_eq!(patch.import_after_days, Some(10));
         assert_eq!(patch.remind_gaps, Some(false));
+        assert_eq!(patch.remind_month, Some(false));
         assert_eq!(patch.remind_filing, Some(false));
         assert_eq!(patch.remind_questions, Some(false));
     }
@@ -435,6 +447,7 @@ mod tests {
         assert_eq!(settings.import_after_days, 30);
         assert!(settings.remind_price_changes);
         assert!(settings.remind_gaps);
+        assert!(settings.remind_month);
         assert!(settings.remind_filing);
         assert!(settings.remind_questions);
     }
@@ -626,6 +639,7 @@ mod tests {
                 "remindPriceChanges": true,
                 "importAfterDays": 30,
                 "remindGaps": true,
+                "remindMonth": true,
                 "remindFiling": true,
                 "remindQuestions": true,
                 "payslipPanel": false,

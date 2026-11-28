@@ -21,6 +21,8 @@ pub const IMPORT_READY_EVENT: &str = "import_ready";
 pub const ADD_READY_EVENT: &str = "add_ready";
 /// No payload; a check of the stored PDFs finished (`integrity::LastCheck`).
 pub const FILES_CHECKED: &str = "files_checked";
+/// No payload; what macOS allows Hamster's notifications changed (`notify::Permission`).
+pub const NOTIFICATIONS_CHANGED: &str = "notifications_changed";
 /// No payload; a shortcut changed (`commands::keys`).
 pub const COMMANDS_CHANGED: &str = "commands_changed";
 /// No payload; a profile was renamed (`profiles.json`).

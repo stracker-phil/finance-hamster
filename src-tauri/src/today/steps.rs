@@ -5,23 +5,13 @@ use crate::accounts;
 use crate::date::{self, DateOrder};
 use crate::db::Db;
 use crate::error::AppResult;
+use crate::i18n::joined;
+use crate::notify::Permission;
 use crate::payslips::{self, ANNUAL};
 use crate::statements::view::{AccountState, Coverage};
 use crate::year::page::{AttentionKind, YearPage};
 use crate::{tr, tr_plural};
 use chrono::{Datelike, NaiveDate};
-
-/// `A`, `A and B`, `A, B and C`.
-pub(super) fn joined(names: &[String]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => {
-            let rest = rest.join(", ");
-            tr!("{rest} and {last}", "{rest} und {last}")
-        }
-    }
-}
 
 pub(super) fn review_step(db: &Db) -> AppResult<Option<Step>> {
     let waiting = db.read(crate::review::undecided_by_account)?;
@@ -337,4 +327,52 @@ pub(super) fn payslips_step(db: &Db, year: i32, today: NaiveDate) -> AppResult<O
         button: tr!("Open Payslips", "Lohnzettel öffnen"),
         target: StepTarget::Payslips,
     }))
+}
+
+/// Notifications that could pass unseen: off, never allowed, or banners that disappear (ADR 0093).
+pub(super) fn notifications_step(permission: Permission) -> Option<Step> {
+    let (title, line, button) = match permission {
+        Permission::Temporary => (
+            tr!(
+                "Make Hamster’s notifications persistent",
+                "Stelle Hamsters Mitteilungen auf dauerhaft"
+            ),
+            tr!(
+                "They are set to Temporary, so a reminder disappears while you’re away. Choose Persistent.",
+                "Sie stehen auf Vorübergehend, so verschwindet eine Erinnerung, während du weg bist. Wähle Dauerhaft."
+            ),
+            tr!("Open System Settings", "Systemeinstellungen öffnen"),
+        ),
+        Permission::Off => (
+            tr!(
+                "Allow Hamster’s notifications",
+                "Erlaube Hamsters Mitteilungen"
+            ),
+            tr!(
+                "Reminders can’t reach you while they are off. Turn them on and choose Persistent.",
+                "Erinnerungen erreichen dich nicht, solange sie aus sind. Schalte sie ein und wähle Dauerhaft."
+            ),
+            tr!("Open System Settings", "Systemeinstellungen öffnen"),
+        ),
+        Permission::NotAsked => (
+            tr!(
+                "Allow Hamster’s notifications",
+                "Erlaube Hamsters Mitteilungen"
+            ),
+            tr!(
+                "macOS asks once. Then choose Persistent, so reminders stay until you see them.",
+                "macOS fragt einmal. Wähle danach Dauerhaft, damit Erinnerungen bleiben, bis du sie siehst."
+            ),
+            tr!("Allow Notifications", "Mitteilungen erlauben"),
+        ),
+        Permission::Persistent | Permission::Unknown => return None,
+    };
+    Some(Step {
+        key: "notifications".into(),
+        title,
+        detail: tr!("in System Settings", "in den Systemeinstellungen"),
+        line,
+        button,
+        target: StepTarget::Notifications,
+    })
 }

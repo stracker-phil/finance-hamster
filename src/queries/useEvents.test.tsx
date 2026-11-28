@@ -23,6 +23,7 @@ import { useArchive, useDeletions, useDocument, useDocumentEstimate, useDocument
 import { useLastFileCheck, useStatus } from "./integrity";
 import { useLineRules, useRulePreview } from "./lineRules";
 import { usePayslip, usePayslipsYear } from "./payslips";
+import { useNotificationPermission } from "./notifications";
 import { useProfiles } from "./profiles";
 import { useReviewQueue } from "./review";
 import { useOther, useOthers } from "./others";
@@ -754,6 +755,48 @@ describe("useEvents", () => {
       expect(await screen.findByText("Today: New step")).toBeTruthy();
       expect(await screen.findByText("Subscriptions: New summary")).toBeTruthy();
       expect(await screen.findByText("Year: €200.00")).toBeTruthy();
+    });
+  });
+
+  describe("notifications", () => {
+    function NotificationsProbe() {
+      useEvents();
+      const { data: permission } = useNotificationPermission();
+      const { data: today } = useToday();
+      return (
+        <>
+          <p>Permission: {permission}</p>
+          <p>Today: {today?.next?.title ?? "nothing open"}</p>
+        </>
+      );
+    }
+
+    it("refetches the permission and Today when notifications_changed arrives", async () => {
+      mocked.notificationPermission.mockResolvedValue("temporary");
+      mocked.todayView.mockResolvedValue(todayView({ next: step({ title: "Old step" }) }));
+      renderWithQuery(<NotificationsProbe />);
+      await screen.findByText("Permission: temporary");
+      await screen.findByText("Today: Old step");
+      mocked.notificationPermission.mockResolvedValue("persistent");
+      mocked.todayView.mockResolvedValue(todayView());
+      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "notifications_changed")).toBe(true));
+      const handler = mocked.listen.mock.calls.find(([name]) => name === "notifications_changed")![1] as (payload: null) => void;
+
+      await act(async () => handler(null));
+
+      expect(await screen.findByText("Permission: persistent")).toBeTruthy();
+      expect(await screen.findByText("Today: nothing open")).toBeTruthy();
+    });
+
+    it("keeps the permission when data_changed names an unrelated table", async () => {
+      mocked.notificationPermission.mockResolvedValue("temporary");
+      renderWithQuery(<NotificationsProbe />);
+      await screen.findByText("Permission: temporary");
+      mocked.notificationPermission.mockResolvedValue("persistent");
+
+      await emitDataChanged(["documents"]);
+
+      expect(screen.getByText("Permission: temporary")).toBeTruthy();
     });
   });
 

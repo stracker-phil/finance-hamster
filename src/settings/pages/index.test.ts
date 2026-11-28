@@ -60,12 +60,20 @@ describe("SETTINGS_PAGES", () => {
   });
 
   it.each([
+    ["Notifications", "reminders/notifications"],
+    ["persistent", "reminders/notifications"],
+    ["dauerhaft", "reminders/notifications"],
+    ["mitteilungen", "reminders/notifications"],
     ["Default reminder", "reminders/default-reminder"],
     ["renewal", "reminders/default-reminder"],
     ["price changes", "reminders/price-changes"],
     ["Remind me to import", "reminders/import-after"],
     ["overdue", "reminders/import-after"],
     ["gaps", "reminders/gaps"],
+    ["Finish the previous month", "reminders/month"],
+    ["monthly", "reminders/month"],
+    ["Vormonat", "reminders/month"],
+    ["monat", "reminders/month"],
     ["Filing reminder", "reminders/filing"],
     ["Before the year ends", "reminders/year-end"],
     ["december", "reminders/year-end"],

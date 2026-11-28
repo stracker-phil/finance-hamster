@@ -31,7 +31,7 @@ url = "2"
 ts-rs = { version = "12", features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
 libc = "0.2"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSDateFormatter", "NSFormatter", "NSLocale", "NSData", "NSURL", "NSGeometry", "NSDictionary", "NSValue", "NSObject", "NSRange"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSDateFormatter", "NSFormatter", "NSLocale", "NSData", "NSURL", "NSGeometry", "NSDictionary", "NSValue", "NSObject", "NSRange", "NSError"] }
 tempfile = { version = "3", optional = true }
 # SQLite with FTS5, compiled in (ADR 0012).
 rusqlite = { version = "0.37", features = ["bundled"] }
@@ -41,6 +41,9 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CAShapeLayer", "objc2-core-graphics"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGPath"] }
 sha2 = "0.10"
+# Reads whether notifications are allowed and persistent (ADR 0093).
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNUserNotificationCenter", "UNNotificationSettings"] }
+block2 = "0.6"
 
 [features]
 # Exposes test helpers to integration tests in tests/.

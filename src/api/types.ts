@@ -35,6 +35,8 @@ export interface EventPayloads {
   files_checked: null;
   /** A shortcut changed; the commands list reads it again. */
   commands_changed: null;
+  /** What macOS allows Hamster's notifications changed. */
+  notifications_changed: null;
 }
 
 export type EventName = keyof EventPayloads;

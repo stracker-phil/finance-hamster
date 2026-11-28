@@ -1,10 +1,11 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
+import { setLanguage } from "../../i18n";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { settings } from "../../test/settings";
 import { subscriptionsView } from "../../test/subscriptions";
@@ -17,15 +18,81 @@ describe("RemindersPage", () => {
     vi.clearAllMocks();
     mocked.getSettings.mockResolvedValue(settings());
     mocked.updateSettings.mockResolvedValue(settings());
+    mocked.notificationPermission.mockResolvedValue("persistent");
     mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   });
 
-  it("groups the rows under Subscriptions, Statements and Tax year", () => {
+  it("groups the rows under Notifications, Subscriptions, Statements and Tax year", async () => {
     renderWithQuery(<RemindersPage />);
 
+    await screen.findByText("Persistent notifications");
+    expect(screen.getByText("Notifications")).toBeTruthy();
     expect(screen.getByText("Subscriptions")).toBeTruthy();
     expect(screen.getByText("Statements")).toBeTruthy();
     expect(screen.getByText("Tax year")).toBeTruthy();
+  });
+
+  describe("notifications", () => {
+    afterEach(() => setLanguage("en"));
+
+    it("tells that notifications are persistent and offers no button", async () => {
+      renderWithQuery(<RemindersPage />);
+
+      expect(await screen.findByText("Persistent notifications")).toBeTruthy();
+      expect(screen.getByText("Each reminder stays until you dismiss it.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Open System Settings" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Allow Notifications" })).toBeNull();
+    });
+
+    it.each([
+      ["temporary", "Notifications disappear on their own"],
+      ["off", "Notifications are off"],
+    ] as const)("says %s notifications and opens the System Settings from the button", async (permission, label) => {
+      mocked.notificationPermission.mockResolvedValue(permission);
+      renderWithQuery(<RemindersPage />);
+
+      expect(await screen.findByText(label)).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Open System Settings" }));
+
+      expect(mocked.fixNotifications).toHaveBeenCalled();
+      expect(screen.queryByRole("button", { name: "Allow Notifications" })).toBeNull();
+    });
+
+    it("asks to allow notifications that were never asked for", async () => {
+      mocked.notificationPermission.mockResolvedValue("notAsked");
+      renderWithQuery(<RemindersPage />);
+
+      expect(await screen.findByText("Notifications not allowed yet")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Allow Notifications" }));
+
+      expect(mocked.fixNotifications).toHaveBeenCalled();
+      expect(screen.queryByRole("button", { name: "Open System Settings" })).toBeNull();
+    });
+
+    it("offers no button when macOS did not say how notifications are set", async () => {
+      mocked.notificationPermission.mockResolvedValue("unknown");
+      renderWithQuery(<RemindersPage />);
+
+      expect(await screen.findByText("macOS didn’t say how Hamster’s notifications are set.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Open System Settings" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Allow Notifications" })).toBeNull();
+    });
+
+    it("falls back to the unknown state when the permission cannot be read", async () => {
+      mocked.notificationPermission.mockRejectedValue({ kind: "io", message: "No answer", code: null });
+      renderWithQuery(<RemindersPage />);
+
+      expect(await screen.findByText("macOS didn’t say how Hamster’s notifications are set.")).toBeTruthy();
+    });
+
+    it("offers the System Settings in German", async () => {
+      setLanguage("de");
+      mocked.notificationPermission.mockResolvedValue("temporary");
+      renderWithQuery(<RemindersPage />);
+
+      expect(await screen.findByRole("button", { name: "Systemeinstellungen öffnen" })).toBeTruthy();
+      expect(screen.getByText("Mitteilungen verschwinden von selbst")).toBeTruthy();
+    });
   });
 
   describe("default reminder", () => {
@@ -65,6 +132,7 @@ describe("RemindersPage", () => {
   describe.each([
     ["Tell me when a price changes", "remindPriceChanges"],
     ["Tell me about gaps", "remindGaps"],
+    ["Finish the previous month", "remindMonth"],
     ["Filing reminder", "remindFiling"],
     ["Before the year ends", "remindQuestions"],
   ] as const)("the %s switch", (label, field) => {

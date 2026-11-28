@@ -108,10 +108,12 @@ export const SETTINGS_PAGES: SettingsPage[] = [
       icon: "reminders",
       Body: RemindersPage,
       rows: [
+        row("notifications", (s) => s.reminders.notifications, ["persistent", "alert", "banner", "system settings", "dauerhaft", "mitteilungen", "systemeinstellungen"]),
         row("default-reminder", (s) => s.reminders.defaultReminder, ["renewal", "notification", "mitteilung"]),
         row("price-changes", (s) => s.reminders.priceChanges, ["plan", "notification", "preis"]),
         row("import-after", (s) => s.reminders.importAfter, ["statement", "overdue", "kontoauszug"]),
         row("gaps", (s) => s.reminders.gaps, ["statement", "missing", "lücke"]),
+        row("month", (s) => s.reminders.month, ["monthly", "previous month", "monat", "vormonat"]),
         row("filing", (s) => s.reminders.filing, ["tax year", "march", "close", "steuerjahr", "märz"]),
         row("year-end", (s) => s.reminders.yearEnd, ["december", "dezember", "year end", "jahresende"]),
       ],

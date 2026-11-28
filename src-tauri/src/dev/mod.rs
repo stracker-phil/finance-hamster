@@ -4,6 +4,8 @@
 use objc2::runtime::{AnyObject, Bool, Sel};
 use objc2::{msg_send, sel};
 
+use crate::notify::Permission;
+
 /// `HAMSTER_WINDOW_FRAME="x,y,width,height"` (logical points) places the main window.
 pub fn window_frame() -> Option<(f64, f64, f64, f64)> {
     parse_frame(&std::env::var("HAMSTER_WINDOW_FRAME").ok()?)
@@ -40,6 +42,18 @@ fn disable_occlusion_detection(view: &AnyObject) {
         if answers {
             let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: Bool::NO];
         }
+    }
+}
+
+/// `HAMSTER_NOTIFICATIONS=temporary|off|not_asked` pretends macOS set Hamster's notifications so; `system` asks
+/// macOS for the debug app's real settings. Unset, they count as persistent, so the demo seed shows no warning.
+pub fn notifications() -> Option<Permission> {
+    match std::env::var("HAMSTER_NOTIFICATIONS").as_deref() {
+        Ok("system") => None,
+        Ok("temporary") => Some(Permission::Temporary),
+        Ok("off") => Some(Permission::Off),
+        Ok("not_asked") => Some(Permission::NotAsked),
+        _ => Some(Permission::Persistent),
     }
 }
 

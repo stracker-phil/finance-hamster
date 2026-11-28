@@ -15,6 +15,8 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         crate::settings::commands::get_settings,
         crate::settings::commands::update_settings,
         show_data_folder,
+        crate::notify::commands::notification_permission,
+        crate::notify::commands::fix_notifications,
         data_folder,
         backup_included,
         crate::db::commands::undo,

@@ -16,7 +16,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | Config dir | `~/Library/Application Support/<identifier>/`, each profile's data in `profiles/<id>/` | its own | `lib.rs` `config_dir()`, `profiles::dir()` |
 | Logs | `~/Library/Logs/<identifier>/` | its own | Tauri `app_log_dir` |
 | Signing | `HAMSTER_SIGN_IDENTITY`, else Apple Development, else `Hamster Local Signing` | same | `scripts/sign-app.sh` |
-| Env vars | `HAMSTER_SIGN_IDENTITY` | adds `HAMSTER_WINDOW_FRAME`, `HAMSTER_BACKGROUND`, `HAMSTER_DEV_TERMINAL` | `src-tauri/src/dev/`, `scripts/dev/`; `HAMSTER_REAL_FIXTURES` in `src-tauri/tests/` |
+| Env vars | `HAMSTER_SIGN_IDENTITY` | adds `HAMSTER_WINDOW_FRAME`, `HAMSTER_BACKGROUND`, `HAMSTER_NOTIFICATIONS`, `HAMSTER_DEV_TERMINAL` | `src-tauri/src/dev/`, `scripts/dev/`; `HAMSTER_REAL_FIXTURES` in `src-tauri/tests/` |
 | Dev store | — | `window.hamster` (`VITE_DEV_HOOKS=1`) | `src/main.tsx` |
 | Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
 | UI languages | English, German (de-DE, du) | same | `settings::Language`, `src-tauri/src/i18n.rs`, `src/i18n/` (ADR 0050); a third language is a new enum value plus one text per call site and catalog key |
@@ -35,7 +35,9 @@ CLI's Unix socket in the config dir. A new host or listener needs an ADR and a r
 - PDFKit through objc2 (`platform/pdf`): text extraction for statements and invoices, page rendering for
   thumbnails and the year summary PDF; the native `PDFView` over the page (`platform/pdf_view`, ADR 0037).
 - `NSDateFormatter` through objc2: dates in the macOS region (ADR 0010).
-- The macOS notification center (`notify.rs`): local reminders.
+- The macOS notification center (`notify/`): local reminders; UserNotifications (`platform/notifications.rs`)
+  reads whether they are allowed and persistent and opens `x-apple.systempreferences:` on Hamster's page;
+  `NSUserNotificationAlertStyle` in `src-tauri/macos/links*.plist` (ADR 0093).
 
 ## Common changes
 

@@ -1,9 +1,10 @@
-//! Reminders as macOS notifications (ADR 0042): which ones are due today, each told once. The running Dock app
-//! asks at launch and every half hour; `sent.rs` remembers what was told.
+//! Reminders as macOS notifications (ADR 0042): which ones are due today, each told once or again after its
+//! interval. The running Dock app asks at launch and every half hour; `sent.rs` remembers what was told.
 
+mod month;
 pub mod sent;
 
-use chrono::{Datelike, Days, NaiveDate};
+use chrono::{Datelike, Days, NaiveDate, NaiveDateTime, TimeDelta};
 
 use crate::date::{self, DateOrder};
 use crate::db::Db;
@@ -20,17 +21,20 @@ use crate::subscriptions::view::Format;
 use crate::taxyears::{self, YearState};
 use crate::tr;
 
-/// A notification with the key that keeps it from being told twice.
+/// A notification with the key that keeps it from being told twice, or more often than `every`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Due {
     pub key: String,
     pub notification: Notification,
+    /// None tells it once; otherwise again each time this much has passed while it stays due.
+    pub every: Option<TimeDelta>,
 }
 
 fn due(key: String, title: String, body: String) -> Due {
     Due {
         key,
         notification: Notification { title, body },
+        every: None,
     }
 }
 
@@ -105,7 +109,7 @@ fn price_changes(db: &Db) -> AppResult<Vec<Due>> {
         .collect())
 }
 
-fn last_statement_end(db: &Db, account_id: &str) -> AppResult<Option<NaiveDate>> {
+pub(crate) fn last_statement_end(db: &Db, account_id: &str) -> AppResult<Option<NaiveDate>> {
     Ok(db
         .read(|c| statements::statements_of(c, account_id))?
         .iter()
@@ -215,27 +219,33 @@ pub fn due_today(
         out.extend(price_changes(db)?);
     }
     out.extend(statements_due(db, settings, today, order)?);
+    if settings.remind_month {
+        out.extend(month::due(db, today, order)?);
+    }
     out.extend(tax_years(db, settings, today)?);
     Ok(out)
 }
 
-/// Tells every due reminder not told before through `post`; returns how many.
+/// Tells every due reminder not told before, or told longer ago than its interval, through `post`; returns how
+/// many. `now` is local time.
 pub fn tell(
     db: &Db,
     config_dir: &std::path::Path,
     settings: &Settings,
-    today: NaiveDate,
+    now: NaiveDateTime,
     order: DateOrder,
     post: impl Fn(Notification),
 ) -> AppResult<usize> {
     let mut told = sent::load(config_dir);
-    let fresh: Vec<Due> = due_today(db, settings, today, order)?
+    // Local wall-clock seconds: a repeat follows the clock on the wall, also across a DST change.
+    let local_seconds = now.and_utc().timestamp();
+    let fresh: Vec<Due> = due_today(db, settings, now.date(), order)?
         .into_iter()
-        .filter(|d| !told.contains(&d.key))
+        .filter(|d| told.may_tell(&d.key, d.every, local_seconds))
         .collect();
     for reminder in &fresh {
         post(reminder.notification.clone());
-        told.insert(reminder.key.clone());
+        told.record(&reminder.key, reminder.every, local_seconds);
     }
     if !fresh.is_empty() {
         sent::save(config_dir, &told)?;
@@ -259,6 +269,14 @@ mod tests {
     use crate::year::tests::insert;
 
     const ORDER: DateOrder = DateOrder::DayFirst;
+
+    fn at(date: NaiveDate, hour: u32, minute: u32) -> NaiveDateTime {
+        date.and_hms_opt(hour, minute, 0).unwrap()
+    }
+
+    fn now() -> NaiveDateTime {
+        at(today(), 9, 0)
+    }
 
     fn due_with(db: &Db, settings: &Settings, on: NaiveDate, prefix: &str) -> Vec<Due> {
         due_today(db, settings, on, ORDER)
@@ -353,6 +371,7 @@ mod tests {
             vec![Due {
                 key: "renewal:s1:2026-11-16".into(),
                 notification: notification("Streamflix renews soon", "€12.99 on Mon, 16 Nov"),
+                every: None,
             }]
         );
     }
@@ -432,6 +451,7 @@ mod tests {
                     "Lumen AI charged a different amount",
                     "Review the line: a new price, a one-off, or not this subscription."
                 ),
+                every: None,
             }]
         );
     }
@@ -490,6 +510,7 @@ mod tests {
                     "Import the Private statement",
                     "Its last statement ended on 21 Oct."
                 ),
+                every: None,
             }]
         );
     }
@@ -542,6 +563,7 @@ mod tests {
                     "A Private statement is missing",
                     "Statement Nr. 009/2026 was never imported: no lines between 21 Aug and 1 Oct."
                 ),
+                every: None,
             }]
         );
     }
@@ -593,6 +615,7 @@ mod tests {
                     "Tax year 2025 can be closed",
                     "Close it in Hamster, then copy the Kennzahlen into FinanzOnline."
                 ),
+                every: None,
             }]
         );
     }
@@ -619,6 +642,7 @@ mod tests {
                     "Steuerjahr 2025 kann abgeschlossen werden",
                     "Schließe es in Hamster ab und übertrage dann die Kennzahlen in FinanzOnline."
                 ),
+                every: None,
             }]
         );
         assert_eq!(
@@ -629,6 +653,7 @@ mod tests {
                     "Das Steuerjahr 2026 endet bald",
                     "Etwas für die Arbeit gekauft? Trag es ein, bevor das Jahr endet."
                 ),
+                every: None,
             }]
         );
     }
@@ -685,6 +710,7 @@ mod tests {
                     "Tax year 2026 ends soon",
                     "Anything bought for work this year? Add it before the year ends."
                 ),
+                every: None,
             }]
         );
     }
@@ -728,7 +754,7 @@ mod tests {
         let settings = quiet_about_years();
         let posted = RefCell::new(Vec::new());
 
-        let first = tell(&db, dir.path(), &settings, today(), ORDER, |n| {
+        let first = tell(&db, dir.path(), &settings, now(), ORDER, |n| {
             posted.borrow_mut().push(n)
         })
         .unwrap();
@@ -742,12 +768,12 @@ mod tests {
             )]
         );
         assert_eq!(
-            sent::load(dir.path()).into_iter().collect::<Vec<_>>(),
+            sent::load(dir.path()).sent.into_iter().collect::<Vec<_>>(),
             ["renewal:s1:2026-11-16"]
         );
         assert!(dir.path().join("reminders.json").exists());
 
-        let again = tell(&db, dir.path(), &settings, today(), ORDER, |n| {
+        let again = tell(&db, dir.path(), &settings, now(), ORDER, |n| {
             posted.borrow_mut().push(n)
         })
         .unwrap();
@@ -762,7 +788,7 @@ mod tests {
         add_renewing(&db, "s1", "Streamflix", Reminder::ThreeDays, "2026-11-16");
         let settings = quiet_about_years();
         let posted = RefCell::new(Vec::new());
-        tell(&db, dir.path(), &settings, today(), ORDER, |n| {
+        tell(&db, dir.path(), &settings, now(), ORDER, |n| {
             posted.borrow_mut().push(n)
         })
         .unwrap();
@@ -775,7 +801,7 @@ mod tests {
             Reminder::ThreeDays,
             "2026-11-14",
         );
-        let count = tell(&db, dir.path(), &settings, today(), ORDER, |n| {
+        let count = tell(&db, dir.path(), &settings, now(), ORDER, |n| {
             posted.borrow_mut().push(n)
         })
         .unwrap();
@@ -789,7 +815,7 @@ mod tests {
             )]
         );
         assert_eq!(
-            sent::load(dir.path()).into_iter().collect::<Vec<_>>(),
+            sent::load(dir.path()).sent.into_iter().collect::<Vec<_>>(),
             ["renewal:s1:2026-11-16", "renewal:s2:2026-11-14"]
         );
     }
@@ -799,7 +825,7 @@ mod tests {
         let (dir, db) = imported(&[]);
         let posted = RefCell::new(Vec::new());
 
-        let count = tell(&db, dir.path(), &quiet_about_years(), today(), ORDER, |n| {
+        let count = tell(&db, dir.path(), &quiet_about_years(), now(), ORDER, |n| {
             posted.borrow_mut().push(n)
         })
         .unwrap();
@@ -807,5 +833,93 @@ mod tests {
         assert_eq!(count, 0);
         assert!(posted.borrow().is_empty());
         assert!(!dir.path().join("reminders.json").exists());
+    }
+
+    fn behind_on_the_month() -> (tempfile::TempDir, Db, Settings) {
+        let (dir, db) = imported(&[demo_month(10, 2026, 10, 141_230)]);
+        let settings = settings_with(|s| {
+            s.remind_filing = false;
+            s.remind_questions = false;
+            s.import_after_days = 10_000;
+        });
+        (dir, db, settings)
+    }
+
+    fn titles_told(
+        db: &Db,
+        dir: &std::path::Path,
+        settings: &Settings,
+        now: NaiveDateTime,
+    ) -> Vec<String> {
+        let posted = RefCell::new(Vec::new());
+        tell(db, dir, settings, now, ORDER, |n| {
+            posted.borrow_mut().push(n.title)
+        })
+        .unwrap();
+        posted.into_inner()
+    }
+
+    #[test]
+    fn the_month_reminder_is_due_from_the_seventh_and_can_be_turned_off() {
+        let (_dir, db, settings) = behind_on_the_month();
+        let off = settings_with(|s| s.remind_month = false);
+
+        let on = due_with(&db, &settings, day(2026, 12, 7), "month:");
+        let muted = due_with(&db, &off, day(2026, 12, 7), "month:");
+
+        assert_eq!(keys(&on), ["month:2026-11"]);
+        assert_eq!(muted, vec![]);
+    }
+
+    #[test]
+    fn a_repeating_reminder_is_posted_and_its_time_is_remembered_instead_of_its_key() {
+        let (dir, db, settings) = behind_on_the_month();
+        let first = at(day(2026, 12, 7), 9, 0);
+
+        let titles = titles_told(&db, dir.path(), &settings, first);
+
+        assert_eq!(titles, ["Finish November in Hamster"]);
+        let told = sent::load(dir.path());
+        assert_eq!(told.sent.len(), 0);
+        assert_eq!(
+            told.last.into_iter().collect::<Vec<_>>(),
+            [("month:2026-11".to_string(), first.and_utc().timestamp())]
+        );
+    }
+
+    #[test]
+    fn a_repeating_reminder_is_told_again_only_after_its_interval_while_it_stays_due() {
+        let (dir, db, settings) = behind_on_the_month();
+        let first = at(day(2026, 12, 7), 9, 0);
+        titles_told(&db, dir.path(), &settings, first);
+
+        let almost = first + TimeDelta::minutes(48 * 60 - 1);
+        let again_at = first + TimeDelta::hours(48);
+        let too_early = titles_told(&db, dir.path(), &settings, almost);
+        let again = titles_told(&db, dir.path(), &settings, again_at);
+        let right_after = titles_told(&db, dir.path(), &settings, again_at + TimeDelta::hours(1));
+
+        assert_eq!(too_early, Vec::<String>::new());
+        assert_eq!(again, ["Finish November in Hamster"]);
+        assert_eq!(right_after, Vec::<String>::new());
+        assert_eq!(
+            sent::load(dir.path()).last["month:2026-11"],
+            again_at.and_utc().timestamp()
+        );
+    }
+
+    #[test]
+    fn a_repeating_reminder_is_not_told_again_once_it_is_no_longer_due() {
+        let (dir, db, settings) = behind_on_the_month();
+        let first = at(day(2026, 12, 7), 9, 0);
+        titles_told(&db, dir.path(), &settings, first);
+        let off = Settings {
+            remind_month: false,
+            ..settings
+        };
+
+        let later = titles_told(&db, dir.path(), &off, first + TimeDelta::hours(100));
+
+        assert_eq!(later, Vec::<String>::new());
     }
 }

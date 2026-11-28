@@ -1,9 +1,29 @@
-import type { Reminder } from "../../api";
+import { api, type Permission, type Reminder } from "../../api";
 import { SavedInput } from "../../components/SavedInput";
 import { useT } from "../../i18n";
+import { showError } from "../../lib/undoToast";
+import { useNotificationPermission } from "../../queries/notifications";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
 import { useSubscriptions } from "../../queries/subscriptions";
 import { Group, Row, Segmented, Switch } from "../controls";
+
+/** A button only while a reminder could pass unseen (ADR 0093). */
+function NotificationsGroup() {
+  const text = useT().settings.reminders;
+  const permission: Permission = useNotificationPermission().data ?? "unknown";
+  const fixable = permission === "temporary" || permission === "off" || permission === "notAsked";
+  return (
+    <Group title={text.notifications} anchor="reminders-notifications">
+      <Row label={text.notificationsState[permission]} description={text.notificationsDescription[permission]} anchor="notifications">
+        {fixable && (
+          <button className="btn btn--small" onClick={() => void api.fixNotifications().catch(showError)}>
+            {permission === "notAsked" ? text.allow : text.openSystemSettings}
+          </button>
+        )}
+      </Row>
+    </Group>
+  );
+}
 
 export function RemindersPage() {
   const { data: settings } = useSettings();
@@ -13,6 +33,7 @@ export function RemindersPage() {
   const reminders = useSubscriptions("").data?.reminders ?? [];
   return (
     <>
+      <NotificationsGroup />
       <Group title={text.subscriptions} anchor="reminders-subscriptions">
         <Row label={text.defaultReminder} description={text.defaultReminderDescription} anchor="default-reminder">
           <Segmented<Reminder> label={text.defaultReminderLabel} options={reminders} value={settings?.defaultReminder} onChange={(defaultReminder) => mutate({ defaultReminder })} />
@@ -45,6 +66,13 @@ export function RemindersPage() {
           anchor="gaps"
           checked={settings?.remindGaps ?? true}
           onChange={(remindGaps) => mutate({ remindGaps })}
+        />
+        <Switch
+          label={text.month}
+          description={text.monthDescription}
+          anchor="month"
+          checked={settings?.remindMonth ?? true}
+          onChange={(remindMonth) => mutate({ remindMonth })}
         />
       </Group>
       <Group title={text.taxYear} anchor="reminders-tax-year">

@@ -927,6 +927,11 @@ count: string, };
  */
 export type PdfSource = { kind: SourceKind, id: string, };
 
+/**
+ * What System Settings → Notifications allows Hamster.
+ */
+export type Permission = "persistent" | "temporary" | "off" | "notAsked" | "unknown";
+
 export type Place = { "page": "today" } | { "page": "subscriptions", subscriptionId: string | null, } | { "page": "statements", year: number | null, } | { "page": "documents", tab: DocumentsTab | null, } | { "page": "statement", statementId: string, } | { "page": "other", otherId: string, } | { "page": "review", lineId: string | null, accountId: string | null, } | { "page": "account", accountId: string | null, statementId: string | null, lineFilter: LineFilter | null, } | { "page": "year", year: number, attention: AttentionKind | null, view: YearView | null, } | { "page": "document", documentId: string, year: number | null, } | { "page": "payslip", payslipId: string, } | { "page": "log", year: number, } | { "page": "archive", year: number, };
 
 /**
@@ -1212,6 +1217,10 @@ importAfterDays: number,
  */
 remindGaps: boolean, 
 /**
+ * From the 7th, every 48 hours until the previous month is imported and reviewed.
+ */
+remindMonth: boolean, 
+/**
  * On 1 March, once the previous tax year can be closed.
  */
 remindFiling: boolean, 
@@ -1235,7 +1244,7 @@ taxNumber: string, };
 /**
  * The fields to change; absent ones keep their value.
  */
-export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, numberFormat?: NumberFormat, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, };
+export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, numberFormat?: NumberFormat, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, };
 
 export type SliceView = { year: number, amount: string, 
 /**
@@ -1326,7 +1335,7 @@ copyText: string | null, };
 
 export type Step = { 
 /**
- * `review`, `attach`, `import`, `gap`, `check`, `questions`, `payslips`, `draft`: also the dot's colour.
+ * The kind of step (`review`, `import`, …), also the dot's colour.
  */
 key: string, 
 /**
@@ -1345,7 +1354,7 @@ line: string, button: string, target: StepTarget, };
 /**
  * Where a step's button leads.
  */
-export type StepTarget = { "kind": "review" } | { "kind": "year", year: number, attention: AttentionKind | null, } | { "kind": "import" } | { "kind": "document", id: string, year: number, } | { "kind": "payslips" };
+export type StepTarget = { "kind": "review" } | { "kind": "year", year: number, attention: AttentionKind | null, } | { "kind": "import" } | { "kind": "document", id: string, year: number, } | { "kind": "payslips" } | { "kind": "notifications" };
 
 export type SubscriptionDetail = { id: string, name: string, letter: string, tone: number, interval: string, 
 /**

@@ -56,6 +56,16 @@ describe("TodayPage", () => {
       expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" });
     });
 
+    it("opens the notification settings when the button of a notifications step is clicked", async () => {
+      const next = step({ key: "notifications", title: "Reminders can pass unseen", button: "Open System Settings", target: { kind: "notifications" } });
+      mocked.todayView.mockResolvedValue(todayView({ next }));
+      renderWithQuery(<TodayPage />);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Open System Settings" }));
+
+      expect(mocked.fixNotifications).toHaveBeenCalled();
+    });
+
     it("asks for a statement PDF when the button imports", async () => {
       mocked.todayView.mockResolvedValue(todayView({ next: step({ key: "import", button: "Import statement", target: { kind: "import" } }) }));
       renderWithQuery(<TodayPage />);
@@ -124,6 +134,16 @@ describe("TodayPage", () => {
       await userEvent.click(row);
 
       expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" });
+    });
+
+    it("opens the notification settings from a notifications row", async () => {
+      const notifications = step({ key: "notifications", title: "Reminders can pass unseen", detail: "about 1 minute", target: { kind: "notifications" } });
+      mocked.todayView.mockResolvedValue(todayView({ next: step(), also: [notifications] }));
+      renderWithQuery(<TodayPage />);
+
+      await userEvent.click(await screen.findByRole("button", { name: /Reminders can pass unseen/ }));
+
+      expect(mocked.fixNotifications).toHaveBeenCalled();
     });
 
     it("starts the import for an import row", async () => {

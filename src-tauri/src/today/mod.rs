@@ -2,6 +2,8 @@
 //! tax year and how far the statements reach. Every fact comes from the page that owns it.
 
 pub mod commands;
+#[cfg(test)]
+mod notification_tests;
 mod steps;
 #[cfg(test)]
 mod tests;
@@ -13,6 +15,7 @@ use ts_rs::TS;
 use crate::date::{self, DateOrder};
 use crate::db::Db;
 use crate::error::AppResult;
+use crate::i18n::joined;
 use crate::settings::NumberFormat;
 use crate::statements::store as statements;
 use crate::statements::view::{self as coverage, AccountState, Coverage};
@@ -23,7 +26,8 @@ use crate::tile::letter;
 use crate::tr;
 use crate::year::page::{self as year_page, AttentionKind, YearPage};
 use steps::{
-    attach_step, draft_step, import_step, joined, payslips_step, questions_step, review_step,
+    attach_step, draft_step, import_step, notifications_step, payslips_step, questions_step,
+    review_step,
 };
 
 /// Where a step's button leads.
@@ -44,13 +48,15 @@ pub enum StepTarget {
     },
     /// Dokumente → Lohnzettel.
     Payslips,
+    /// macOS's question, or Hamster's page in System Settings → Notifications (ADR 0093).
+    Notifications,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct Step {
-    /// `review`, `attach`, `import`, `gap`, `check`, `questions`, `payslips`, `draft`: also the dot's colour.
+    /// The kind of step (`review`, `import`, …), also the dot's colour.
     pub key: String,
     /// `12 lines to review`.
     pub title: String,
@@ -110,6 +116,15 @@ pub struct TodayView {
     pub upcoming: Vec<UpcomingCharge>,
     pub year: Option<YearSummary>,
     pub statements: Vec<StatementReach>,
+}
+
+impl TodayView {
+    /// Makes `step` the headline and the old headline the first quiet row.
+    pub fn put_first(&mut self, step: Step) {
+        if let Some(previous) = self.next.replace(step) {
+            self.also.insert(0, previous);
+        }
+    }
 }
 
 const UPCOMING: usize = 5;

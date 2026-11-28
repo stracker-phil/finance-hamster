@@ -1,9 +1,10 @@
 import { ChevronRight } from "lucide-react";
-import type { StatementReach, Step, StepTarget, UpcomingCharge, YearSummary } from "../api";
+import { api, type StatementReach, type Step, type StepTarget, type UpcomingCharge, type YearSummary } from "../api";
 import hamster from "../assets/hamster.svg";
 import { accountTone } from "../lib/accountTone";
 import { useToday } from "../queries/today";
 import { startImport } from "../statements/importFlow";
+import { showError } from "../lib/undoToast";
 import { useStore } from "../state/store";
 import { useT } from "../i18n";
 
@@ -20,6 +21,8 @@ function go(target: StepTarget) {
       return navigate({ page: "document", documentId: target.id, year: target.year });
     case "payslips":
       return navigate({ page: "documents", tab: "payslips" });
+    case "notifications":
+      return void api.fixNotifications().catch(showError);
   }
 }
 

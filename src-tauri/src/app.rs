@@ -54,6 +54,10 @@ pub fn start(
             {
                 crate::statements::commands::dropped(window.app_handle(), paths.clone());
             }
+            // The owner may come back from changing the notifications in System Settings.
+            WindowEvent::Focused(true) => {
+                crate::notify::commands::refresh_later(window.app_handle())
+            }
             _ => {}
         })
         .setup(move |app| {
@@ -152,18 +156,20 @@ fn open_first_profile(app: &tauri::App) {
 /// How often the running app looks for due reminders.
 const REMINDER_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
-/// Tells due reminders now and every half hour while the app runs (ADR 0042).
+/// Reads the notification permission and tells due reminders, now and every half hour while the app runs
+/// (ADR 0042, ADR 0093).
 fn start_reminders(app: AppHandle) {
     std::thread::spawn(move || {
         loop {
             check_day(&app);
+            crate::notify::commands::refresh(&app);
             let state = app.state::<AppState>();
             let db = state.db();
             let told = crate::reminders::tell(
                 &db,
                 db.dir(),
                 &state.settings.get(),
-                chrono::Local::now().date_naive(),
+                chrono::Local::now().naive_local(),
                 crate::date::DateOrder::system(),
                 |notification| state.notifier.deliver(&app, notification),
             );

@@ -7,6 +7,7 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     remindPriceChanges: true,
     importAfterDays: 30,
     remindGaps: true,
+    remindMonth: true,
     remindFiling: true,
     remindQuestions: true,
     payslipPanel: false,

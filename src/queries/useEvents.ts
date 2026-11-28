@@ -16,6 +16,7 @@ import { OTHER_KEY, OTHERS_KEY } from "./others";
 import { RULES_KEY, TAX_YEARS_KEY } from "./taxYears";
 import { PAYSLIP_KEY, PAYSLIPS_KEY } from "./payslips";
 import { PROFILES_KEY } from "./profiles";
+import { NOTIFICATIONS_KEY } from "./notifications";
 
 /** The views that depend on today's date. */
 const DATE_KEYS: QueryKey[] = [TODAY_KEY, COVERAGE_KEY, SUBSCRIPTIONS_KEY, SUBSCRIPTION_KEY, ARCHIVE_KEY, YEAR_KEY, TAX_YEARS_KEY, STATUS_KEY];
@@ -27,6 +28,7 @@ export const INVALIDATIONS: Partial<Record<EventName, QueryKey[]>> = {
   files_checked: [FILE_CHECK_KEY, STATUS_KEY],
   commands_changed: [COMMANDS_KEY],
   profiles_changed: [PROFILES_KEY],
+  notifications_changed: [NOTIFICATIONS_KEY, TODAY_KEY],
   // The views that count days or follow the calendar; the window may have slept through midnight.
   day_changed: DATE_KEYS,
   window_opened: DATE_KEYS,
