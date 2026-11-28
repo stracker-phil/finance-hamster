@@ -3,6 +3,7 @@
 
 mod actions;
 pub mod commands;
+pub mod details;
 mod scope;
 
 #[cfg(test)]
@@ -140,7 +141,17 @@ pub fn undecided_by_account(conn: &Connection) -> AppResult<HashMap<String, u32>
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn raw_text(t: &TransactionRow) -> String {
+/// An account's tile tone, by its place in the account list, and its name.
+pub(super) fn account_tile(accounts: &[accounts::AccountRow], id: &str) -> (i64, String) {
+    accounts
+        .iter()
+        .enumerate()
+        .find(|(_, a)| a.id == id)
+        .map(|(i, a)| (crate::tile::tone(i), a.name.clone()))
+        .unwrap_or_default()
+}
+
+pub(super) fn raw_text(t: &TransactionRow) -> String {
     let extra: Vec<String> = serde_json::from_str(&t.extra).unwrap_or_default();
     std::iter::once(t.text.clone())
         .chain(extra)
@@ -199,12 +210,7 @@ pub fn queue(
             let title = title_of(t);
             let key = key_of(&title);
             let before = earlier.get(&key);
-            let (account_tone, account_name) = accounts
-                .iter()
-                .enumerate()
-                .find(|(_, a)| a.id == t.account_id)
-                .map(|(i, a)| (crate::tile::tone(i), a.name.clone()))
-                .unwrap_or_default();
+            let (account_tone, account_name) = account_tile(&accounts, &t.account_id);
             ReviewLine {
                 id: t.id.clone(),
                 account_letter: crate::tile::letter(&account_name),

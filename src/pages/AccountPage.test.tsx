@@ -235,7 +235,8 @@ describe("AccountPage", () => {
       render(withMenus(<AccountPage accountId="acc-1" lineId="line-1" edit />));
 
       const dialog = await screen.findByRole("dialog", { name: "What is this line?" });
-      expect(within(dialog).getByText("Example Market · −€22.48")).toBeTruthy();
+      expect(within(dialog).getByText("Example Market")).toBeTruthy();
+      expect(within(dialog).getByText("−€22.48")).toBeTruthy();
     });
 
     it("opens no sheet when it only shows the line", async () => {
@@ -392,7 +393,8 @@ describe("AccountPage", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
 
       const dialog = await screen.findByRole("dialog", { name: "What is this line?" });
-      expect(within(dialog).getByText("Example Market · −€22.48")).toBeTruthy();
+      expect(within(dialog).getByText("Example Market")).toBeTruthy();
+      expect(within(dialog).getByText("−€22.48")).toBeTruthy();
     });
 
     it("opens the review for a line waiting for a decision, without a sheet", async () => {

@@ -70,6 +70,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         crate::rules::commands::rule_delete,
         crate::rules::commands::rules_rerun,
         crate::review::commands::review_queue,
+        crate::review::commands::line_details,
         crate::review::commands::review_decide,
         crate::documents::commands::document_add_choose,
         crate::documents::commands::document_add_commit,

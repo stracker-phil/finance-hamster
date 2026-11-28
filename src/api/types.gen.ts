@@ -681,6 +681,20 @@ day: string, amount: string, };
  */
 export type LineCondition = { "field": "account", ids: Array<string>, } | { "field": "amount", op: AmountOp, value: string, } | { "field": "date", op: DateOp, value: string, } | { "field": "direction", value: Direction, } | { "field": "anvItem", value: string, } | { "field": "subscription", value: string, } | { "field": "noReceipt" } | { "field": "notIgnored" };
 
+export type LineDetails = { accountName: string, accountLetter: string, accountTone: number, 
+/**
+ * `Tue, 10 Nov 2026`.
+ */
+date: string, title: string, amount: string, 
+/**
+ * The foreign amount of a card payment, `USD 24.00`.
+ */
+original: string | null, 
+/**
+ * The booking text and its detail lines as printed.
+ */
+raw: string, };
+
 export type LineFilter = { 
 /**
  * Only the lines still waiting for a decision: the header's toggle.

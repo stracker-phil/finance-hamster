@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use chrono::NaiveDate;
 
+use super::details::{LineDetails, line_details};
 use super::{
     PlanChanged, ReviewLine, ReviewQueue, Scope, decide, decide_as, key_of, queue, rule_term,
     title_of, undecided_by_account,
@@ -1742,6 +1743,81 @@ fn a_scope_of_an_account_alone_keeps_that_accounts_lines_whatever_their_text() {
         ["HAUSVERWALTUNG MUSTER", "NORDWIND SOFTWARE GMBH"]
     );
     assert_eq!(queue.elsewhere, 7);
+}
+
+fn details_of(db: &Db, id: &str) -> Result<LineDetails, AppError> {
+    line_details(db, id, NumberFormat::DotDecimal, DateOrder::DayFirst)
+}
+
+#[test]
+fn line_details_show_the_account_date_title_amount_and_raw_text_of_a_line() {
+    let (_dir, db) = imported(&[october()]);
+
+    let details = details_of(&db, &line_id(&db, "NORDWIND SOFTWARE GMBH", 10)).unwrap();
+
+    assert_eq!(
+        details,
+        LineDetails {
+            account_name: "Private".into(),
+            account_letter: "P".into(),
+            account_tone: 0,
+            date: "Thu, 1 Oct 2026".into(),
+            title: "NORDWIND SOFTWARE GMBH".into(),
+            amount: "+€2,850.00".into(),
+            original: None,
+            raw: "GEHALT 10/2026\nNORDWIND SOFTWARE GMBH\n260101000000001\nGEHALT 10/2026".into(),
+        }
+    );
+}
+
+#[test]
+fn line_details_show_the_foreign_amount_of_a_card_payment() {
+    let (_dir, db) = imported(&[october()]);
+
+    let details = details_of(&db, &line_id(&db, "LUMEN AI SAN FRANCISCO", 10)).unwrap();
+
+    assert_eq!(details.original.as_deref(), Some("USD 24.00"));
+}
+
+#[test]
+fn line_details_follow_the_number_format_and_date_order() {
+    let (_dir, db) = imported(&[october()]);
+
+    let details = line_details(
+        &db,
+        &line_id(&db, "NORDWIND SOFTWARE GMBH", 10),
+        NumberFormat::CommaDecimal,
+        DateOrder::MonthFirst,
+    )
+    .unwrap();
+
+    assert_eq!(
+        (details.date.as_str(), details.amount.as_str()),
+        ("Thu, Oct 1, 2026", "+€2.850,00")
+    );
+}
+
+#[test]
+fn line_details_raw_text_matches_the_queue_and_still_works_once_the_line_is_decided() {
+    let (_dir, db) = imported(&[october()]);
+    let queued = waiting(&queue_of(&db), "STREAMFLIX WIEN 1010")[0]
+        .raw
+        .clone();
+    let id = line_id(&db, "STREAMFLIX WIEN 1010", 10);
+    assert_eq!(details_of(&db, &id).unwrap().raw, queued);
+
+    decide_line(&db, "STREAMFLIX WIEN 1010", 10, Action::Ignore, None, false);
+
+    assert_eq!(details_of(&db, &id).unwrap().raw, queued);
+}
+
+#[test]
+fn line_details_of_an_unknown_line_are_not_found() {
+    let (_dir, db) = imported(&[october()]);
+
+    let result = details_of(&db, "no-such-line");
+
+    assert!(matches!(result, Err(AppError::NotFound(_))), "{result:?}");
 }
 
 #[test]

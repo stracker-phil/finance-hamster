@@ -5,11 +5,33 @@ import { PopUpButton } from "../components/menu";
 import { useT } from "../i18n";
 import { FieldError } from "../lib/fieldSave";
 import { undoToast } from "../lib/undoToast";
-import { useReviewQueue } from "../queries/review";
+import { useLineDetails, useReviewQueue } from "../queries/review";
+import { accountTone } from "../lib/accountTone";
 import { decideError, decideLine } from "../review/decide";
 import { Segmented } from "../settings/controls";
 import { useStore } from "../state/store";
 import { useOneAtATime } from "../lib/oneAtATime";
+
+/** The line as Review shows it: account and day, title and amount, and the booking text, all selectable. */
+function LineFacts({ line }: { line: LineView }) {
+  const { data } = useLineDetails(line.id);
+  return (
+    <div className="change-line__facts">
+      <div className="review-card__account">
+        {data && <span className={`tile tile--small ${accountTone(data.accountTone)}`}>{data.accountLetter}</span>}
+        {data ? `${data.accountName} · ${data.date}` : line.date}
+      </div>
+      <div className="change-line__head">
+        <span className="change-line__title">{line.title}</span>
+        <span className="change-line__amount">
+          {line.amount}
+          {line.original && <span className="add-doc__hint">{line.original}</span>}
+        </span>
+      </div>
+      {data && <pre className="review-card__raw">{data.raw}</pre>}
+    </div>
+  );
+}
 
 /** Decides an already decided line again: ANV with its item, a subscription, or Ignore. */
 export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: () => void }) {
@@ -47,9 +69,7 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
   return (
     <Modal labelledBy={id} className="sheet--narrow change-line" onClose={onClose}>
       <h2 id={id}>{text.changeTitle}</h2>
-      <p>
-        {line.title} · {line.amount}
-      </p>
+      <LineFacts line={line} />
       {line.documents.map((doc) => (
         <p key={doc.id} className="change-line__doc">
           {text.document}:{" "}

@@ -92,5 +92,6 @@
 .notes-editor .cm-content { padding: 12px 0; caret-color: var(--text); }
 .notes-editor .cm-line { padding: 0 14px; }
 .notes-editor .cm-placeholder { color: var(--text-tertiary); }
+.year-notes__shortcuts { margin: 6px 2px 0; }
 .year-notes__archived { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
 .year-notes__archived .pdf-preview { height: 640px; }

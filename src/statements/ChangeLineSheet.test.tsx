@@ -10,7 +10,7 @@ import { useStore } from "../state/store";
 import { choose, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ACTIONS, reviewQueue } from "../test/review";
-import { lineView } from "../test/statements";
+import { lineDetails, lineView } from "../test/statements";
 import { ChangeLineSheet } from "./ChangeLineSheet";
 
 const mocked = vi.mocked(api, true);
@@ -33,14 +33,57 @@ beforeEach(() => {
   useStore.setState({ toasts: [] });
   mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [], subscriptions: SUBSCRIPTIONS }));
   mocked.reviewDecide.mockResolvedValue("Change Example Market");
+  mocked.lineDetails.mockResolvedValue(lineDetails());
 });
 
 describe("ChangeLineSheet", () => {
-  it("shows the line's title and amount", () => {
-    renderSheet();
+  describe("the line's facts", () => {
+    it("shows the title and the amount large", () => {
+      renderSheet();
 
-    expect(screen.getByRole("dialog", { name: "What is this line?" })).toBeTruthy();
-    expect(screen.getByText("Example Market · −€22.48")).toBeTruthy();
+      expect(screen.getByRole("dialog", { name: "What is this line?" })).toBeTruthy();
+      expect(screen.getByText("Example Market")).toBeTruthy();
+      expect(screen.getByText("−€22.48")).toBeTruthy();
+    });
+
+    it("asks for the details of the line by its id", async () => {
+      renderSheet({ id: "line-7" });
+
+      await screen.findByText("Private · Tue, 10 Nov 2026");
+      expect(mocked.lineDetails).toHaveBeenCalledWith("line-7");
+    });
+
+    it("shows the account name with the full date", async () => {
+      mocked.lineDetails.mockResolvedValue(lineDetails({ accountName: "Savings", accountLetter: "S", date: "Wed, 4 Nov 2026" }));
+      renderSheet();
+
+      expect(await screen.findByText("Savings · Wed, 4 Nov 2026")).toBeTruthy();
+      expect(screen.getByText("S")).toBeTruthy();
+    });
+
+    it("shows the booking text with its line breaks", async () => {
+      mocked.lineDetails.mockResolvedValue(lineDetails({ raw: "Example Market\nCard payment\nRef 0042" }));
+      renderSheet();
+
+      const raw = await screen.findByText((_, el) => el?.tagName === "PRE" && el.textContent === "Example Market\nCard payment\nRef 0042");
+      expect(raw).toBeTruthy();
+    });
+
+    it("shows the foreign amount beside the amount of a card payment", () => {
+      renderSheet({ amount: "−€22.10", original: "USD 24.00" });
+
+      expect(screen.getByText("USD 24.00")).toBeTruthy();
+    });
+
+    it("shows the title, amount and short date while the details are not there yet", () => {
+      mocked.lineDetails.mockReturnValue(new Promise(() => {}));
+      renderSheet();
+
+      expect(screen.getByText("Example Market")).toBeTruthy();
+      expect(screen.getByText("−€22.48")).toBeTruthy();
+      expect(screen.getByText("10 Nov")).toBeTruthy();
+      expect(screen.queryByText(/Card payment/)).toBeNull();
+    });
   });
 
   describe("linked documents", () => {

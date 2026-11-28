@@ -33,7 +33,12 @@ function useNotesSave(year: number, saved: string) {
 function OpenNotes({ year, saved }: { year: number; saved: string }) {
   const text = useT().year.notes;
   const { change, flush, outside } = useNotesSave(year, saved);
-  return <NotesEditor initial={saved} outside={outside} label={text.label(year)} hint={text.placeholder} onChange={change} onBlur={flush} />;
+  return (
+    <>
+      <NotesEditor initial={saved} outside={outside} label={text.label(year)} hint={text.placeholder} onChange={change} onBlur={flush} />
+      <p className="add-doc__hint year-notes__shortcuts">{text.shortcuts}</p>
+    </>
+  );
 }
 
 /** The tax year's notes (ADR 0100): Markdown while the year is open; once closed, the PDF its closing kept. */

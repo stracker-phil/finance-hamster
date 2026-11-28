@@ -56,3 +56,17 @@ pub async fn review_decide(
     announce(&app, &written);
     Ok(written.label)
 }
+
+/// A bank line as the Review card shows it, for the sheet that decides it again.
+#[tauri::command]
+pub async fn line_details(
+    state: State<'_, AppState>,
+    line_id: String,
+) -> AppResult<super::details::LineDetails> {
+    super::details::line_details(
+        &state.db(),
+        &line_id,
+        state.settings.get().number_format,
+        DateOrder::system(),
+    )
+}

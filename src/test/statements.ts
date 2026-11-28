@@ -1,4 +1,4 @@
-import type { AccountCoverage, AccountLines, Coverage, DayCover, DayState, ImportPreview, LineView, StatementGroup } from "../api";
+import type { AccountCoverage, AccountLines, Coverage, DayCover, DayState, ImportPreview, LineDetails, LineView,StatementGroup } from "../api";
 
 /** A demo statement read and waiting in the Import sheet, with `patch` applied. */
 export function importPreview(patch: Partial<ImportPreview> = {}): ImportPreview {
@@ -70,6 +70,11 @@ export function coverage(patch: Partial<Coverage> = {}): Coverage {
 /** A demo line of a statement, with `patch` applied. */
 export function lineView(patch: Partial<LineView> = {}): LineView {
   return { id: "line-1", date: "10 Nov", title: "Example Market", original: null, amount: "−€22.48", credit: false, transfer: false, status: "ignored", note: null, action: "ignore", itemKey: null, subscriptionId: null, documents: [], ...patch };
+}
+
+/** A demo line's details as the sheet shows them, with `patch` applied. */
+export function lineDetails(patch: Partial<LineDetails> = {}): LineDetails {
+  return { accountName: "Private", accountLetter: "P", accountTone: 0, date: "Tue, 10 Nov 2026", title: "Example Market", amount: "−€22.48", original: null, raw: "Example Market\nCard payment 10.11.", ...patch };
 }
 
 /** A demo statement group, with `patch` applied. */

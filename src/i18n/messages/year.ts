@@ -42,7 +42,8 @@ export const year = both(
     },
     notes: {
       label: (year: number) => `Notes on ${year}`,
-      placeholder: "Todos, where an invoice came from, expenses Hamster doesn't keep… **bold**, *italic*, ⌘U underline, ## heading, - list, - [ ] todo",
+      placeholder: "No notes yet …",
+      shortcuts: "Bold ⌘B · Italic ⌘I · Underline ⌘U · Todo ⌘L · Heading ## · List -",
       closedEmpty: "No notes were kept when this year was closed.",
       closedText: "Closed, read-only: the notes as kept when the year was closed.",
     },
@@ -120,7 +121,8 @@ export const year = both(
     },
     notes: {
       label: (year: number) => `Notizen zu ${year}`,
-      placeholder: "Todos, woher eine Rechnung kommt, Ausgaben, die Hamster nicht führt … **fett**, *kursiv*, ⌘U unterstrichen, ## Überschrift, - Liste, - [ ] Todo",
+      placeholder: "Noch keine Notizen …",
+      shortcuts: "Fett ⌘B · Kursiv ⌘I · Unterstrichen ⌘U · Todo ⌘L · Überschrift ## · Liste -",
       closedEmpty: "Beim Abschließen gab es keine Notizen.",
       closedText: "Abgeschlossen, nur lesbar: die Notizen, wie sie beim Abschließen festgehalten wurden.",
     },

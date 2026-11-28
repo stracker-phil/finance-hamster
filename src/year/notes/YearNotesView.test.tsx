@@ -48,6 +48,12 @@ describe("YearNotesView", () => {
       expect(mocked.yearNotes).toHaveBeenCalledWith(2026);
     });
 
+    it("lists the editor shortcuts in one line under the editor", async () => {
+      renderWithQuery(<YearNotesView year={2026} />);
+
+      expect(await screen.findByText("Bold ⌘B · Italic ⌘I · Underline ⌘U · Todo ⌘L · Heading ## · List -")).toBeTruthy();
+    });
+
     it("saves the text 800 ms after typing stops", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       renderWithQuery(<YearNotesView year={2026} />);
@@ -115,6 +121,7 @@ describe("YearNotesView", () => {
 
       expect(await screen.findByText("Closed, read-only: the notes as kept when the year was closed.")).toBeTruthy();
       expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByText(/Bold ⌘B/)).toBeNull();
       await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "year_notes", id: "2026" }, expect.anything()));
     });
 
