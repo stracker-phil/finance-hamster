@@ -50,9 +50,12 @@ before the filter field, so the field and + New keep their place on every page.
 - A document's state heads its sidebar, beside the one step it offers in the same slot: Finish on a draft,
   Unlock… (asks first) once finished, with read-only fields, Restore once excluded. A closed year's payslip shows
   its lock note there too. Nothing appears above the PDF, so its frame never moves.
-- The ANV amount is computed text with its formula as a hint, never an input. Work share is pre-filled from
-  the item's private share (169: 60 %) and editable per document.
-- Each Kennzahl shows one amount, the copy value. Rules the tax office applies only add one plain note line;
+- The ANV amount is computed text with its formula as a hint, never an input. The work share is the item's
+  usual use (169: 60 % for work), a switch per document; switched off, it is picked in steps of ten. Every
+  view, Settings → Tax rules included, names the work share ("60 % for work"), never the private share
+  (ADR 0094, ADR 0095).
+- Each Kennzahl shows one amount: its copy button shows the total like the rows under it and copies the
+  FinanzOnline value (`4536,00`: decimal comma, no grouping). Rules the tax office applies only add one plain note line;
   the €132 Werbungskostenpauschale note appears only when the total is below it.
 - Copy buttons put the plain number on the clipboard (`1228,40`) and confirm with a toast.
 - The mascot from the app icon appears only in empty and success states.

@@ -103,4 +103,5 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0091](0091-the-export-picks-receipts-and-other-documents-separately.md) | The export picks receipts and other documents separately | Accepted (2026-11-24) |
 | [0092](0092-the-previous-month-is-reminded-until-it-is-done.md) | The previous month is reminded until it is done | Accepted (2026-11-28) |
 | [0093](0093-notifications-must-be-persistent.md) | Notifications must be persistent, and Hamster checks it | Accepted (2026-11-28) |
-| [0094](0094-the-work-share-is-the-usual-use-or-a-picked-share.md) | The work share is the item's usual use or a picked share | Accepted (2026-11-28) |
+| [0094](0094-the-work-share-is-the-usual-use-or-a-picked-share.md) | The work share is the item's usual use or a picked share | Accepted (2026-11-28); Tax rules amended by 0095 |
+| [0095](0095-tax-rules-show-the-work-share.md) | Tax rules show the work share | Accepted (2026-11-28) |

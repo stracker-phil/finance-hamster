@@ -97,7 +97,13 @@ fn parse(kind: FieldKind, input: &str) -> AppResult<(Value, i64)> {
             if n < 0 || (kind == FieldKind::Percent && n > 100) {
                 return Err(refuse());
             }
-            Ok((Value::from(n), n))
+            // A percent is the work share typed; the rules keep its private share.
+            let stored = if kind == FieldKind::Percent {
+                100 - n
+            } else {
+                n
+            };
+            Ok((Value::from(stored), n))
         }
     }
 }

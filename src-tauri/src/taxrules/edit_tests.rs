@@ -1,8 +1,12 @@
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 
+use super::check;
 use super::edit::{self, JsonPreview};
 use super::tests::{closed, insert, setup, stored, use_item, year_row};
 use crate::db::Written;
+use crate::documents::amounts::default_work_share;
 use crate::error::AppError;
 use crate::settings::NumberFormat;
 use crate::taxyears::{RulesSource, TaxYearRow};
@@ -89,8 +93,8 @@ fn each_kind_of_value_changes_in_place_and_names_itself_in_the_op_label() {
             "items/books/privateShare",
             "40",
             "/items/0/privateShare",
-            json!(40),
-            "Change Private share, preset for new documents for 2026 to 40 %",
+            json!(60),
+            "Change Work share, preset for new documents for 2026 to 40 %",
         ),
         (
             "items/books/estimate/0/amount",
@@ -189,8 +193,8 @@ fn a_value_that_is_not_a_fitting_number_is_refused_and_changes_nothing() {
 }
 
 #[test]
-fn a_private_share_of_zero_and_of_a_hundred_percent_are_accepted() {
-    for (input, expected) in [("0", 0), ("100", 100)] {
+fn a_work_share_of_zero_and_of_a_hundred_percent_are_accepted() {
+    for (input, expected) in [("0", 100), ("100", 0)] {
         let (_dir, db) = setup();
         own_rich(&db);
 
@@ -202,6 +206,23 @@ fn a_private_share_of_zero_and_of_a_hundred_percent_are_accepted() {
             "{input}"
         );
     }
+}
+
+#[test]
+fn a_typed_work_share_is_stored_as_its_private_share_and_becomes_the_documents_default() {
+    let (_dir, db) = setup();
+    own_rich(&db);
+
+    let result = set_value(&db, "items/books/privateShare", "70").unwrap();
+
+    assert_eq!(
+        result,
+        written("Change Work share, preset for new documents for 2026 to 70 %")
+    );
+    let after = stored(&db, 2026);
+    assert_eq!(rules_of(&after)["items"][0]["privateShare"], json!(30));
+    let ruleset = check::read(&after.rules, &BTreeSet::new()).unwrap();
+    assert_eq!(default_work_share(Some(&ruleset), Some("books")), 70);
 }
 
 #[test]

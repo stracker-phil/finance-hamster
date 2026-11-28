@@ -199,14 +199,15 @@ fn kilometergeld(r: &Ruleset, format: NumberFormat, order: DateOrder) -> RulesGr
 fn item_group(r: &Ruleset, item: &Item, format: NumberFormat) -> Option<RulesGroup> {
     let at = format!("items/{}", item.key);
     let mut fields = Vec::new();
-    if let Some(share) = item.private_share {
+    // The rules file keeps the private share; every view shows the work share (ADR 0094).
+    if let Some(private) = item.private_share {
         fields.push(count(
             format!("{at}/privateShare"),
             crate::tr!(
-                "Private share, preset for new documents",
-                "Privatanteil, vorbelegt für neue Belege"
+                "Work share, preset for new documents",
+                "Beruflicher Anteil, vorbelegt für neue Belege"
             ),
-            share.to_string(),
+            (100 - private.min(100)).to_string(),
             Some("%".into()),
         ));
     }

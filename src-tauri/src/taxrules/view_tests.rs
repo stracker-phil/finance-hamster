@@ -163,8 +163,8 @@ fn an_item_group_lists_its_private_share_and_each_estimate_value() {
         vec![
             field(
                 "items/books/privateShare",
-                "Private share, preset for new documents",
-                "20",
+                "Work share, preset for new documents",
+                "80",
                 "%",
                 FieldKind::Percent
             ),
@@ -197,6 +197,25 @@ fn an_item_group_lists_its_private_share_and_each_estimate_value() {
                 FieldKind::Count
             ),
         ]
+    );
+}
+
+#[test]
+fn a_private_share_of_forty_shows_as_a_work_share_of_sixty() {
+    let mut rules = rich_rules(2026);
+    set(&mut rules, "/items/0/privateShare", json!(40));
+
+    let view = view(&rules);
+
+    assert_eq!(
+        group(&view, "Books · KZ 720").fields[0],
+        field(
+            "items/books/privateShare",
+            "Work share, preset for new documents",
+            "60",
+            "%",
+            FieldKind::Percent
+        )
     );
 }
 
