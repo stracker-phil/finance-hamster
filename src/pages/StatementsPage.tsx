@@ -1,10 +1,9 @@
-import { ChevronRight, Upload } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useCallback, useState } from "react";
 import { api, type AccountCoverage, type Coverage } from "../api";
 import { DONE_LEVELS, DayGrid, DayGridHead } from "../statements/DayGrid";
 import { showError } from "../lib/undoToast";
 import { useCoverage } from "../queries/statements";
-import { startImport } from "../statements/importFlow";
 import { useStatementsYear } from "../statements/StatementsYear";
 import { useStore } from "../state/store";
 import { accountTone } from "../lib/accountTone";
@@ -84,13 +83,6 @@ export function StatementsPage({ year }: { year?: number }) {
             </button>
           </div>
         )}
-        <div className="dropline">
-          <Upload size={18} />
-          <span>{text.drop}</span>
-          <button className="btn btn--small" onClick={startImport}>
-            {text.import}
-          </button>
-        </div>
         <div className="cov-head">
           <span className="cov-head__lead" />
           <div className="cov-row__days">{data && <DayGridHead months={data.months} weeks={data.weeks} onMonth={setMonth} />}</div>
@@ -103,7 +95,7 @@ export function StatementsPage({ year }: { year?: number }) {
             <ChevronRight size={13} />
           </button>
         )}
-        <div className="cov-legend">
+        <div className="cov-legend" title={text.legendNote}>
           <span>
             {text.done}, {text.fewer}
             <span className="cov-legend__scale">
@@ -125,7 +117,6 @@ export function StatementsPage({ year }: { year?: number }) {
             <span className="day day--pending" />
             {text.pending}
           </span>
-          <span className="cov-legend__note">{text.legendNote}</span>
         </div>
       </div>
     </div>

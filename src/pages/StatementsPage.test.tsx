@@ -8,7 +8,7 @@ import { api } from "../api";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { renderWithQuery as render } from "../test/renderWithQuery";
-import { accountCoverage, coverage, importPreview } from "../test/statements";
+import { accountCoverage, coverage } from "../test/statements";
 import { StatementsPage } from "./StatementsPage";
 
 const mocked = vi.mocked(api, true);
@@ -69,6 +69,17 @@ describe("StatementsPage", () => {
 
     await screen.findByText("Private");
     for (const label of ["Jan", "Jun", "Nov", "Dec"]) expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  it("offers the coverage note as the legend's tooltip instead of page text", async () => {
+    const note = "Checked by printed balances · statements must follow each other";
+    render(<StatementsPage />);
+
+    await screen.findByText("Private");
+
+    expect(screen.queryByText(note)).toBeNull();
+    expect(screen.getByTitle(note)).toBeTruthy();
+    expect(screen.getByTitle(note).textContent).toContain("Waiting for Review");
   });
 
   describe("day grid", () => {
@@ -262,14 +273,12 @@ describe("StatementsPage", () => {
     });
   });
 
-  it("asks for a statement when Import… is clicked", async () => {
-    const preview = importPreview();
-    mocked.statementImportChoose.mockResolvedValue(preview);
+  it("shows no import header with a drop hint or an Import… button", async () => {
     render(<StatementsPage />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Import…" }));
-
-    await waitFor(() => expect(useStore.getState().importPreview).toEqual(preview));
+    await screen.findByText("Private");
+    expect(screen.queryByRole("button", { name: "Import…" })).toBeNull();
+    expect(screen.queryByText(/Drop a statement PDF/)).toBeNull();
   });
 
   it("explains the legend of the day cells", async () => {

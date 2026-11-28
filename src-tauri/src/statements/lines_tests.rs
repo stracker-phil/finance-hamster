@@ -1355,16 +1355,30 @@ fn a_subscription_condition_keeps_only_that_subscriptions_lines() {
 }
 
 #[test]
-fn anv_item_and_subscription_conditions_without_a_choice_keep_every_line() {
+fn a_subscription_condition_without_a_choice_keeps_every_line() {
     let (_dir, db) = decided_october();
 
-    for condition in [anv_item(""), subscription("")] {
-        assert_eq!(
-            titles_with(&db, &only(condition.clone())).len(),
-            8,
-            "{condition:?}"
-        );
-    }
+    assert_eq!(titles_with(&db, &only(subscription(""))).len(), 8);
+}
+
+#[test]
+fn an_anv_item_condition_without_a_choice_keeps_every_anv_line_and_nothing_else() {
+    let (_dir, db) = decided_october();
+    streamflix_decided(&db, Some("books"));
+
+    let kept = titles_with(&db, &only(anv_item("")));
+
+    assert_eq!(kept, ["STREAMFLIX WIEN 1010", "BUCHHANDLUNG SEITENWEISE"]);
+}
+
+#[test]
+fn an_anv_item_condition_without_a_choice_skips_subscriptions_that_count_under_no_item() {
+    let (_dir, db) = decided_october();
+    streamflix_decided(&db, None);
+
+    let kept = titles_with(&db, &only(anv_item("")));
+
+    assert_eq!(kept, ["BUCHHANDLUNG SEITENWEISE"]);
 }
 
 #[test]

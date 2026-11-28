@@ -60,7 +60,7 @@ pub enum LineCondition {
     Direction {
         value: Direction,
     },
-    /// ANV lines of this item key, also through a subscription that counts on it; empty while none is chosen.
+    /// ANV lines of this item key, also through a subscription that counts on it; empty for every ANV line.
     AnvItem {
         value: String,
     },
@@ -110,7 +110,10 @@ impl LineCondition {
                 Direction::Incoming => t.cents > 0,
                 Direction::Outgoing => t.cents < 0,
             },
-            Self::AnvItem { value } => value.is_empty() || facts.item_key == Some(value.as_str()),
+            Self::AnvItem { value } => {
+                facts.item_key.is_some()
+                    && (value.is_empty() || facts.item_key == Some(value.as_str()))
+            }
             Self::Subscription { value } => {
                 value.is_empty() || facts.subscription_id == Some(value.as_str())
             }

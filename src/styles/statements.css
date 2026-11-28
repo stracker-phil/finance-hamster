@@ -2,12 +2,6 @@
 .page-scroll { position: absolute; inset: 0; overflow-y: auto; }
 .statements { padding: 22px 28px 32px; }
 
-.dropline {
-  display: flex; align-items: center; gap: 12px; margin-bottom: 26px; padding: 12px 14px 12px 16px;
-  border: 1.5px dashed var(--border-strong); border-radius: 12px; color: var(--text-tertiary); font-size: 13px;
-}
-.dropline span { flex: 1; }
-
 .acct-0 { --acct: var(--accent-blue); }
 .acct-1 { --acct: var(--positive); }
 .acct-2 { --acct: var(--accent-purple); }
@@ -64,7 +58,6 @@
 .cov-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .cov-legend .day { flex: none; width: 10px; }
 .cov-legend__scale { display: inline-flex; gap: 2px; }
-.cov-legend__note { margin-left: auto; }
 
 .line-head {
   position: sticky; top: 0; z-index: 1; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 24px;

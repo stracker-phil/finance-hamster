@@ -60,7 +60,7 @@ function Value({ condition, accounts, months, items, subscriptions, onChange }: 
       return <PopUpButton aria-label={text.fields.direction} value={condition.value} options={DIRECTIONS.map((d) => ({ value: d, label: text.directions[d] }))} onChange={(value) => onChange({ ...condition, value })} />;
     case "anvItem":
     case "subscription": {
-      const [choices, prompt] = condition.field === "anvItem" ? [items, text.chooseItem] : [subscriptions, text.chooseSubscription];
+      const [choices, prompt] = condition.field === "anvItem" ? [items, text.allItems] : [subscriptions, text.chooseSubscription];
       return (
         <PopUpButton
           aria-label={text.fields[condition.field]}

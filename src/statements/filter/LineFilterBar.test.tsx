@@ -9,7 +9,7 @@ import { AccountPage } from "../../pages/AccountPage";
 import { HOME } from "../../state/route";
 import { useStore } from "../../state/store";
 import { account } from "../../test/accounts";
-import { choose, popUpOptions, withMenus } from "../../test/popup";
+import { choose, popUpOptions, popUpValue, withMenus } from "../../test/popup";
 import { renderWithQuery as render } from "../../test/renderWithQuery";
 import { reviewQueue } from "../../test/review";
 import { accountLines, lineView, statementGroup } from "../../test/statements";
@@ -146,14 +146,26 @@ describe("LineFilterBar", () => {
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "anvItem", value: "literature" }] }));
     });
 
-    it("offers the items of the list in an ANV item condition after the prompt", async () => {
+    it("shows All selected in a new ANV item condition and asks for an empty item", async () => {
+      mocked.accountLines.mockResolvedValue(accountLines({ items: [{ value: "literature", label: "Literature" }] }));
+      renderList("acc-1");
+      await openFilter();
+      await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
+
+      await choose(userEvent, "Field", "ANV item");
+
+      expect(popUpValue("ANV item")).toBe("All");
+      await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "anvItem", value: "" }] }));
+    });
+
+    it("offers All first, then the items of the list, in an ANV item condition", async () => {
       mocked.accountLines.mockResolvedValue(accountLines({ items: [{ value: "literature", label: "Literature" }] }));
       renderList("acc-1");
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
       await choose(userEvent, "Field", "ANV item");
 
-      expect(await popUpOptions(userEvent, "ANV item")).toEqual(["Choose an item", "Literature"]);
+      expect(await popUpOptions(userEvent, "ANV item")).toEqual(["All", "Literature"]);
     });
 
     it("asks for the lines of the subscription chosen in a Belongs to subscription condition", async () => {
