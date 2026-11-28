@@ -94,4 +94,4 @@
 .notes-editor .cm-placeholder { color: var(--text-tertiary); }
 .year-notes__shortcuts { margin: 6px 2px 0; }
 .year-notes__archived { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
-.year-notes__archived .pdf-preview { height: 640px; }
+.year-notes__archived .pdf-preview { flex: none; height: 640px; }
