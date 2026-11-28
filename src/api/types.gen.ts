@@ -171,7 +171,11 @@ export type BundleContents = { receipts: number,
 /**
  * PDFs the bundle can't find or read; each gets a page saying so.
  */
-missing: number, payslip: boolean, others: number, };
+missing: number, payslip: boolean, others: number, 
+/**
+ * The year has notes.
+ */
+notes: boolean, };
 
 /**
  * What the export adds to the report; the report itself always comes first.
@@ -184,7 +188,11 @@ receipts: boolean,
 /**
  * The other documents set for the year.
  */
-others: boolean, };
+others: boolean, 
+/**
+ * The year's notes, last (ADR 0100).
+ */
+notes: boolean, };
 
 /**
  * One category of the year with its switch, for the Categories sheet.
@@ -1254,7 +1262,7 @@ note: string | null,
  */
 frozen: boolean, };
 
-export type SourceKind = "document" | "statement" | "payslip" | "other";
+export type SourceKind = "document" | "statement" | "payslip" | "other" | "year_notes";
 
 export type StandingView = { 
 /**
@@ -1526,6 +1534,20 @@ export type VendorsView = { vendors: Array<VendorView>, items: Array<ItemOption>
 
 export type YearCopy = { id: string, year: number, };
 
+export type YearNotes = { 
+/**
+ * Markdown; empty when there are none.
+ */
+text: string, 
+/**
+ * The year is closed; its notes are read-only.
+ */
+closed: boolean, 
+/**
+ * A closed year whose snapshot kept its notes as a PDF.
+ */
+archived: boolean, };
+
 export type YearPage = { year: number, ruleset: string, state: YearState, 
 /**
  * `€1,228.40`.
@@ -1581,4 +1603,4 @@ export type YearSummary = { year: number, total: string, progress: string, progr
 /**
  * The lists a tax year page shows its entries in.
  */
-export type YearView = "categories" | "months" | "finanzonline";
+export type YearView = "categories" | "months" | "finanzonline" | "notes";

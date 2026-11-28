@@ -16,7 +16,7 @@ const exportButton = () => screen.getByRole<HTMLButtonElement>("button", { name:
 beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ toasts: [] });
-  mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 1, payslip: true, others: 1 });
+  mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 1, payslip: true, others: 1, notes: false });
   mocked.yearExport.mockResolvedValue(true);
 });
 
@@ -44,25 +44,50 @@ describe("ExportSheet", () => {
   });
 
   it("words a year without payslip or gaps by its receipts alone", async () => {
-    mocked.yearExportContents.mockResolvedValue({ receipts: 1, missing: 0, payslip: false, others: 0 });
+    mocked.yearExportContents.mockResolvedValue({ receipts: 1, missing: 0, payslip: false, others: 0, notes: false });
     renderWithQuery(<ExportSheet year={2026} onClose={() => {}} />);
 
     expect(await screen.findByText("1 receipt linked to the Kennzahlen.")).toBeTruthy();
   });
 
   it("describes the other documents set for the year", async () => {
-    mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 0, payslip: true, others: 2 });
+    mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 0, payslip: true, others: 2, notes: false });
     renderWithQuery(<ExportSheet year={2026} onClose={() => {}} />);
 
     expect(await screen.findByText("2 documents set for this tax year.")).toBeTruthy();
   });
 
   it("hides Other Documents when the year has none", async () => {
-    mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 0, payslip: true, others: 0 });
+    mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 0, payslip: true, others: 0, notes: false });
     renderWithQuery(<ExportSheet year={2026} onClose={() => {}} />);
 
     await screen.findByText(/^3 receipts linked/);
     expect(screen.queryByRole("checkbox", { name: /^Other Documents/ })).toBeNull();
+  });
+
+  it("hides Notes when the year has none", async () => {
+    renderWithQuery(<ExportSheet year={2026} onClose={() => {}} />);
+
+    await screen.findByText(/^3 receipts linked/);
+    expect(screen.queryByRole("checkbox", { name: /^Notes/ })).toBeNull();
+  });
+
+  it("offers Notes with its hint, unchecked, when the year has notes", async () => {
+    mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 1, payslip: true, others: 1, notes: true });
+    renderWithQuery(<ExportSheet year={2026} onClose={() => {}} />);
+
+    expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: /^Notes/ })).checked).toBe(false);
+    expect(screen.getByText("Your notes on this tax year, as the last pages.")).toBeTruthy();
+  });
+
+  it("exports the summary with the notes when only the Notes box is checked", async () => {
+    mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 1, payslip: true, others: 1, notes: true });
+    renderWithQuery(<ExportSheet year={2026} onClose={() => {}} />);
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: /^Notes/ }));
+    await userEvent.click(exportButton());
+
+    await vi.waitFor(() => expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false, notes: true }));
   });
 
   it("exports the summary alone, toasts and closes when it was saved", async () => {
@@ -73,13 +98,13 @@ describe("ExportSheet", () => {
     await userEvent.click(exportButton());
 
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false });
+    expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false, notes: false });
     expect(useStore.getState().toasts).toMatchObject([{ kind: "success", message: "Exported Tax Year 2026" }]);
   });
 
   it.each([
-    ["the summary with the other documents", /^Other Documents/, { receipts: false, others: true }],
-    ["the summary with the documents", /^Documents/, { receipts: true, others: false }],
+    ["the summary with the other documents", /^Other Documents/, { receipts: false, others: true, notes: false }],
+    ["the summary with the documents", /^Documents/, { receipts: true, others: false, notes: false }],
   ])("exports %s when only that box is checked", async (_name, box, parts) => {
     renderWithQuery(<ExportSheet year={2026} onClose={() => {}} />);
 
@@ -96,7 +121,7 @@ describe("ExportSheet", () => {
     await userEvent.click(documentsBox());
     await userEvent.click(exportButton());
 
-    await vi.waitFor(() => expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: true, others: true }));
+    await vi.waitFor(() => expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: true, others: true, notes: false }));
   });
 
   it("leaves a part out again when its box is unchecked", async () => {
@@ -106,7 +131,7 @@ describe("ExportSheet", () => {
     await userEvent.click(documentsBox());
     await userEvent.click(exportButton());
 
-    await vi.waitFor(() => expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false }));
+    await vi.waitFor(() => expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false, notes: false }));
   });
 
   it("stays open without a toast and enables the button again when the save dialog is cancelled", async () => {

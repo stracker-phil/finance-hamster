@@ -15,6 +15,7 @@ import { AddButton, AddEntry } from "../year/AddEntry";
 import { PayslipPanel } from "../year/PayslipPanel";
 import { QuestionRow } from "../year/QuestionRow";
 import { YearMenu } from "../year/YearMenu";
+import { YearNotesView } from "../year/notes/YearNotesView";
 import { Segmented } from "../settings/controls";
 import { attachEvidence, deleteEntry, openEvidence } from "../year/entryActions";
 import { EmptyPage } from "./EmptyPage";
@@ -306,6 +307,7 @@ export function YearPage({ year, attention, view: chosen }: { year: number; atte
     { value: "categories", label: text.categories },
     { value: "months", label: text.months },
     { value: "finanzonline", label: text.finanzOnline },
+    { value: "notes", label: text.notes },
   ];
   return (
     <div className="year-layout">
@@ -349,6 +351,7 @@ export function YearPage({ year, attention, view: chosen }: { year: number; atte
         {view === "categories" && <Categories year={data.year} items={data.kennzahlen} open={open} />}
         {view === "months" && <MonthList year={data.year} months={data.months} open={open} />}
         {view === "finanzonline" && <FinanzOnline year={data.year} items={data.kennzahlen} order={data.filingOrder} pauschaleNote={data.pauschaleNote} />}
+        {view === "notes" && <YearNotesView year={data.year} />}
       </div>
       </div>
       {panelOpen && <PayslipPanel year={data.year} />}

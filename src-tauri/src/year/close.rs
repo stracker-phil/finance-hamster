@@ -10,6 +10,7 @@ use ts_rs::TS;
 
 use super::page::{self, AttentionKind, RowKind, YearPage};
 use super::report::{self, Made};
+use super::year_notes;
 use crate::date::DateOrder;
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::documents::store as documents;
@@ -62,6 +63,8 @@ pub struct SnapshotRow {
     pub documents: String,
     /// The summary PDF, relative to the data folder.
     pub file: String,
+    /// The year's notes as a PDF, relative to the data folder; None when it had none (ADR 0100).
+    pub notes_file: Option<String>,
 }
 
 pub fn check(page: &YearPage) -> CloseCheck {
@@ -117,12 +120,12 @@ fn year_row(db: &Db, year: i32) -> AppResult<TaxYearRow> {
     })
 }
 
-/// The first free `<year>-summary[-n].pdf` in `snapshots/`.
-fn free_name(config_dir: &Path, year: i32) -> String {
-    let mut name = format!("{FOLDER}/{year}-summary.pdf");
+/// The first free `<year>-<what>[-n].pdf` in `snapshots/`.
+fn free_name(config_dir: &Path, year: i32, what: &str) -> String {
+    let mut name = format!("{FOLDER}/{year}-{what}.pdf");
     let mut n = 2;
     while config_dir.join(&name).exists() {
-        name = format!("{FOLDER}/{year}-summary-{n}.pdf");
+        name = format!("{FOLDER}/{year}-{what}-{n}.pdf");
         n += 1;
     }
     name
@@ -131,10 +134,24 @@ fn free_name(config_dir: &Path, year: i32) -> String {
 /// Writes the summary PDF; returns its path relative to the data folder.
 fn write_summary(db: &Db, config_dir: &Path, year: i32, closed_on: NaiveDate) -> AppResult<String> {
     let report = report::build(db, year, Made::Closing(closed_on))?;
-    let file = free_name(config_dir, year);
+    let file = free_name(config_dir, year, "summary");
     let path = config_dir.join(&file);
     write_private_file(&path, &report::pdf(&report, None))?;
     Ok(file)
+}
+
+/// Writes the year's notes as a PDF; None without notes.
+fn write_notes(db: &Db, config_dir: &Path, year: i32) -> AppResult<Option<String>> {
+    let text = year_notes::text(db, year)?;
+    if year_notes::is_blank(&text) {
+        return Ok(None);
+    }
+    let file = free_name(config_dir, year, "notes");
+    write_private_file(
+        &config_dir.join(&file),
+        &report::notes_pdf::pdf(year, &text),
+    )?;
+    Ok(Some(file))
 }
 
 fn snapshot_kennzahlen(page: &YearPage) -> Vec<SnapshotKennzahl> {
@@ -199,6 +216,7 @@ pub fn close(
         )));
     }
     let file = write_summary(db, config_dir, year, closed_on)?;
+    let notes_file = write_notes(db, config_dir, year)?;
     let snapshot = SnapshotRow {
         id: uuid::Uuid::new_v4().to_string(),
         year,
@@ -208,6 +226,7 @@ pub fn close(
         kennzahlen: serde_json::to_string(&snapshot_kennzahlen(&page))?,
         documents: serde_json::to_string(&snapshot_documents(db, &page)?)?,
         file,
+        notes_file,
     };
     let after = TaxYearRow {
         state: YearState::Closed,
@@ -250,22 +269,35 @@ pub fn reopen(db: &Db, year: i32, source: Source) -> AppResult<Written> {
     )
 }
 
+/// A file column of the year's newest snapshot; None without a snapshot or a value.
+fn newest_snapshot_file(db: &Db, year: i32, column: &str) -> AppResult<Option<String>> {
+    db.read(|c| {
+        Ok(c.query_row(
+            &format!(
+                "SELECT {column} FROM {SNAPSHOTS} WHERE year = ? ORDER BY closed_at DESC LIMIT 1"
+            ),
+            [year],
+            |r| r.get::<_, Option<String>>(0),
+        )
+        .optional()?
+        .flatten())
+    })
+}
+
 /// The newest snapshot's summary PDF of a year.
 pub fn snapshot_file(db: &Db, config_dir: &Path, year: i32) -> AppResult<PathBuf> {
-    let file: Option<String> = db.read(|c| {
-        Ok(c.query_row(
-            &format!("SELECT file FROM {SNAPSHOTS} WHERE year = ? ORDER BY closed_at DESC LIMIT 1"),
-            [year],
-            |r| r.get(0),
-        )
-        .optional()?)
-    })?;
+    let file = newest_snapshot_file(db, year, "file")?;
     file.map(|f| config_dir.join(f)).ok_or_else(|| {
         AppError::NotFound(crate::tr!(
             "Tax year {year} has no snapshot",
             "Das Steuerjahr {year} hat keinen Schnappschuss"
         ))
     })
+}
+
+/// The PDF of the notes the year's newest snapshot kept; None when it kept none.
+pub fn snapshot_notes(db: &Db, config_dir: &Path, year: i32) -> AppResult<Option<PathBuf>> {
+    Ok(newest_snapshot_file(db, year, "notes_file")?.map(|f| config_dir.join(f)))
 }
 
 #[cfg(test)]
@@ -361,7 +393,7 @@ mod tests {
     fn snapshots(db: &Db) -> Vec<SnapshotRow> {
         db.read(|c| {
             let mut query = c.prepare(&format!(
-                "SELECT id, year, closed_at, ruleset, total, kennzahlen, documents, file
+                "SELECT id, year, closed_at, ruleset, total, kennzahlen, documents, file, notes_file
                  FROM {SNAPSHOTS} ORDER BY closed_at"
             ))?;
             let rows = query.query_map([], |r| {
@@ -374,6 +406,7 @@ mod tests {
                     kennzahlen: r.get(5)?,
                     documents: r.get(6)?,
                     file: r.get(7)?,
+                    notes_file: r.get(8)?,
                 })
             })?;
             Ok(rows.collect::<Result<_, _>>()?)
@@ -798,6 +831,96 @@ mod tests {
         assert_eq!(
             snapshot_file(&db, dir.path(), 2026).unwrap(),
             dir.path().join("snapshots/2026-summary-2.pdf")
+        );
+    }
+
+    fn save_notes(db: &Db, text: &str) {
+        year_notes::save(db, 2026, text, 1, Source::Ui).unwrap();
+    }
+
+    fn page_text(bytes: &[u8]) -> String {
+        Pdf::from_bytes(bytes)
+            .unwrap()
+            .text_pages()
+            .unwrap()
+            .iter()
+            .map(|lines| lines.join("\n"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn closing_a_year_with_notes_keeps_them_as_a_pdf_and_stores_its_path() {
+        let (dir, db) = two_documents_year();
+        save_notes(&db, "# Todo\n\nBelege");
+
+        close_2026(&db, dir.path(), 500).unwrap();
+
+        assert_eq!(
+            snapshots(&db)[0].notes_file.as_deref(),
+            Some("snapshots/2026-notes.pdf")
+        );
+        let bytes = std::fs::read(dir.path().join("snapshots/2026-notes.pdf")).unwrap();
+        assert_eq!(bytes, report::notes_pdf::pdf(2026, "# Todo\n\nBelege"));
+        let text = page_text(&bytes);
+        assert!(text.contains("Notizen 2026"), "{text:?}");
+        assert!(text.contains("Belege"), "{text:?}");
+    }
+
+    #[test]
+    fn closing_a_year_without_notes_stores_none_and_writes_no_notes_file() {
+        let (dir, db) = two_documents_year();
+
+        close_2026(&db, dir.path(), 500).unwrap();
+
+        assert_eq!(snapshots(&db)[0].notes_file, None);
+        assert!(!dir.path().join("snapshots/2026-notes.pdf").exists());
+    }
+
+    #[test]
+    fn the_snapshot_notes_are_the_newest_snapshots_pdf_or_none() {
+        let (dir, db) = two_documents_year();
+        assert_eq!(snapshot_notes(&db, dir.path(), 2026).unwrap(), None);
+
+        save_notes(&db, "first");
+        close_2026(&db, dir.path(), 500).unwrap();
+        assert_eq!(
+            snapshot_notes(&db, dir.path(), 2026).unwrap(),
+            Some(dir.path().join("snapshots/2026-notes.pdf"))
+        );
+        assert_eq!(snapshot_notes(&db, dir.path(), 2025).unwrap(), None);
+
+        reopen(&db, 2026, Source::Ui).unwrap();
+        save_notes(&db, "");
+        close_2026(&db, dir.path(), 600).unwrap();
+        assert_eq!(snapshot_notes(&db, dir.path(), 2026).unwrap(), None);
+    }
+
+    #[test]
+    fn notes_edited_after_a_reopen_are_kept_in_a_numbered_pdf_beside_the_first() {
+        let (dir, db) = two_documents_year();
+        save_notes(&db, "Erstfassung");
+        close_2026(&db, dir.path(), 500).unwrap();
+        reopen(&db, 2026, Source::Ui).unwrap();
+        save_notes(&db, "Zweitfassung");
+
+        close_2026(&db, dir.path(), 600).unwrap();
+
+        let files: Vec<Option<String>> = snapshots(&db).into_iter().map(|s| s.notes_file).collect();
+        assert_eq!(
+            files,
+            [
+                Some("snapshots/2026-notes.pdf".to_string()),
+                Some("snapshots/2026-notes-2.pdf".to_string())
+            ]
+        );
+        let first = std::fs::read(dir.path().join("snapshots/2026-notes.pdf")).unwrap();
+        let second = std::fs::read(dir.path().join("snapshots/2026-notes-2.pdf")).unwrap();
+        assert!(page_text(&first).contains("Erstfassung"));
+        assert!(page_text(&second).contains("Zweitfassung"));
+        assert_eq!(
+            snapshot_notes(&db, dir.path(), 2026).unwrap(),
+            Some(dir.path().join("snapshots/2026-notes-2.pdf"))
         );
     }
 

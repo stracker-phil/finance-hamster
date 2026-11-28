@@ -442,6 +442,18 @@ describe("YearPage", () => {
       expect(pressed("Months")).toBe("true");
     });
 
+    it("offers Notes as the fourth view, which shows the year's notes editor", async () => {
+      mocked.yearNotes.mockResolvedValue({ text: "Ask about the home office rules", closed: false, archived: false });
+      await show();
+
+      await userEvent.click(screen.getByRole("button", { name: "Notes" }));
+
+      expect(pressed("Notes")).toBe("true");
+      expect(screen.getByRole("button", { name: "Notes" }).title).toBe("Notes (⌥4)");
+      expect(await screen.findByRole("textbox", { name: "Notes on 2026" })).toBeTruthy();
+      expect(await screen.findByText("Ask about the home office rules")).toBeTruthy();
+    });
+
     it("names the chosen view in the route, with no Back step", async () => {
       useStore.setState({ back: [{ route: HOME, filter: "", scroll: 0 }] });
       await show();
@@ -1503,7 +1515,7 @@ describe("YearPage", () => {
         await userEvent.click(sheet.getByRole("button", { name: "Export…" }));
 
         await vi.waitFor(() => expect(toastMessages()).toEqual(["Exported Tax Year 2026"]));
-        expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false });
+        expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false, notes: false });
       });
     });
 

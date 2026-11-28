@@ -12,14 +12,18 @@ pub enum Font {
     CourierBold,
     Helvetica,
     HelveticaBold,
+    HelveticaOblique,
+    HelveticaBoldOblique,
 }
 
 impl Font {
-    const ALL: [Font; 4] = [
+    const ALL: [Font; 6] = [
         Font::Courier,
         Font::CourierBold,
         Font::Helvetica,
         Font::HelveticaBold,
+        Font::HelveticaOblique,
+        Font::HelveticaBoldOblique,
     ];
 
     pub(super) fn base_name(self) -> &'static str {
@@ -28,6 +32,8 @@ impl Font {
             Font::CourierBold => "Courier-Bold",
             Font::Helvetica => "Helvetica",
             Font::HelveticaBold => "Helvetica-Bold",
+            Font::HelveticaOblique => "Helvetica-Oblique",
+            Font::HelveticaBoldOblique => "Helvetica-BoldOblique",
         }
     }
 
@@ -37,6 +43,8 @@ impl Font {
             Font::CourierBold => "F2",
             Font::Helvetica => "F3",
             Font::HelveticaBold => "F4",
+            Font::HelveticaOblique => "F5",
+            Font::HelveticaBoldOblique => "F6",
         }
     }
 }

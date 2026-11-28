@@ -54,8 +54,11 @@ fn units(table: &[u16; 95], c: char) -> u16 {
 pub fn width(font: Font, size: f32, text: &str) -> f32 {
     let total: u32 = match font {
         Font::Courier | Font::CourierBold => text.chars().count() as u32 * 600,
-        Font::Helvetica => text.chars().map(|c| u32::from(units(&HELVETICA, c))).sum(),
-        Font::HelveticaBold => text
+        // An oblique face is as wide as its upright one.
+        Font::Helvetica | Font::HelveticaOblique => {
+            text.chars().map(|c| u32::from(units(&HELVETICA, c))).sum()
+        }
+        Font::HelveticaBold | Font::HelveticaBoldOblique => text
             .chars()
             .map(|c| u32::from(units(&HELVETICA_BOLD, c)))
             .sum(),

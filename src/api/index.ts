@@ -1,7 +1,7 @@
 import { getName, getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { CategoryChoice, Account, AccountEdit, AccountLines, LineFilter, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, Continued, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, BundleContents, BundleParts, HereLink, Place, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, OpenDocument, Permission, Profiles, Settings, SettingsPatch, TaxYear } from "./types";
+import type { CategoryChoice, Account, AccountEdit, AccountLines, LineFilter, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, Continued, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, KeyConflict, ErrorKind, EventName, EventPayloads, JsonPreview, LaunchEvent, NewAccount, AccountStatements, BundleContents, BundleParts, HereLink, Place, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, OpenDocument, Permission, Profiles, Settings, SettingsPatch, TaxYear, YearNotes } from "./types";
 
 export * from "./types";
 
@@ -107,6 +107,8 @@ export const api = {
   /** Asks where to save the summary PDF; false when cancelled. */
   yearExportContents: (year: number) => invoke<BundleContents>("year_export_contents", { year }),
   yearExport: (year: number, parts: BundleParts) => invoke<boolean>("year_export", { year, parts }),
+  yearNotes: (year: number) => invoke<YearNotes>("year_notes", { year }),
+  yearNotesSave: (year: number, text: string) => invoke<string | null>("year_notes_save", { year, text }),
   /** Where else the filter text turns up. */
   searchElsewhere: (query: string) => invoke<Elsewhere[]>("search_elsewhere", { query }),
   rulesView: () => invoke<RulesView>("rules_view"),

@@ -330,6 +330,14 @@ pub const MIGRATIONS: &[&str] = &[
     CREATE INDEX documents_file_hash ON documents (file_hash);",
     // 23: the tax year whose report bundle an other document joins, such as a letter for the tax office.
     "ALTER TABLE others ADD COLUMN export_year INTEGER;",
+    // 24: a tax year's notes in Markdown, and the PDF of them a closing keeps.
+    "CREATE TABLE year_notes (
+        id TEXT PRIMARY KEY,
+        year INTEGER NOT NULL UNIQUE,
+        text TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    ALTER TABLE snapshots ADD COLUMN notes_file TEXT;",
 ];
 
 pub fn version(conn: &Connection) -> AppResult<usize> {
@@ -423,6 +431,7 @@ mod tests {
             "transactions",
             "vendors",
             "year_checks",
+            "year_notes",
         ]
         .map(String::from)
         .to_vec()
@@ -599,6 +608,41 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM others", [], |r| r.get(0))
             .unwrap();
         assert_eq!((payslips, others), (1, 0));
+    }
+
+    #[test]
+    fn a_file_at_version_twenty_three_gains_year_notes_and_the_snapshot_notes_file_and_keeps_its_snapshots()
+     {
+        let dir = temp_config_dir();
+        let mut conn = Connection::open(dir.path().join("v23.sqlite")).unwrap();
+        for sql in &MIGRATIONS[..23] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 23i64).unwrap();
+        conn.execute(
+            "INSERT INTO snapshots (id, year, closed_at, ruleset, total, kennzahlen, documents, file) \
+             VALUES ('snapshot-1', 2025, 5, '2025 v1', '€10.00', '[]', '[]', 'snapshots/2025-summary.pdf')",
+            [],
+        )
+        .unwrap();
+        assert!(!tables(&conn).contains(&"year_notes".to_string()));
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(version(&conn).unwrap(), MIGRATIONS.len());
+        assert_eq!(tables(&conn), all_tables());
+        let kept: (String, Option<String>) = conn
+            .query_row(
+                "SELECT file, notes_file FROM snapshots WHERE id = 'snapshot-1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(kept, ("snapshots/2025-summary.pdf".to_string(), None));
+        let notes: i64 = conn
+            .query_row("SELECT COUNT(*) FROM year_notes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(notes, 0);
     }
 
     #[test]

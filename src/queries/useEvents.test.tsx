@@ -31,7 +31,7 @@ import { useAccountLines, useCoverage, useStatement, useStatementsList } from ".
 import { useMatchCount, useSubscription, useSubscriptions } from "./subscriptions";
 import { useTaxYears } from "./taxYears";
 import { useToday } from "./today";
-import { useElsewhere, useYearCategories, useYearPage } from "./year";
+import { useElsewhere, useYearCategories, useYearNotes, useYearPage } from "./year";
 import { useEvents } from "./useEvents";
 
 const mocked = vi.mocked(api, true);
@@ -539,6 +539,38 @@ describe("useEvents", () => {
       for (const key of Object.keys(shown) as (keyof typeof shown)[]) {
         if (!(refreshed as readonly string[]).includes(key)) expect(screen.getByText(shown[key][0])).toBeTruthy();
       }
+    });
+  });
+
+  describe("year notes", () => {
+    function NotesProbe() {
+      useEvents();
+      const { data } = useYearNotes(2026);
+      return <p>Notes: {data?.text}</p>;
+    }
+
+    beforeEach(() => {
+      mocked.yearNotes.mockResolvedValue({ text: "Old note", closed: false, archived: false });
+    });
+
+    it.each(["year_notes", "snapshots", "tax_years"])("refetches the notes when data_changed names the %s table", async (table) => {
+      renderWithQuery(<NotesProbe />);
+      await screen.findByText("Notes: Old note");
+      mocked.yearNotes.mockResolvedValue({ text: "New note", closed: false, archived: false });
+
+      await emitDataChanged([table]);
+
+      expect(await screen.findByText("Notes: New note")).toBeTruthy();
+    });
+
+    it("keeps the notes when data_changed names an unrelated table", async () => {
+      renderWithQuery(<NotesProbe />);
+      await screen.findByText("Notes: Old note");
+      mocked.yearNotes.mockResolvedValue({ text: "New note", closed: false, archived: false });
+
+      await emitDataChanged(["accounts"]);
+
+      expect(screen.getByText("Notes: Old note")).toBeTruthy();
     });
   });
 

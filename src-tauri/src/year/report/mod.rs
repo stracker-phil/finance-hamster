@@ -4,6 +4,7 @@ pub mod bundle;
 mod details;
 mod layout;
 pub mod model;
+pub mod notes_pdf;
 
 pub use model::{Made, Report, build};
 

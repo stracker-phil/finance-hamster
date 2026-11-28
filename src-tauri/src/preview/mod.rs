@@ -1,5 +1,6 @@
-//! PDF previews by id (ADR 0018, ADR 0037): the page names a document, statement, payslip or other document, Rust finds its file. The
-//! native view shows it over the page; the `pdf-page` URI scheme serves its pages as PNG.
+//! PDF previews by id (ADR 0018, ADR 0037): the page names a document, statement, payslip, other document or a
+//! closed year's notes, Rust finds its file. The native view shows it over the page; the `pdf-page` URI scheme
+//! serves its pages as PNG.
 
 pub mod commands;
 pub mod scheme;
@@ -22,6 +23,8 @@ pub enum SourceKind {
     Statement,
     Payslip,
     Other,
+    /// A closed year's notes as its snapshot kept them; the id is the year.
+    YearNotes,
 }
 
 impl SourceKind {
@@ -31,6 +34,7 @@ impl SourceKind {
             "statement" => Some(SourceKind::Statement),
             "payslip" => Some(SourceKind::Payslip),
             "other" => Some(SourceKind::Other),
+            "year_notes" => Some(SourceKind::YearNotes),
             _ => None,
         }
     }
@@ -67,15 +71,25 @@ pub fn resolve(db: &Db, config_dir: &Path, source: &PdfSource) -> AppResult<Path
         SourceKind::Other => db
             .read(|c| crate::others::other(c, &source.id))?
             .map(|o| o.file),
+        SourceKind::YearNotes => {
+            let Ok(year) = source.id.parse() else {
+                return Err(missing(source));
+            };
+            return crate::year::close::snapshot_notes(db, config_dir, year)?
+                .ok_or_else(|| missing(source));
+        }
     };
-    file.map(|f| config_dir.join(f)).ok_or_else(|| {
-        AppError::NotFound(tr!(
-            "No PDF for {:?} {}",
-            "Kein PDF für {:?} {}",
-            source.kind,
-            source.id
-        ))
-    })
+    file.map(|f| config_dir.join(f))
+        .ok_or_else(|| missing(source))
+}
+
+fn missing(source: &PdfSource) -> AppError {
+    AppError::NotFound(tr!(
+        "No PDF for {:?} {}",
+        "Kein PDF für {:?} {}",
+        source.kind,
+        source.id
+    ))
 }
 
 /// A file the preview can open: there and a PDF by its header, which PDFKit accepts within the first KiB.
@@ -159,7 +173,9 @@ mod tests {
             ("statement", Some(SourceKind::Statement)),
             ("payslip", Some(SourceKind::Payslip)),
             ("other", Some(SourceKind::Other)),
+            ("year_notes", Some(SourceKind::YearNotes)),
             ("Other", None),
+            ("year-notes", None),
             ("Document", None),
             ("", None),
         ] {
@@ -305,6 +321,49 @@ mod tests {
             resolve(&db, dir.path(), &source(SourceKind::Payslip, &id)),
             Err(AppError::NotFound(_))
         ));
+    }
+
+    fn close_2026(db: &Db, dir: &Path) {
+        crate::year::close::close(
+            db,
+            dir,
+            2026,
+            crate::settings::NumberFormat::DotDecimal,
+            crate::date::DateOrder::DayFirst,
+            chrono::NaiveDate::from_ymd_opt(2026, 11, 13).unwrap(),
+            500,
+            crate::db::Source::Ui,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn year_notes_resolve_to_the_notes_pdf_a_closed_year_kept() {
+        let (dir, db) = crate::year::tests::open_year();
+        crate::year::year_notes::save(&db, 2026, "Keep the receipts", 1, crate::db::Source::Ui)
+            .unwrap();
+        close_2026(&db, dir.path());
+
+        assert_eq!(
+            resolve(&db, dir.path(), &source(SourceKind::YearNotes, "2026")).unwrap(),
+            dir.path().join("snapshots/2026-notes.pdf")
+        );
+    }
+
+    #[test]
+    fn year_notes_are_not_found_without_a_kept_pdf_or_for_a_year_that_is_no_number() {
+        let (dir, db) = crate::year::tests::open_year();
+        close_2026(&db, dir.path());
+
+        for id in ["2026", "2031", "year", ""] {
+            assert!(
+                matches!(
+                    resolve(&db, dir.path(), &source(SourceKind::YearNotes, id)),
+                    Err(AppError::NotFound(_))
+                ),
+                "{id:?}"
+            );
+        }
     }
 
     #[test]

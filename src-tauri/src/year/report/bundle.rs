@@ -11,11 +11,14 @@ use ts_rs::TS;
 use super::details::{Appendix, AppendixDocument, NOTE_LINES};
 use super::layout;
 use super::model::{ReceiptSource, Report};
+use super::notes_pdf;
 use crate::db::Db;
 use crate::documents::store as documents;
 use crate::error::AppResult;
 use crate::platform::pdf::write::{self, Font, Run, Sheet};
 use crate::platform::pdf::{self, Label, Part, Pdf};
+use crate::taxyears::YearState;
+use crate::year::{close, year_notes};
 use crate::{others, payslips};
 
 /// What a bundle of the year would hold, for the export sheet.
@@ -28,6 +31,8 @@ pub struct BundleContents {
     pub missing: u32,
     pub payslip: bool,
     pub others: u32,
+    /// The year has notes.
+    pub notes: bool,
 }
 
 /// What the export adds to the report; the report itself always comes first.
@@ -39,11 +44,14 @@ pub struct BundleParts {
     pub receipts: bool,
     /// The other documents set for the year.
     pub others: bool,
+    /// The year's notes, last (ADR 0100).
+    #[serde(default)]
+    pub notes: bool,
 }
 
 impl BundleParts {
     pub fn any(self) -> bool {
-        self.receipts || self.others
+        self.receipts || self.others || self.notes
     }
 }
 
@@ -173,6 +181,7 @@ pub fn contents(db: &Db, config_dir: &Path, report: &Report) -> AppResult<Bundle
     let all = BundleParts {
         receipts: true,
         others: true,
+        notes: true,
     };
     let items = items(db, report, all)?;
     let year = report.year;
@@ -191,7 +200,30 @@ pub fn contents(db: &Db, config_dir: &Path, report: &Report) -> AppResult<Bundle
             .read(|c| payslips::annual(c, year))?
             .is_some_and(|p| p.file.is_some()),
         others,
+        notes: !year_notes::is_blank(&year_notes::text(db, year)?),
     })
+}
+
+/// The year's notes as a PDF: as a closed year's snapshot kept them, else from their text; None without notes.
+fn notes(db: &Db, config_dir: &Path, report: &Report) -> AppResult<Option<Vec<u8>>> {
+    if report.state == YearState::Closed
+        && let Some(kept) = kept_notes(db, config_dir, report.year)?
+    {
+        return Ok(Some(kept));
+    }
+    let text = year_notes::text(db, report.year)?;
+    Ok((!year_notes::is_blank(&text)).then(|| notes_pdf::pdf(report.year, &text)))
+}
+
+/// The notes PDF the year's snapshot kept. One that is gone or unreadable gives way to the text, which a closed
+/// year can't have changed since.
+fn kept_notes(db: &Db, config_dir: &Path, year: i32) -> AppResult<Option<Vec<u8>>> {
+    let Some(path) = close::snapshot_notes(db, config_dir, year)? else {
+        return Ok(None);
+    };
+    Ok(std::fs::read(path)
+        .ok()
+        .filter(|bytes| Pdf::count_of(bytes).is_some_and(|n| n > 0)))
 }
 
 /// A page in place of a PDF that is gone.
@@ -239,15 +271,15 @@ fn appendix_of(items: &[Item], first_pages: &[usize]) -> Appendix {
     appendix
 }
 
-/// The report followed by the `parts` it asks for.
+/// The report followed by the parts `asked` for.
 pub fn pdf(
     db: &Db,
     config_dir: &Path,
     report: &Report,
     identity: Option<&str>,
-    parts: BundleParts,
+    asked: BundleParts,
 ) -> AppResult<Vec<u8>> {
-    let items = items(db, report, parts)?;
+    let items = items(db, report, asked)?;
     let documents: Vec<Vec<u8>> = items
         .iter()
         .map(|item| read(config_dir, item).unwrap_or_else(|| placeholder(item)))
@@ -269,6 +301,11 @@ pub fn pdf(
         bytes,
         label: Some(item.page_label()),
     }));
+    if asked.notes
+        && let Some(bytes) = notes(db, config_dir, report)?
+    {
+        parts.push(Part { bytes, label: None });
+    }
     pdf::bundle(&parts)
 }
 
@@ -290,6 +327,7 @@ mod tests {
     const ALL: BundleParts = BundleParts {
         receipts: true,
         others: true,
+        notes: false,
     };
 
     fn pdf_of(text: &str, pages: usize) -> Vec<u8> {
@@ -470,6 +508,7 @@ mod tests {
         let parts = BundleParts {
             receipts: true,
             others: false,
+            notes: false,
         };
 
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap();
@@ -492,6 +531,7 @@ mod tests {
         let parts = BundleParts {
             receipts: false,
             others: true,
+            notes: false,
         };
 
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap();
@@ -526,18 +566,23 @@ mod tests {
     }
 
     #[test]
-    fn any_is_true_when_receipts_or_others_are_picked() {
-        for (receipts, others, expected) in [
-            (false, false, false),
-            (true, false, true),
-            (false, true, true),
-            (true, true, true),
+    fn any_is_true_when_receipts_others_or_notes_are_picked() {
+        for (receipts, others, notes, expected) in [
+            (false, false, false, false),
+            (true, false, false, true),
+            (false, true, false, true),
+            (false, false, true, true),
+            (true, true, true, true),
         ] {
-            let parts = BundleParts { receipts, others };
+            let parts = BundleParts {
+                receipts,
+                others,
+                notes,
+            };
             assert_eq!(
                 parts.any(),
                 expected,
-                "receipts {receipts}, others {others}"
+                "receipts {receipts}, others {others}, notes {notes}"
             );
         }
     }
@@ -545,15 +590,25 @@ mod tests {
     #[test]
     fn parts_deserialize_from_camel_case_names() {
         let parts: BundleParts =
-            serde_json::from_value(json!({ "receipts": true, "others": false })).unwrap();
+            serde_json::from_value(json!({ "receipts": true, "others": false, "notes": true }))
+                .unwrap();
 
         assert_eq!(
             parts,
             BundleParts {
                 receipts: true,
-                others: false
+                others: false,
+                notes: true
             }
         );
+    }
+
+    #[test]
+    fn parts_without_a_notes_field_leave_the_notes_out() {
+        let parts: BundleParts =
+            serde_json::from_value(json!({ "receipts": true, "others": true })).unwrap();
+
+        assert_eq!(parts, ALL);
     }
 
     #[test]
@@ -576,6 +631,7 @@ mod tests {
                 missing: 0,
                 payslip: true,
                 others: 2,
+                notes: false,
             }
         );
     }
@@ -587,11 +643,12 @@ mod tests {
             missing: 1,
             payslip: true,
             others: 2,
+            notes: true,
         };
 
         assert_eq!(
             serde_json::to_value(&contents).unwrap(),
-            json!({ "receipts": 3, "missing": 1, "payslip": true, "others": 2 })
+            json!({ "receipts": 3, "missing": 1, "payslip": true, "others": 2, "notes": true })
         );
     }
 
@@ -613,6 +670,7 @@ mod tests {
                 missing: 2,
                 payslip: true,
                 others: 0,
+                notes: false,
             }
         );
         assert_eq!(pages.len(), 6);
@@ -640,6 +698,7 @@ mod tests {
                 missing: 1,
                 payslip: true,
                 others: 0,
+                notes: false,
             }
         );
     }
@@ -659,6 +718,7 @@ mod tests {
                 missing: 0,
                 payslip: false,
                 others: 0,
+                notes: false,
             }
         );
         assert_eq!(pages.len(), 1);
@@ -847,6 +907,117 @@ mod tests {
                 pages[page]
             );
         }
+    }
+
+    const NOTES_ONLY: BundleParts = BundleParts {
+        receipts: false,
+        others: false,
+        notes: true,
+    };
+
+    fn write_notes(db: &Db, text: &str) {
+        year_notes::save(db, 2026, text, 1, crate::db::Source::Ui).unwrap();
+    }
+
+    fn close_2026(db: &Db, dir: &TempDir) {
+        close::close(
+            db,
+            dir.path(),
+            2026,
+            crate::settings::NumberFormat::DotDecimal,
+            crate::date::DateOrder::DayFirst,
+            NaiveDate::from_ymd_opt(2026, 11, 13).unwrap(),
+            500,
+            crate::db::Source::Ui,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn contents_reports_notes_only_when_the_year_has_some() {
+        let (dir, db) = open_year();
+        let report = report_of(&db);
+        assert!(!contents(&db, dir.path(), &report).unwrap().notes);
+
+        write_notes(&db, "Vermieter");
+        assert!(contents(&db, dir.path(), &report).unwrap().notes);
+
+        write_notes(&db, "  ");
+        assert!(!contents(&db, dir.path(), &report).unwrap().notes);
+    }
+
+    #[test]
+    fn the_notes_pages_come_last_after_the_receipts_and_the_other_documents() {
+        let (dir, db) = year_with_every_kind();
+        write_notes(&db, "Vermieter");
+        let parts = BundleParts { notes: true, ..ALL };
+
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap());
+
+        assert_eq!(pages.len(), 8);
+        assert!(pages[6].contains("Brief 1"), "{:?}", pages[6]);
+        assert!(pages[7].contains("Notizen 2026"), "{:?}", pages[7]);
+        assert!(has_words(&pages[7], "Vermieter"), "{:?}", pages[7]);
+        assert!(!pages[..7].join("\n").contains("Vermieter"));
+    }
+
+    #[test]
+    fn only_notes_are_appended_straight_after_the_report() {
+        let (dir, db) = open_year();
+        write_notes(&db, "Vermieter");
+        let report = report_of(&db);
+
+        let alone = pages_of(&pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
+
+        assert_eq!(pages.len(), alone.len() + 1);
+        assert!(has_words(pages.last().unwrap(), "Vermieter"));
+    }
+
+    #[test]
+    fn notes_stay_out_unless_asked_for_and_asking_without_notes_adds_nothing() {
+        let (dir, db) = open_year();
+        let report = report_of(&db);
+        let alone = pages_of(&pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap());
+
+        let without_notes = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
+        write_notes(&db, "Vermieter");
+        let not_asked = pages_of(&pdf(&db, dir.path(), &report, None, ALL).unwrap());
+
+        assert_eq!(without_notes, alone);
+        assert_eq!(not_asked.len(), alone.len());
+        assert!(!not_asked.join("\n").contains("Notizen 2026"));
+    }
+
+    #[test]
+    fn a_closed_year_appends_the_notes_pdf_its_snapshot_kept() {
+        let (dir, db) = open_year();
+        write_notes(&db, "Vermieter");
+        close_2026(&db, &dir);
+        let archived = pdf_of("Archiv", 2);
+        put(&dir, "snapshots/2026-notes.pdf", &archived);
+        let report = report_of(&db);
+
+        let alone = pages_of(&pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
+
+        assert_eq!(pages.len(), alone.len() + 2);
+        assert_eq!(pages[alone.len()..], pages_of(&archived)[..]);
+    }
+
+    #[test]
+    fn a_closed_year_whose_notes_pdf_is_gone_gets_its_notes_from_their_text() {
+        let (dir, db) = open_year();
+        write_notes(&db, "Vermieter");
+        close_2026(&db, &dir);
+        std::fs::remove_file(dir.path().join("snapshots/2026-notes.pdf")).unwrap();
+        let report = report_of(&db);
+
+        let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
+
+        let last = pages.last().unwrap();
+        assert!(last.contains("Notizen 2026"), "{last:?}");
+        assert!(has_words(last, "Vermieter"), "{last:?}");
     }
 
     #[test]

@@ -15,6 +15,7 @@ pub enum YearView {
     Categories,
     Months,
     Finanzonline,
+    Notes,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]

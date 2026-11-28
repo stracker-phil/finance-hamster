@@ -62,6 +62,8 @@ pub fn sequence(
             .flat_map(|g| g.documents)
             .map(|o| Target::Other { other_id: o.id })
             .collect(),
+        // One per year, shown on its own.
+        (SourceKind::YearNotes, _) => Vec::new(),
     })
 }
 

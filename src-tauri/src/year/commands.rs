@@ -310,7 +310,7 @@ pub async fn year_export(
     year: i32,
     parts: report::bundle::BundleParts,
 ) -> AppResult<bool> {
-    let name = if parts.any() {
+    let name = if parts.receipts || parts.others {
         format!("Arbeitnehmerveranlagung {year} mit Belegen.pdf")
     } else {
         format!("Arbeitnehmerveranlagung {year}.pdf")

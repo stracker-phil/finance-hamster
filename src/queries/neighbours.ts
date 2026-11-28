@@ -68,6 +68,9 @@ export function detailQuery({ kind, id }: PdfSource): { queryKey: QueryKey; quer
       return { queryKey: [...PAYSLIP_KEY, id], queryFn: () => api.payslipView(id), meta };
     case "other":
       return { queryKey: [...OTHER_KEY, id], queryFn: () => api.otherView(id), meta };
+    case "year_notes":
+      // Shown inside the tax year page only, never as a page of its own.
+      throw new Error("A year's notes have no detail page");
   }
 }
 
