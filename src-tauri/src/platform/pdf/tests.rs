@@ -315,17 +315,24 @@ mod bundling {
     }
 
     #[test]
-    fn a_label_goes_on_the_first_page_of_its_part_only() {
+    fn a_label_goes_on_every_page_of_its_part_with_the_page_number_when_there_are_several() {
         let labelled = bundle(&[
             part("Alpha", 3, Some("B1 · KZ 720")),
             part("Beta", 2, Some("B2 · KZ 721")),
+            part("Gamma", 1, Some("B3 · KZ 722")),
         ])
         .expect("bundle");
-        let plain = bundle(&[part("Alpha", 3, None), part("Beta", 2, None)]).expect("bundle");
+        let plain = bundle(&[
+            part("Alpha", 3, None),
+            part("Beta", 2, None),
+            part("Gamma", 1, None),
+        ])
+        .expect("bundle");
 
-        assert_eq!(count(&labelled, b"/FreeText"), 2);
+        assert_eq!(count(&labelled, b"/FreeText"), (3 + 3) + (2 + 2) + 1);
+        assert_eq!(count(&labelled, b"/Square"), 0);
         assert_eq!(count(&plain, b"/FreeText"), 0);
-        assert_eq!(Pdf::count_of(&labelled), Some(5));
+        assert_eq!(Pdf::count_of(&labelled), Some(6));
     }
 
     #[test]
@@ -336,17 +343,26 @@ mod bundling {
         ])
         .expect("bundle");
 
-        assert_eq!(count(&bytes, b"/FreeText"), 1);
+        assert_eq!(count(&bytes, b"/FreeText"), 2 + 2);
         assert_eq!(Pdf::count_of(&bytes), Some(3));
     }
 
     #[test]
-    fn a_stamp_without_a_note_adds_one_free_text_and_no_frame_on_the_first_page_only() {
-        let bytes = bundle(&[part("Alpha", 2, Some("A1 · Anlage"))]).expect("bundle");
+    fn a_single_page_part_gets_a_stamp_without_a_page_number() {
+        let bytes = bundle(&[part("Alpha", 1, Some("A1 · Anlage"))]).expect("bundle");
 
         assert_eq!(count(&bytes, b"/FreeText"), 1);
         assert_eq!(count(&bytes, b"/Square"), 0);
-        assert_eq!(Pdf::count_of(&bytes), Some(2));
+        assert_eq!(Pdf::count_of(&bytes), Some(1));
+    }
+
+    #[test]
+    fn a_stamp_without_a_note_adds_no_frame_on_any_page() {
+        let bytes = bundle(&[part("Alpha", 3, Some("A1 · Anlage"))]).expect("bundle");
+
+        assert_eq!(count(&bytes, b"/FreeText"), 6);
+        assert_eq!(count(&bytes, b"/Square"), 0);
+        assert_eq!(Pdf::count_of(&bytes), Some(3));
     }
 
     #[test]
@@ -360,7 +376,7 @@ mod bundling {
         .expect("bundle");
 
         assert_eq!(count(&bytes, b"/Square"), 1);
-        assert_eq!(count(&bytes, b"/FreeText"), 3);
+        assert_eq!(count(&bytes, b"/FreeText"), 6);
         assert_eq!(Pdf::count_of(&bytes), Some(2));
     }
 

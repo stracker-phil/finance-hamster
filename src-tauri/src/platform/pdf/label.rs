@@ -1,5 +1,6 @@
-//! The label on a bundled document's first page: its stamp at the top right, always in the same place, and
-//! under it the owner's note in a framed box headed "NOTIZ", so it reads as added, not as part of the document.
+//! The label on a bundled document's pages: its stamp at the top right, always in the same place, on a document
+//! of several pages its page number, and on the first page the owner's note in a framed box headed "NOTIZ", so it
+//! reads as added, not as part of the document.
 
 use objc2::AnyThread;
 use objc2::rc::Retained;
@@ -25,6 +26,7 @@ pub struct Label {
 const MM: f64 = 72.0 / 25.4;
 const MARGIN: f64 = 8.0 * MM;
 const STAMP_SIZE: f64 = 11.0;
+const PAGE_OF_SIZE: f64 = 7.0;
 const BOX_WIDTH: f64 = 70.0 * MM;
 const BOX_GAP: f64 = 2.0 * MM;
 const PADDING: f64 = 2.5 * MM;
@@ -48,36 +50,56 @@ pub fn wrap_note(note: &str, most: usize) -> Vec<String> {
     metrics::wrap(Font::Helvetica, NOTE_SIZE as f32, note, width as f32, most)
 }
 
-pub(super) fn label_page(page: &PDFPage, label: &Label) {
+/// Labels page `index` of a `count`-page document.
+pub(super) fn label_page(page: &PDFPage, label: &Label, index: usize, count: usize) {
     // SAFETY: a plain getter on a page.
     let crop = unsafe { page.boundsForBox(PDFDisplayBox::CropBox) };
     let right = crop.origin.x + crop.size.width - MARGIN;
     let top = crop.origin.y + crop.size.height - MARGIN;
-    let stamp_bottom = add_stamp(page, &label.stamp, right, top);
-    if !label.note.is_empty() {
-        add_note_box(page, &label.note, right, stamp_bottom - BOX_GAP);
+    let black = NSColor::blackColor();
+    let mut bottom = add_tag(
+        page,
+        &label.stamp,
+        Font::HelveticaBold,
+        STAMP_SIZE,
+        &black,
+        right,
+        top,
+    );
+    if count > 1 {
+        let grey = NSColor::colorWithWhite_alpha(HEADING_GREY, 1.0);
+        let page_of = format!("{} von {count}", index + 1);
+        bottom = add_tag(
+            page,
+            &page_of,
+            Font::Helvetica,
+            PAGE_OF_SIZE,
+            &grey,
+            right,
+            bottom,
+        );
+    }
+    if index == 0 && !label.note.is_empty() {
+        add_note_box(page, &label.note, right, bottom - BOX_GAP);
     }
 }
 
-/// The stamp, its right edge at `right`; returns where its box ends below.
-fn add_stamp(page: &PDFPage, stamp: &str, right: f64, top: f64) -> f64 {
-    let width = f64::from(metrics::width(
-        Font::HelveticaBold,
-        STAMP_SIZE as f32,
-        stamp,
-    )) + INSET_X;
-    let height = STAMP_SIZE * LINE_HEIGHT + INSET_Y;
+/// One line on white, its right edge at `right` and its top at `top`; returns where its box ends below.
+fn add_tag(
+    page: &PDFPage,
+    contents: &str,
+    font: Font,
+    size: f64,
+    color: &NSColor,
+    right: f64,
+    top: f64,
+) -> f64 {
+    let width = f64::from(metrics::width(font, size as f32, contents)) + INSET_X;
+    let height = size * LINE_HEIGHT + INSET_Y;
     let bounds = rect(right - width, top - height, width, height);
     add(
         page,
-        &text(
-            bounds,
-            stamp,
-            Font::HelveticaBold,
-            STAMP_SIZE,
-            &NSColor::blackColor(),
-            &NSColor::whiteColor(),
-        ),
+        &text(bounds, contents, font, size, color, &NSColor::whiteColor()),
     );
     top - height
 }

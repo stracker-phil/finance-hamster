@@ -190,13 +190,13 @@ fn glyphs(page: &PDFPage) -> Vec<Glyph> {
     }
 }
 
-/// One PDF of a bundle, with the label its first page gets.
+/// One PDF of a bundle, with the label its pages get.
 pub struct Part {
     pub bytes: Vec<u8>,
     pub label: Option<Label>,
 }
 
-/// The parts' pages one after the other, each part's first page labelled; a part that isn't a readable PDF
+/// The parts' pages one after the other, every page of a labelled part stamped; a part that isn't a readable PDF
 /// fails the whole bundle, so callers put a placeholder page in its place.
 pub fn bundle(parts: &[Part]) -> AppResult<Vec<u8>> {
     // SAFETY: a new, empty document.
@@ -204,12 +204,11 @@ pub fn bundle(parts: &[Part]) -> AppResult<Vec<u8>> {
     let mut at = 0;
     for part in parts {
         let pdf = Pdf::from_bytes(&part.bytes)?;
-        for index in 0..pdf.page_count() {
+        let count = pdf.page_count();
+        for index in 0..count {
             let page = pdf.page(index)?.copy();
-            if index == 0
-                && let Some(label) = &part.label
-            {
-                label::label_page(&page, label);
+            if let Some(label) = &part.label {
+                label::label_page(&page, label, index, count);
             }
             // SAFETY: `at` is the document's page count, the next free index.
             unsafe { document.insertPage_atIndex(&page, at) };
