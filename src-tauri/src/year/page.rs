@@ -94,7 +94,7 @@ pub struct YearRow {
     pub id: String,
     pub kind: RowKind,
     pub title: String,
-    /// `10 Nov · 60 % of €22.48`.
+    /// `10 Nov · €22.48 · 60 % for work`.
     pub detail: String,
     /// What it counts, `€13.49`.
     pub amount: String,

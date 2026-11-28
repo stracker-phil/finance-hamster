@@ -226,12 +226,12 @@ pub fn document(
     if let (Some(estimate), Some(spread)) = (estimate.as_mut(), depreciation.as_ref())
         && let Some(first) = spread.slices.first()
     {
-        estimate.formula = tr!(
+        estimate.formula = Some(tr!(
             "year 1 of {} · {} in total",
             "Jahr 1 von {} · {} insgesamt",
             spread.years,
             spread.cost
-        );
+        ));
         estimate.anv = first.amount.clone();
     }
     Ok(DocumentView {

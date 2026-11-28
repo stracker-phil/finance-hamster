@@ -1396,9 +1396,9 @@ fn the_page_of_a_dated_document_shows_its_lines_amount_vendor_items_and_estimate
             work_share: 60,
             estimate: Some(Estimate {
                 work_share: 60,
-                share_hint: Some("from the item: 40 % private".into()),
+                default_share: 60,
                 anv: "€34.14".into(),
-                formula: "€56.90 × 60 %".into(),
+                formula: Some("€56.90 · 60 % for work".into()),
                 gwg: None,
             }),
             note: "Seminar".into(),
@@ -5434,7 +5434,7 @@ fn a_depreciated_documents_estimate_counts_only_the_first_slice_with_a_year_one_
         let estimate = page(&db, "pc").estimate.unwrap();
 
         assert_eq!(estimate.anv, anv, "{date}");
-        assert_eq!(estimate.formula, formula, "{date}");
+        assert_eq!(estimate.formula.as_deref(), Some(formula), "{date}");
     }
 }
 
@@ -5446,7 +5446,10 @@ fn a_depreciated_estimate_uses_the_work_share_cost_in_its_formula() {
     let estimate = page(&db, "pc").estimate.unwrap();
 
     assert_eq!(estimate.anv, "€500.00");
-    assert_eq!(estimate.formula, "year 1 of 3 · €1,500.00 in total");
+    assert_eq!(
+        estimate.formula.as_deref(),
+        Some("year 1 of 3 · €1,500.00 in total")
+    );
 }
 
 #[test]
@@ -5458,7 +5461,7 @@ fn a_document_counted_in_full_keeps_its_share_formula_and_full_estimate() {
 
     assert_eq!(page(&db, "pc").depreciation, None);
     assert_eq!(estimate.anv, "€450.00");
-    assert_eq!(estimate.formula, "€900.00 × 50 %");
+    assert_eq!(estimate.formula.as_deref(), Some("€900.00 · 50 % for work"));
 }
 
 #[test]

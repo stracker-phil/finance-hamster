@@ -18,6 +18,11 @@ pub fn default_work_share(ruleset: Option<&Ruleset>, item_key: Option<&str>) -> 
     100 - i64::from(private.min(100))
 }
 
+/// `60 % for work`: how every view names a work share.
+pub fn work_share_text(work_share: i64) -> String {
+    tr!("{work_share} % for work", "{work_share} % beruflich")
+}
+
 /// The ANV amount of `paid_cents` at `work_share` percent, rounded half away from zero; a refund stays negative.
 pub fn anv_cents(paid_cents: i64, work_share: i64) -> i64 {
     paid_cents.signum() * ((paid_cents.abs() * work_share + 50) / 100)
@@ -28,12 +33,12 @@ pub fn anv_cents(paid_cents: i64, work_share: i64) -> i64 {
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct Estimate {
     pub work_share: i64,
-    /// `from the item: 40 % private`.
-    pub share_hint: Option<String>,
+    /// The item's work share, which a new document starts with.
+    pub default_share: i64,
     /// `€72.74`.
     pub anv: String,
-    /// `€121.23 × 60 %`.
-    pub formula: String,
+    /// `€121.23 · 60 % for work`; None when all of it counts.
+    pub formula: Option<String>,
     /// `Counts over several years: it cost more than €1,000.00.`; None when it counts fully this year.
     pub gwg: Option<String>,
 }
@@ -49,9 +54,6 @@ pub fn estimate(
     let item = ruleset
         .zip(item_key)
         .and_then(|(r, key)| r.items.iter().find(|i| i.key == key));
-    let share_hint = item
-        .and_then(|i| i.private_share)
-        .map(|p| tr!("from the item: {p} % private", "vom Posten: {p} % privat"));
     let anv = anv_cents(paid_cents, work_share);
     // Said only when the amount doesn't simply count in full this year.
     let gwg = ruleset.zip(item).and_then(|(r, i)| {
@@ -66,9 +68,10 @@ pub fn estimate(
     });
     Estimate {
         work_share,
-        share_hint,
+        default_share: default_work_share(ruleset, item_key),
         anv: eur(anv),
-        formula: format!("{} × {work_share} %", eur(paid_cents)),
+        formula: (work_share != 100)
+            .then(|| format!("{} · {}", eur(paid_cents), work_share_text(work_share))),
         gwg,
     }
 }
@@ -145,11 +148,53 @@ mod tests {
             estimate_of(Some("phone"), 12_123, 60, NumberFormat::DotDecimal),
             Estimate {
                 work_share: 60,
-                share_hint: Some("from the item: 40 % private".into()),
+                default_share: 60,
                 anv: "€72.74".into(),
-                formula: "€121.23 × 60 %".into(),
+                formula: Some("€121.23 · 60 % for work".into()),
                 gwg: None,
             }
+        );
+    }
+
+    #[test]
+    fn the_estimate_carries_the_items_default_share_beside_the_chosen_one() {
+        for (item, chosen, expected) in [
+            (Some("phone"), 100, 60),
+            (Some("phone"), 25, 60),
+            (Some("books"), 50, 100),
+            (None, 50, 100),
+        ] {
+            let estimate = estimate_of(item, 12_123, chosen, NumberFormat::DotDecimal);
+
+            assert_eq!(estimate.work_share, chosen, "{item:?}");
+            assert_eq!(estimate.default_share, expected, "{item:?}");
+        }
+    }
+
+    #[test]
+    fn there_is_no_formula_when_all_of_it_counts() {
+        let estimate = estimate_of(Some("phone"), 12_123, 100, NumberFormat::DotDecimal);
+
+        assert_eq!(estimate.formula, None);
+        assert_eq!(estimate.anv, "€121.23");
+    }
+
+    #[test]
+    fn a_work_share_reads_in_english_and_german() {
+        assert_eq!(work_share_text(60), "60 % for work");
+        let german = crate::i18n::with_lang(crate::settings::Language::De, || work_share_text(60));
+        assert_eq!(german, "60 % beruflich");
+    }
+
+    #[test]
+    fn the_formula_reads_in_german() {
+        let estimate = crate::i18n::with_lang(crate::settings::Language::De, || {
+            estimate_of(Some("phone"), 12_123, 60, NumberFormat::CommaDecimal)
+        });
+
+        assert_eq!(
+            estimate.formula.as_deref(),
+            Some("€121,23 · 60 % beruflich")
         );
     }
 
@@ -158,7 +203,7 @@ mod tests {
         let estimate = estimate_of(Some("phone"), 12_123, 60, NumberFormat::CommaDecimal);
 
         assert_eq!(estimate.anv, "€72,74");
-        assert_eq!(estimate.formula, "€121,23 × 60 %");
+        assert_eq!(estimate.formula.as_deref(), Some("€121,23 · 60 % for work"));
     }
 
     #[test]
@@ -166,28 +211,23 @@ mod tests {
         let estimate = estimate_of(Some("phone"), -12_123, 60, NumberFormat::DotDecimal);
 
         assert_eq!(estimate.anv, "\u{2212}€72.74");
-        assert_eq!(estimate.formula, "\u{2212}€121.23 × 60 %");
+        assert_eq!(
+            estimate.formula.as_deref(),
+            Some("\u{2212}€121.23 · 60 % for work")
+        );
     }
 
     #[test]
-    fn without_a_ruleset_or_an_item_there_is_no_hint_and_no_gwg_note() {
+    fn without_a_ruleset_or_an_item_there_is_no_default_share_and_no_gwg_note() {
         for estimate in [
             estimate(None, 12_123, Some("phone"), 100, NumberFormat::DotDecimal),
             estimate_of(None, 12_123, 100, NumberFormat::DotDecimal),
             estimate_of(Some("unknown"), 12_123, 100, NumberFormat::DotDecimal),
         ] {
-            assert_eq!(estimate.share_hint, None);
+            assert_eq!(estimate.default_share, 100);
             assert_eq!(estimate.gwg, None);
             assert_eq!(estimate.anv, "€121.23");
         }
-    }
-
-    #[test]
-    fn an_item_without_a_private_share_gives_no_share_hint() {
-        let estimate = estimate_of(Some("books"), 2_000, 100, NumberFormat::DotDecimal);
-
-        assert_eq!(estimate.share_hint, None);
-        assert_eq!(estimate.gwg, None);
     }
 
     #[test]
@@ -243,9 +283,9 @@ mod tests {
             serde_json::to_value(&estimate).unwrap(),
             json!({
                 "workShare": 60,
-                "shareHint": "from the item: 40 % private",
+                "defaultShare": 60,
                 "anv": "€72.74",
-                "formula": "€121.23 × 60 %",
+                "formula": "€121.23 · 60 % for work",
                 "gwg": null
             })
         );

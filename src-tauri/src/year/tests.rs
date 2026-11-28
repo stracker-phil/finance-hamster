@@ -617,7 +617,7 @@ fn a_document_counts_what_was_paid_times_its_work_share_and_other_years_stay_out
             id: "doc-b".into(),
             kind: RowKind::Document,
             title: "doc-b".into(),
-            detail: "2 Nov · 60 % of €120.00".into(),
+            detail: "2 Nov · €120.00 · 60 % for work".into(),
             amount: "€72.00".into(),
             draft: false,
             carried_from: None,
@@ -2197,7 +2197,7 @@ fn the_work_share_is_applied_before_the_gwg_limit_is_compared() {
         rows_of(&page, "720"),
         [slice_row(
             "pc",
-            "10 Mar · 40 % of €1,000.00",
+            "10 Mar · €1,000.00 · 40 % for work",
             "€400.00",
             None,
             false
@@ -2517,7 +2517,7 @@ fn a_refund_linked_to_a_document_is_netted_against_its_charge_in_the_year() {
             id: "doc-p".into(),
             kind: RowKind::Document,
             title: "doc-p".into(),
-            detail: "14 Oct · 60 % of €70.00".into(),
+            detail: "14 Oct · €70.00 · 60 % for work".into(),
             amount: "€42.00".into(),
             draft: false,
             carried_from: None,

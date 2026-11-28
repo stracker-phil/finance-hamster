@@ -386,17 +386,25 @@ describe("DocumentForm", () => {
 
   describe("ANV estimate", () => {
     it("shows the amount, its formula and the tax year it counts in", () => {
-      renderForm();
+      renderForm({ workShare: 60, estimate: estimate() });
 
       expect(screen.getByText("Counts in Tax year 2026")).toBeTruthy();
-      expect(screen.getByText("€121.23 × 100 %")).toBeTruthy();
+      expect(screen.getByText("€72.74")).toBeTruthy();
+      expect(screen.getByText("€121.23 · 60 % for work")).toBeTruthy();
+    });
+
+    it("shows no formula when there is none", () => {
+      renderForm({ estimate: estimate({ anv: "€99.00", formula: null }) });
+
+      expect(screen.getByText("€99.00")).toBeTruthy();
+      expect(screen.queryByText(/· \d+ % for work/)).toBeNull();
     });
 
     it("is absent until the amount paid is known", () => {
       renderForm({ estimate: null });
 
       expect(screen.queryByText(/Counts in/)).toBeNull();
-      expect(screen.queryByRole("button", { name: "Partly private use…" })).toBeNull();
+      expect(screen.queryByRole("switch", { name: /Usual use/ })).toBeNull();
     });
 
     describe("GWG line", () => {
@@ -415,38 +423,26 @@ describe("DocumentForm", () => {
       });
     });
 
-    it("hides the work share behind Partly private use… while it is 100", async () => {
-      renderForm();
-      expect(screen.queryByLabelText("Work share")).toBeNull();
-
-      await userEvent.click(screen.getByRole("button", { name: "Partly private use…" }));
-
-      expect(screen.getByLabelText<HTMLInputElement>("Work share").value).toBe("100");
-    });
-
-    it("shows the work share and its hint at once when it is below 100", () => {
+    it("offers the usual use switch on, without the work share pop-up, while the share is the default", () => {
       renderForm({ workShare: 60, estimate: estimate() });
 
-      expect(screen.getByLabelText<HTMLInputElement>("Work share").value).toBe("60");
-      expect(screen.getByText("from the item: 40 % private")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Partly private use…" })).toBeNull();
+      expect(screen.getByRole<HTMLInputElement>("switch", { name: "Usual use (60 % for work)" }).checked).toBe(true);
+      expect(screen.queryByRole("button", { name: "Work share" })).toBeNull();
     });
 
-    it("saves the typed work share as typed", async () => {
-      renderForm({ workShare: 60, estimate: estimate() });
+    it("saves a work share picked from the pop-up", async () => {
+      renderForm({ workShare: 60, estimate: estimate({ defaultShare: 100 }) });
 
-      await typeInto("Work share", "75");
-      await userEvent.tab();
+      await choose(userEvent, "Work share", "80 %");
 
-      expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "workShare", value: "75" });
+      expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "workShare", value: "80" });
     });
 
     it("shows the field error of a refused work share", async () => {
       mocked.documentEdit.mockRejectedValue({ kind: "invalid_input", message: "x", code: null, field: { path: "document.workShare", message: "A share between 0 and 100 %" } });
-      renderForm({ workShare: 60, estimate: estimate() });
+      renderForm({ workShare: 60, estimate: estimate({ defaultShare: 100 }) });
 
-      await typeInto("Work share", "150");
-      await userEvent.tab();
+      await choose(userEvent, "Work share", "80 %");
 
       expect((await screen.findByRole("alert")).textContent).toBe("A share between 0 and 100 %");
       expect(useStore.getState().toasts).toEqual([]);

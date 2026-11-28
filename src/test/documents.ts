@@ -25,7 +25,7 @@ export function documentView(patch: Partial<DocumentView> = {}): DocumentView {
     ],
     itemKey: "kz-169",
     workShare: 100,
-    estimate: estimate({ workShare: 100, shareHint: null, anv: "€121.23", formula: "€121.23 × 100 %" }),
+    estimate: estimate({ workShare: 100, defaultShare: 100, anv: "€121.23", formula: null }),
     note: "",
     invoiceAmount: null,
     invoiceCurrency: "EUR",
@@ -166,5 +166,5 @@ export function depreciationView(patch: Partial<DepreciationView> = {}): Depreci
 
 /** A demo estimate of what an invoice counts as, with `patch` applied. */
 export function estimate(patch: Partial<Estimate> = {}): Estimate {
-  return { workShare: 60, shareHint: "from the item: 40 % private", anv: "€72.74", formula: "€121.23 × 60 %", gwg: null, ...patch };
+  return { workShare: 60, defaultShare: 60, anv: "€72.74", formula: "€121.23 · 60 % for work", gwg: null, ...patch };
 }

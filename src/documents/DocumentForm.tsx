@@ -8,6 +8,7 @@ import { DepreciationBlock } from "./DepreciationBlock";
 import { StandingInvoice } from "./StandingInvoice";
 import { DocumentState } from "./DocumentState";
 import { LinePicker } from "./LinePicker";
+import { WorkShareField } from "./WorkShareField";
 import { useT } from "../i18n";
 
 /** The fields that show their own errors. */
@@ -19,7 +20,6 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
   const { errors, save } = useFieldSave((change: DocumentEdit) => api.documentEdit(doc.id, change), FIELDS);
   const [picking, setPicking] = useState(false);
   const [moreOpen, setMoreOpen] = useState(doc.invoiceAmount !== null);
-  const [shareOpen, setShareOpen] = useState(doc.workShare !== 100);
   const locked = doc.state !== "draft";
   const text = useT().documents.form;
   return (
@@ -117,29 +117,9 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
             <div className="add-doc__hint">{doc.year ? text.countsIn(doc.year) : text.countsAs}</div>
             <div className="anv-result__figure">
               <span className="anv-result__amount">{doc.estimate.anv}</span>
-              <span className="add-doc__hint">{doc.estimate.formula}</span>
+              {doc.estimate.formula && <span className="add-doc__hint">{doc.estimate.formula}</span>}
             </div>
-            {shareOpen ? (
-              <div className="anv-result__share">
-                <label htmlFor={`${id}-share`}>{text.workShare}</label>
-                <span className="anv-result__percent">
-                  <SavedInput id={`${id}-share`} value={String(doc.workShare)} inputMode="numeric" className="anv-result__input" onSave={(text) => save({ field: "workShare", value: text })} />
-                  <span className="add-doc__hint">%</span>
-                </span>
-                {/* An error takes the hint's place, so nothing below moves. */}
-                {errors["document.workShare"] ? (
-                  <span className="form-field__error anv-result__wide" role="alert">
-                    {errors["document.workShare"]}
-                  </span>
-                ) : (
-                  doc.estimate.shareHint && <span className="add-doc__hint anv-result__wide">{doc.estimate.shareHint}</span>
-                )}
-              </div>
-            ) : (
-              <button type="button" className="link-btn anv-result__more" onClick={() => setShareOpen(true)}>
-                {text.partlyPrivate}
-              </button>
-            )}
+            <WorkShareField key={doc.id} share={doc.workShare} defaultShare={doc.estimate.defaultShare} error={errors["document.workShare"]} onSave={(value) => save({ field: "workShare", value })} />
           </div>
         )}
         {doc.estimate?.gwg && !doc.depreciation && <div className="add-doc__hint add-doc__gwg">{doc.estimate.gwg}</div>}

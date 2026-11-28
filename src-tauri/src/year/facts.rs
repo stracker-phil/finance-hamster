@@ -358,14 +358,11 @@ fn placed_document(
     let counted = paid.map(|p| anv_cents(p, doc.work_share)).unwrap_or(0);
     let shown = day_text(&day, order);
     let detail = match paid {
-        Some(p) if doc.work_share != 100 => {
-            crate::tr!(
-                "{shown} · {} % of {}",
-                "{shown} · {} % von {}",
-                doc.work_share,
-                eur(p, format)
-            )
-        }
+        Some(p) if doc.work_share != 100 => format!(
+            "{shown} · {} · {}",
+            eur(p, format),
+            crate::documents::amounts::work_share_text(doc.work_share)
+        ),
         Some(_) => shown,
         None => crate::tr!(
             "{shown} · amount paid missing",

@@ -440,17 +440,17 @@ export type ErrorKind = "io" | "invalid_input" | "not_found" | "internal";
 
 export type Estimate = { workShare: number, 
 /**
- * `from the item: 40 % private`.
+ * The item's work share, which a new document starts with.
  */
-shareHint: string | null, 
+defaultShare: number, 
 /**
  * `€72.74`.
  */
 anv: string, 
 /**
- * `€121.23 × 60 %`.
+ * `€121.23 · 60 % for work`; None when all of it counts.
  */
-formula: string, 
+formula: string | null, 
 /**
  * `Counts over several years: it cost more than €1,000.00.`; None when it counts fully this year.
  */
@@ -1552,7 +1552,7 @@ entryDate: string, archived: number, };
 
 export type YearRow = { id: string, kind: RowKind, title: string, 
 /**
- * `10 Nov · 60 % of €22.48`.
+ * `10 Nov · €22.48 · 60 % for work`.
  */
 detail: string, 
 /**

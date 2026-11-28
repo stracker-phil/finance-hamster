@@ -163,11 +163,18 @@ describe("AddDocumentSheet", () => {
   });
 
   describe("estimate", () => {
-    it("asks for the preselected line and item, and shows what counts", async () => {
+    it("asks for the preselected line and item, and shows what counts with its formula", async () => {
       renderSheet();
 
-      expect(await screen.findByText(/Counts as €72.74 \(€121.23 × 60 %\)\. It is saved as a draft; finish it whenever you like\./)).toBeTruthy();
+      expect(await screen.findByText(/Counts as €72\.74 \(€121\.23 · 60 % for work\)\. It is saved as a draft/)).toBeTruthy();
       expect(mocked.documentEstimate).toHaveBeenCalledWith("line-1", "kz-169");
+    });
+
+    it("shows what counts without parentheses when the estimate has no formula", async () => {
+      mocked.documentEstimate.mockResolvedValue(estimate({ anv: "€121.23", formula: null }));
+      renderSheet();
+
+      expect(await screen.findByText(/Counts as €121\.23\. It is saved as a draft/)).toBeTruthy();
     });
 
     it("shows the GWG text as a plain hint without an icon when the estimate has one", async () => {
