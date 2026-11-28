@@ -779,6 +779,12 @@ evidence: string | null, } | { "kind": "trip", itemKey: string, date: string, km
  */
 export type NumberFormat = "dot_decimal" | "comma_decimal";
 
+export type OpenDocument = { id: string, title: string, 
+/**
+ * `9 Nov 2026 · €129.00`, `No payment date`.
+ */
+detail: string, };
+
 /**
  * One change to an other document; a blank date clears it.
  */

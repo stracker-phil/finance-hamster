@@ -237,6 +237,20 @@ pub async fn document_line_options(
     )
 }
 
+/// The year's drafts without a bank line, to give one a line from the tax year page.
+#[tauri::command]
+pub async fn documents_open(
+    state: State<'_, AppState>,
+    year: i32,
+) -> AppResult<Vec<super::open::OpenDocument>> {
+    super::open::for_year(
+        &state.db(),
+        year,
+        state.settings.get().number_format,
+        DateOrder::system(),
+    )
+}
+
 #[tauri::command]
 pub async fn documents_list(
     state: State<'_, AppState>,

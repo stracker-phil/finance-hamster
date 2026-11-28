@@ -10,6 +10,7 @@ export const LOG_KEY = ["year-log"] as const;
 export const ARCHIVE_KEY = ["archive"] as const;
 export const DELETIONS_KEY = ["deletions"] as const;
 export const ESTIMATE_KEY = ["document-estimate"] as const;
+export const OPEN_DOCUMENTS_KEY = ["open-documents"] as const;
 
 export const useDocument = (id: string, enabled = true) => useQuery({ queryKey: [...DOCUMENT_KEY, id], queryFn: () => api.documentView(id), enabled, meta: { quiet: true } });
 
@@ -31,3 +32,6 @@ export const useDocumentEstimate = (lineId: string | null, itemKey: string) =>
   useQuery({ queryKey: [...ESTIMATE_KEY, lineId, itemKey], queryFn: () => api.documentEstimate(lineId, itemKey || null) });
 
 export const useDeletions = () => useQuery({ queryKey: DELETIONS_KEY, queryFn: api.deletionLog });
+
+/** The drafts of `year` without a bank line. */
+export const useOpenDocuments = (year: number) => useQuery({ queryKey: [...OPEN_DOCUMENTS_KEY, year], queryFn: () => api.documentsOpen(year) });

@@ -8,7 +8,7 @@ import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { account } from "../test/accounts";
 import { renderWithQuery } from "../test/renderWithQuery";
-import { accountStatements, archivedDocument, deletionView, documentGroup, estimate, documentRow, documentView, historyEntry, lineChoice, otherGroup, otherListRow, otherView, statementListRow, statementView, vendorView, vendorsView } from "../test/documents";
+import { accountStatements, archivedDocument, deletionView, documentGroup, estimate, documentRow, documentView, historyEntry, lineChoice, openDocument, otherGroup, otherListRow, otherView, statementListRow, statementView, vendorView, vendorsView } from "../test/documents";
 import { fileProblem, lastFileCheck, statusGroup } from "../test/integrity";
 import { payslipView, payslipsYear } from "../test/payslips";
 import { ruleForm, ruleView, rulesView } from "../test/lineRules";
@@ -19,7 +19,7 @@ import { step, todayView } from "../test/today";
 import { categoryChoice, elsewhere, yearPage } from "../test/year";
 import { useAccounts } from "./accounts";
 import { useCommands } from "./commands";
-import { useArchive, useDeletions, useDocument, useDocumentEstimate, useDocumentHistory, useDocumentLineOptions, useDocuments, useVendors, useYearLog } from "./documents";
+import { useArchive, useDeletions, useDocument, useDocumentEstimate, useDocumentHistory, useDocumentLineOptions, useDocuments, useOpenDocuments, useVendors, useYearLog } from "./documents";
 import { useLastFileCheck, useStatus } from "./integrity";
 import { useLineRules, useRulePreview } from "./lineRules";
 import { usePayslip, usePayslipsYear } from "./payslips";
@@ -381,6 +381,36 @@ describe("useEvents", () => {
       for (const key of Object.keys(shown) as (keyof typeof shown)[]) {
         if (!(refreshed as readonly string[]).includes(key)) expect(screen.getByText(shown[key][0])).toBeTruthy();
       }
+    });
+  });
+
+  describe("open documents", () => {
+    function OpenDocumentsProbe() {
+      useEvents();
+      const { data } = useOpenDocuments(2026);
+      return <p>Open: {data?.map((d) => d.title).join(", ")}</p>;
+    }
+
+    it.each(["documents", "vendors", "document_links", "deletions"])("refetches the open documents when data_changed names the %s table", async (table) => {
+      mocked.documentsOpen.mockResolvedValue([openDocument({ title: "Old Draft" })]);
+      renderWithQuery(<OpenDocumentsProbe />);
+      await screen.findByText("Open: Old Draft");
+      mocked.documentsOpen.mockResolvedValue([openDocument({ title: "New Draft" })]);
+
+      await emitDataChanged([table]);
+
+      expect(await screen.findByText("Open: New Draft")).toBeTruthy();
+    });
+
+    it("keeps the open documents when data_changed names an unrelated table", async () => {
+      mocked.documentsOpen.mockResolvedValue([openDocument({ title: "Old Draft" })]);
+      renderWithQuery(<OpenDocumentsProbe />);
+      await screen.findByText("Open: Old Draft");
+      mocked.documentsOpen.mockResolvedValue([openDocument({ title: "New Draft" })]);
+
+      await emitDataChanged(["accounts"]);
+
+      expect(screen.getByText("Open: Old Draft")).toBeTruthy();
     });
   });
 

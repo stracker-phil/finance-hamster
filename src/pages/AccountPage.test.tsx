@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -192,6 +192,73 @@ describe("AccountPage", () => {
 
       await screen.findByRole("region", { name: "Nr. 010/2026" });
       expect(scrolled).toEqual([]);
+    });
+  });
+
+  describe("opened for one line", () => {
+    let scrolled: { element: Element; options: ScrollIntoViewOptions | undefined }[];
+
+    beforeEach(() => {
+      scrolled = [];
+      Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+        scrolled.push({ element: this, options: options as ScrollIntoViewOptions | undefined });
+      };
+      mocked.accountLines.mockResolvedValue(
+        accountLines({ groups: [statementGroup({ lines: [lineView({ id: "line-1", title: "Example Market", status: "anv", action: "anv", itemKey: "kz-169" }), lineView({ id: "line-2", title: "Example Cinema" })] })] }),
+      );
+    });
+
+    afterEach(() => {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+
+    it("scrolls that line to the middle and flashes it", async () => {
+      render(<AccountPage accountId="acc-1" lineId="line-2" />);
+
+      const row = await screen.findByRole("button", { name: "Change Example Cinema" });
+      await waitFor(() => expect(scrolled).toEqual([{ element: row, options: { block: "center" } }]));
+      expect(row.classList.contains("flash")).toBe(true);
+      expect(screen.getByRole("button", { name: "Change Example Market" }).classList.contains("flash")).toBe(false);
+    });
+
+    it("stops flashing when the animation ends", async () => {
+      render(<AccountPage accountId="acc-1" lineId="line-2" />);
+      const row = await screen.findByRole("button", { name: "Change Example Cinema" });
+      await waitFor(() => expect(row.classList.contains("flash")).toBe(true));
+
+      fireEvent.animationEnd(row);
+
+      expect(row.classList.contains("flash")).toBe(false);
+    });
+
+    it("opens the change sheet for that line when asked to edit it", async () => {
+      render(withMenus(<AccountPage accountId="acc-1" lineId="line-1" edit />));
+
+      const dialog = await screen.findByRole("dialog", { name: "What is this line?" });
+      expect(within(dialog).getByText("Example Market · −€22.48")).toBeTruthy();
+    });
+
+    it("opens no sheet when it only shows the line", async () => {
+      render(withMenus(<AccountPage accountId="acc-1" lineId="line-1" edit={false} />));
+
+      await waitFor(() => expect(scrolled).toHaveLength(1));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("flashes and scrolls nothing when no line was asked for", async () => {
+      render(<AccountPage accountId="acc-1" />);
+
+      const row = await screen.findByRole("button", { name: "Change Example Cinema" });
+      expect(scrolled).toEqual([]);
+      expect(row.classList.contains("flash")).toBe(false);
+    });
+
+    it("flashes and scrolls nothing when the line is not among the lines", async () => {
+      render(<AccountPage accountId="acc-1" lineId="line-gone" edit />);
+
+      await screen.findByRole("button", { name: "Change Example Cinema" });
+      expect(scrolled).toEqual([]);
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
   });
 

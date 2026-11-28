@@ -116,6 +116,8 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     archiveList: vi.fn().mockResolvedValue([]),
     deletionLog: vi.fn().mockResolvedValue([]),
     documentsList: vi.fn().mockResolvedValue([]),
+    documentsOpen: vi.fn().mockResolvedValue([]),
+    lineAccount: vi.fn().mockResolvedValue("account-1"),
     vendorsView: vi.fn().mockResolvedValue({ vendors: [], items: [] }),
     vendorChange: vi.fn().mockResolvedValue("Changed vendor"),
     filesVerify: vi.fn().mockResolvedValue({ checked: 0, problems: [], at: 0 }),

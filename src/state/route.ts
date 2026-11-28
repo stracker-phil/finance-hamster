@@ -18,7 +18,8 @@ export type Route =
    *  `batch` only the lines a filtered Account page listed. */
   | { page: "review"; lineId?: string; accountId?: string; batch?: ReviewBatch }
   /** `statementId` scrolls to that statement's lines; a null `accountId` lists every account's. */
-  | { page: "account"; accountId: string | null; statementId?: string }
+  /** `lineId` scrolls that line to the middle and flashes it; `edit` also opens its change sheet. */
+  | { page: "account"; accountId: string | null; statementId?: string; lineId?: string; edit?: boolean }
   /** `attention` shows only what needs attention of that kind; `view` is the chosen list, else the state's default. */
   | { page: "year"; year: number; attention?: AttentionKind; view?: YearView }
   /** `year` is the tax year it was opened from; null when opened from Documents. */

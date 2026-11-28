@@ -106,3 +106,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0094](0094-the-work-share-is-the-usual-use-or-a-picked-share.md) | The work share is the item's usual use or a picked share | Accepted (2026-11-28); Tax rules amended by 0095 |
 | [0095](0095-tax-rules-show-the-work-share.md) | Tax rules show the work share | Accepted (2026-11-28) |
 | [0096](0096-months-follow-the-money.md) | The Months view follows the money | Accepted (2026-11-28) |
+| [0097](0097-a-bank-line-without-its-invoice-offers-every-fix.md) | A bank line without its invoice offers every fix in one menu | Accepted (2026-11-28) |

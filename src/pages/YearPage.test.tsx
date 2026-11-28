@@ -327,13 +327,38 @@ describe("YearPage", () => {
       await vi.waitFor(() => expect(mocked.documentAddChoose).toHaveBeenCalledWith(null, null));
     });
 
-    it("starts the add flow on the bank line of a missing invoice that names one", async () => {
-      mocked.documentAddChoose.mockResolvedValue(addPreview());
-      await show({ attention: [attentionView({ kind: "missing_invoice", title: "Example Hosting", documentId: null, lineId: "line-9" })] });
+    describe("a missing invoice that names its bank line", () => {
+      const showLine = () => show({ attention: [attentionView({ kind: "missing_invoice", title: "Example Hosting", documentId: null, lineId: "line-9" })] });
 
-      await userEvent.click(screen.getByRole("button", { name: "Attach PDF…" }));
+      it("offers Assign in place of Attach PDF…", async () => {
+        await showLine();
 
-      await vi.waitFor(() => expect(mocked.documentAddChoose).toHaveBeenCalledWith("line-9", null));
+        expect(screen.getByRole("button", { name: "Assign Example Hosting" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Attach PDF…" })).toBeNull();
+      });
+
+      it("starts the add flow on the bank line from the Assign menu", async () => {
+        mocked.documentAddChoose.mockResolvedValue(addPreview());
+        await showLine();
+
+        await userEvent.click(screen.getByRole("button", { name: "Assign Example Hosting" }));
+        await userEvent.click(await screen.findByRole("menuitem", { name: "Attach PDF…" }));
+
+        await vi.waitFor(() => expect(mocked.documentAddChoose).toHaveBeenCalledWith("line-9", null));
+      });
+    });
+
+    it("offers no Assign button for a missing invoice without a bank line", async () => {
+      await show({ attention: [attentionView({ kind: "missing_invoice", title: "Example Hosting", documentId: null, lineId: null })] });
+
+      expect(screen.queryByRole("button", { name: /^Assign / })).toBeNull();
+    });
+
+    it("keeps Open Draft for a draft that names a bank line", async () => {
+      await show({ attention: [attentionView({ kind: "draft", documentId: "doc-2", lineId: "line-9" })] });
+
+      expect(screen.getByRole("button", { name: "Open Draft" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Assign / })).toBeNull();
     });
 
     describe("focused on one kind", () => {

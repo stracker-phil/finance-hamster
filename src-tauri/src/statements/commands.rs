@@ -205,3 +205,18 @@ pub fn dropped(app: &AppHandle, paths: Vec<PathBuf>) {
         }
     });
 }
+
+/// The account a bank line belongs to, to show the line on its account's page.
+#[tauri::command]
+pub async fn line_account(state: State<'_, AppState>, line_id: String) -> AppResult<String> {
+    state
+        .db()
+        .read(|c| super::store::transaction_by_id(c, &line_id))?
+        .map(|line| line.account_id)
+        .ok_or_else(|| {
+            crate::error::AppError::NotFound(crate::tr!(
+                "This bank line no longer exists",
+                "Diese Buchung gibt es nicht mehr"
+            ))
+        })
+}

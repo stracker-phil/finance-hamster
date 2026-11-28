@@ -79,6 +79,8 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         crate::documents::commands::document_edit,
         crate::documents::commands::document_line_options,
         crate::documents::commands::documents_list,
+        crate::documents::commands::documents_open,
+        crate::statements::commands::line_account,
         crate::documents::commands::vendors_view,
         crate::documents::commands::vendor_change,
         crate::documents::commands::document_step,

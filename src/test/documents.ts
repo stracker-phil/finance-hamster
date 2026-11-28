@@ -1,4 +1,4 @@
-import type { AccountStatements, AddPreview, ArchivedDocument, DeletionView, DepreciationView, DocumentGroup, HistoryEntry, DocumentRowView, DocumentView, Estimate, LineChoice, OtherGroup, OtherListRow, OtherView, StatementFact, StatementListRow, StatementView, VendorView, VendorsView } from "../api";
+import type { AccountStatements, AddPreview, ArchivedDocument, DeletionView, DepreciationView, DocumentGroup, HistoryEntry, DocumentRowView, DocumentView, Estimate, LineChoice, OpenDocument, OtherGroup, OtherListRow, OtherView, StatementFact, StatementListRow, StatementView, VendorView, VendorsView } from "../api";
 
 /** A demo draft document with a payment date, one linked bank line and an estimate, with `patch` applied. */
 export function documentView(patch: Partial<DocumentView> = {}): DocumentView {
@@ -120,6 +120,11 @@ export function vendorsView(patch: Partial<VendorsView> = {}): VendorsView {
     ],
     ...patch,
   };
+}
+
+/** A demo draft without a bank line, offered for a missing invoice's line, with `patch` applied. */
+export function openDocument(patch: Partial<OpenDocument> = {}): OpenDocument {
+  return { id: "doc-7", title: "Demo Cloud Ltd", detail: "Draft · €121.23", ...patch };
 }
 
 /** A demo bank line offered as the payment of an invoice, with `patch` applied. */

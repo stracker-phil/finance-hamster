@@ -27,7 +27,7 @@ export function PageBody({ route }: { route: Route }) {
     case "review":
       return <ReviewPage key={route.accountId ?? ""} lineId={route.lineId} accountId={route.accountId} batch={route.batch} />;
     case "account":
-      return <AccountPage accountId={route.accountId} statementId={route.statementId} />;
+      return <AccountPage accountId={route.accountId} statementId={route.statementId} lineId={route.lineId} edit={route.edit} />;
     case "year":
       return <YearPage key={route.year} year={route.year} attention={route.attention} view={route.view} />;
     case "document":

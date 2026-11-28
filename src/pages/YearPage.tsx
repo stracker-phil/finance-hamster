@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Car, Copy, Euro, FileText, Landmark, Trash2 } from "lucide-react";
 import type { AttentionKind, AttentionView, KennzahlView, MonthView, YearRow } from "../api";
-import { attachInvoiceTo, startAddDocument } from "../documents/addFlow";
+import { startAddDocument } from "../documents/addFlow";
+import { AssignLineButton } from "../year/AssignLineButton";
 import { copyText } from "../lib/clipboard";
 import { showError } from "../lib/undoToast";
 import { useYearKeys } from "../components/YearStepper";
@@ -120,8 +121,6 @@ function Kennzahl({ item, year }: { item: KennzahlView; year: number }) {
 /** Rows shown before "Show all": a long list hides the sections below it. */
 const ATTENTION_SHOWN = 5;
 
-/** A missing invoice's Attach PDF…: for its bank line when it has one, else any new document. */
-const attachMissing = (item: AttentionView) => (item.lineId ? void attachInvoiceTo(item.lineId) : startAddDocument());
 
 /** What needs attention; with `focus` only that kind, all of it, scrolled into view. */
 function AttentionList({ year, items, focus }: { year: number; items: AttentionView[]; focus?: AttentionKind }) {
@@ -166,8 +165,10 @@ function AttentionList({ year, items, focus }: { year: number; items: AttentionV
               </button>
             ) : entryId ? (
               <AttachButton year={year} entryId={entryId} />
-            ) : item.kind === "changed_since_closing" ? null : (
-              <button className="btn btn--small" onClick={() => attachMissing(item)}>
+            ) : item.kind === "changed_since_closing" ? null : item.lineId ? (
+              <AssignLineButton year={year} lineId={item.lineId} title={item.title} />
+            ) : (
+              <button className="btn btn--small" onClick={() => startAddDocument()}>
                 {text.attachPdf}
               </button>
             )}

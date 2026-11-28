@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import type { LineStatus, LineView } from "../api";
 import { ChangeLineSheet } from "../statements/ChangeLineSheet";
@@ -11,7 +11,7 @@ import { useT } from "../i18n";
 const MUTED: LineStatus[] = ["ignored", "transfer", "review"];
 
 /** One account's lines, or every account's, grouped by statement, newest first. */
-export function AccountPage({ accountId, statementId }: { accountId: string | null; statementId?: string }) {
+export function AccountPage({ accountId, statementId, lineId, edit }: { accountId: string | null; statementId?: string; lineId?: string; edit?: boolean }) {
   const filter = useStore((s) => s.filter);
   const lineFilter = useStore((s) => s.lineFilter);
   const { data, error } = useAccountLines(accountId, filter, lineFilter);
@@ -30,6 +30,19 @@ export function AccountPage({ accountId, statementId }: { accountId: string | nu
     line.status === "review"
       ? navigate({ page: "review", lineId: line.id, accountId: accountId ?? undefined, batch: narrowed ? { query: filter, lineFilter } : undefined })
       : setChanging(line);
+  // Opened for one line (Show bank line, Edit bank line): it comes to the middle and flashes once.
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    if (!data || !lineId || shown.current === lineId) return;
+    const row = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(lineId)}"]`);
+    if (!row) return;
+    shown.current = lineId;
+    row.scrollIntoView?.({ block: "center" });
+    row.classList.add("flash");
+    row.addEventListener("animationend", () => row.classList.remove("flash"), { once: true });
+    const line = edit ? data.groups.flatMap((g) => g.lines).find((l) => l.id === lineId) : undefined;
+    if (line) setChanging(line);
+  }, [data, lineId, edit]);
   if (error) return <EmptyPage title={text.missingTitle} text={text.missingText} />;
   if (data && data.groups.length === 0) return narrowed ? <EmptyPage title={text.noMatchTitle} text={text.noMatchText} /> : <EmptyPage title={text.emptyTitle} text={text.emptyText} />;
   return (
