@@ -111,3 +111,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0099](0099-the-report-cover-states-only-what-to-enter.md) | The report's cover states only what to enter; one table lists rows and documents | Accepted (2026-11-28) |
 | [0100](0100-a-tax-year-keeps-notes.md) | A tax year keeps notes, archived as a PDF when it closes | Accepted (2026-11-28) |
 | [0101](0101-every-page-of-a-bundled-document-is-stamped.md) | Every page of a bundled document is stamped | Accepted (2026-11-28) |
+| [0102](0102-amounts-follow-the-language.md) | Amounts follow the language | Accepted (2026-11-28) |

@@ -23,7 +23,7 @@ const DATE_KEYS: QueryKey[] = [TODAY_KEY, COVERAGE_KEY, SUBSCRIPTIONS_KEY, SUBSC
 
 /** The query keys each Rust event makes stale; a feature adds its event here, or its table to `TABLE_KEYS`. */
 export const INVALIDATIONS: Partial<Record<EventName, QueryKey[]>> = {
-  // Every view Rust formats follows the number format and the language.
+  // Every view Rust formats follows the language, its number format included.
   settings_changed: [[]],
   files_checked: [FILE_CHECK_KEY, STATUS_KEY],
   commands_changed: [COMMANDS_KEY],

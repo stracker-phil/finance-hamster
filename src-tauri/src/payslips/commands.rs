@@ -62,7 +62,7 @@ async fn choose_pdf(app: &AppHandle) -> AppResult<Option<Vec<u8>>> {
 
 #[tauri::command]
 pub async fn payslips_year(state: State<'_, AppState>, year: i32) -> AppResult<PayslipsYear> {
-    view::year_view(&state.db(), year, state.settings.get().number_format)
+    view::year_view(&state.db(), year, state.settings.get().number_format())
 }
 
 /// Dokumente → Lohnzettel: every year with a payslip or an open tax year, twelve months each.
@@ -71,12 +71,12 @@ pub async fn payslips_list(
     state: State<'_, AppState>,
     query: String,
 ) -> AppResult<Vec<PayslipsYear>> {
-    view::list(&state.db(), &query, state.settings.get().number_format)
+    view::list(&state.db(), &query, state.settings.get().number_format())
 }
 
 #[tauri::command]
 pub async fn payslip_view(state: State<'_, AppState>, id: String) -> AppResult<PayslipView> {
-    view::payslip_view(&state.db(), &id, state.settings.get().number_format)
+    view::payslip_view(&state.db(), &id, state.settings.get().number_format())
 }
 
 /// A new payslip's, document's or other document's id and the label of the change.

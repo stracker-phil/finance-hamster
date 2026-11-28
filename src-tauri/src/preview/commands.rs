@@ -71,7 +71,7 @@ pub async fn pdf_sequence(
         &state.db(),
         kind,
         origin,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         crate::date::DateOrder::system(),
     )
 }

@@ -80,7 +80,7 @@ describe("SettingsApp", () => {
     });
 
     it("opens the page that holds the row named by ?page=", () => {
-      window.history.replaceState(null, "", "/?page=number-format");
+      window.history.replaceState(null, "", "/?page=original-currency");
 
       renderSettings();
 

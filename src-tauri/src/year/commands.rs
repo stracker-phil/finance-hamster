@@ -28,7 +28,7 @@ pub async fn year_page(
         &state.db(),
         year,
         &query,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -237,7 +237,7 @@ pub async fn year_close_check(state: State<'_, AppState>, year: i32) -> AppResul
         &state.db(),
         year,
         "",
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )?;
     Ok(close::check(&page))
@@ -255,7 +255,7 @@ pub async fn year_close(
         &db,
         db.dir(),
         year,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
         chrono::Local::now().date_naive(),
         chrono::Utc::now().timestamp_millis(),

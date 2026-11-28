@@ -2,11 +2,10 @@
 
 use super::parse::model::ParsedStatement;
 use crate::money::{Money, format_signed};
-use crate::settings::NumberFormat;
 use crate::tr;
 
 fn euros(cents: i64) -> String {
-    format_signed(&Money::eur(cents), NumberFormat::default())
+    format_signed(&Money::eur(cents), crate::i18n::lang().number_format())
 }
 
 /// Why a statement can't be imported, naming the page and the difference.

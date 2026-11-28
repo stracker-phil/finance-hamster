@@ -40,7 +40,7 @@ fn prepare(app: &AppHandle, path: &std::path::Path) -> AppResult<ImportPreview> 
         token,
         file_name,
         &prepared,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -111,7 +111,7 @@ pub async fn statements_list(
     super::documents::list(
         &state.db(),
         &query,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -124,7 +124,7 @@ pub async fn statement_view(
     super::documents::view(
         &state.db(),
         &id,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -159,7 +159,7 @@ pub async fn account_lines(
         account_id.as_deref(),
         &query,
         &filter,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
         chrono::Local::now().date_naive(),
     )

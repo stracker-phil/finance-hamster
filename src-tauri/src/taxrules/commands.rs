@@ -41,7 +41,7 @@ pub async fn rules_year(state: State<'_, AppState>, year: i32) -> AppResult<Rule
     Ok(view::year_view(
         &row,
         &ruleset,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     ))
 }
@@ -55,7 +55,7 @@ pub async fn rules_set_value(
     path: String,
     value: String,
 ) -> AppResult<String> {
-    let format = state.settings.get().number_format;
+    let format = state.settings.get().number_format();
     let written = edit::set_value(&state.db(), year, &path, &value, format, now())?;
     Ok(announced(&app, written))
 }

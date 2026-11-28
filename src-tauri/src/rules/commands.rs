@@ -17,7 +17,7 @@ fn now() -> i64 {
 pub async fn rules_view(state: State<'_, AppState>) -> AppResult<RulesView> {
     view::rules(
         &state.db(),
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -73,7 +73,7 @@ pub async fn rule_preview(state: State<'_, AppState>, form: RuleForm) -> AppResu
     super::preview::preview(
         &state.db(),
         &form,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }

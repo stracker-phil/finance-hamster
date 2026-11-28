@@ -43,7 +43,7 @@ fn read(app: &AppHandle, path: &Path) -> AppResult<AddPreview> {
         &db,
         token,
         &pending,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -87,7 +87,7 @@ pub async fn document_add_choose(
                 super::payments::choice_of(
                     &state.db(),
                     &id,
-                    state.settings.get().number_format,
+                    state.settings.get().number_format(),
                     DateOrder::system(),
                 )?
             }
@@ -149,7 +149,7 @@ pub async fn document_estimate(
         line.outflow_cents(),
         item_key.as_deref(),
         share,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
     )))
 }
 
@@ -194,7 +194,7 @@ pub async fn document_view(state: State<'_, AppState>, id: String) -> AppResult<
     view::document(
         &state.db(),
         &id,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -232,7 +232,7 @@ pub async fn document_line_options(
         &state.db(),
         &id,
         &query,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -246,7 +246,7 @@ pub async fn documents_open(
     super::open::for_year(
         &state.db(),
         year,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -259,7 +259,7 @@ pub async fn documents_list(
     list::documents(
         &state.db(),
         &query,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -400,7 +400,7 @@ pub async fn document_history(
     history::document_history(
         &state.db(),
         &id,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }
@@ -415,7 +415,7 @@ pub async fn year_log(
         &state.db(),
         year,
         &query,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }

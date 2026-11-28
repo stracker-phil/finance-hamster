@@ -126,6 +126,28 @@ fn a_printed_new_balance_that_does_not_add_up_fails_with_the_difference() {
 }
 
 #[test]
+fn the_difference_reads_with_a_decimal_comma_in_german_and_a_decimal_point_in_english() {
+    use crate::i18n::with_lang;
+    use crate::settings::Language;
+    let mut pages = demo().text_pages();
+    let line = pages
+        .iter_mut()
+        .flatten()
+        .find(|l| l.trim_start().starts_with("Neuer Kontostand") && l.contains("3.135,42"))
+        .unwrap();
+    *line = line.replace("3.135,42", "3.134,22");
+    let parsed = parse(&pages).unwrap();
+
+    for (language, expected) in [(Language::En, "+€1.20"), (Language::De, "+€1,20")] {
+        let Err(CheckError::Balance { difference, .. }) = with_lang(language, || check(&parsed))
+        else {
+            panic!("the balance check should fail");
+        };
+        assert_eq!(difference, expected, "{language:?}");
+    }
+}
+
+#[test]
 fn a_check_error_reads_in_english_and_in_german() {
     use crate::i18n::with_lang;
     use crate::settings::Language;

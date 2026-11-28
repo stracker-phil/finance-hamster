@@ -1,4 +1,4 @@
-import type { Accent, Appearance, Language, NumberFormat } from "../../api";
+import type { Accent, Appearance, Language } from "../../api";
 import { useT } from "../../i18n";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
 import { Group, Row, Segmented, Switch } from "../controls";
@@ -55,17 +55,6 @@ export function AppearancePage() {
         </Row>
       </Group>
       <Group title={text.amounts} anchor="amounts">
-        <Row label={text.numberFormat} anchor="number-format">
-          <Segmented<NumberFormat>
-            label={text.numberFormat}
-            options={[
-              { value: "dot_decimal", label: "1,234.56" },
-              { value: "comma_decimal", label: "1.234,56" },
-            ]}
-            value={settings?.numberFormat}
-            onChange={(numberFormat) => mutate({ numberFormat })}
-          />
-        </Row>
         <Switch
           label={text.originalCurrency}
           description={text.originalCurrencyDescription}

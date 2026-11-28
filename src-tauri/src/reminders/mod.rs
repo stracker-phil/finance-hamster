@@ -211,7 +211,7 @@ pub fn due_today(
     order: DateOrder,
 ) -> AppResult<Vec<Due>> {
     let format = Format {
-        number: settings.number_format,
+        number: settings.number_format(),
         order,
     };
     let mut out = renewals(db, today, &format)?;

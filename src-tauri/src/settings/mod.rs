@@ -44,10 +44,8 @@ pub enum Accent {
     Graphite,
 }
 
-/// How amounts read: `1,234.56` or `1.234,56`.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, export_to = "src/api/types.gen.ts")]
+/// How amounts read: `1,234.56` or `1.234,56`; the language picks it (ADR 0102).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NumberFormat {
     #[default]
     DotDecimal,
@@ -64,6 +62,15 @@ pub enum Language {
     De,
 }
 
+impl Language {
+    pub fn number_format(self) -> NumberFormat {
+        match self {
+            Language::En => NumberFormat::DotDecimal,
+            Language::De => NumberFormat::CommaDecimal,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
@@ -71,7 +78,6 @@ pub struct Settings {
     pub language: Language,
     pub appearance: Appearance,
     pub accent: Accent,
-    pub number_format: NumberFormat,
     /// Shows a card payment's original amount (`USD 24.00`) beside the euro amount.
     pub show_original_currency: bool,
     /// Transfers between two of the owner's accounts show as Transfer and never count twice.
@@ -106,7 +112,6 @@ impl Default for Settings {
             language: Language::default(),
             appearance: Appearance::default(),
             accent: Accent::default(),
-            number_format: NumberFormat::default(),
             show_original_currency: true,
             hide_own_transfers: true,
             archive_days: 7,
@@ -132,7 +137,6 @@ pub struct SettingsPatch {
     pub language: Option<Language>,
     pub appearance: Option<Appearance>,
     pub accent: Option<Accent>,
-    pub number_format: Option<NumberFormat>,
     pub show_original_currency: Option<bool>,
     pub hide_own_transfers: Option<bool>,
     pub archive_days: Option<u32>,
@@ -158,9 +162,6 @@ impl Settings {
         }
         if let Some(accent) = patch.accent {
             self.accent = accent;
-        }
-        if let Some(format) = patch.number_format {
-            self.number_format = format;
         }
         if let Some(show) = patch.show_original_currency {
             self.show_original_currency = show;
@@ -203,6 +204,10 @@ impl Settings {
         }
     }
 
+    pub fn number_format(&self) -> NumberFormat {
+        self.language.number_format()
+    }
+
     /// The report cover's line naming the owner, `Max Muster · Steuernummer 12 345/6789`; None when both are empty.
     pub fn report_identity(&self) -> Option<String> {
         let mut parts = Vec::new();
@@ -217,7 +222,7 @@ impl Settings {
 }
 
 /// The settings the whole app shares, whichever profile is open; every other one belongs to the profile.
-const APP_WIDE: [&str; 4] = ["language", "appearance", "accent", "numberFormat"];
+const APP_WIDE: [&str; 3] = ["language", "appearance", "accent"];
 
 type Fields = serde_json::Map<String, Value>;
 
@@ -344,15 +349,14 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_system_look_dot_decimal_original_currency_shown_own_transfers_hidden_and_all_reminders_on()
-     {
+    fn defaults_are_system_look_original_currency_shown_own_transfers_hidden_and_all_reminders_on()
+    {
         assert_eq!(
             serde_json::to_value(Settings::default()).unwrap(),
             json!({
                 "language": "en",
                 "appearance": "system",
                 "accent": "system",
-                "numberFormat": "dot_decimal",
                 "showOriginalCurrency": true,
                 "hideOwnTransfers": true,
                 "archiveDays": 7,
@@ -614,7 +618,6 @@ mod tests {
                 language: Some(Language::De),
                 appearance: Some(Appearance::Dark),
                 accent: Some(Accent::Teal),
-                number_format: Some(NumberFormat::CommaDecimal),
                 archive_days: Some(14),
                 ..SettingsPatch::default()
             })
@@ -625,8 +628,7 @@ mod tests {
             json!({
                 "language": "de",
                 "appearance": "dark",
-                "accent": "teal",
-                "numberFormat": "comma_decimal"
+                "accent": "teal"
             })
         );
         assert_eq!(
@@ -662,7 +664,6 @@ mod tests {
                 "language": "en",
                 "appearance": "light",
                 "accent": "blue",
-                "numberFormat": "comma_decimal",
                 "archiveDays": 3,
                 "payslipPanel": true
             }),
@@ -720,14 +721,14 @@ mod tests {
 
         let second = store
             .update(SettingsPatch {
-                number_format: Some(NumberFormat::CommaDecimal),
+                accent: Some(Accent::Teal),
                 ..SettingsPatch::default()
             })
             .unwrap();
         assert_eq!(
             second,
             Settings {
-                number_format: NumberFormat::CommaDecimal,
+                accent: Accent::Teal,
                 ..expected
             }
         );
@@ -802,7 +803,7 @@ mod tests {
         store_in(&dir)
             .update(SettingsPatch {
                 accent: Some(Accent::Graphite),
-                number_format: Some(NumberFormat::CommaDecimal),
+                language: Some(Language::De),
                 ..SettingsPatch::default()
             })
             .unwrap();
@@ -811,10 +812,62 @@ mod tests {
             store_in(&dir).get(),
             Settings {
                 accent: Accent::Graphite,
-                number_format: NumberFormat::CommaDecimal,
+                language: Language::De,
                 ..Settings::default()
             }
         );
+    }
+
+    #[test]
+    fn the_number_format_follows_the_language_and_a_language_patch() {
+        let dir = temp_config_dir();
+        let store = store_in(&dir);
+        assert_eq!(store.get().number_format(), NumberFormat::DotDecimal);
+
+        let german = store
+            .update(SettingsPatch {
+                language: Some(Language::De),
+                ..SettingsPatch::default()
+            })
+            .unwrap();
+        assert_eq!(german.number_format(), NumberFormat::CommaDecimal);
+        assert_eq!(
+            store_in(&dir).get().number_format(),
+            NumberFormat::CommaDecimal
+        );
+
+        let english = store
+            .update(SettingsPatch {
+                language: Some(Language::En),
+                ..SettingsPatch::default()
+            })
+            .unwrap();
+        assert_eq!(english.number_format(), NumberFormat::DotDecimal);
+    }
+
+    #[test]
+    fn an_old_file_with_a_number_format_still_loads_and_the_format_follows_the_language() {
+        let dir = temp_config_dir();
+        write_json(
+            &app_file(&dir),
+            json!({ "accent": "teal", "numberFormat": "comma_decimal" }),
+        );
+        write_json(
+            &profile_file(&dir),
+            json!({ "archiveDays": 3, "numberFormat": "comma_decimal" }),
+        );
+
+        let settings = store_in(&dir).get();
+
+        assert_eq!(
+            settings,
+            Settings {
+                accent: Accent::Teal,
+                archive_days: 3,
+                ..Settings::default()
+            }
+        );
+        assert_eq!(settings.number_format(), NumberFormat::DotDecimal);
     }
 
     #[test]
@@ -952,9 +1005,8 @@ mod tests {
 
     #[test]
     fn a_patch_reads_its_fields_in_camel_case_and_leaves_absent_ones_out() {
-        let patch: SettingsPatch =
-            serde_json::from_value(json!({ "numberFormat": "comma_decimal" })).unwrap();
-        assert_eq!(patch.number_format, Some(NumberFormat::CommaDecimal));
+        let patch: SettingsPatch = serde_json::from_value(json!({ "language": "de" })).unwrap();
+        assert_eq!(patch.language, Some(Language::De));
         assert_eq!(patch.appearance, None);
         assert_eq!(patch.accent, None);
         assert_eq!(patch.show_original_currency, None);

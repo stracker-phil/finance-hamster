@@ -19,7 +19,7 @@ describe("AppearancePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useStore.setState({ toasts: [] });
-    mocked.getSettings.mockResolvedValue(settings({ appearance: "light", accent: "blue", numberFormat: "comma_decimal", showOriginalCurrency: false }));
+    mocked.getSettings.mockResolvedValue(settings({ appearance: "light", accent: "blue", showOriginalCurrency: false }));
     mocked.updateSettings.mockResolvedValue(settings());
   });
 
@@ -99,13 +99,12 @@ describe("AppearancePage", () => {
   });
 
   describe("amounts", () => {
-    it("presses the saved number format and saves the other one", async () => {
+    it("offers no number format choice because amounts follow the language", async () => {
       renderWithQuery(<AppearancePage />);
-      await loaded("1.234,56");
+      await loaded("Light");
 
-      await userEvent.click(screen.getByRole("button", { name: "1,234.56" }));
-
-      expect(mocked.updateSettings).toHaveBeenCalledWith({ numberFormat: "dot_decimal" });
+      expect(screen.queryByRole("button", { name: "1,234.56" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "1.234,56" })).toBeNull();
     });
 
     it("shows the foreign currency switch off when saved off and saves turning it on", async () => {

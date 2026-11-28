@@ -145,7 +145,6 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("language", (s) => s.appearance.language, ["sprache", "deutsch", "german", "english", "englisch"]),
         row("mode", (s) => s.appearance.mode, ["dark", "light", "automatic", "theme", "dunkel", "hell"]),
         row("accent", (s) => s.appearance.accent, ["color", "farbe"]),
-        row("number-format", (s) => s.appearance.numberFormat, ["decimal", "comma", "komma"]),
         row("original-currency", (s) => s.appearance.originalCurrency, ["usd", "currency", "währung"]),
       ],
     },

@@ -11,7 +11,7 @@ pub async fn today_view(state: State<'_, AppState>) -> AppResult<TodayView> {
     let mut view = super::today_view(
         &state.db(),
         chrono::Local::now().date_naive(),
-        settings.number_format,
+        settings.number_format(),
         DateOrder::system(),
         settings.import_after_days,
     )?;

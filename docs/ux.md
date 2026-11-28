@@ -65,6 +65,8 @@ before the filter field, so the field and + New keep their place on every page.
 ## Language (ADR 0050)
 - English or German (Settings → Appearance). German is de-DE, addresses the owner as du, and uses macOS's
   German for standard terms (Ablage, Bearbeiten, Einstellungen …, a space before the ellipsis).
+- Amounts follow the language (ADR 0102): `1,234.56` in English, `1.234,56` in German. The tax year report is
+  always German.
 - Bank and FinanzOnline terms stay as those sources write them in both languages (Kennzahl, Werbungskosten,
   Buchungstag); English glosses after them are dropped in German.
 - Every visible text exists in both languages: `tr!` in Rust, `useT()`/`t()` in React.

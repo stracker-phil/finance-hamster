@@ -21,7 +21,7 @@ fn now() -> i64 {
 
 fn format(state: &AppState) -> Format {
     Format {
-        number: state.settings.get().number_format,
+        number: state.settings.get().number_format(),
         order: DateOrder::system(),
     }
 }

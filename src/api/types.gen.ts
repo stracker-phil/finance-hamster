@@ -796,11 +796,6 @@ export type NewEntry = { "kind": "amount", itemKey: string, date: string, amount
  */
 evidence: string | null, } | { "kind": "trip", itemKey: string, date: string, km: string, text: string, };
 
-/**
- * How amounts read: `1,234.56` or `1.234,56`.
- */
-export type NumberFormat = "dot_decimal" | "comma_decimal";
-
 export type OpenDocument = { id: string, title: string, 
 /**
  * `9 Nov 2026 · €129.00`, `No payment date`.
@@ -1207,7 +1202,7 @@ hasBuiltin: boolean, unverified: number, };
 
 export type RulesYearView = { year: number, editable: boolean, source: RulesSource, ruleset: string, basedOn: string | null, groups: Array<RulesGroup>, notes: string | null, sources: Array<string>, };
 
-export type Settings = { language: Language, appearance: Appearance, accent: Accent, numberFormat: NumberFormat, 
+export type Settings = { language: Language, appearance: Appearance, accent: Accent, 
 /**
  * Shows a card payment's original amount (`USD 24.00`) beside the euro amount.
  */
@@ -1264,7 +1259,7 @@ taxNumber: string, };
 /**
  * The fields to change; absent ones keep their value.
  */
-export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, numberFormat?: NumberFormat, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, };
+export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, };
 
 export type SliceView = { year: number, amount: string, 
 /**

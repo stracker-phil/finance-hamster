@@ -18,7 +18,7 @@ pub async fn review_queue(
 ) -> AppResult<ReviewQueue> {
     super::queue(
         &state.db(),
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
         &Scope {
             account: account_id,
@@ -66,7 +66,7 @@ pub async fn line_details(
     super::details::line_details(
         &state.db(),
         &line_id,
-        state.settings.get().number_format,
+        state.settings.get().number_format(),
         DateOrder::system(),
     )
 }

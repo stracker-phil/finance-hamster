@@ -247,7 +247,6 @@ export const settings = both(
         graphite: "Graphite",
       } satisfies Record<Accent, string>,
       amounts: "Amounts",
-      numberFormat: "Number format",
       originalCurrency: "Show foreign currency next to amounts",
       originalCurrencyDescription: "For example USD 24.00 beside the euro amount.",
     },
@@ -545,9 +544,8 @@ export const settings = both(
         graphite: "Graphit",
       },
       amounts: "Beträge",
-      numberFormat: "Zahlenformat",
       originalCurrency: "Fremdwährung neben Beträgen anzeigen",
-      originalCurrencyDescription: "Zum Beispiel USD 24.00 neben dem Euro-Betrag.",
+      originalCurrencyDescription: "Zum Beispiel USD 24,00 neben dem Euro-Betrag.",
     },
     shortcuts: {
       label: "Tastaturkurzbefehle",
