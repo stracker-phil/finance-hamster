@@ -103,7 +103,7 @@ function Kennzahl({ item, year }: { item: KennzahlView; year: number }) {
           <span className="pill">{text.notCounted}</span>
         ) : (
           <button className="copy-btn" onClick={() => void copy()} aria-label={text.copy(item.copy, item.kz)}>
-            {item.copy}
+            {item.total}
             <Copy size={13} />
           </button>
         )}

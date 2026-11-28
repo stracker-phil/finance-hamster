@@ -858,6 +858,17 @@ describe("YearPage", () => {
       await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Copied 1228,40 for KZ 720"]));
     });
 
+    it("shows the total on the copy button while the clipboard gets the plain number", async () => {
+      await show({ state: "closed", kennzahlen: [kennzahlView({ copy: "4536,00", total: "€4,536.00" })] });
+
+      const button = screen.getByRole("button", { name: "Copy 4536,00 for KZ 720" });
+      expect(button.textContent).toBe("€4,536.00");
+      await userEvent.click(button);
+
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith("4536,00");
+      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Copied 4536,00 for KZ 720"]));
+    });
+
     it("reports a failed copy as an error toast", async () => {
       vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce({ kind: "io", message: "Clipboard unavailable", code: null });
       await show({ state: "closed" });

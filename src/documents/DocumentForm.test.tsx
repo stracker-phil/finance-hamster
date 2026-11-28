@@ -218,14 +218,26 @@ describe("DocumentForm", () => {
       renderForm();
 
       expect(screen.getByText("€121.23", { selector: ".doc-form__amount" })).toBeTruthy();
-      expect(screen.getByText("from the bank line")).toBeTruthy();
       expect(screen.queryByLabelText("Paid")).toBeNull();
+      expect(screen.queryByText(/^from the bank line/)).toBeNull();
     });
 
-    it("says lines when several are linked", () => {
-      renderForm({ lines: [lineChoice(), lineChoice({ id: "line-2" })] });
+    it("counts the one linked line under the label", () => {
+      renderForm();
 
-      expect(screen.getByText("from the bank lines")).toBeTruthy();
+      expect(screen.getByText("(1 bank line)")).toBeTruthy();
+    });
+
+    it("counts the lines in the plural when several are linked", () => {
+      renderForm({ lines: Array.from({ length: 11 }, (_, i) => lineChoice({ id: `line-${i}` })) });
+
+      expect(screen.getByText("(11 bank lines)")).toBeTruthy();
+    });
+
+    it("shows no count when the amount is typed", () => {
+      renderForm(unpaid);
+
+      expect(screen.queryByText(/^\(\d+ bank lines?\)$/)).toBeNull();
     });
 
     it("shows what Rust says an empty field stands for", () => {

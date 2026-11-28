@@ -70,12 +70,14 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
             </ul>
           )}
 
-          <label htmlFor={`${id}-paid`}>{text.paid}</label>
+          <label htmlFor={`${id}-paid`} className="doc-form__paid">
+            {text.paid}
+            {doc.paidFromLines && <span className="add-doc__hint">{text.lineCount(doc.lines.length)}</span>}
+          </label>
           <div>
             {doc.paidFromLines ? (
               <div className="doc-form__row">
                 <span className="doc-form__amount">{doc.paid}</span>
-                <span className="add-doc__hint">{text.fromLines(doc.lines.length)}</span>
               </div>
             ) : (
               <SavedInput id={`${id}-paid`} value={doc.paidText ?? ""} placeholder={doc.paidPlaceholder} inputMode="decimal" className="doc-form__money" onSave={(text) => save({ field: "paid", value: text || null })} />

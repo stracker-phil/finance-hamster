@@ -41,6 +41,7 @@
 .doc-form__more { margin-top: 16px; font-weight: 500; font-size: 12px; color: var(--text-tertiary); }
 .doc-form__invoice { margin-top: 10px; flex-wrap: wrap; }
 .note-field { width: 100%; resize: none; overflow: hidden; min-height: 52px; padding: 8px 10px; font: inherit; line-height: 1.45; }
+.doc-form__paid { display: flex; flex-direction: column; gap: 2px; }
 .anv-result { display: flex; flex-direction: column; gap: 4px; margin-top: 22px; padding: 14px 16px; border-radius: 10px; background: var(--fill-subtle); }
 .anv-result__figure { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
 .anv-result__figure .add-doc__hint { white-space: nowrap; }
