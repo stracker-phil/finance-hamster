@@ -171,13 +171,6 @@ fn cover(p: &mut Pages, report: &Report, identity: Option<&str>) {
             p.text(LEFT, 8.5, Font::Helvetica, &format!("… und {more} weitere"));
         }
     }
-    p.down(30.0);
-    p.text(
-        LEFT,
-        8.5,
-        Font::Helvetica,
-        "Enthält nur Werbungskosten. Andere Einkünfte, Sonderausgaben und außergewöhnliche Belastungen sind nicht enthalten.",
-    );
     status_line(p, report);
 }
 

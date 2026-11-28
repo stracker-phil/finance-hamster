@@ -261,6 +261,17 @@ mod tests {
     }
 
     #[test]
+    fn the_cover_does_not_state_that_only_werbungskosten_are_included() {
+        let pages = pages_of(&pdf(&open_report(), None));
+
+        assert!(
+            !has_words(&pages[0], "Enthält nur Werbungskosten"),
+            "{:?}",
+            pages[0]
+        );
+    }
+
+    #[test]
     fn a_year_without_rows_is_one_page_without_the_detail_list() {
         let empty = report(Made::Exported(date(20, 11)), YearState::Open, 0);
 
