@@ -1,6 +1,6 @@
 use super::layout::{self, Glyph};
 use super::write::{self, Font, Page, Run};
-use super::{Part, Pdf, bundle};
+use super::{Label, Part, Pdf, bundle, wrap_note};
 use crate::error::AppError;
 use crate::test_support::statements::{self, demo_month};
 use crate::test_support::temp_config_dir;
@@ -267,7 +267,20 @@ mod bundling {
     fn part(text: &str, pages: usize, label: Option<&str>) -> Part {
         Part {
             bytes: document(text, pages),
-            label: label.map(String::from),
+            label: label.map(|stamp| Label {
+                stamp: stamp.into(),
+                note: vec![],
+            }),
+        }
+    }
+
+    fn noted_part(text: &str, pages: usize, stamp: &str, note: &[&str]) -> Part {
+        Part {
+            bytes: document(text, pages),
+            label: Some(Label {
+                stamp: stamp.into(),
+                note: lines(note),
+            }),
         }
     }
 
@@ -328,23 +341,70 @@ mod bundling {
     }
 
     #[test]
-    fn a_label_of_several_lines_is_still_one_annotation_on_one_page() {
-        let bytes = bundle(&[part(
+    fn a_stamp_without_a_note_adds_one_free_text_and_no_frame_on_the_first_page_only() {
+        let bytes = bundle(&[part("Alpha", 2, Some("A1 · Anlage"))]).expect("bundle");
+
+        assert_eq!(count(&bytes, b"/FreeText"), 1);
+        assert_eq!(count(&bytes, b"/Square"), 0);
+        assert_eq!(Pdf::count_of(&bytes), Some(2));
+    }
+
+    #[test]
+    fn a_label_with_a_note_adds_the_frame_the_heading_and_the_note_on_the_first_page_only() {
+        let bytes = bundle(&[noted_part(
             "Alpha",
             2,
-            Some("A1 · Anlage\nQuittung\nStromrechnung"),
+            "A1 · Anlage",
+            &["Quittung", "Stromrechnung"],
         )])
         .expect("bundle");
 
-        assert_eq!(count(&bytes, b"/FreeText"), 1);
+        assert_eq!(count(&bytes, b"/Square"), 1);
+        assert_eq!(count(&bytes, b"/FreeText"), 3);
         assert_eq!(Pdf::count_of(&bytes), Some(2));
+    }
+
+    #[test]
+    fn a_short_note_stays_one_line() {
+        assert_eq!(wrap_note("Quittung", 5), lines(&["Quittung"]));
+    }
+
+    #[test]
+    fn a_long_note_is_broken_into_several_lines_that_keep_all_words() {
+        let note =
+            "Stromrechnung für das Arbeitszimmer im Oktober mit allen Nachweisen zur Nutzung";
+
+        let wrapped = wrap_note(note, 10);
+
+        assert!(wrapped.len() > 1, "{wrapped:?}");
+        assert_eq!(wrapped.join(" "), note);
+    }
+
+    #[test]
+    fn the_line_breaks_of_a_note_are_kept() {
+        assert_eq!(
+            wrap_note("Quittung\nStromrechnung", 5),
+            lines(&["Quittung", "Stromrechnung"])
+        );
+    }
+
+    #[test]
+    fn a_note_longer_than_the_most_lines_ends_the_last_line_with_an_ellipsis() {
+        let wrapped = wrap_note("eins\nzwei\ndrei\nvier", 2);
+
+        assert_eq!(wrapped.len(), 2);
+        assert_eq!(wrapped[0], "eins");
+        assert!(wrapped[1].ends_with('…'), "{wrapped:?}");
     }
 
     #[test]
     fn a_part_that_is_not_a_pdf_fails_the_whole_bundle() {
         let broken = Part {
             bytes: b"nope".to_vec(),
-            label: Some("B2 · KZ 720".into()),
+            label: Some(Label {
+                stamp: "B2 · KZ 720".into(),
+                note: vec![],
+            }),
         };
 
         let err = bundle(&[part("Alpha", 1, None), broken]).unwrap_err();

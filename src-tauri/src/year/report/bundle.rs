@@ -1,7 +1,7 @@
 //! The report with the PDFs behind it, for the tax office (ADR 0086, ADR 0091): the report and its appendix
 //! index, then each receipt in its number's order and the year's L16, and the other documents the owner set for
-//! the year, by date; the export picks either group or both. Each document's first page is labelled as the index names it, an other document's with its note; a
-//! PDF that is gone gets a page saying so.
+//! the year, by date; the export picks either group or both. Each document's first page is stamped with its
+//! number, an other document's also with its note; a PDF that is gone gets a page saying so.
 
 use std::path::Path;
 
@@ -13,9 +13,8 @@ use super::model::{ReceiptSource, Report};
 use crate::db::Db;
 use crate::documents::store as documents;
 use crate::error::AppResult;
-use crate::platform::pdf::metrics::wrap;
 use crate::platform::pdf::write::{self, Font, Run, Sheet};
-use crate::platform::pdf::{self, Part, Pdf};
+use crate::platform::pdf::{self, Label, Part, Pdf};
 use crate::{others, payslips};
 
 /// What a bundle of the year would hold, for the export sheet.
@@ -58,19 +57,15 @@ struct Item {
     note: Option<String>,
 }
 
-/// How wide a note may run in a document's label.
-const LABEL_NOTE_WIDTH: f32 = 240.0;
-
 impl Item {
-    /// What its first page is labelled with: the stamp, then the note's lines.
-    fn page_label(&self) -> String {
-        let note = self.note.as_deref().map_or_else(Vec::new, |note| {
-            wrap(Font::HelveticaBold, 9.0, note, LABEL_NOTE_WIDTH, NOTE_LINES)
-        });
-        std::iter::once(self.stamp.clone())
-            .chain(note)
-            .collect::<Vec<_>>()
-            .join("\n")
+    fn page_label(&self) -> Label {
+        Label {
+            stamp: self.stamp.clone(),
+            note: self
+                .note
+                .as_deref()
+                .map_or_else(Vec::new, |note| pdf::wrap_note(note, NOTE_LINES)),
+        }
     }
 }
 
@@ -738,6 +733,43 @@ mod tests {
         assert!(rows[2].contains("Lohnzettel (L16) 2026"), "{rows:?}");
         assert!(rows[3].contains("A1 · Brief"), "{rows:?}");
         assert!(rows[4].contains("Quittung"), "{rows:?}");
+    }
+
+    fn squares_in(bytes: &[u8]) -> usize {
+        bytes.windows(7).filter(|w| *w == b"/Square").count()
+    }
+
+    #[test]
+    fn an_other_document_with_a_note_gets_the_note_box_on_its_first_page() {
+        let (dir, db) = open_year();
+        let letter = attach(&db, &dir, "Brief", Some(2026), 1);
+        noted(&db, &letter, "Quittung");
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
+
+        assert_eq!(squares_in(&bytes), 1);
+    }
+
+    #[test]
+    fn an_other_document_without_a_note_gets_no_note_box() {
+        let (dir, db) = open_year();
+        attach(&db, &dir, "Brief", Some(2026), 1);
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
+
+        assert_eq!(squares_in(&bytes), 0);
+    }
+
+    #[test]
+    fn receipts_and_the_payslip_get_no_note_box() {
+        let (dir, db) = year_with_two_documents();
+        put_documents(&dir);
+        annual_payslip(&db, Some("docs/payslips/l16.pdf"));
+        put(&dir, "docs/payslips/l16.pdf", &pdf_of("Lohnzettel", 1));
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
+
+        assert_eq!(squares_in(&bytes), 0);
     }
 
     #[test]

@@ -22,7 +22,7 @@ impl Font {
         Font::HelveticaBold,
     ];
 
-    fn base_name(self) -> &'static str {
+    pub(super) fn base_name(self) -> &'static str {
         match self {
             Font::Courier => "Courier",
             Font::CourierBold => "Courier-Bold",
