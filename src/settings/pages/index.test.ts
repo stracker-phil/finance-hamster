@@ -85,6 +85,10 @@ describe("SETTINGS_PAGES", () => {
     expect(found(query)).toContain(hit);
   });
 
+  it.each(["homeoffice", "home office", "telearbeit", "telework", "angaben", "questions"])("finds the Tax Rules questions row for %s", (query) => {
+    expect(found(query)).toContain("taxrules/questions");
+  });
+
   it("finds no year check row any more", () => {
     expect(found("year check").filter((hit) => hit.includes("year-check"))).toEqual([]);
   });

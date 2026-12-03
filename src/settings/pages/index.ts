@@ -98,6 +98,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("tax-years", (s) => s.taxRules.years, ["rules", "regeln", "kilometergeld", "kennzahl", "json", "pauschale", "gwg"]),
         row("start-year", (s) => s.taxRules.startButton.replace("…", "").trim(), ["next year", "new year", "nächstes jahr", "neues jahr"]),
         row("import-rules", (s) => s.taxRules.importTitle, ["json", "file", "datei", "import"]),
+        row("questions", (s) => s.taxRules.homeOffice, ["homeoffice", "home office", "telearbeit", "telework", "angaben", "questions"]),
         row("report-identity", (s) => s.taxRules.report, ["name", "steuernummer", "tax number", "sv-nummer", "sozialversicherung", "social security", "export", "pdf", "deckblatt", "cover"]),
       ],
     },

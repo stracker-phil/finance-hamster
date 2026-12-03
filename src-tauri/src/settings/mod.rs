@@ -84,6 +84,8 @@ pub struct Settings {
     pub hide_own_transfers: bool,
     /// The profile keeps bank statements and subscriptions; off, it holds only documents and tax years (ADR 0109).
     pub transactions: bool,
+    /// The tax year asks for home office days; off for a job without home office, which then counts 0 (ADR 0112).
+    pub home_office: bool,
     /// Days an excluded document stays in the Archive before it can be deleted.
     pub archive_days: u32,
     /// The reminder a new subscription starts with.
@@ -119,6 +121,7 @@ impl Default for Settings {
             show_original_currency: true,
             hide_own_transfers: true,
             transactions: true,
+            home_office: true,
             archive_days: 7,
             default_reminder: Reminder::ThreeDays,
             remind_price_changes: true,
@@ -146,6 +149,7 @@ pub struct SettingsPatch {
     pub show_original_currency: Option<bool>,
     pub hide_own_transfers: Option<bool>,
     pub transactions: Option<bool>,
+    pub home_office: Option<bool>,
     pub archive_days: Option<u32>,
     pub default_reminder: Option<Reminder>,
     pub remind_price_changes: Option<bool>,
@@ -179,6 +183,9 @@ impl Settings {
         }
         if let Some(transactions) = patch.transactions {
             self.transactions = transactions;
+        }
+        if let Some(on) = patch.home_office {
+            self.home_office = on;
         }
         if let Some(days) = patch.archive_days {
             self.archive_days = days.max(1);
@@ -294,6 +301,11 @@ pub fn app_language(config_dir: &Path) -> Language {
         .remove("language")
         .and_then(|value| serde_json::from_value(value).ok())
         .unwrap_or_default()
+}
+
+/// Whether the profile in `profile_dir` asks for home office days, read where only its database is at hand.
+pub fn asks_home_office(profile_dir: &Path) -> bool {
+    settings_from(JsonFile::new(profile_dir.join(FILE_NAME)).load::<Fields>()).home_office
 }
 
 /// The settings from `fields`; a value that doesn't fit keeps its default, and the others stay.
@@ -421,6 +433,7 @@ mod tests {
                 "showOriginalCurrency": true,
                 "hideOwnTransfers": true,
                 "transactions": true,
+                "homeOffice": true,
                 "archiveDays": 7,
                 "defaultReminder": "three_days",
                 "remindPriceChanges": true,
@@ -581,6 +594,72 @@ mod tests {
         let patch: SettingsPatch =
             serde_json::from_value(json!({ "transactions": false })).unwrap();
         assert_eq!(patch.transactions, Some(false));
+    }
+
+    #[test]
+    fn the_home_office_switch_is_patched_in_the_profile_file_and_survives_reopening() {
+        let dir = temp_config_dir();
+        let updated = store_in(&dir)
+            .update(SettingsPatch {
+                home_office: Some(false),
+                ..SettingsPatch::default()
+            })
+            .unwrap();
+
+        assert!(!updated.home_office);
+        assert!(!store_in(&dir).get().home_office);
+        assert_eq!(read_json(&profile_file(&dir))["homeOffice"], json!(false));
+        assert_eq!(read_json(&app_file(&dir)).get("homeOffice"), None);
+    }
+
+    #[test]
+    fn a_patch_without_home_office_keeps_the_switch() {
+        let mut settings = Settings {
+            home_office: false,
+            ..Settings::default()
+        };
+
+        settings.apply(SettingsPatch::default());
+        assert!(!settings.home_office);
+
+        settings.apply(SettingsPatch {
+            home_office: Some(true),
+            ..SettingsPatch::default()
+        });
+        assert!(settings.home_office);
+    }
+
+    #[test]
+    fn an_old_settings_file_without_home_office_loads_it_as_true() {
+        let dir = temp_config_dir();
+        write_json(&profile_file(&dir), json!({ "archiveDays": 3 }));
+
+        assert!(store_in(&dir).get().home_office);
+    }
+
+    #[test]
+    fn a_patch_reads_home_office_in_camel_case() {
+        let patch: SettingsPatch = serde_json::from_value(json!({ "homeOffice": false })).unwrap();
+        assert_eq!(patch.home_office, Some(false));
+    }
+
+    #[test]
+    fn a_profile_asks_for_home_office_days_without_a_settings_file_or_field() {
+        let dir = temp_config_dir();
+        assert!(asks_home_office(dir.path()));
+
+        write_json(&app_file(&dir), json!({ "archiveDays": 3 }));
+        assert!(asks_home_office(dir.path()));
+    }
+
+    #[test]
+    fn a_profile_asks_for_home_office_days_only_while_its_file_says_so() {
+        for (value, expected) in [(true, true), (false, false)] {
+            let dir = temp_config_dir();
+            write_json(&app_file(&dir), json!({ "homeOffice": value }));
+
+            assert_eq!(asks_home_office(dir.path()), expected, "{value}");
+        }
     }
 
     #[test]
@@ -748,6 +827,7 @@ mod tests {
                 "showOriginalCurrency": true,
                 "hideOwnTransfers": true,
                 "transactions": true,
+                "homeOffice": true,
                 "archiveDays": 14,
                 "defaultReminder": "three_days",
                 "remindPriceChanges": true,

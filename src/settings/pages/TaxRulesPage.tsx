@@ -5,7 +5,7 @@ import { useRulesOverview } from "../../queries/taxYears";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
 import { SavedInput } from "../../components/SavedInput";
 import { useStore } from "../../state/store";
-import { DrillRow, Group, Row } from "../controls";
+import { DrillRow, Group, Row, Switch } from "../controls";
 
 /** The line under a year: where its rules come from, its state, and anything built-in it doesn't use. */
 export function describeYear(year: RulesYear): string {
@@ -61,6 +61,24 @@ function ReportIdentity() {
   );
 }
 
+/** Whether the tax year asks for home office days; a profile whose job has none turns it off (ADR 0112). */
+function HomeOffice() {
+  const { data: settings } = useSettings();
+  const { mutate } = useUpdateSettings();
+  const text = useT().settings.taxRules;
+  return (
+    <Group title={text.questions} anchor="questions">
+      <Switch
+        label={text.homeOffice}
+        description={text.homeOfficeDescription}
+        anchor="home-office"
+        checked={settings?.homeOffice ?? true}
+        onChange={(homeOffice) => mutate({ homeOffice })}
+      />
+    </Group>
+  );
+}
+
 /** Settings → Tax Rules: Start for the next year above the years, newest first, so they read in order; each year
  *  opens one level down. Import takes a rules file for any year. */
 export function TaxRulesPage() {
@@ -88,6 +106,7 @@ export function TaxRulesPage() {
           </button>
         </Row>
       </Group>
+      <HomeOffice />
       <ReportIdentity />
     </>
   );

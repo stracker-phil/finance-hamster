@@ -198,6 +198,12 @@ pub fn page(
     {
         given.insert(payslips::TELEWORK_QUESTION.to_string(), office.days);
     }
+    let asks_home_office = crate::settings::asks_home_office(db.dir());
+    if !asks_home_office {
+        given
+            .entry(payslips::TELEWORK_QUESTION.to_string())
+            .or_insert(0);
+    }
     let facts = facts::gather(db, year, &ruleset, format, order)?;
     let filter = crate::filter::Filter::new(query);
     let shown = |p: &Placed, item: &Item| {
@@ -228,6 +234,9 @@ pub fn page(
         {
             summary::home_office_source(q, office, typed_home_office);
         }
+    }
+    if !asks_home_office {
+        questions.retain(|q| q.id != payslips::TELEWORK_QUESTION);
     }
     let unanswered = questions.iter().filter(|q| !q.answered).count();
     let today = chrono::Local::now().date_naive();

@@ -948,6 +948,64 @@ fn notes_follow_the_answers_of_the_year() {
     );
 }
 
+fn skip_home_office(dir: &TempDir) {
+    std::fs::write(
+        dir.path().join(crate::settings::FILE_NAME),
+        json!({ "homeOffice": false }).to_string(),
+    )
+    .unwrap();
+}
+
+fn question_ids(page: &YearPage) -> Vec<&str> {
+    page.questions.iter().map(|q| q.id.as_str()).collect()
+}
+
+#[test]
+fn the_telework_question_is_asked_by_default() {
+    let (_dir, db) = open_year();
+
+    let page = year_page(&db);
+
+    assert_eq!(question_ids(&page), ["telearbeitstage", "pauschale"]);
+    assert_eq!(page.progress, "2 answers missing");
+}
+
+#[test]
+fn a_profile_that_skips_home_office_leaves_the_telework_question_out_and_uncounted() {
+    let (dir, db) = open_year();
+    skip_home_office(&dir);
+
+    let page = year_page(&db);
+
+    assert_eq!(question_ids(&page), ["pauschale"]);
+    assert_eq!(page.progress, "1 answer missing");
+}
+
+#[test]
+fn skipping_home_office_treats_untyped_days_as_zero_in_the_notes() {
+    let (dir, db) = counted_entries();
+    skip_home_office(&dir);
+
+    let page = year_page(&db);
+
+    assert_eq!(
+        page.kennzahlen[2].note.as_deref(),
+        Some("Fewer than 26 Telearbeitstage: the tax office won't accept this.")
+    );
+}
+
+#[test]
+fn a_typed_answer_still_counts_while_home_office_is_skipped() {
+    let (dir, db) = counted_entries();
+    answer_with(&db, "telearbeitstage", "30");
+    skip_home_office(&dir);
+
+    let page = year_page(&db);
+
+    assert_eq!(page.kennzahlen[2].note, None);
+    assert_eq!(question_ids(&page), ["pauschale"]);
+}
+
 fn payslip_with_days(db: &Db, dir: &std::path::Path, month: u32, days: &str) {
     use crate::payslips::edit::{self as payslip_edit, PayslipEdit};
 

@@ -165,6 +165,48 @@ describe("TaxRulesPage", () => {
     });
   });
 
+  describe("home office question", () => {
+    afterEach(() => setLanguage("en"));
+
+    const toggle = (name = /^Ask for home office days/) => screen.findByRole("switch", { name });
+
+    it("shows the switch on under Questions when the setting is on", async () => {
+      renderPage();
+
+      expect(screen.getByText("Questions")).toBeTruthy();
+      expect(((await toggle()) as HTMLInputElement).checked).toBe(true);
+      expect(screen.getByText(/^Off for a job without home office:/)).toBeTruthy();
+    });
+
+    it("shows the switch off when the setting is off", async () => {
+      mocked.getSettings.mockResolvedValue(settings({ homeOffice: false }));
+      renderPage();
+
+      await waitFor(async () => expect((await toggle() as HTMLInputElement).checked).toBe(false));
+    });
+
+    it.each([
+      ["turning it off", true, false],
+      ["turning it on", false, true],
+    ])("saves the patch when %s", async (_name, initial, saved) => {
+      mocked.getSettings.mockResolvedValue(settings({ homeOffice: initial }));
+      renderPage();
+      await waitFor(async () => expect((await toggle() as HTMLInputElement).checked).toBe(initial));
+
+      await userEvent.click(await toggle());
+
+      await waitFor(() => expect(mocked.updateSettings).toHaveBeenCalledWith({ homeOffice: saved }));
+    });
+
+    it("words the group and the switch in German", async () => {
+      setLanguage("de");
+      renderPage();
+
+      expect(await toggle(/^Nach Homeoffice-Tagen fragen/)).toBeTruthy();
+      expect(screen.getByText("Angaben")).toBeTruthy();
+    });
+  });
+
   describe("tax year report identity", () => {
     const name = () => screen.getByLabelText<HTMLInputElement>("Name");
     const taxNumber = () => screen.getByLabelText<HTMLInputElement>("Tax number");
