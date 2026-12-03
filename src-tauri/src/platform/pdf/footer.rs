@@ -31,6 +31,8 @@ const MM: f64 = 72.0 / 25.4;
 /// From the page's right and bottom edges to the mark.
 const MARGIN: f64 = 8.0 * MM;
 const SIZE: f64 = 7.5;
+/// The white kept around the mark, so the document's own marks don't crowd it.
+const CLEAR: f64 = 2.0 * MM;
 const SEPARATOR: &str = " · ";
 
 /// A page's mark as (text, muted) pieces: `Max Muster · Steuernr 12 345/6789 · 3 von 9`, the owner's values and
@@ -99,7 +101,8 @@ fn draw_page(context: &CGContext, page: &PDFPage) {
     CGContext::restore_g_state(Some(context));
 }
 
-/// The pieces right-aligned at the bottom right of a page `width` wide.
+/// The pieces right-aligned at the bottom right of a page `width` wide, on white from `CLEAR` above and left of
+/// them to the page's right and bottom edges.
 fn draw_mark(context: &CGContext, width: f64, pieces: &[(String, bool)]) {
     let font = ns_font(Font::Helvetica, SIZE);
     let (black, grey) = (
@@ -126,6 +129,17 @@ fn draw_mark(context: &CGContext, width: f64, pieces: &[(String, bool)]) {
     };
     let whole: String = pieces.iter().map(|(text, _)| text.as_str()).collect();
     let left = width - MARGIN - measure(&whole);
+    // SAFETY: as above.
+    let height = unsafe { stop.sizeWithAttributes(Some(&plain)).height };
+    let x = left - CLEAR;
+    CGContext::set_rgb_fill_color(Some(context), 1.0, 1.0, 1.0, 1.0);
+    CGContext::fill_rect(
+        Some(context),
+        CGRect::new(
+            CGPoint::new(x, 0.0),
+            CGSize::new(width - x, MARGIN + height + CLEAR),
+        ),
+    );
     let graphics = NSGraphicsContext::graphicsContextWithCGContext_flipped(context, false);
     NSGraphicsContext::saveGraphicsState_class();
     NSGraphicsContext::setCurrentContext(Some(&graphics));

@@ -1,3 +1,7 @@
+use objc2::rc::Retained;
+use objc2_app_kit::NSBitmapImageRep;
+use objc2_foundation::NSData;
+
 use super::layout::{self, Glyph};
 use super::write::{self, Font, Page, Run};
 use super::{Footer, Label, Part, Pdf, bundle, page_mark, wrap_note};
@@ -438,6 +442,90 @@ mod bundling {
 
         assert!(page_texts(&bytes).iter().all(|page| !page.contains("von")));
         assert_eq!(count(&bytes, b"/FreeText"), 2 + 2);
+    }
+
+    /// A rendered page whose pixels are read by their distance in points from the page's bottom left.
+    struct Rendered {
+        bitmap: Retained<NSBitmapImageRep>,
+        scale: f64,
+    }
+
+    impl Rendered {
+        fn of(pdf: &Pdf, page: usize) -> Rendered {
+            let png = pdf.page_png(page, f64::from(write::A4_WIDTH)).expect("png");
+            let bitmap =
+                NSBitmapImageRep::imageRepWithData(&NSData::with_bytes(&png)).expect("decodes");
+            let scale = bitmap.pixelsWide() as f64 / f64::from(write::A4_WIDTH);
+            Rendered { bitmap, scale }
+        }
+
+        /// The first colour sample (0 black, 255 white) of the pixel at `x`, `y` points from the bottom left.
+        fn at(&self, x: f64, y: f64) -> u8 {
+            let column = (x * self.scale) as isize;
+            let row = ((f64::from(write::A4_HEIGHT) - y) * self.scale) as isize;
+            assert!(column < self.bitmap.pixelsWide() && row < self.bitmap.pixelsHigh());
+            let offset = row * self.bitmap.bytesPerRow()
+                + column * self.bitmap.samplesPerPixel() * self.bitmap.bitsPerSample() / 8;
+            // SAFETY: the offset is inside the bitmap, as asserted above.
+            unsafe { *self.bitmap.bitmapData().offset(offset) }
+        }
+    }
+
+    fn black_page_part(footer: Footer) -> Part {
+        let black = write::Fill {
+            x: 0.0,
+            y: 0.0,
+            width: write::A4_WIDTH,
+            height: write::A4_HEIGHT,
+            gray: 0.0,
+        };
+        Part {
+            bytes: write::write_sheets(&[write::Sheet {
+                fills: vec![black],
+                ..write::Sheet::default()
+            }]),
+            label: Some(Label {
+                stamp: "A1 · Anlage".into(),
+                note: vec![],
+                footer: Some(footer),
+            }),
+        }
+    }
+
+    #[test]
+    fn the_page_mark_sits_on_white_cleared_to_the_right_and_bottom_edges_of_a_black_page() {
+        let footer = Footer {
+            fields: vec![(String::new(), "Max Muster".into())],
+            first: 1,
+            total: 1,
+        };
+        let bytes = bundle(&[black_page_part(footer)]).expect("bundle");
+        let page = Rendered::of(&Pdf::from_bytes(&bytes).expect("opens"), 0);
+
+        assert_eq!(page.at(297.0, 421.0), 0, "middle of the page");
+        assert_eq!(page.at(585.0, 60.0), 0, "above the cleared band");
+        assert_eq!(page.at(585.0, 34.0), 255, "above the mark, right of it");
+        assert_eq!(page.at(592.0, 2.0), 255, "bottom right corner");
+        assert_eq!(page.at(585.0, 1.0), 255, "below the mark");
+
+        let start = (300..590)
+            .map(f64::from)
+            .find(|x| page.at(*x, 1.0) == 255)
+            .expect("the band starts left of the right edge");
+        assert!(start < 540.0, "the band starts at {start}");
+        assert_eq!(page.at(start - 3.0, 1.0), 0, "left of the band");
+        assert_eq!(
+            page.at(start - 3.0, 34.0),
+            0,
+            "left of the band, at the mark's height"
+        );
+        for x in 0..5 {
+            assert_eq!(
+                page.at(start + f64::from(x), 27.0),
+                255,
+                "{x} points into the clearance before the mark's first piece"
+            );
+        }
     }
 
     fn count(haystack: &[u8], needle: &[u8]) -> usize {
