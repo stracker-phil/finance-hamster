@@ -66,6 +66,8 @@ export const documents = both(
       currency: "Currency",
       optional: "optional, for reference",
       exclude: "Exclude Document…",
+      replacePdf: "Replace PDF…",
+      replaceLocked: "Unlock the document to replace its PDF",
     },
     exclude: {
       title: (name: string) => `Exclude ${name}?`,
@@ -167,6 +169,8 @@ export const documents = both(
       currency: "Währung",
       optional: "optional, zur Information",
       exclude: "Beleg ausschließen …",
+      replacePdf: "PDF ersetzen …",
+      replaceLocked: "Entsperre den Beleg, um sein PDF zu ersetzen",
     },
     exclude: {
       title: (name: string) => `${name} ausschließen?`,

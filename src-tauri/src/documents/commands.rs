@@ -221,6 +221,49 @@ pub async fn document_edit(
     Ok(written.map(|w| w.label))
 }
 
+/// Asks for another PDF and gives it to the draft in place of its own (`replace::replace_pdf`); returns the label
+/// of the change, or null when the panel was cancelled.
+#[tauri::command]
+pub async fn document_replace_pdf(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> AppResult<Option<String>> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title(tr!("Replace the PDF", "PDF ersetzen"))
+        .add_filter(tr!("Invoice PDF", "Rechnungs-PDF"), &["pdf"])
+        .pick_file(move |path| {
+            let _ = tx.send(path);
+        });
+    let chosen = rx.await.map_err(|_| {
+        AppError::Io(tr!(
+            "The file panel closed without an answer",
+            "Das Dateifenster wurde ohne Antwort geschlossen"
+        ))
+    })?;
+    let Some(path) = chosen else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|e| {
+        AppError::Io(tr!(
+            "The chosen file isn't a file path: {e}",
+            "Die gewählte Datei ist kein Dateipfad: {e}"
+        ))
+    })?;
+    let bytes = std::fs::read(&path)?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "document.pdf".into());
+    let db = state.db();
+    let written = super::replace::replace_pdf(&db, db.dir(), &id, &bytes, &name, Source::Ui)?;
+    announce(&app, &written);
+    relocate(&app, &state);
+    Ok(Some(written.label))
+}
+
 /// The bank lines the picker offers for a document: likely matches, or lines containing `query`.
 #[tauri::command]
 pub async fn document_line_options(

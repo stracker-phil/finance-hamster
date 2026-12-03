@@ -131,6 +131,7 @@ export const api = {
   documentView: (id: string) => invoke<DocumentView>("document_view", { id }),
   /** Changes one field of a draft; the label of the change, or null when nothing changed. */
   documentEdit: (id: string, change: DocumentEdit) => invoke<string | null>("document_edit", { id, change }),
+  documentReplacePdf: (id: string) => invoke<string | null>("document_replace_pdf", { id }),
   documentLineOptions: (id: string, query: string) => invoke<LineChoice[]>("document_line_options", { id, query }),
   /** Finish, Unlock, Exclude or Restore; the label of the change. */
   documentStep: (id: string, step: DocumentStep) => invoke<string>("document_step", { id, step }),

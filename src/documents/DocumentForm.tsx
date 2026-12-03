@@ -4,6 +4,7 @@ import { Link2, X } from "lucide-react";
 import { api, type DocumentEdit, type DocumentView } from "../api";
 import { SavedInput } from "../components/SavedInput";
 import { FieldError, NoteField, useFieldSave } from "../lib/fieldSave";
+import { showError, undoToast } from "../lib/undoToast";
 import { DepreciationBlock } from "./DepreciationBlock";
 import { StandingInvoice } from "./StandingInvoice";
 import { DocumentState } from "./DocumentState";
@@ -14,6 +15,13 @@ import { useT } from "../i18n";
 /** The fields that show their own errors. */
 const FIELDS = ["payDate", "lines", "paid", "vendor", "item", "workShare", "usefulLife", "invoice"].map((f) => `document.${f}`);
 
+const replacePdf = (id: string) => {
+  api
+    .documentReplacePdf(id)
+    .then((label) => label && undoToast(label))
+    .catch(showError);
+};
+
 /** The payment-first form of a draft: every field saves on its own as one undoable change. */
 export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude: () => void }) {
   const id = useId();
@@ -22,6 +30,7 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
   const [moreOpen, setMoreOpen] = useState(doc.invoiceAmount !== null);
   const locked = doc.state !== "draft";
   const text = useT().documents.form;
+  const replaceTitle = locked ? text.replaceLocked : undefined;
   return (
     <div className="doc-form">
       <DocumentState doc={doc} />
@@ -149,7 +158,10 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
       </fieldset>
       {doc.state !== "excluded" && <StandingInvoice doc={doc} />}
       {doc.state !== "excluded" && (
-        <div className="doc-form__exclude">
+        <div className="doc-form__actions">
+          <button type="button" className="link-btn" disabled={locked} title={replaceTitle} onClick={() => replacePdf(doc.id)}>
+            {text.replacePdf}
+          </button>
           <button type="button" className="link-btn" onClick={onExclude}>
             {text.exclude}
           </button>

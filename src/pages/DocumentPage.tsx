@@ -17,7 +17,7 @@ export function DocumentPage({ documentId }: { documentId: string }) {
   if (isError) return <EmptyPage title={text.missingTitle} text={text.missingText} />;
   return (
     <>
-      <DetailLayout source={{ kind: "document", id: documentId }} label={doc?.title ?? titles.document} fileTitle={doc?.file}>
+      <DetailLayout source={{ kind: "document", id: documentId }} version={doc?.file} label={doc?.title ?? titles.document} fileTitle={doc?.file}>
         {doc && <DocumentForm doc={doc} onExclude={() => setExcluding(true)} />}
         <details className="detail__history">
           <summary>{text.history}</summary>

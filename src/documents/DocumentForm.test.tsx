@@ -612,6 +612,54 @@ describe("DocumentForm", () => {
     });
   });
 
+  describe("Replace PDF…", () => {
+    it("replaces the PDF of the draft and says so with Undo", async () => {
+      mocked.documentReplacePdf.mockResolvedValue("Replace PDF of Demo Cloud Ltd");
+      renderForm();
+
+      await userEvent.click(screen.getByRole("button", { name: "Replace PDF…" }));
+
+      await waitFor(() => expect(useStore.getState().toasts).toHaveLength(1));
+      expect(mocked.documentReplacePdf).toHaveBeenCalledWith("doc-1");
+      expect(useStore.getState().toasts[0]).toMatchObject({ kind: "success", message: "Replace PDF of Demo Cloud Ltd", action: { label: "Undo" } });
+    });
+
+    it("shows nothing when the file choice is cancelled", async () => {
+      mocked.documentReplacePdf.mockResolvedValue(null);
+      renderForm();
+
+      await userEvent.click(screen.getByRole("button", { name: "Replace PDF…" }));
+
+      await waitFor(() => expect(mocked.documentReplacePdf).toHaveBeenCalled());
+      expect(useStore.getState().toasts).toEqual([]);
+    });
+
+    it("toasts the error when the PDF cannot be replaced", async () => {
+      mocked.documentReplacePdf.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      renderForm();
+
+      await userEvent.click(screen.getByRole("button", { name: "Replace PDF…" }));
+
+      await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
+    });
+
+    it("is disabled with a hint on a finished document", async () => {
+      renderForm({ state: "finished" });
+      const button = screen.getByRole("button", { name: "Replace PDF…" });
+
+      expect(button).toBeDisabled();
+      expect(button.getAttribute("title")).toBe("Unlock the document to replace its PDF");
+      await userEvent.click(button);
+      expect(mocked.documentReplacePdf).not.toHaveBeenCalled();
+    });
+
+    it("is absent for an excluded document", () => {
+      renderForm({ state: "excluded" });
+
+      expect(screen.queryByRole("button", { name: "Replace PDF…" })).toBeNull();
+    });
+  });
+
   describe("a document that is not a draft", () => {
     it.each(["finished", "excluded"] as const)("disables every field when it is %s", (state) => {
       renderForm({ state });

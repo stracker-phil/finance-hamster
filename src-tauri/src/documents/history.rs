@@ -190,6 +190,9 @@ fn document_entries(
             ),
         });
     }
+    if field("file_hash").is_some() {
+        out.push((HistoryKind::Changed, tr!("PDF replaced", "PDF ersetzt")));
+    }
     for (name, label) in FIELD_NAMES {
         if let Some(r) = field(name) {
             out.push((

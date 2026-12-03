@@ -94,7 +94,7 @@
 .doc-form__lock { vertical-align: -1px; }
 .doc-form__standing { margin-top: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .doc-form__standing .add-doc__hint { margin: 0; }
-.doc-form__exclude { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+.doc-form__actions { display: flex; gap: 18px; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--hairline); }
 .log-page { max-width: 760px; margin: 0 auto; padding: 24px 28px 40px; }
 .archive-page__intro { margin: 0; padding: 14px 24px; font-size: 13px; line-height: 1.5; color: var(--text-muted); border-bottom: 1px solid var(--hairline); }
 .archive-row { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 24px; border-bottom: 1px solid var(--row-hairline); }

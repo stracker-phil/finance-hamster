@@ -15,6 +15,7 @@ pub mod links;
 pub mod list;
 pub mod open;
 pub mod payments;
+pub mod replace;
 pub mod standing;
 pub mod store;
 pub mod vendors;

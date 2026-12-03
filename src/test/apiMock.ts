@@ -92,6 +92,7 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     documentEstimate: vi.fn().mockResolvedValue(null),
     documentView: vi.fn().mockRejectedValue({ kind: "not_found", message: "Document not found", code: null }),
     documentEdit: vi.fn().mockResolvedValue(null),
+    documentReplacePdf: vi.fn().mockResolvedValue(null),
     documentLineOptions: vi.fn().mockResolvedValue([]),
     documentStep: vi.fn().mockResolvedValue("Finished Demo Cloud Ltd"),
     documentContinue: vi.fn().mockResolvedValue({ label: "Continue Demo Cloud Ltd invoice in 2027", id: "doc-2027" }),

@@ -116,3 +116,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0104](0104-notes-tables-print-across-the-full-width.md) | Tables in the notes print across the full width | Accepted (2026-12-03) |
 | [0105](0105-the-covers-notes-get-a-title-and-tables-share-one-look.md) | The cover's notes get a title, and both tables share one look | Accepted (2026-12-03) |
 | [0106](0106-every-exported-page-names-the-owner-and-its-place.md) | Every exported page names the owner and its place in the PDF | Accepted (2026-12-03) |
+| [0107](0107-a-draft-can-replace-its-pdf.md) | A draft can replace its PDF | Accepted (2026-12-03) |

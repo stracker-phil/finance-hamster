@@ -6241,3 +6241,228 @@ fn deleting_a_document_keeps_a_decision_that_was_made_before_its_link() {
 
     assert_eq!(decision_of(&db, "l-1"), before);
 }
+
+use super::replace::replace_pdf;
+
+const OLD_PDF: &[u8] = b"%PDF one";
+const NEW_PDF: &[u8] = b"%PDF clean";
+
+fn swap_pdf(db: &Db, dir: &Path, id: &str, bytes: &[u8], name: &str) -> AppResult<Written> {
+    replace_pdf(db, dir, id, bytes, name, Source::Ui)
+}
+
+fn swap_refusal(result: AppResult<Written>) -> String {
+    match result {
+        Err(AppError::InvalidInput(text)) => text,
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+/// A draft with a vendor, payment date, item, note and a link, its file `docs/inbox/scan.pdf` holding `OLD_PDF`.
+fn linked_scan(db: &Db, dir: &Path) -> DocumentRow {
+    two_october_lines(db);
+    let doc = stored_draft(db, dir, "scan.pdf", "one", |d| {
+        d.vendor_id = Some("vendor-1".into());
+        d.pay_date = Some(DAY.into());
+        d.item_key = Some("books".into());
+        d.note = "Textbook".into();
+    });
+    link(db, &doc.id, "l-1");
+    doc
+}
+
+#[test]
+fn a_draft_takes_the_new_pdf_beside_the_old_one_and_keeps_everything_else() {
+    let (dir, db) = setup_with_vendor();
+    let before = linked_scan(&db, dir.path());
+
+    swap_pdf(&db, dir.path(), &before.id, NEW_PDF, "clean.pdf").unwrap();
+
+    assert_eq!(
+        document(&db, &before.id),
+        DocumentRow {
+            file: "docs/inbox/scan-2.pdf".into(),
+            file_hash: file_hash(NEW_PDF),
+            original_name: "clean.pdf".into(),
+            ..before.clone()
+        }
+    );
+    assert_eq!(count(&db, store::LINKS), 1);
+    assert_eq!(
+        std::fs::read(dir.path().join("docs/inbox/scan-2.pdf")).unwrap(),
+        NEW_PDF
+    );
+    assert_eq!(
+        std::fs::read(dir.path().join(&before.file)).unwrap(),
+        OLD_PDF
+    );
+}
+
+#[test]
+fn replacing_a_pdf_is_one_op_labelled_with_the_documents_title_that_changes_only_the_file_fields() {
+    let (dir, db) = setup_with_vendor();
+    let doc = linked_scan(&db, dir.path());
+
+    let written = swap_pdf(&db, dir.path(), &doc.id, NEW_PDF, "clean.pdf").unwrap();
+
+    assert_eq!(written.label, "Replace PDF of Pixelforge Ltd. invoice");
+    assert_eq!(written.tables, [store::DOCUMENTS]);
+    let fields: Vec<String> = db
+        .read(|c| {
+            let mut query = c.prepare("SELECT field FROM journal WHERE label = ?1")?;
+            let mut fields = query
+                .query_map([&written.label], |r| r.get(0))?
+                .collect::<Result<Vec<String>, _>>()?;
+            fields.sort();
+            Ok(fields)
+        })
+        .unwrap();
+    assert_eq!(fields, ["file", "file_hash", "original_name"]);
+}
+
+#[test]
+fn undoing_a_replaced_pdf_restores_the_old_file_and_redo_takes_the_new_one_again() {
+    let (dir, db) = setup_with_vendor();
+    let before = linked_scan(&db, dir.path());
+    swap_pdf(&db, dir.path(), &before.id, NEW_PDF, "clean.pdf").unwrap();
+    let replaced = document(&db, &before.id);
+
+    db.undo().unwrap().unwrap();
+
+    assert_eq!(document(&db, &before.id), before);
+    assert_eq!(
+        std::fs::read(dir.path().join(&before.file)).unwrap(),
+        OLD_PDF
+    );
+    assert!(exists(dir.path(), &replaced.file));
+
+    db.redo().unwrap().unwrap();
+
+    assert_eq!(document(&db, &before.id), replaced);
+    assert_eq!(
+        std::fs::read(dir.path().join(&replaced.file)).unwrap(),
+        NEW_PDF
+    );
+    assert!(exists(dir.path(), &before.file));
+}
+
+#[test]
+fn only_a_draft_can_replace_its_pdf_and_the_refusal_says_what_to_do() {
+    for (state, message) in [
+        (
+            DocState::Finished,
+            "This document is finished; unlock it to change it",
+        ),
+        (
+            DocState::Excluded,
+            "This document is excluded; restore it to change it",
+        ),
+    ] {
+        let (dir, db) = setup_with_vendor();
+        let before = stored_draft(&db, dir.path(), "scan.pdf", "one", |d| d.state = state);
+
+        let result = swap_pdf(&db, dir.path(), &before.id, NEW_PDF, "clean.pdf");
+
+        assert_eq!(swap_refusal(result), message);
+        assert_eq!(document(&db, &before.id), before, "{message}");
+    }
+}
+
+#[test]
+fn a_file_that_is_not_a_pdf_is_refused_by_its_name() {
+    let (dir, db) = setup_with_vendor();
+    let before = stored_draft(&db, dir.path(), "scan.pdf", "one", |_| {});
+
+    let result = swap_pdf(&db, dir.path(), &before.id, b"plain text", "notes.txt");
+
+    assert_eq!(swap_refusal(result), "notes.txt isn't a PDF");
+    assert_eq!(document(&db, &before.id), before);
+}
+
+#[test]
+fn the_documents_own_pdf_is_refused_as_already_its_pdf() {
+    let (dir, db) = setup_with_vendor();
+    let before = stored_draft(&db, dir.path(), "scan.pdf", "one", |_| {});
+
+    let result = swap_pdf(&db, dir.path(), &before.id, OLD_PDF, "again.pdf");
+
+    assert_eq!(swap_refusal(result), "That is already this document's PDF");
+    assert_eq!(document(&db, &before.id), before);
+}
+
+#[test]
+fn a_pdf_another_document_holds_is_refused_with_that_documents_title() {
+    let (dir, db) = setup_with_vendor();
+    let before = stored_draft(&db, dir.path(), "scan.pdf", "one", |_| {});
+    stored_draft(&db, dir.path(), "receipt.pdf", "two", |d| {
+        d.vendor_id = Some("vendor-1".into());
+    });
+
+    let result = swap_pdf(&db, dir.path(), &before.id, b"%PDF two", "receipt.pdf");
+
+    assert_eq!(
+        swap_refusal(result),
+        "That PDF belongs to Pixelforge Ltd. invoice"
+    );
+    assert_eq!(document(&db, &before.id), before);
+}
+
+#[test]
+fn a_draft_paid_in_a_closed_year_keeps_its_pdf() {
+    let (dir, db) = setup_with_vendor();
+    let before = pixelforge_draft(&db, dir.path(), "scan.pdf", "one");
+    close_2026(&db);
+
+    let result = swap_pdf(&db, dir.path(), &before.id, NEW_PDF, "clean.pdf");
+
+    assert_eq!(
+        swap_refusal(result),
+        "Tax year 2026 is closed; reopen it to change what it counts"
+    );
+    assert_eq!(document(&db, &before.id), before);
+}
+
+#[test]
+fn replacing_the_pdf_of_an_unknown_document_is_not_found() {
+    let (dir, db) = setup_with_vendor();
+
+    let result = swap_pdf(&db, dir.path(), "nope", NEW_PDF, "clean.pdf");
+
+    assert_eq!(
+        result.unwrap_err(),
+        AppError::NotFound("No document nope".into())
+    );
+}
+
+#[test]
+fn a_replaced_pdf_shows_in_the_documents_history() {
+    let (dir, db) = setup_with_vendor();
+    let doc = linked_scan(&db, dir.path());
+    swap_pdf(&db, dir.path(), &doc.id, NEW_PDF, "clean.pdf").unwrap();
+
+    let entries = entries_of(&db, &doc.id);
+
+    assert!(
+        entries.contains(&(HistoryKind::Changed, "PDF replaced".to_string())),
+        "{entries:?}"
+    );
+}
+
+#[test]
+fn an_edit_or_a_relocate_does_not_show_as_a_replaced_pdf() {
+    let (dir, db) = setup_with_vendor();
+    let doc = stored_draft(&db, dir.path(), "scan.pdf", "one", |d| {
+        d.vendor_id = Some("vendor-1".into());
+    });
+    apply(&db, &doc.id, DocumentEdit::Note { text: "x".into() }).unwrap();
+    apply(&db, &doc.id, pay_date_edit(DAY)).unwrap();
+    files::relocate(&db, dir.path()).unwrap();
+    assert_eq!(document(&db, &doc.id).file, MOVED);
+
+    let entries = entries_of(&db, &doc.id);
+
+    assert!(
+        entries.iter().all(|(_, text)| text != "PDF replaced"),
+        "{entries:?}"
+    );
+}
