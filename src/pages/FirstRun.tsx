@@ -30,6 +30,12 @@ export function FirstRun({ onAccountAdded, onDone }: Props) {
           <>
             <h1>{text.accountTitle}</h1>
             <p>{text.accountText}</p>
+            <div className="first-run__alternative">
+              <p>{text.noTransactionsText}</p>
+              <button type="button" className="btn" onClick={() => mutate({ transactions: false })}>
+                {text.noTransactions}
+              </button>
+            </div>
             <AccountForm
               submitLabel={text.continue}
               onSaved={() => {
@@ -37,12 +43,6 @@ export function FirstRun({ onAccountAdded, onDone }: Props) {
                 setStep("statement");
               }}
             />
-            <div className="first-run__alternative">
-              <p>{text.noTransactionsText}</p>
-              <button type="button" className="btn" onClick={() => mutate({ transactions: false })}>
-                {text.noTransactions}
-              </button>
-            </div>
           </>
         ) : (
           <>
