@@ -283,6 +283,10 @@ fn profile_actions_carry_their_names() {
                 to: name("Casey"),
             },
         ),
+        (
+            vec!["profile", "delete", "Alex"],
+            ProfileRequest::Delete { name: name("Alex") },
+        ),
     ] {
         assert_eq!(run(&args), profile(expected, false), "{args:?}");
     }
@@ -312,6 +316,7 @@ fn profile_actions_missing_a_name_are_usage_errors() {
         vec!["profile", "add"],
         vec!["profile", "rename"],
         vec!["profile", "rename", "Alex"],
+        vec!["profile", "delete"],
     ] {
         assert!(
             matches!(run(&args), CliOutcome::Exit { code: 2, .. }),

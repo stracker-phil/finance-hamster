@@ -38,6 +38,7 @@ CLI's Unix socket in the config dir. A new host or listener needs an ADR and a r
 - The macOS notification center (`notify/`): local reminders; UserNotifications (`platform/notifications.rs`)
   reads whether they are allowed and persistent and opens `x-apple.systempreferences:` on Hamster's page;
   `NSUserNotificationAlertStyle` in `src-tauri/macos/links*.plist` (ADR 0093).
+- `/usr/bin/ditto` (`platform/archive.rs`) zips a deleted profile's folder (ADR 0111).
 
 ## Common changes
 

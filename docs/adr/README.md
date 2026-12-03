@@ -120,3 +120,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0108](0108-categories-start-hidden-and-commuting-counts-in-the-estimate.md) | Categories start hidden per profile; commuting counts in the estimate | Accepted (2026-12-03) |
 | [0109](0109-a-profile-can-go-without-transactions.md) | A profile can go without transactions | Accepted (2026-12-03) |
 | [0110](0110-bundled-documents-carry-the-mark-in-their-page.md) | Bundled documents carry the page mark in their page | Accepted (2026-12-03) |
+| [0111](0111-a-deleted-profile-stays-as-a-zip.md) | A deleted profile stays as a zip | Accepted (2026-12-03) |

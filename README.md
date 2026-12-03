@@ -97,6 +97,7 @@ The app binary is also its command line, and talks to the running app.
 | `hamster profile switch <name>` | opens that profile; a running Hamster switches to it in place |
 | `hamster profile add <name> [--switch]` | adds an empty profile, and with `--switch` opens it |
 | `hamster profile rename <name> <new name>` | renames a profile |
+| `hamster profile delete <name>` | asks you to type the name, then removes a profile that isn't active; its folder stays as `profiles/<name>-<id>-<n>.zip` in the data folder |
 
 `--json` prints any reply as JSON. `profile` works without the app running; profiles are named, ignoring case.
 

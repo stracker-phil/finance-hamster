@@ -87,7 +87,7 @@ enum Command {
     },
     /// Open a finance-hamster:// link; starts the app when it isn't running
     Open { url: String },
-    /// List the profiles (the active one marked with *), or switch, add or rename one; works without the app
+    /// List the profiles (the active one marked with *), or switch, add, rename or delete one; works without the app
     Profile {
         #[command(subcommand)]
         command: Option<ProfileCommand>,
@@ -124,6 +124,8 @@ enum ProfileCommand {
     },
     /// Rename the profile called NAME to NEW_NAME
     Rename { name: String, new_name: String },
+    /// Delete the profile called NAME after typing its name to confirm; its folder is kept as a zip
+    Delete { name: String },
 }
 
 impl From<ProfileCommand> for ProfileRequest {
@@ -135,6 +137,7 @@ impl From<ProfileCommand> for ProfileRequest {
             ProfileCommand::Rename { name, new_name } => {
                 ProfileRequest::Rename { name, to: new_name }
             }
+            ProfileCommand::Delete { name } => ProfileRequest::Delete { name },
         }
     }
 }

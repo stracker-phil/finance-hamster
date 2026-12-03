@@ -101,6 +101,9 @@ fn answer_profile(
     request: profiles::cli::ProfileRequest,
     json: bool,
 ) -> ! {
+    if let profiles::cli::ProfileRequest::Delete { name } = &request {
+        profiles::cli::confirm_delete(config_dir, name);
+    }
     let message = IpcMessage::Profile {
         request: request.clone(),
     };

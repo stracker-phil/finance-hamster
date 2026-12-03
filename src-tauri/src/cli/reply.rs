@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::commands::CommandInfo;
 use crate::ipc::IpcMessage;
-use crate::profiles::cli::ProfileRequest;
+use crate::profiles::cli::{Deleted, ProfileRequest};
 use crate::profiles::{Profile, Profiles};
 
 /// The reply to `status`.
@@ -53,6 +53,14 @@ fn profile_text(request: &ProfileRequest, result: &Value) -> Result<String, Stri
             .collect::<Vec<_>>()
             .join("\n"));
     }
+    if let ProfileRequest::Delete { .. } = request {
+        let deleted = Deleted::deserialize(result).map_err(unexpected)?;
+        return Ok(format!(
+            "Deleted profile {}\nArchive: {}",
+            deleted.profile.name,
+            deleted.archive.display()
+        ));
+    }
     let profile = Profile::deserialize(result).map_err(unexpected)?;
     Ok(match request {
         ProfileRequest::Switch { .. } | ProfileRequest::Add { switch: true, .. } => {
@@ -60,7 +68,7 @@ fn profile_text(request: &ProfileRequest, result: &Value) -> Result<String, Stri
         }
         ProfileRequest::Add { .. } => format!("Added profile {}", profile.name),
         ProfileRequest::Rename { .. } => format!("Renamed to {}", profile.name),
-        ProfileRequest::List => unreachable!("answered above"),
+        ProfileRequest::List | ProfileRequest::Delete { .. } => unreachable!("answered above"),
     })
 }
 
@@ -268,6 +276,40 @@ mod tests {
                 "{request:?}"
             );
         }
+    }
+
+    #[test]
+    fn profile_delete_prints_the_name_and_the_archive_path() {
+        let result = json!({
+            "id": "c3",
+            "name": "Casey",
+            "archive": "/data/profiles/Casey-c3-1.zip"
+        });
+        let request = ProfileRequest::Delete {
+            name: "casey".into(),
+        };
+        assert_eq!(
+            render(&profile_message(request), &result),
+            Ok(Some(
+                "Deleted profile Casey\nArchive: /data/profiles/Casey-c3-1.zip".to_string()
+            ))
+        );
+    }
+
+    #[test]
+    fn a_profile_delete_reply_without_an_archive_is_an_error() {
+        let request = ProfileRequest::Delete {
+            name: "Casey".into(),
+        };
+        let err = render(
+            &profile_message(request),
+            &json!({ "id": "c3", "name": "Casey" }),
+        )
+        .unwrap_err();
+        assert!(
+            err.starts_with("The running Hamster sent an unexpected reply: "),
+            "{err}"
+        );
     }
 
     #[test]

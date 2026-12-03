@@ -168,6 +168,83 @@ fn renaming_to_a_name_another_profile_has_is_invalid_input() {
 }
 
 #[test]
+fn delete_answers_the_profile_and_its_archive_and_removes_the_profile() {
+    let (dir, demo) = setup();
+    let alex = crate::profiles::add(dir.path(), "Alex").unwrap();
+
+    let answer = answer(
+        dir.path(),
+        &ProfileRequest::Delete {
+            name: " alex ".into(),
+        },
+    )
+    .unwrap();
+
+    let archive = dir
+        .path()
+        .join("profiles")
+        .join(format!("Alex-{}-1.zip", alex.id));
+    assert_eq!(
+        answer,
+        json!({ "id": alex.id, "name": "Alex", "archive": archive })
+    );
+    assert!(archive.is_file());
+    assert_eq!(crate::profiles::load(dir.path()).profiles, [demo]);
+}
+
+#[test]
+fn deleting_an_unknown_name_is_not_found() {
+    let (dir, _) = setup();
+
+    let err = answer(
+        dir.path(),
+        &ProfileRequest::Delete {
+            name: "Casey".into(),
+        },
+    )
+    .unwrap_err();
+
+    assert_eq!(err.kind(), ErrorKind::NotFound);
+    assert_eq!(crate::profiles::load(dir.path()).profiles.len(), 1);
+}
+
+#[test]
+fn deleting_the_active_profile_is_invalid_input() {
+    let (dir, _) = setup();
+
+    let err = answer(
+        dir.path(),
+        &ProfileRequest::Delete {
+            name: "Demo".into(),
+        },
+    )
+    .unwrap_err();
+
+    assert_eq!(err.kind(), ErrorKind::InvalidInput);
+    assert_eq!(crate::profiles::load(dir.path()).profiles.len(), 1);
+}
+
+#[test]
+fn to_confirm_finds_an_inactive_profile_ignoring_case_and_spaces() {
+    let (dir, _) = setup();
+    let alex = crate::profiles::add(dir.path(), "Alex").unwrap();
+    let profiles = crate::profiles::load(dir.path());
+
+    assert_eq!(to_confirm(&profiles, "  aLEX "), Some(alex));
+}
+
+#[test]
+fn to_confirm_asks_about_nothing_for_the_active_or_an_unknown_profile() {
+    let (dir, _) = setup();
+    crate::profiles::add(dir.path(), "Alex").unwrap();
+    let profiles = crate::profiles::load(dir.path());
+
+    for name in ["Demo", " demo ", "Casey", ""] {
+        assert_eq!(to_confirm(&profiles, name), None, "{name:?}");
+    }
+}
+
+#[test]
 fn add_keeps_the_active_profile_and_named_finds_case_insensitively() {
     let (dir, demo) = setup();
 

@@ -3,7 +3,10 @@
 
 pub mod cli;
 pub mod commands;
+mod delete;
 pub mod switch;
+
+pub use delete::delete;
 
 use std::path::{Path, PathBuf};
 
