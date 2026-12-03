@@ -1,10 +1,11 @@
 //! The Subscriptions page: active ones grouped by next charge, the ended ones apart.
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
 use ts_rs::TS;
 
 use super::Book;
+use super::overview::{SubscriptionsOverview, overview};
 use super::schedule::Running;
 use super::store::{Interval, IntervalOption, PlanRow, Reminder, ReminderOption, SubscriptionRow};
 use crate::date::{self, DateOrder};
@@ -58,8 +59,7 @@ pub struct EndedRowView {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct SubscriptionsView {
-    /// `8 active · €123.45 per month`.
-    pub summary: String,
+    pub overview: SubscriptionsOverview,
     pub groups: Vec<SubscriptionGroup>,
     pub ended: Vec<EndedRowView>,
     /// No subscription at all, before filtering.
@@ -95,12 +95,12 @@ impl Format {
         )
     }
 
-    /// `Tomorrow`, `Today`, `9 Dec`, or `9 Dec 2027` beyond a month.
+    /// `Tomorrow`, `Today`, `9 Dec`, or `9 Dec 2027` beyond a month or in another year.
     pub fn next(&self, next: NaiveDate, today: NaiveDate) -> String {
         match (next - today).num_days() {
             0 => tr!("Today", "Heute"),
             1 => tr!("Tomorrow", "Morgen"),
-            n if n > 31 => date::day_month_year(next, self.order),
+            n if n > 31 || next.year() != today.year() => date::day_month_year(next, self.order),
             _ => date::day_month(next, self.order),
         }
     }
@@ -193,26 +193,30 @@ fn ended_view(running: &Running, today: NaiveDate, format: &Format) -> EndedRowV
     }
 }
 
-const GROUPS: [(Text, i64, i64); 3] = [
-    (Text::new("Next 7 days", "Nächste 7 Tage"), i64::MIN, 7),
+/// A charge overdue was due before today and no bank line shows it yet.
+const GROUPS: [(Text, i64, i64); 4] = [
+    (Text::new("Overdue", "Überfällig"), i64::MIN, -1),
+    (Text::new("Next 7 days", "Nächste 7 Tage"), 0, 7),
     (Text::new("Next 30 days", "Nächste 30 Tage"), 8, 31),
     (Text::new("Later", "Später"), 32, i64::MAX),
 ];
 
-/// `query` keeps the subscriptions whose name or category contains it.
+/// `query` keeps the subscriptions whose name or category contains it; `category` only those in it (empty: the
+/// ones without a category), the overview too.
 pub fn subscriptions(
     book: &Book,
     items: Vec<ItemOption>,
     query: &str,
+    category: Option<&str>,
     today: NaiveDate,
     format: &Format,
 ) -> SubscriptionsView {
     let filter = crate::filter::Filter::new(query);
-    let shown = |s: &SubscriptionRow| filter.keeps([s.name.as_str(), s.category.as_str()]);
+    let picked = |s: &SubscriptionRow| category.is_none_or(|c| s.category == c);
+    let shown =
+        |s: &SubscriptionRow| picked(s) && filter.keeps([s.name.as_str(), s.category.as_str()]);
     let mut active: Vec<(NaiveDate, SubscriptionRowView, i64)> = Vec::new();
     let mut ended = Vec::new();
-    let mut monthly = 0;
-    let mut count = 0;
     for sub in &book.subscriptions {
         let running = book.running(sub);
         if sub.ended_on.is_some() {
@@ -221,8 +225,6 @@ pub fn subscriptions(
             }
             continue;
         }
-        count += 1;
-        monthly += running.monthly_cents(today).unwrap_or(0);
         if let (true, Some(next)) = (shown(sub), running.next_charge(today)) {
             let charge = running.charge_cents(today);
             active.push((
@@ -256,13 +258,7 @@ pub fn subscriptions(
     categories.sort();
     categories.dedup();
     SubscriptionsView {
-        summary: {
-            let monthly = format.eur(monthly);
-            tr!(
-                "{count} active · {monthly} per month",
-                "{count} aktiv · {monthly} pro Monat"
-            )
-        },
+        overview: overview(book, picked, today, format),
         groups,
         ended,
         empty: book.subscriptions.is_empty(),

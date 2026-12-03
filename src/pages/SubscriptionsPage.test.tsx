@@ -28,7 +28,7 @@ function Routed() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "subscriptions" }, back: [visit], forward: [], filter: "", toasts: [], subscriptionSheet: null, confirmation: null, endedOpen: false });
+  useStore.setState({ route: { page: "subscriptions" }, back: [visit], forward: [], filter: "", toasts: [], subscriptionSheet: null, confirmation: null, endedOpen: false, subsCategory: null });
   mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail());
   mocked.subscriptionSetEnded.mockResolvedValue("Resume Old Streaming");
@@ -37,7 +37,7 @@ beforeEach(() => {
 describe("SubscriptionsPage", () => {
   describe("without any subscription", () => {
     beforeEach(() => {
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ empty: true, groups: [], summary: "" }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ empty: true, groups: [] }));
     });
 
     it("says there are none and offers New Subscription", async () => {
@@ -78,11 +78,11 @@ describe("SubscriptionsPage", () => {
       );
     });
 
-    it("shows the summary line", async () => {
+    it("shows the overview tiles above the list", async () => {
       renderWithQuery(<SubscriptionsPage />);
 
-      expect(await screen.findByText("1 active · €20.00 a month")).toBeTruthy();
-    });
+      const overview = within(await screen.findByRole("region", { name: "Overview" }));
+      for (const text of ["Active", "1", "Per month", "Per year", "€240.00", "Charged, last 12 months"]) expect(overview.getAllByText(text).length).toBeGreaterThan(0);    });
 
     it("shows each group with its label and total", async () => {
       renderWithQuery(<SubscriptionsPage />);
@@ -263,7 +263,29 @@ describe("SubscriptionsPage", () => {
 
       renderWithQuery(<SubscriptionsPage />);
 
-      await waitFor(() => expect(mocked.subscriptionsView).toHaveBeenCalledWith("lumen"));
+      await waitFor(() => expect(mocked.subscriptionsView).toHaveBeenCalledWith("lumen", null));
+    });
+
+    it("asks for the subscriptions of a category when its chip is chosen, and shows all again with All", async () => {
+      const pixel = subscriptionRow({ id: "sub-2", name: "Pixel Cloud", letter: "P" });
+      mocked.subscriptionsView.mockImplementation(async (_query, category) =>
+        category === "Media" ? subscriptionsView({ groups: [subscriptionGroup({ rows: [pixel] })] }) : subscriptionsView(),
+      );
+      renderWithQuery(<SubscriptionsPage />);
+
+      await userEvent.click(await screen.findByRole("button", { name: /^Media/ }));
+
+      await waitFor(() => expect(mocked.subscriptionsView).toHaveBeenLastCalledWith("", "Media"));
+      expect(await screen.findByRole("button", { name: /Pixel Cloud/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Lumen AI/ })).toBeNull();
+      expect(screen.getByRole("button", { name: /^Media/ }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+
+      await userEvent.click(screen.getByRole("button", { name: "All" }));
+
+      expect(await screen.findByRole("button", { name: /Lumen AI/ })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("button", { name: /^Media/ }).getAttribute("aria-pressed")).toBe("false");
     });
 
     it("says that nothing matches when the filter leaves no subscription", async () => {

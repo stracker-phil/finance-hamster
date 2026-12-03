@@ -1528,7 +1528,7 @@ fn the_next_charge_reads_as_today_tomorrow_a_day_or_a_day_with_the_year_beyond_a
 }
 
 #[test]
-fn today_tomorrow_the_group_names_and_the_summary_read_in_german() {
+fn today_tomorrow_and_the_group_names_read_in_german() {
     use crate::i18n::with_lang;
     use crate::settings::Language;
     let today = day(2026, 11, 13);
@@ -1540,7 +1540,10 @@ fn today_tomorrow_the_group_names_and_the_summary_read_in_german() {
 
     let view = with_lang(Language::De, || view(&db, ""));
 
-    assert_eq!(view.summary, "4 aktiv · €68.00 pro Monat");
+    assert_eq!(
+        (view.overview.active, view.overview.monthly.as_str()),
+        (4, "€68.00")
+    );
     let labels: Vec<&str> = view.groups.iter().map(|g| g.label.as_str()).collect();
     assert_eq!(labels, ["Nächste 7 Tage", "Nächste 30 Tage", "Später"]);
     let nexts: Vec<&str> = view.groups[0]
@@ -1578,7 +1581,7 @@ fn sub_with_plan(db: &Db, id: &str, name: &str, cents: i64, start: &str) {
 }
 
 fn view(db: &Db, query: &str) -> super::view::SubscriptionsView {
-    page(&book(db), vec![], query, today(), &fmt())
+    page(&book(db), vec![], query, None, today(), &fmt())
 }
 
 #[test]
@@ -1600,15 +1603,22 @@ fn active_subscriptions_are_grouped_by_next_charge_with_overdue_ones_first_and_e
 
     let view = view(&db, "");
 
-    assert_eq!(view.summary, "5 active · €88.00 per month");
+    assert_eq!(
+        (view.overview.active, view.overview.monthly.as_str()),
+        (5, "€88.00")
+    );
     assert_eq!(
         view.groups,
         [
             SubscriptionGroup {
+                label: "Overdue".into(),
+                total: "€5.00".into(),
+                rows: vec![running_row("sub-overdue", "Overdue Club", "1 Nov", "€5.00")],
+            },
+            SubscriptionGroup {
                 label: "Next 7 days".into(),
-                total: "€28.00".into(),
+                total: "€23.00".into(),
                 rows: vec![
-                    running_row("sub-overdue", "Overdue Club", "1 Nov", "€5.00"),
                     running_row("sub-tomorrow", "Tomorrow Club", "Tomorrow", "€3.00"),
                     running_row("sub-gym", "Gym", "16 Nov", "€20.00"),
                 ],
@@ -1648,6 +1658,369 @@ fn active_subscriptions_are_grouped_by_next_charge_with_overdue_ones_first_and_e
 }
 
 #[test]
+fn a_next_charge_in_another_year_than_today_names_the_year_overdue_or_not() {
+    for (today, next, expected) in [
+        (day(2026, 11, 13), day(2025, 12, 20), "20 Dec 2025"),
+        (day(2026, 11, 13), day(2026, 1, 5), "5 Jan"),
+        (day(2026, 11, 13), day(2026, 11, 12), "12 Nov"),
+        (day(2026, 12, 20), day(2027, 1, 2), "2 Jan 2027"),
+    ] {
+        assert_eq!(fmt().next(next, today), expected, "{next} from {today}");
+    }
+}
+
+#[test]
+fn a_charge_a_day_before_today_is_overdue_and_one_today_is_in_the_next_seven_days() {
+    let (_dir, db) = imported(&[]);
+    sub_with_plan(&db, "sub-yesterday", "Yesterday Club", 500, "2026-11-12");
+    sub_with_plan(&db, "sub-today", "Today Club", 300, "2026-11-13");
+    sub_with_plan(&db, "sub-last-year", "Last Year Club", 700, "2025-12-20");
+
+    let view = view(&db, "");
+
+    let shown: Vec<(&str, Vec<&str>)> = view
+        .groups
+        .iter()
+        .map(|g| {
+            (
+                g.label.as_str(),
+                g.rows.iter().map(|r| r.next.as_str()).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("Overdue", vec!["20 Dec 2025", "12 Nov"]),
+            ("Next 7 days", vec!["Today"]),
+        ]
+    );
+}
+
+#[test]
+fn the_overdue_group_is_named_in_german() {
+    use crate::i18n::with_lang;
+    use crate::settings::Language;
+    let (_dir, db) = imported(&[]);
+    sub_with_plan(&db, "sub-yesterday", "Yesterday Club", 500, "2026-11-12");
+
+    let view = with_lang(Language::De, || view(&db, ""));
+
+    assert_eq!(view.groups[0].label, "Überfällig");
+}
+
+fn sub_in(db: &Db, id: &str, name: &str, category: &str, cents: i64, start: &str) {
+    insert_rows(
+        db,
+        &SubscriptionRow {
+            category: category.into(),
+            ..subscription_row(id, name, &name.to_uppercase())
+        },
+        &[plan_row(&format!("plan-{id}"), id, cents, start, None)],
+    );
+}
+
+fn ended_sub(db: &Db, id: &str, name: &str, category: &str) {
+    insert_rows(
+        db,
+        &SubscriptionRow {
+            category: category.into(),
+            ended_on: Some("2026-08-31".into()),
+            ..subscription_row(id, name, &name.to_uppercase())
+        },
+        &[plan_row(&format!("plan-{id}"), id, 900, "2026-01-01", None)],
+    );
+}
+
+fn categorised(db: &Db) {
+    sub_in(db, "sub-gym", "Gym", "Health", 2_000, "2026-11-16");
+    sub_in(db, "sub-yoga", "Yoga", "Health", 3_000, "2026-11-20");
+    sub_in(db, "sub-cloud", "Cloud", "Media", 1_000, "2026-12-01");
+    sub_in(db, "sub-plain", "Plain", "", 400, "2026-12-20");
+    insert_rows(
+        db,
+        &SubscriptionRow {
+            category: "Health".into(),
+            ended_on: Some("2026-08-31".into()),
+            ..subscription_row("sub-old", "Old", "OLD")
+        },
+        &[plan_row("plan-old", "sub-old", 900, "2026-01-01", None)],
+    );
+}
+
+fn view_in(db: &Db, category: Option<&str>) -> super::view::SubscriptionsView {
+    page(&book(db), vec![], "", category, today(), &fmt())
+}
+
+fn overview_in(
+    db: &Db,
+    category: Option<&str>,
+    on: NaiveDate,
+) -> super::overview::SubscriptionsOverview {
+    page(&book(db), vec![], "", category, on, &fmt()).overview
+}
+
+#[test]
+fn a_category_pick_narrows_the_rows_and_the_overview_to_its_subscriptions() {
+    let (_dir, db) = imported(&[]);
+    categorised(&db);
+
+    for (pick, names, ended, monthly, yearly, active) in [
+        (
+            None,
+            vec!["Cloud", "Gym", "Plain", "Yoga"],
+            vec!["Old"],
+            "€64.00",
+            "€768.00",
+            4,
+        ),
+        (
+            Some("Health"),
+            vec!["Gym", "Yoga"],
+            vec!["Old"],
+            "€50.00",
+            "€600.00",
+            2,
+        ),
+        (Some(""), vec!["Plain"], vec![], "€4.00", "€48.00", 1),
+        (Some("Nothing"), vec![], vec![], "€0.00", "€0.00", 0),
+    ] {
+        let shown = view_in(&db, pick);
+        let mut rows: Vec<&str> = shown
+            .groups
+            .iter()
+            .flat_map(|g| g.rows.iter().map(|r| r.name.as_str()))
+            .collect();
+        rows.sort_unstable();
+        let old: Vec<&str> = shown.ended.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(rows, names, "{pick:?}");
+        assert_eq!(old, ended, "{pick:?}");
+        assert_eq!(
+            (
+                shown.overview.active,
+                shown.overview.monthly.as_str(),
+                shown.overview.yearly.as_str()
+            ),
+            (active, monthly, yearly),
+            "{pick:?}"
+        );
+    }
+}
+
+#[test]
+fn the_category_chips_list_each_category_of_an_active_subscription_by_name_with_none_last() {
+    let (_dir, db) = imported(&[]);
+    categorised(&db);
+    sub_in(&db, "sub-reader", "Reader", "books", 700, "2026-12-10");
+    ended_sub(&db, "sub-archive", "Archive", "Archive");
+
+    let chips: Vec<(String, String, String)> = overview_in(&db, None, today())
+        .categories
+        .into_iter()
+        .map(|c| (c.key, c.label, c.monthly))
+        .collect();
+
+    assert_eq!(
+        chips,
+        [
+            ("books".into(), "books".into(), "€7.00".into()),
+            ("Health".into(), "Health".into(), "€50.00".into()),
+            ("Media".into(), "Media".into(), "€10.00".into()),
+            ("".into(), "No category".into(), "€4.00".into()),
+        ]
+    );
+}
+
+#[test]
+fn the_category_chips_stay_whole_while_a_category_is_picked() {
+    let (_dir, db) = imported(&[]);
+    categorised(&db);
+
+    let all = overview_in(&db, None, today()).categories;
+
+    for pick in [Some("Health"), Some(""), Some("Nothing")] {
+        assert_eq!(overview_in(&db, pick, today()).categories, all, "{pick:?}");
+    }
+    assert_eq!(all.len(), 3);
+}
+
+#[test]
+fn without_a_category_on_an_active_subscription_there_are_no_chips() {
+    let (_dir, db) = imported(&[]);
+    sub_in(&db, "sub-plain", "Plain", "", 400, "2026-12-20");
+    ended_sub(&db, "sub-old", "Old", "Media");
+
+    assert_eq!(overview_in(&db, None, today()).categories, vec![]);
+    let (_empty_dir, empty) = imported(&[]);
+    assert_eq!(overview_in(&empty, None, today()).categories, vec![]);
+}
+
+#[test]
+fn the_chip_and_the_bar_travel_with_camel_case_names() {
+    let (_dir, db) = imported(&[month(11)]);
+    add(&db, &streamflix());
+
+    let overview = overview_in(&db, None, today());
+
+    assert_eq!(
+        serde_json::to_value(&overview.categories[0]).unwrap(),
+        json!({ "key": "Media", "label": "Media", "monthly": "€12.99" })
+    );
+    assert_eq!(
+        serde_json::to_value(&overview.months[11]).unwrap(),
+        json!({ "label": "Nov", "cents": 1_299, "amount": "€12.99", "current": true })
+    );
+    let shown = serde_json::to_value(&overview).unwrap();
+    let mut keys: Vec<&str> = shown
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "active",
+            "categories",
+            "charged",
+            "monthly",
+            "months",
+            "yearly"
+        ]
+    );
+}
+
+#[test]
+fn the_no_category_chip_is_named_in_german() {
+    use crate::i18n::with_lang;
+    use crate::settings::Language;
+    let (_dir, db) = imported(&[]);
+    categorised(&db);
+
+    let overview = with_lang(Language::De, || overview_in(&db, None, today()));
+
+    assert_eq!(overview.categories.last().unwrap().label, "Ohne Kategorie");
+}
+
+fn streaming_and_lumen() -> (tempfile::TempDir, Db) {
+    let (dir, db) = imported(&[month(9), month(10), month(11), month(12)]);
+    add(&db, &streamflix());
+    let mut lumen = form("Lumen AI", "LUMEN AI", "24.00");
+    lumen.currency = "USD".into();
+    lumen.category = "Tech".into();
+    add(&db, &lumen);
+    (dir, db)
+}
+
+#[test]
+fn the_overview_has_twelve_months_ending_with_this_one_oldest_first() {
+    let (_dir, db) = streaming_and_lumen();
+
+    let months = overview_in(&db, None, today()).months;
+
+    let labels: Vec<&str> = months.iter().map(|m| m.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"
+        ]
+    );
+    let current: Vec<bool> = months.iter().map(|m| m.current).collect();
+    assert_eq!(current[..11], [false; 11]);
+    assert!(current[11]);
+}
+
+#[test]
+fn each_bar_sums_the_charges_of_its_calendar_month_and_ignores_months_outside_the_twelve() {
+    let (_dir, db) = streaming_and_lumen();
+
+    let overview = overview_in(&db, None, today());
+
+    let bars: Vec<(i64, &str)> = overview
+        .months
+        .iter()
+        .map(|m| (m.cents, m.amount.as_str()))
+        .collect();
+    let quiet = (0, "€0.00");
+    let busy = (3_547, "€35.47");
+    assert_eq!(
+        bars,
+        [
+            quiet, quiet, quiet, quiet, quiet, quiet, quiet, quiet, quiet, busy, busy, busy
+        ]
+    );
+    assert_eq!(overview.charged, "€106.41");
+}
+
+#[test]
+fn a_charge_of_the_same_month_a_year_earlier_does_not_count_for_this_month() {
+    let (_dir, db) = imported(&[month(1), month(2)]);
+    add(&db, &streamflix());
+
+    let overview = overview_in(&db, None, day(2027, 1, 20));
+
+    let bars: Vec<(&str, i64, bool)> = overview
+        .months
+        .iter()
+        .map(|m| (m.label.as_str(), m.cents, m.current))
+        .collect();
+    assert_eq!(bars.len(), 12);
+    assert_eq!(bars[0], ("Feb", 1_299, false));
+    assert_eq!(bars[11], ("Jan", 0, true));
+    assert_eq!(overview.charged, "€12.99");
+}
+
+#[test]
+fn the_charges_of_an_ended_subscription_still_count_in_the_months_and_the_total() {
+    let (_dir, db) = imported(&[month(9), month(10)]);
+    let id = add(&db, &streamflix());
+    edit::set_ended(&db, &id, Some("2026-09-30"), NOW, Source::Ui).unwrap();
+
+    let overview = overview_in(&db, None, today());
+
+    assert_eq!(
+        (
+            overview.active,
+            overview.monthly.as_str(),
+            overview.charged.as_str()
+        ),
+        (0, "€0.00", "€12.99")
+    );
+    assert_eq!(overview.months[9].cents, 1_299);
+    assert_eq!(overview.months[10].cents, 0);
+}
+
+#[test]
+fn the_active_count_and_the_monthly_and_yearly_cost_cover_every_active_subscription() {
+    let (_dir, db) = streaming_and_lumen();
+
+    let overview = overview_in(&db, None, today());
+
+    assert_eq!(
+        (
+            overview.active,
+            overview.monthly.as_str(),
+            overview.yearly.as_str()
+        ),
+        (2, "€35.47", "€425.64")
+    );
+}
+
+#[test]
+fn a_category_pick_narrows_the_months_and_the_charged_total_to_its_subscriptions() {
+    let (_dir, db) = streaming_and_lumen();
+
+    let overview = overview_in(&db, Some("Tech"), today());
+
+    let cents: Vec<i64> = overview.months.iter().map(|m| m.cents).collect();
+    assert_eq!(cents[9..], [2_248, 2_248, 2_248]);
+    assert_eq!(cents[..9], [0; 9]);
+    assert_eq!(overview.charged, "€67.44");
+    assert_eq!((overview.active, overview.monthly.as_str()), (1, "€22.48"));
+}
+
+#[test]
 fn an_ended_subscription_names_its_last_charge() {
     let (_dir, db) = imported(&[month(8)]);
     let id = add(&db, &streamflix());
@@ -1659,7 +2032,10 @@ fn an_ended_subscription_names_its_last_charge() {
         view.ended[0].ended,
         "Ended 31 Aug 2026 · last charge 7 Aug 2026"
     );
-    assert_eq!(view.summary, "0 active · €0.00 per month");
+    assert_eq!(
+        (view.overview.active, view.overview.monthly.as_str()),
+        (0, "€0.00")
+    );
     assert_eq!(view.groups, vec![]);
 }
 
@@ -1675,7 +2051,7 @@ fn the_next_charge_follows_the_last_linked_charge() {
 }
 
 #[test]
-fn the_search_keeps_subscriptions_whose_name_or_category_contains_it_but_the_summary_counts_all() {
+fn the_search_keeps_subscriptions_whose_name_or_category_contains_it_but_the_overview_counts_all() {
     let (_dir, db) = imported(&[]);
     sub_with_plan(&db, "sub-gym", "Gym", 2_000, "2026-11-16");
     insert_rows(
@@ -1702,7 +2078,11 @@ fn the_search_keeps_subscriptions_whose_name_or_category_contains_it_but_the_sum
             .collect();
         names.sort_unstable();
         assert_eq!(names, expected, "{query:?}");
-        assert_eq!(shown.summary, "3 active · €60.00 per month", "{query:?}");
+        assert_eq!(
+            (shown.overview.active, shown.overview.monthly.as_str()),
+            (3, "€60.00"),
+            "{query:?}"
+        );
     }
 }
 
@@ -1713,7 +2093,10 @@ fn without_any_subscription_the_page_is_empty() {
     let view = view(&db, "");
 
     assert!(view.empty);
-    assert_eq!(view.summary, "0 active · €0.00 per month");
+    assert_eq!(
+        (view.overview.active, view.overview.monthly.as_str()),
+        (0, "€0.00")
+    );
     assert_eq!(
         (view.groups, view.ended, view.categories),
         (vec![], vec![], vec![])
@@ -1775,7 +2158,7 @@ fn the_page_passes_the_years_items_through() {
     let (_dir, db) = imported(&[]);
     let items = rules::items(&db).unwrap();
 
-    let view = page(&book(&db), items.clone(), "", today(), &fmt());
+    let view = page(&book(&db), items.clone(), "", None, today(), &fmt());
 
     assert_eq!(view.items, items);
 }
@@ -2176,7 +2559,7 @@ fn a_plan_change_names_the_last_day_of_the_current_plan_in_the_system_date_order
 fn the_page_offers_the_intervals_and_reminders_with_their_labels() {
     let (_dir, db) = imported(&[]);
 
-    let view = page(&book(&db), vec![], "", today(), &fmt());
+    let view = page(&book(&db), vec![], "", None, today(), &fmt());
 
     assert_eq!(
         serde_json::to_value(&view.intervals).unwrap(),

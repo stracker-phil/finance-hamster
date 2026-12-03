@@ -1,4 +1,4 @@
-import type { EndedRowView, MatchCount, PlanChanged, PlanForm, SubscriptionDetail, SubscriptionForm, SubscriptionGroup, SubscriptionRowView, SubscriptionsView } from "../api";
+import type { EndedRowView, MatchCount, PlanChanged, PlanForm, SubscriptionDetail, SubscriptionForm, SubscriptionGroup, SubscriptionRowView, SubscriptionsOverview, SubscriptionsView } from "../api";
 import { ITEMS } from "./review";
 
 /** The interval choices as Rust sends them, in English. */
@@ -57,9 +57,27 @@ export function endedRow(patch: Partial<EndedRowView> = {}): EndedRowView {
   return { id: "sub-9", name: "Old Streaming", letter: "O", tone: 2, interval: "Monthly", ended: "Ended 31 Mar", ...patch };
 }
 
+const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A demo overview: twelve months charging €20.00 each, the last one still running; `patch` applied. */
+export function subscriptionsOverview(patch: Partial<SubscriptionsOverview> = {}): SubscriptionsOverview {
+  return {
+    active: 1,
+    monthly: "€20.00",
+    yearly: "€240.00",
+    charged: "€240.00",
+    months: MONTH_LABELS.map((label, i) => ({ label, cents: 2000, amount: "€20.00", current: i === 11 })),
+    categories: [
+      { key: "AI & Software", label: "AI & Software", monthly: "€20.00" },
+      { key: "Media", label: "Media", monthly: "€9.00" },
+    ],
+    ...patch,
+  };
+}
+
 /** A demo subscriptions view, with `patch` applied. */
 export function subscriptionsView(patch: Partial<SubscriptionsView> = {}): SubscriptionsView {
-  return { summary: "1 active · €20.00 a month", groups: [subscriptionGroup()], ended: [], empty: false, categories: ["AI & Software", "Media"], items: ITEMS, intervals: INTERVALS, reminders: REMINDERS, tones: 6, ...patch };
+  return { groups: [subscriptionGroup()], ended: [], empty: false, overview: subscriptionsOverview(), categories: ["AI & Software", "Media"], items: ITEMS, intervals: INTERVALS, reminders: REMINDERS, tones: 6, ...patch };
 }
 
 /** A demo live count of a form, with `patch` applied. */

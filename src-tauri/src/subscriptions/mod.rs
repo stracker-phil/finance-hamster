@@ -5,6 +5,7 @@ pub mod commands;
 pub mod detail;
 pub mod edit;
 pub mod matcher;
+pub mod overview;
 pub mod schedule;
 pub mod sheet;
 pub mod store;

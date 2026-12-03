@@ -194,6 +194,16 @@ others: boolean,
  */
 notes: boolean, };
 
+export type CategoryChip = { 
+/**
+ * The category as stored; empty for the subscriptions without one.
+ */
+key: string, label: string, 
+/**
+ * What its active subscriptions cost per month: `€312.40`.
+ */
+monthly: string, };
+
 /**
  * One category of the year with its switch, for the Categories sheet.
  */
@@ -771,6 +781,16 @@ letter: string,
  * The start date's label: `First charge` before today, else `Next charge`.
  */
 startLabel: string, };
+
+export type MonthBar = { 
+/**
+ * `Dec`.
+ */
+label: string, cents: number, amount: string, 
+/**
+ * This month, still running.
+ */
+current: boolean, };
 
 export type MonthHead = { label: string, 
 /**
@@ -1452,11 +1472,21 @@ change: string | null,
  */
 next: string, amount: string, };
 
-export type SubscriptionsView = { 
+export type SubscriptionsOverview = { active: number, monthly: string, yearly: string, 
 /**
- * `8 active · €123.45 per month`.
+ * What the last twelve months' bank lines charged, ended subscriptions included.
  */
-summary: string, groups: Array<SubscriptionGroup>, ended: Array<EndedRowView>, 
+charged: string, 
+/**
+ * The last twelve months, oldest first.
+ */
+months: Array<MonthBar>, 
+/**
+ * Every category of an active subscription, by name; empty while none has one.
+ */
+categories: Array<CategoryChip>, };
+
+export type SubscriptionsView = { overview: SubscriptionsOverview, groups: Array<SubscriptionGroup>, ended: Array<EndedRowView>, 
 /**
  * No subscription at all, before filtering.
  */

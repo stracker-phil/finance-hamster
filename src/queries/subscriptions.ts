@@ -5,8 +5,8 @@ export const SUBSCRIPTIONS_KEY = ["subscriptions"] as const;
 export const SUBSCRIPTION_KEY = ["subscription"] as const;
 export const MATCH_COUNT_KEY = ["subscription-match-count"] as const;
 
-export const useSubscriptions = (query: string) =>
-  useQuery({ queryKey: [...SUBSCRIPTIONS_KEY, query], queryFn: () => api.subscriptionsView(query), placeholderData: (previous) => previous });
+export const useSubscriptions = (query: string, category: string | null = null) =>
+  useQuery({ queryKey: [...SUBSCRIPTIONS_KEY, query, category], queryFn: () => api.subscriptionsView(query, category), placeholderData: (previous) => previous });
 
 export const useSubscription = (id: string | null) =>
   useQuery({ queryKey: [...SUBSCRIPTION_KEY, id], queryFn: () => api.subscriptionDetail(id ?? ""), enabled: id !== null, meta: { quiet: true } });

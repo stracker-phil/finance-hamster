@@ -166,8 +166,8 @@ export const api = {
   /** Whether Time Machine backs up the data folder; null when it can't say. */
   backupIncluded: () => invoke<boolean | null>("backup_included"),
   settingsShow: (page: string) => invoke<void>("settings_show", { page }),
-  /** `query` keeps the subscriptions whose name or category contains it. */
-  subscriptionsView: (query: string) => invoke<SubscriptionsView>("subscriptions_view", { query }),
+  /** `query` keeps the subscriptions whose name or category contains it; `category` only those in it. */
+  subscriptionsView: (query: string, category: string | null = null) => invoke<SubscriptionsView>("subscriptions_view", { query, category }),
   subscriptionDetail: (id: string) => invoke<SubscriptionDetail>("subscription_detail", { id }),
   /** Adds a subscription (`id` null) or fixes one; the label of the change. */
   subscriptionSave: (id: string | null, form: SubscriptionForm) => invoke<string>("subscription_save", { id, form }),

@@ -97,6 +97,9 @@ export interface AppStore {
   /** Whether Subscriptions shows its ended ones, for the rest of the session. */
   endedOpen: boolean;
   setEndedOpen: (open: boolean) => void;
+  /** The category Subscriptions is narrowed to, for the rest of the session; "" for the ones without one. */
+  subsCategory: string | null;
+  setSubsCategory: (category: string | null) => void;
   /** The open New, Edit or Change Plan sheet of a subscription. */
   subscriptionSheet: SubscriptionSheet | null;
   setSubscriptionSheet: (sheet: SubscriptionSheet | null) => void;
@@ -214,6 +217,7 @@ const SESSION_START = {
   documentsTab: "invoices",
   statementsYear: null,
   endedOpen: false,
+  subsCategory: null,
   subscriptionSheet: null,
   yearSheet: null,
   menu: null,
@@ -282,6 +286,7 @@ export const useStore = create<AppStore>((set, get) => ({
 
   setAddPreview: (addPreview, kind = "invoice") => set({ addPreview, addKind: kind }),
   setEndedOpen: (endedOpen) => set({ endedOpen }),
+  setSubsCategory: (subsCategory) => set({ subsCategory }),
   setSubscriptionSheet: (subscriptionSheet) => set({ subscriptionSheet }),
   setYearSheet: (yearSheet) => set({ yearSheet }),
   setImportPreview: (importPreview) => set({ importPreview }),

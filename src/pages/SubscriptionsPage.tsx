@@ -5,6 +5,7 @@ import { accountTone } from "../lib/accountTone";
 import { useSubscriptions } from "../queries/subscriptions";
 import { useStore } from "../state/store";
 import { newSubscription, resumeSubscription } from "../subscriptions/flow";
+import { Overview } from "../subscriptions/Overview";
 import { SubscriptionPanel } from "../subscriptions/SubscriptionPanel";
 import { merge, place, shown, type Placement, type RowChange, type ShownActive, type ShownEnded } from "../subscriptions/keptOrder";
 import type { SubscriptionsView } from "../api";
@@ -57,9 +58,11 @@ function EndedRow({ shown: { row, change }, selected }: { shown: ShownEnded; sel
   );
 }
 
-/** The order rows had when the page opened (or the search changed), for `filter`, last merged with `data`. */
+/** The order rows had when the page opened (or the search or category changed), for the search and the category
+ *  they were placed under, last merged with `data`. */
 interface Kept {
   filter: string;
+  category: string | null;
   data: SubscriptionsView;
   placement: Placement;
 }
@@ -68,10 +71,13 @@ interface Kept {
  *  Rows keep their places while the page is open: one ended or resumed meanwhile stays, marked, until the next visit. */
 export function SubscriptionsPage({ selected = null }: { selected?: string | null }) {
   const filter = useStore((s) => s.filter);
-  const { data, isPlaceholderData } = useSubscriptions(filter);
+  const category = useStore((s) => s.subsCategory);
+  const { data, isPlaceholderData } = useSubscriptions(filter, category);
   const [kept, setKept] = useState<Kept | null>(null);
-  if (data && !isPlaceholderData && kept?.data !== data)
-    setKept({ filter, data, placement: kept?.filter === filter ? merge(kept.placement, data) : place(data) });
+  if (data && !isPlaceholderData && kept?.data !== data) {
+    const same = kept?.filter === filter && kept.category === category;
+    setKept({ filter, category, data, placement: same ? merge(kept.placement, data) : place(data) });
+  }
   const endedOpen = useStore((s) => s.endedOpen);
   const setEndedOpen = useStore((s) => s.setEndedOpen);
   const text = useT().pages.subscriptions;
@@ -95,7 +101,7 @@ export function SubscriptionsPage({ selected = null }: { selected?: string | nul
   return (
     <div className="subs">
       <div className="page-scroll">
-        <div className="subs__summary add-doc__hint">{data.summary}</div>
+        <Overview overview={data.overview} />
         {nothingShown && <p className="subs__none">{text.noMatch(filter)}</p>}
         {view.groups.map((group) => (
           <section key={group.label} aria-label={group.label}>

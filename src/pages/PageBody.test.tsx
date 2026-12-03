@@ -107,7 +107,7 @@ describe("PageBody", () => {
     renderWithQuery(<PageBody route={{ page: "subscriptions" }} />);
 
     expect(await screen.findByRole("button", { name: /Lumen AI/ })).toBeTruthy();
-    expect(screen.getByText("1 active · €20.00 a month")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Overview" })).toBeTruthy();
   });
 
   it("shows the Review page on the review route", async () => {

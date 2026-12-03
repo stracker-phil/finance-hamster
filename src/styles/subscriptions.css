@@ -2,7 +2,26 @@
    15, 16, 20). */
 .subs { position: relative; height: 100%; display: flex; }
 .subs > .page-scroll { flex: 1; min-width: 0; }
-.subs__summary { padding: 12px 24px 8px; }
+.subs-overview { display: flex; flex-direction: column; gap: 16px; padding: 16px 24px 18px; border-bottom: 1px solid var(--hairline); }
+.subs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.subs-stat { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--fill-subtle); }
+.subs-stat__label { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.subs-stat__value { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.subs-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; height: 112px; }
+.subs-chart__month { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+/* The top padding keeps room for the tallest bar's amount. */
+.subs-chart__track { flex: 1; min-height: 0; display: flex; align-items: flex-end; padding-top: 16px; }
+.subs-chart__amount { position: absolute; bottom: 100%; left: 0; right: 0; padding-bottom: 3px; font-size: 10px; text-align: center; color: var(--text-muted); font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; }
+.subs-chart__bar { position: relative; width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 70%, transparent); }
+/* This month is still running, so its bar is lighter. */
+.subs-chart__month--current .subs-chart__bar { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.subs-chart__label { font-size: 11px; text-align: center; color: var(--text-muted); overflow: hidden; white-space: nowrap; }
+.subs-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.subs-cat { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 13px; background: transparent; color: var(--text-tertiary); font: inherit; font-size: 12px; }
+.subs-cat:hover { background: var(--fill-hover); }
+/* Pressed by color only, so the chip keeps its size (stable controls). */
+.subs-cat[aria-pressed="true"] { border-color: var(--accent); background: var(--selection-bg); color: var(--selection-text); }
+.subs-cat__amount { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .subs__none { padding: 24px; color: var(--text-muted); }
 
 .sub-row { position: relative; width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border: 0; border-bottom: 1px solid var(--row-hairline); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; }
@@ -11,7 +30,8 @@ button.sub-row:hover { background: var(--fill-hover); }
 .sub-row__name { font-weight: 500; }
 .sub-row__anv { margin-left: 8px; }
 .sub-row__next { flex: none; min-width: 96px; margin-left: auto; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sub-row__amount { width: 84px; text-align: right; }
+/* `year-row__amount` brings its own auto margin; one is enough, or the date drifts with the name's width. */
+.sub-row__amount { width: 84px; margin-left: 0; text-align: right; }
 .sub-row--ended { color: var(--text-muted); }
 .sub-row__open { position: absolute; inset: 0; border: 0; background: transparent; }
 /* A row ended or resumed during this visit keeps its place, grayed, until the page is left (ADR 0028). */

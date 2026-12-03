@@ -36,6 +36,7 @@ fn done(app: &AppHandle, written: Written) -> String {
 pub async fn subscriptions_view(
     state: State<'_, AppState>,
     query: String,
+    category: Option<String>,
 ) -> AppResult<SubscriptionsView> {
     let book = state.db().read(Book::load)?;
     let items = crate::rules::items(&state.db())?;
@@ -43,6 +44,7 @@ pub async fn subscriptions_view(
         &book,
         items,
         &query,
+        category.as_deref(),
         today(),
         &format(&state),
     ))

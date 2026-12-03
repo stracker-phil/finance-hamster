@@ -14,7 +14,7 @@ import { payslipView, payslipsYear } from "../test/payslips";
 import { ruleForm, ruleView, rulesView } from "../test/lineRules";
 import { reviewLine, reviewQueue } from "../test/review";
 import { accountCoverage, accountLines, coverage, lineView, statementGroup } from "../test/statements";
-import { matchCount, subscriptionDetail, subscriptionForm, subscriptionsView } from "../test/subscriptions";
+import { matchCount, subscriptionDetail, subscriptionForm, subscriptionsOverview, subscriptionsView } from "../test/subscriptions";
 import { step, todayView } from "../test/today";
 import { categoryChoice, elsewhere, yearPage } from "../test/year";
 import { useAccounts } from "./accounts";
@@ -697,7 +697,7 @@ describe("useEvents", () => {
       const { data: count } = useMatchCount(subscriptionForm());
       return (
         <>
-          <p>List: {view?.summary}</p>
+          <p>List: {view?.overview.monthly}</p>
           <p>Detail: {detail?.name}</p>
           <p>Count: {count?.text}</p>
         </>
@@ -711,7 +711,7 @@ describe("useEvents", () => {
     } as const;
 
     beforeEach(() => {
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "Old summary" }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: "Old summary" }) }));
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "Old Name" }));
       mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ text: "Old count", count: 1 }));
     });
@@ -719,7 +719,7 @@ describe("useEvents", () => {
     it.each(["subscriptions", "plans", "decisions"])("refetches the list, the detail and the match count when data_changed names the %s table", async (table) => {
       renderWithQuery(<SubscriptionsProbe />);
       for (const [old] of Object.values(shown)) await screen.findByText(old);
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: "New summary" }) }));
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "New Name" }));
       mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ text: "New count", count: 2 }));
 
@@ -731,7 +731,7 @@ describe("useEvents", () => {
     it("refetches the list and the detail but keeps the match count when data_changed names the tax_years table", async () => {
       renderWithQuery(<SubscriptionsProbe />);
       for (const [old] of Object.values(shown)) await screen.findByText(old);
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: "New summary" }) }));
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "New Name" }));
       mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ text: "New count", count: 2 }));
 
@@ -745,7 +745,7 @@ describe("useEvents", () => {
     it("refetches the detail but keeps the list when data_changed names the accounts table", async () => {
       renderWithQuery(<SubscriptionsProbe />);
       for (const [old] of Object.values(shown)) await screen.findByText(old);
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: "New summary" }) }));
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: "New Name" }));
 
       await emitDataChanged(["accounts"]);
@@ -757,7 +757,7 @@ describe("useEvents", () => {
     it("keeps the subscriptions when data_changed names an unrelated table", async () => {
       renderWithQuery(<SubscriptionsProbe />);
       for (const [old] of Object.values(shown)) await screen.findByText(old);
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: "New summary" }) }));
 
       await emitDataChanged(["vendors"]);
 
@@ -794,20 +794,20 @@ describe("useEvents", () => {
         return (
           <>
             <p>Today: {today?.next?.title ?? "nothing open"}</p>
-            <p>Subscriptions: {subscriptions?.summary}</p>
+            <p>Subscriptions: {subscriptions?.overview.monthly}</p>
             <p>Year: {year?.total}</p>
           </>
         );
       }
       open("Old step");
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "Old summary" }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: "Old summary" }) }));
       mocked.yearPage.mockResolvedValue(yearPage({ total: "€100.00" }));
       renderWithQuery(<EverythingProbe />);
       await screen.findByText("Today: Old step");
       await screen.findByText("Subscriptions: Old summary");
       await screen.findByText("Year: €100.00");
       open("New step");
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: "New summary" }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: "New summary" }) }));
       mocked.yearPage.mockResolvedValue(yearPage({ total: "€200.00" }));
       await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "settings_changed")).toBe(true));
       const handler = mocked.listen.mock.calls.find(([name]) => name === "settings_changed")![1] as (payload: null) => void;
@@ -1123,7 +1123,7 @@ describe("useEvents", () => {
         <>
           <p>Today: {today?.next?.title}</p>
           <p>Coverage: {cov?.accounts.map((a) => a.last).join(", ")}</p>
-          <p>Subscriptions: {subscriptions?.summary}</p>
+          <p>Subscriptions: {subscriptions?.overview.monthly}</p>
           <p>Detail: {detail?.name}</p>
           <p>Archive: {archive?.map((a) => a.title).join(", ")}</p>
           <p>Year: {page?.total}</p>
@@ -1138,7 +1138,7 @@ describe("useEvents", () => {
     const setUp = (tag: "Old" | "New") => {
       mocked.todayView.mockResolvedValue(todayView({ next: step({ title: `${tag} step` }) }));
       mocked.statementsCoverage.mockResolvedValue(coverage({ accounts: [accountCoverage({ last: `${tag} coverage` })] }));
-      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ summary: `${tag} summary` }));
+      mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: `${tag} summary` }) }));
       mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ name: `${tag} Name` }));
       mocked.archiveList.mockResolvedValue([archivedDocument({ title: `${tag} Archived` })]);
       mocked.yearPage.mockResolvedValue(yearPage({ total: tag === "Old" ? "€100.00" : "€200.00" }));
