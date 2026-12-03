@@ -482,14 +482,102 @@ mod tests {
         assert!(notes < at("Exportiert am"), "{cover:?}");
     }
 
+    fn black_strokes(sheet: &write::Sheet) -> Vec<&write::Stroke> {
+        sheet.strokes.iter().filter(|s| s.gray == 0.0).collect()
+    }
+
+    fn run_y(sheet: &write::Sheet, text: &str) -> f32 {
+        let runs: Vec<_> = sheet.runs.iter().filter(|r| r.text == text).collect();
+        assert_eq!(runs.len(), 1, "{text}: {runs:?}");
+        runs[0].y
+    }
+
     #[test]
-    fn without_cover_notes_the_cover_is_unchanged() {
-        let report = open_report();
+    fn the_sum_row_has_no_black_rule_and_the_kennzahl_rows_keep_their_light_rules() {
+        let sheets = layout::pages(&open_report(), None, None, None);
 
-        let alone = pages_of(&pdf(&report, None));
-        let with_blank = pages_with_notes(&report, None, "");
+        assert!(black_strokes(&sheets[0]).is_empty());
+        let light = sheets[0]
+            .strokes
+            .iter()
+            .filter(|s| s.gray == layout::LIGHT && s.width == 0.5)
+            .count();
+        assert_eq!(light, 5);
+    }
 
-        assert_eq!(with_blank, alone);
+    #[test]
+    fn the_sum_row_is_bold_and_sits_twenty_points_below_the_last_kennzahl() {
+        let sheets = layout::pages(&open_report(), None, None, None);
+
+        let sum = sheets[0]
+            .runs
+            .iter()
+            .find(|r| r.text == "Summe Werbungskosten")
+            .unwrap();
+        assert_eq!(sum.font, write::Font::HelveticaBold);
+        assert_eq!(run_y(&sheets[0], "727") - sum.y, 20.0);
+    }
+
+    #[test]
+    fn consecutive_kennzahl_rows_are_seventeen_points_apart() {
+        let sheets = layout::pages(&open_report(), None, None, None);
+
+        assert_eq!(run_y(&sheets[0], "720") - run_y(&sheets[0], "721"), 17.0);
+    }
+
+    #[test]
+    fn cover_notes_get_one_black_rule_above_their_title_which_is_above_the_text() {
+        let mut report = open_report();
+        report.answers = vec![("Telearbeitstage".into(), "30 days".into())];
+
+        let sheets = layout::pages(&report, None, None, Some("Kurz"));
+
+        let black = black_strokes(&sheets[0]);
+        assert_eq!(black.len(), 1);
+        let rule = black[0];
+        assert_eq!(rule.from.0, layout::LEFT);
+        assert_eq!(rule.to.0, layout::RIGHT);
+        assert_eq!(rule.from.1, rule.to.1);
+        assert_eq!(rule.width, 0.75);
+        let title = sheets[0]
+            .runs
+            .iter()
+            .find(|r| r.text == "Sonstige Notizen")
+            .unwrap();
+        assert_eq!(title.font, write::Font::HelveticaBold);
+        assert_eq!(title.size, 11.0);
+        assert_eq!(title.x, layout::LEFT);
+        assert!(run_y(&sheets[0], "Telearbeitstage") > rule.from.1);
+        assert!(rule.from.1 > title.y);
+        assert!(title.y > run_y(&sheets[0], "Kurz"));
+    }
+
+    #[test]
+    fn without_cover_notes_there_is_no_notes_title() {
+        let sheets = layout::pages(&open_report(), None, None, None);
+
+        let titled = sheets
+            .iter()
+            .flat_map(|s| &s.runs)
+            .any(|r| r.text == "Sonstige Notizen");
+        assert!(!titled);
+        assert!(black_strokes(&sheets[0]).is_empty());
+    }
+
+    #[test]
+    fn a_title_that_does_not_fit_under_the_cover_opens_a_new_page_without_the_rule() {
+        let mut report = open_report();
+        report.answers = (1..=30)
+            .map(|n| (format!("Angabe {n}"), format!("{n} days")))
+            .collect();
+
+        let sheets = layout::pages(&report, None, None, Some("Kurz"));
+
+        assert!(black_strokes(&sheets[0]).is_empty());
+        assert!(black_strokes(&sheets[1]).is_empty());
+        assert!(sheets[0].runs.iter().all(|r| r.text != "Sonstige Notizen"));
+        assert_eq!(run_y(&sheets[1], "Sonstige Notizen"), layout::TOP);
+        assert!(run_y(&sheets[1], "Kurz") < layout::TOP);
     }
 
     #[test]

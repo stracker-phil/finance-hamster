@@ -291,8 +291,6 @@ mod tests {
         assert!(pages[1].contains("Absatz50"), "{:?}", pages[1]);
     }
 
-    const CELL_PAD: f32 = 5.0;
-
     fn flowed(markdown: &str) -> (Vec<Sheet>, f32) {
         let mut sheets = vec![Sheet::default()];
         let y = flow(&mut sheets, TOP, markdown, BOTTOM);
@@ -340,12 +338,36 @@ mod tests {
         let first = run_of(&sheets, "Posten");
         let head_last = run_of(&sheets, "Betrag");
         let cell_last = run_of(&sheets, "12");
-        assert_eq!(first.x, LEFT + CELL_PAD);
+        assert_eq!(first.x, LEFT);
         assert_eq!(first.font, Font::HelveticaBold);
         assert_eq!(cell_last.font, Font::Helvetica);
         let right_edge = |run: &Run| run.x + width(run.font, run.size, &run.text);
-        assert!((right_edge(head_last) - (RIGHT - CELL_PAD)).abs() < 0.01);
-        assert!((right_edge(cell_last) - (RIGHT - CELL_PAD)).abs() < 0.01);
+        assert!((right_edge(head_last) - RIGHT).abs() < 0.01);
+        assert!((right_edge(cell_last) - RIGHT).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_table_copies_the_kennzahl_tables_sizes_and_row_height() {
+        let (sheets, _) = flowed("| Posten | Betrag |\n|---|---:|\n| Buch | 12 |\n| Stift | 3 |");
+
+        assert_eq!(run_of(&sheets, "Posten").size, 9.0);
+        assert_eq!(run_of(&sheets, "Buch").size, 9.5);
+        assert_eq!(run_of(&sheets, "Stift").size, 9.5);
+        let gap = run_of(&sheets, "Buch").y - run_of(&sheets, "Stift").y;
+        assert!((gap - 17.0).abs() < 0.01, "{gap}");
+        let head_to_first = run_of(&sheets, "Posten").y - run_of(&sheets, "Buch").y;
+        assert!(head_to_first > 17.0, "{head_to_first}");
+    }
+
+    #[test]
+    fn the_head_band_reaches_four_points_past_each_margin() {
+        let (sheets, _) = flowed("| Posten | Betrag |\n|---|---:|\n| Buch | 12 |");
+
+        let fills = &sheets[0].fills;
+        assert_eq!(fills.len(), 1);
+        assert_eq!(fills[0].x, LEFT - 4.0);
+        assert_eq!(fills[0].width, RIGHT - LEFT + 8.0);
+        assert_eq!(fills[0].height, 18.0);
     }
 
     #[test]
@@ -366,7 +388,7 @@ mod tests {
         assert!(run_of(&sheets, "Ende").y < bottom_line);
         assert!(run_of(&sheets, "unten").y < bottom_line);
         for run in lang {
-            assert!(run.x + width(run.font, run.size, &run.text) <= RIGHT - CELL_PAD + 0.01);
+            assert!(run.x + width(run.font, run.size, &run.text) <= RIGHT + 0.01);
         }
     }
 
@@ -408,7 +430,7 @@ mod tests {
         assert_eq!(sheets.len(), 1);
         assert!(y < TOP, "{y}");
         assert!(y > BOTTOM, "{y}");
-        assert_eq!(run_of(&sheets, "Kennzahl").x, LEFT + CELL_PAD);
-        assert_eq!(run_of(&sheets, "717").x, LEFT + CELL_PAD);
+        assert_eq!(run_of(&sheets, "Kennzahl").x, LEFT);
+        assert_eq!(run_of(&sheets, "717").x, LEFT);
     }
 }

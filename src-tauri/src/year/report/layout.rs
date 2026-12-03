@@ -18,7 +18,12 @@ const STATUS: f32 = FOOTER + 22.0;
 pub(super) const LIGHT: f32 = 0.85;
 pub(super) const SHADE: f32 = 0.93;
 
-const NOTES_GAP: f32 = 16.0;
+const NOTES_GAP: f32 = 24.0;
+/// Room the notes' title takes, with the gap to the notes under it.
+const NOTES_TITLE: f32 = 15.0;
+const NOTES_TITLE_GAP: f32 = 4.0;
+/// The notes' rule, gaps and title, kept together on one page.
+const NOTES_HEAD: f32 = 2.0 * NOTES_GAP + NOTES_TITLE + NOTES_TITLE_GAP;
 /// Most open points the cover lists before it counts the rest.
 const OPEN_SHOWN: usize = 8;
 
@@ -96,7 +101,8 @@ impl Pages {
 }
 
 /// The report's pages; with `appendix`, the detail table also lists the documents that follow the report and
-/// the page each starts on. `notes` flow onto the cover under its answers (ADR 0103).
+/// the page each starts on. `notes` flow onto the cover under its answers, a rule and their title (ADR 0103,
+/// ADR 0105).
 pub fn pages(
     report: &Report,
     identity: Option<&str>,
@@ -106,7 +112,7 @@ pub fn pages(
     let mut p = Pages::new();
     cover(&mut p, report, identity);
     if let Some(notes) = notes {
-        p.down(NOTES_GAP);
+        notes_head(&mut p);
         p.y = notes_pdf::flow(&mut p.sheets, p.y, notes, BOTTOM);
     }
     let documents = appendix.is_some_and(|a| !a.documents.is_empty());
@@ -116,6 +122,20 @@ pub fn pages(
     }
     footers(&mut p.sheets, report);
     p.sheets
+}
+
+/// A black rule and the notes' title under the cover's own content, or the title on a new page when they
+/// don't fit.
+fn notes_head(p: &mut Pages) {
+    if p.y - NOTES_HEAD < BOTTOM {
+        p.new_page();
+    } else {
+        p.down(NOTES_GAP);
+        p.rule(0.0, 0.0, 0.75);
+        p.down(NOTES_GAP);
+    }
+    p.text(LEFT, 11.0, Font::HelveticaBold, "Sonstige Notizen");
+    p.down(NOTES_TITLE_GAP);
 }
 
 fn preliminary(report: &Report) -> bool {
@@ -230,7 +250,6 @@ fn kennzahl_table(p: &mut Pages, report: &Report) {
         p.rule(5.0, LIGHT, 0.5);
     }
     p.down(20.0);
-    p.rule(-13.0, 0.0, 1.0);
     p.text(LEFT, 10.5, Font::HelveticaBold, "Summe Werbungskosten");
     p.right(RIGHT, 10.5, Font::HelveticaBold, &report.total);
 }
