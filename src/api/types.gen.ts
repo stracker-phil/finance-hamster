@@ -623,6 +623,10 @@ add: AddKind | null,
  */
 rate: string | null, 
 /**
+ * The label of the page the item opens (`year_open_link`), such as the BMF Pendlerrechner.
+ */
+link: string | null, 
+/**
  * Reported by others: shown for reference, never counted.
  */
 reported: boolean, 

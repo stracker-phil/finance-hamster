@@ -11,7 +11,7 @@ use crate::error::{AppError, AppResult};
 use crate::i18n::with_lang;
 use crate::money::{format_plain, parse_cents};
 use crate::settings::{Language, NumberFormat};
-use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::{Counts, Ruleset};
 use crate::taxyears::{self, YearState};
 
 const FORMAT: NumberFormat = NumberFormat::CommaDecimal;
@@ -131,7 +131,11 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
             rows,
         });
     }
-    let total: i64 = placed.iter().map(|p| p.cents).sum();
+    let total: i64 = placed
+        .iter()
+        .filter(|p| ruleset.counts_of(&p.item) != Counts::TaxCredit)
+        .map(|p| p.cents)
+        .sum();
     Ok(Report {
         year,
         ruleset: page.ruleset.clone(),
@@ -292,7 +296,9 @@ mod tests {
     use super::*;
     use crate::db::Source;
     use crate::year::entries::{self, NewEntry};
-    use crate::year::tests::{add_document, open_year, open_year_with, rules, ruleset};
+    use crate::year::tests::{
+        add_document, commuting_rules, open_year, open_year_with, rules, ruleset,
+    };
 
     const QUESTION_HOME_DAYS: &str = "Telearbeitstage (Homeoffice days): unbeantwortet";
     const QUESTION_PAUSCHALE: &str = "Telearbeitspauschale (from the employer): unbeantwortet";
@@ -431,6 +437,38 @@ mod tests {
             .flat_map(|k| k.rows.iter().map(|r| r.amount.as_str()))
             .collect();
         assert_eq!(rows, ["46,90", "72,00"]);
+    }
+
+    #[test]
+    fn a_tax_credit_is_listed_under_its_kennzahl_but_left_out_of_the_total() {
+        let (_dir, db) = open_year_with(&commuting_rules());
+        finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
+        finished(&db, "doc-c", "commuting", "2026-10-15", 10_000, 100);
+        finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        assert_eq!(report.total, "146,90");
+        assert_eq!(kz(&report, "718").copy, "100,00");
+        assert_eq!(kz(&report, "916").copy, "400,00");
+    }
+
+    #[test]
+    fn a_kennzahl_that_starts_hidden_is_left_out_while_empty_and_listed_with_an_entry() {
+        let (_dir, db) = open_year_with(&commuting_rules());
+        let listed = |report: &Report| -> Vec<String> {
+            report.kennzahlen.iter().map(|k| k.kz.clone()).collect()
+        };
+
+        let without = build(&db, 2026, exported()).unwrap();
+        finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
+        let with = build(&db, 2026, exported()).unwrap();
+
+        assert_eq!(listed(&without), ["718", "720", "721", "722", "724", "726"]);
+        assert_eq!(
+            listed(&with),
+            ["718", "720", "721", "722", "724", "726", "916"]
+        );
     }
 
     #[test]

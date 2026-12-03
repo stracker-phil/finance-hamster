@@ -821,7 +821,7 @@ mod tests {
             rows_of(&groups(&db, dir.path(), None), "Rules")[0],
             row(
                 "Tax rules 2026",
-                "Built-in 2026 v6 can't be taken on: items: \"books\" is missing, but entries use it; keys can't be removed or renamed",
+                "Built-in 2026 v7 can't be taken on: items: \"books\" is missing, but entries use it; keys can't be removed or renamed",
                 "Kept",
                 Tone::Warning
             )

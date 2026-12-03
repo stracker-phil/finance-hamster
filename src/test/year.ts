@@ -29,6 +29,7 @@ export function kennzahlView(patch: Partial<KennzahlView> = {}): KennzahlView {
     rows: [yearRow()],
     hint: null,
     note: null,
+    link: null,
     add: null,
     rate: null,
     reported: false,

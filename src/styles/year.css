@@ -64,6 +64,8 @@
 .year-attention { scroll-margin-top: 24px; }
 .category__text { display: flex; flex-direction: column; gap: 2px; }
 .category__examples { font-weight: 400; }
+.kennzahl__link { display: inline-flex; align-items: center; gap: 3px; width: fit-content; font-size: 12px; font-weight: 400; }
+.category__text .kennzahl__link { margin-top: 2px; }
 .category__total { min-width: 96px; text-align: right; }
 .year-pauschale { margin: 18px 0 0; }
 .year-hidden { margin: 18px 0 0; }

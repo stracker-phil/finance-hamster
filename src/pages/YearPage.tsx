@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Car, Copy, Euro, FileText, Landmark, Trash2 } from "lucide-react";
-import type { AttentionKind, AttentionView, KennzahlView, MonthView, YearRow } from "../api";
+import { Car, Copy, Euro, ExternalLink, FileText, Landmark, Trash2 } from "lucide-react";
+import { api, type AttentionKind, type AttentionView, type KennzahlView, type MonthView, type YearRow } from "../api";
 import { startAddDocument } from "../documents/addFlow";
 import { AssignLineButton } from "../year/AssignLineButton";
 import { copyText } from "../lib/clipboard";
@@ -66,6 +66,16 @@ function Row({ row, year, withAmount, open }: { row: YearRow; year: number; with
   );
 }
 
+/** The page an item points to, such as the BMF Pendlerrechner, opened in the browser. */
+function ItemLink({ item, year }: { item: KennzahlView; year: number }) {
+  if (!item.link) return null;
+  return (
+    <button type="button" className="link-btn kennzahl__link" onClick={() => void api.yearOpenLink(year, item.key).catch(showError)}>
+      {item.link} <ExternalLink size={11} />
+    </button>
+  );
+}
+
 /** One category while recording: its plain name and examples, its entries and "+ Add"; no Kennzahl. */
 function Category({ item, year, open }: { item: KennzahlView; year: number; open: boolean }) {
   const [adding, setAdding] = useState(false);
@@ -76,6 +86,7 @@ function Category({ item, year, open }: { item: KennzahlView; year: number; open
         <span className="kennzahl__name category__text">
           {item.label}
           {item.examples && <span className="add-doc__hint category__examples">{item.examples}</span>}
+          <ItemLink item={item} year={year} />
         </span>
         {open && <AddButton item={item} adding={adding} onToggle={() => setAdding((a) => !a)} />}
         {/* Always there and of one width, so "+ Add" stays put when the first entry brings a total. */}
@@ -114,6 +125,11 @@ function Kennzahl({ item, year }: { item: KennzahlView; year: number }) {
         <Row key={row.id} row={row} year={year} withAmount={item.rows.length > 1} open={false} />
       ))}
       {item.hint && <div className="kennzahl__note">{item.hint}</div>}
+      {item.link && (
+        <div className="kennzahl__note">
+          <ItemLink item={item} year={year} />
+        </div>
+      )}
       {item.note && <div className="kennzahl__note">{item.note}</div>}
     </section>
   );

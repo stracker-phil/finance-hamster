@@ -165,6 +165,9 @@
           "description": "documents: invoices and receipts. trips: date, destination, km. amount: a number you type, optionally with an evidence PDF. reportedByOthers: shown for information, never copied."
         },
         "visible": { "type": "boolean", "default": true, "description": "false hides the item for this year without deleting it." },
+        "counts": { "type": "string", "enum": ["werbungskosten", "besidesPauschale", "taxCredit"], "default": "werbungskosten", "description": "How the amount lowers the tax in the refund estimate: Werbungskosten the Pauschale covers, on top of the Pauschale (Pendlerpauschale), or off the tax itself (Pendlereuro; never in the Werbungskosten total)." },
+        "link": { "type": "object", "required": ["label", "url"], "additionalProperties": false, "properties": { "label": { "type": "string", "minLength": 1 }, "url": { "type": "string", "pattern": "^https://" }, "de": { "type": "object", "required": ["label"], "additionalProperties": false, "properties": { "label": { "type": "string", "minLength": 1 } } } }, "description": "A page the item's row opens in the browser, such as the BMF Pendlerrechner." },
+        "startsHidden": { "type": "boolean", "default": false, "description": "Off in the Categories view until the owner shows it there, for items most people don't need. Pickers and the FinanzOnline view still offer it." },
         "evidence": { "type": "string", "enum": ["required", "optional", "none"], "default": "required", "description": "Whether a PDF must be attached before the entry counts." },
         "privateShare": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Default private share in percent. Pre-fills the work share on new entries; can be changed per entry. Part of the copy value." },
         "depreciation": {

@@ -1,5 +1,7 @@
-//! Categories the owner hides while recording a tax year (ADR 0053): one row per year and item. Only the
-//! Categories view reads them; the FinanzOnline view and the pickers always show every item.
+//! Categories the owner hides while recording a tax year (ADR 0053): one row per year and item the owner switched
+//! away from the rules' default, so a row hides an item, or shows one that starts hidden (ADR 0108). The Categories
+//! view reads them; the FinanzOnline view and the report leave out a hidden Kennzahl only while it is empty, and
+//! the pickers always show every item.
 
 use std::collections::BTreeSet;
 
@@ -42,11 +44,22 @@ pub struct CategoryChoice {
     pub shown: bool,
 }
 
-/// The item keys hidden in `year`.
-pub fn hidden(conn: &Connection, year: i32) -> AppResult<BTreeSet<String>> {
+/// The item keys of `year` the owner switched away from the rules' default.
+fn switched(conn: &Connection, year: i32) -> AppResult<BTreeSet<String>> {
     let mut query = conn.prepare(&format!("SELECT item_key FROM {HIDDEN} WHERE year = ?"))?;
     let keys = query.query_map([year], |r| r.get::<_, String>(0))?;
     Ok(keys.collect::<Result<_, _>>()?)
+}
+
+/// The item keys hidden in `year`: those the owner hid, and those that start hidden unless the owner showed them.
+pub fn hidden(conn: &Connection, year: i32, ruleset: &Ruleset) -> AppResult<BTreeSet<String>> {
+    let rows = switched(conn, year)?;
+    Ok(ruleset
+        .items
+        .iter()
+        .filter(|i| rows.contains(&i.key) != i.starts_hidden)
+        .map(|i| i.key.clone())
+        .collect())
 }
 
 /// Every category the year records, in the rules' order, with whether it is shown.
@@ -78,33 +91,35 @@ pub fn set_shown(
             "Keine Kategorie {key} in {year}"
         ))
     })?;
+    if db.read(|c| hidden(c, year, ruleset))?.contains(key) != shown {
+        return Ok(None);
+    }
+    // Either way the item leaves the rules' default or returns to it, so the row flips.
     let row = HiddenRow::new(year, key);
-    let is_hidden = db.read(|c| hidden(c, year))?.contains(key);
-    let (change, label) = match (shown, is_hidden) {
-        (true, true) => (
-            Change::delete(HIDDEN, &row)?,
-            crate::tr!(
-                "Show {} in {year}",
-                "{} in {year} zeigen",
-                item.display_label()
-            ),
-        ),
-        (false, false) => (
-            Change::insert(HIDDEN, &row)?,
-            crate::tr!(
-                "Hide {} in {year}",
-                "{} in {year} ausblenden",
-                item.display_label()
-            ),
-        ),
-        _ => return Ok(None),
+    let change = if db.read(|c| switched(c, year))?.contains(key) {
+        Change::delete(HIDDEN, &row)?
+    } else {
+        Change::insert(HIDDEN, &row)?
+    };
+    let label = if shown {
+        crate::tr!(
+            "Show {} in {year}",
+            "{} in {year} zeigen",
+            item.display_label()
+        )
+    } else {
+        crate::tr!(
+            "Hide {} in {year}",
+            "{} in {year} ausblenden",
+            item.display_label()
+        )
     };
     db.write(Op::new(label, vec![change]), Source::Ui).map(Some)
 }
 
-/// The rows that carry `from`'s hidden categories over to a new year `to`.
+/// The rows that carry `from`'s switched categories over to a new year `to`.
 pub fn carried_over(conn: &Connection, from: i32, to: i32) -> AppResult<Vec<Change>> {
-    hidden(conn, from)?
+    switched(conn, from)?
         .iter()
         .map(|key| Change::insert(HIDDEN, &HiddenRow::new(to, key)))
         .collect()
@@ -112,18 +127,40 @@ pub fn carried_over(conn: &Connection, from: i32, to: i32) -> AppResult<Vec<Chan
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::date::DateOrder;
     use crate::settings::{Language, NumberFormat};
     use crate::taxyears::{self, TaxYearRow, YearState};
-    use crate::test_support::rules::rules_text;
+    use crate::test_support::rules::{rules_text, set};
     use crate::year::page::page;
-    use crate::year::tests::{open_year, rules, ruleset};
+    use crate::year::tests::{add_document, open_year, open_year_with, rules, ruleset};
 
     fn keys(db: &Db, year: i32) -> Vec<String> {
-        db.read(|c| hidden(c, year)).unwrap().into_iter().collect()
+        keys_with(db, year, &ruleset())
+    }
+
+    fn keys_with(db: &Db, year: i32, ruleset: &Ruleset) -> Vec<String> {
+        db.read(|c| hidden(c, year, ruleset))
+            .unwrap()
+            .into_iter()
+            .collect()
+    }
+
+    /// The year's rules with the phone item starting hidden.
+    fn phone_starts_hidden() -> Value {
+        let mut rules = rules();
+        set(&mut rules, "/items/1/startsHidden", json!(true));
+        rules
+    }
+
+    fn phone_starts_hidden_ruleset() -> Ruleset {
+        serde_json::from_value(phone_starts_hidden()).unwrap()
+    }
+
+    fn page_of(db: &Db) -> crate::year::page::YearPage {
+        page(db, 2026, "", NumberFormat::DotDecimal, DateOrder::DayFirst).unwrap()
     }
 
     fn written(label: &str) -> Written {
@@ -364,5 +401,198 @@ mod tests {
         let (_dir, db) = open_year();
 
         assert!(db.read(|c| carried_over(c, 2026, 2027)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_category_that_starts_hidden_is_hidden_in_every_year_until_shown() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+
+        for year in [2025, 2026, 2027] {
+            assert_eq!(
+                keys_with(&db, year, &phone_starts_hidden_ruleset()),
+                ["phone"],
+                "{year}"
+            );
+        }
+    }
+
+    #[test]
+    fn showing_a_category_that_starts_hidden_shows_it_for_that_year_only() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        let ruleset = phone_starts_hidden_ruleset();
+
+        let result = set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
+
+        assert_eq!(result, Some(written("Show Phone in 2026")));
+        assert!(keys_with(&db, 2026, &ruleset).is_empty());
+        assert_eq!(keys_with(&db, 2025, &ruleset), ["phone"]);
+    }
+
+    #[test]
+    fn hiding_a_category_that_starts_hidden_changes_nothing() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        let ruleset = phone_starts_hidden_ruleset();
+
+        let result = set_shown(&db, &ruleset, 2026, "phone", false).unwrap();
+
+        assert_eq!(result, None);
+        assert_eq!(keys_with(&db, 2026, &ruleset), ["phone"]);
+        assert!(db.read(|c| carried_over(c, 2026, 2027)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn showing_then_hiding_a_category_that_starts_hidden_returns_it_to_its_default() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        let ruleset = phone_starts_hidden_ruleset();
+        set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
+
+        let result = set_shown(&db, &ruleset, 2026, "phone", false).unwrap();
+
+        assert_eq!(result, Some(written("Hide Phone in 2026")));
+        assert_eq!(keys_with(&db, 2026, &ruleset), ["phone"]);
+        assert!(db.read(|c| carried_over(c, 2026, 2027)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn undoing_a_switch_of_a_category_that_starts_hidden_restores_the_previous_choice() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        let ruleset = phone_starts_hidden_ruleset();
+        set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
+        db.undo().unwrap().unwrap();
+        assert_eq!(keys_with(&db, 2026, &ruleset), ["phone"]);
+
+        set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
+        set_shown(&db, &ruleset, 2026, "phone", false).unwrap();
+        db.undo().unwrap().unwrap();
+
+        assert!(keys_with(&db, 2026, &ruleset).is_empty());
+    }
+
+    #[test]
+    fn a_row_hides_an_item_and_shows_one_that_starts_hidden_in_the_same_year() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        let ruleset = phone_starts_hidden_ruleset();
+        set_shown(&db, &ruleset, 2026, "books", false).unwrap();
+        set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
+
+        assert_eq!(keys_with(&db, 2026, &ruleset), ["books"]);
+    }
+
+    #[test]
+    fn carrying_over_copies_the_rows_so_a_shown_category_stays_shown_in_the_new_year() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        let ruleset = phone_starts_hidden_ruleset();
+        set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
+        set_shown(&db, &ruleset, 2026, "books", false).unwrap();
+
+        let changes = db.read(|c| carried_over(c, 2026, 2027)).unwrap();
+
+        db.write(Op::new("Start", changes), Source::App).unwrap();
+        assert_eq!(keys_with(&db, 2027, &ruleset), ["books"]);
+    }
+
+    #[test]
+    fn choices_switch_off_a_category_that_starts_hidden_until_it_is_shown() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        let ruleset = phone_starts_hidden_ruleset();
+        let shown_phone = |db: &Db| {
+            let hidden = db.read(|c| hidden(c, 2026, &ruleset)).unwrap();
+            choices(&ruleset, &hidden)
+                .into_iter()
+                .find(|c| c.key == "phone")
+                .unwrap()
+                .shown
+        };
+        assert!(!shown_phone(&db));
+
+        set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
+
+        assert!(shown_phone(&db));
+    }
+
+    #[test]
+    fn a_hidden_kennzahl_without_rows_stays_on_the_page_but_off_the_filing_order() {
+        let (_dir, db) = open_year();
+        hide(&db, 2026, "books");
+
+        let year_page = page_of(&db);
+
+        let books = year_page
+            .kennzahlen
+            .iter()
+            .find(|k| k.key == "books")
+            .unwrap();
+        assert!(books.hidden);
+        assert_eq!(
+            year_page.filing_order,
+            ["phone", "tips", "parking", "employer"]
+        );
+    }
+
+    #[test]
+    fn a_hidden_kennzahl_with_an_entry_is_in_the_filing_order() {
+        let (_dir, db) = open_year();
+        add_document(&db, "doc-a", |d| {
+            d.pay_date = Some("2026-10-14".into());
+            d.paid_cents = Some(4_690);
+            d.item_key = Some("books".into());
+        });
+        hide(&db, 2026, "books");
+
+        let year_page = page_of(&db);
+
+        assert_eq!(
+            year_page.filing_order,
+            ["books", "phone", "tips", "parking", "employer"]
+        );
+    }
+
+    #[test]
+    fn a_kennzahl_that_starts_hidden_joins_the_filing_order_once_shown() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        let before = page_of(&db);
+        set_shown(&db, &phone_starts_hidden_ruleset(), 2026, "phone", true).unwrap();
+
+        let after = page_of(&db);
+
+        let phone_hidden = |p: &crate::year::page::YearPage| {
+            p.kennzahlen
+                .iter()
+                .find(|k| k.key == "phone")
+                .unwrap()
+                .hidden
+        };
+        assert!(phone_hidden(&before));
+        assert_eq!(
+            before.filing_order,
+            ["books", "tips", "parking", "employer"]
+        );
+        assert!(!phone_hidden(&after));
+        assert_eq!(
+            after.filing_order,
+            ["books", "phone", "tips", "parking", "employer"]
+        );
+    }
+
+    #[test]
+    fn a_kennzahl_that_starts_hidden_but_has_an_entry_is_in_the_filing_order() {
+        let (_dir, db) = open_year_with(&phone_starts_hidden());
+        add_document(&db, "doc-b", |d| {
+            d.pay_date = Some("2026-11-02".into());
+            d.paid_cents = Some(12_000);
+            d.item_key = Some("phone".into());
+        });
+
+        let year_page = page_of(&db);
+
+        assert!(year_page.filing_order.contains(&"phone".to_string()));
+        assert!(
+            !year_page
+                .kennzahlen
+                .iter()
+                .find(|k| k.key == "phone")
+                .unwrap()
+                .hidden
+        );
     }
 }

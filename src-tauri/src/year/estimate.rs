@@ -10,7 +10,7 @@ use crate::error::AppResult;
 use crate::payslips::{self, PayslipRow};
 use crate::settings::NumberFormat;
 use crate::taxrules::files;
-use crate::taxrules::model::{IncomeTax, ItemKind, Ruleset};
+use crate::taxrules::model::{Counts, IncomeTax, ItemKind, Ruleset};
 
 /// The only section the Werbungskostenpauschale covers.
 const WERBUNGSKOSTEN: &str = "werbungskosten";
@@ -86,19 +86,34 @@ fn pauschale(ruleset: &Ruleset) -> i64 {
     ruleset.settings.werbungskostenpauschale.map_or(0, |p| p.0)
 }
 
-/// The Werbungskosten the owner claims; amounts others report already count in payroll.
-fn claimed(ruleset: &Ruleset, placed: &[Placed]) -> i64 {
-    placed
-        .iter()
-        .filter(|p| {
-            ruleset.items.iter().any(|i| {
-                i.key == p.item
-                    && i.section == WERBUNGSKOSTEN
-                    && i.kind != ItemKind::ReportedByOthers
-            })
-        })
-        .map(|p| p.cents)
-        .sum()
+/// What the owner claims, by how it counts (ADR 0108).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Claimed {
+    /// Werbungskosten, which the Pauschale covers up to its amount.
+    pub werbungskosten: i64,
+    /// Lowers the income on top of the Pauschale: the Pendlerpauschale.
+    pub besides_pauschale: i64,
+    /// Lowers the tax itself: the Pendlereuro.
+    pub tax_credit: i64,
+}
+
+/// The amounts the owner claims; amounts others report already count in payroll.
+fn claimed(ruleset: &Ruleset, placed: &[Placed]) -> Claimed {
+    let mut sums = Claimed::default();
+    for p in placed {
+        let Some(item) = ruleset.items.iter().find(|i| {
+            i.key == p.item && i.section == WERBUNGSKOSTEN && i.kind != ItemKind::ReportedByOthers
+        }) else {
+            continue;
+        };
+        let bucket = match item.counts {
+            Counts::Werbungskosten => &mut sums.werbungskosten,
+            Counts::BesidesPauschale => &mut sums.besides_pauschale,
+            Counts::TaxCredit => &mut sums.tax_credit,
+        };
+        *bucket += p.cents;
+    }
+    sums
 }
 
 /// The month taxed at the tariff, from payslips with Brutto and SV: the lower middle value, so a month with
@@ -166,17 +181,17 @@ impl Income {
     }
 }
 
-/// The estimate for `claimed` Werbungskosten.
+/// The estimate for what the owner claims.
 pub fn estimate(
     tariff: &IncomeTax,
     pauschale: i64,
-    claimed: i64,
+    claimed: Claimed,
     income: Option<Income>,
     format: NumberFormat,
 ) -> RefundEstimate {
-    let above = claimed - pauschale;
+    let above = claimed.werbungskosten - pauschale;
     let pauschale_text = eur(pauschale, format);
-    if above <= 0 {
+    if above <= 0 && claimed.besides_pauschale <= 0 && claimed.tax_credit <= 0 {
         return RefundEstimate {
             line: crate::tr!(
                 "Rough refund estimate: {}",
@@ -203,10 +218,13 @@ pub fn estimate(
     };
     // Payroll already subtracts the Pauschale; the 13th and 14th salary are taxed apart from the tariff.
     let taxable = (income.yearly() - pauschale).max(0);
-    let refund = round_down(tax(tariff, taxable) - tax(tariff, (taxable - above).max(0)));
-    let above_text = eur(above, format);
+    let lowered = (taxable - above.max(0) - claimed.besides_pauschale.max(0)).max(0);
+    // A tax credit lowers the tax at most to 0; leaning low, no refund beyond the tax is assumed.
+    let tax_after = (tax(tariff, lowered) - claimed.tax_credit.max(0)).max(0);
+    let refund = round_down(tax(tariff, taxable) - tax_after);
     let income_text = eur(taxable / INCOME_STEP * INCOME_STEP, format);
     let source = income.source();
+    let claims = claims_text(above, &pauschale_text, claimed, format);
     RefundEstimate {
         line: crate::tr!(
             "Rough refund estimate: about {}",
@@ -214,10 +232,37 @@ pub fn estimate(
             eur(refund, format)
         ),
         basis: crate::tr!(
-            "{above_text} above the {pauschale_text} Pauschale, on about {income_text} taxable income ({source}). Rounded down; leaves out the Familienbonus, Sonderausgaben and other deductions.",
-            "{above_text} über der Pauschale von {pauschale_text}, bei etwa {income_text} steuerpflichtigem Einkommen ({source}). Abgerundet; ohne Familienbonus, Sonderausgaben und andere Abzüge."
+            "{claims}, on about {income_text} taxable income ({source}). Rounded down; leaves out the Familienbonus, Sonderausgaben and other deductions.",
+            "{claims}, bei etwa {income_text} steuerpflichtigem Einkommen ({source}). Abgerundet; ohne Familienbonus, Sonderausgaben und andere Abzüge."
         ),
     }
+}
+
+/// What the estimate counts, for its basis: `€80.00 above the €132.00 Pauschale, €600.00 off the tax`.
+fn claims_text(above: i64, pauschale_text: &str, claimed: Claimed, format: NumberFormat) -> String {
+    let mut parts = Vec::new();
+    if above > 0 {
+        let above_text = eur(above, format);
+        parts.push(crate::tr!(
+            "{above_text} above the {pauschale_text} Pauschale",
+            "{above_text} über der Pauschale von {pauschale_text}"
+        ));
+    }
+    if claimed.besides_pauschale > 0 {
+        let amount = eur(claimed.besides_pauschale, format);
+        parts.push(crate::tr!(
+            "{amount} beside the Pauschale",
+            "{amount} neben der Pauschale"
+        ));
+    }
+    if claimed.tax_credit > 0 {
+        let amount = eur(claimed.tax_credit, format);
+        parts.push(crate::tr!(
+            "{amount} off the tax",
+            "{amount} direkt von der Steuer"
+        ));
+    }
+    parts.join(", ")
 }
 
 /// The income tax on `income` a year after the Verkehrsabsetzbetrag, never below 0.
@@ -329,7 +374,30 @@ mod tests {
         claimed: i64,
         income: Option<Income>,
     ) -> RefundEstimate {
+        let claimed = Claimed {
+            werbungskosten: claimed,
+            ..Claimed::default()
+        };
         estimate(tariff, pauschale, claimed, income, FORMAT)
+    }
+
+    fn estimated_claiming(claimed: Claimed, income: Option<Income>) -> RefundEstimate {
+        estimate(&simple_tariff(), 10_000, claimed, income, FORMAT)
+    }
+
+    fn claim(werbungskosten: i64, besides_pauschale: i64, tax_credit: i64) -> Claimed {
+        Claimed {
+            werbungskosten,
+            besides_pauschale,
+            tax_credit,
+        }
+    }
+
+    /// The basis for three payslips of 2026 at €2,900.00 taxable income, after the `claims` text.
+    fn basis_of(claims: &str) -> String {
+        format!(
+            "{claims}, on about €2,900.00 taxable income (12 × the middle month of 3 payslips of 2026, without the 13th and 14th salary). Rounded down; leaves out the Familienbonus, Sonderausgaben and other deductions."
+        )
     }
 
     fn annual_basis(above: &str, pauschale: &str, income: &str, from: i32) -> String {
@@ -673,6 +741,153 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_amount_beside_the_pauschale_lowers_the_income_on_top_of_the_pauschale() {
+        // Tax on €2,904.44 is €230.88, on €2,304.44 it is €110.88: the difference of €120.00.
+        let result = estimated_claiming(claim(0, 60_000, 0), months(25_037, 3, 2026));
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Rough refund estimate: about €120.00".into(),
+                basis: basis_of("€600.00 beside the Pauschale"),
+            }
+        );
+    }
+
+    #[test]
+    fn an_amount_beside_the_pauschale_counts_even_when_the_werbungskosten_stay_under_it() {
+        let result = estimated_claiming(claim(5_000, 60_000, 0), months(25_037, 3, 2026));
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Rough refund estimate: about €120.00".into(),
+                basis: basis_of("€600.00 beside the Pauschale"),
+            }
+        );
+    }
+
+    #[test]
+    fn a_tax_credit_is_taken_off_the_tax_itself() {
+        let result = estimated_claiming(claim(0, 0, 5_000), months(25_037, 3, 2026));
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Rough refund estimate: about €50.00".into(),
+                basis: basis_of("€50.00 off the tax"),
+            }
+        );
+    }
+
+    #[test]
+    fn a_tax_credit_gives_back_at_most_the_tax_there_is() {
+        let result = estimated_claiming(claim(0, 0, 100_000), months(25_037, 3, 2026));
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Rough refund estimate: about €230.00".into(),
+                basis: basis_of("€1,000.00 off the tax"),
+            }
+        );
+    }
+
+    #[test]
+    fn a_tax_credit_comes_off_the_tax_that_is_left_after_the_lowered_income() {
+        // Werbungskosten and the amount beside the Pauschale leave €30.44 of tax; the €20.00 credit comes off that.
+        let result = estimated_claiming(claim(60_000, 60_000, 2_000), months(25_037, 3, 2026));
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Rough refund estimate: about €220.00".into(),
+                basis: basis_of(
+                    "€500.00 above the €100.00 Pauschale, €600.00 beside the Pauschale, €20.00 off the tax"
+                ),
+            }
+        );
+    }
+
+    #[test]
+    fn a_tax_credit_beyond_the_tax_left_never_makes_the_tax_negative() {
+        // The lowered income leaves €30.44 of tax; a €500.00 credit takes it to 0, not below, so €230.88 come back.
+        let result = estimated_claiming(claim(60_000, 60_000, 50_000), months(25_037, 3, 2026));
+
+        assert_eq!(result.line, "Rough refund estimate: about €230.00");
+    }
+
+    #[test]
+    fn the_buckets_each_name_only_what_is_claimed_in_order() {
+        for (claimed, claims) in [
+            (claim(60_000, 0, 0), "€500.00 above the €100.00 Pauschale"),
+            (
+                claim(60_000, 30_000, 0),
+                "€500.00 above the €100.00 Pauschale, €300.00 beside the Pauschale",
+            ),
+            (
+                claim(60_000, 0, 1_000),
+                "€500.00 above the €100.00 Pauschale, €10.00 off the tax",
+            ),
+            (
+                claim(0, 30_000, 1_000),
+                "€300.00 beside the Pauschale, €10.00 off the tax",
+            ),
+        ] {
+            let result = estimated_claiming(claimed, months(25_037, 3, 2026));
+
+            assert_eq!(result.basis, basis_of(claims), "{claimed:?}");
+        }
+    }
+
+    #[test]
+    fn a_claim_beside_the_pauschale_or_off_the_tax_asks_for_a_payslip_like_any_other() {
+        for claimed in [claim(0, 1, 0), claim(0, 0, 1), claim(5_000, 1, 1)] {
+            assert_eq!(
+                estimated_claiming(claimed, None).line,
+                "Rough refund estimate: needs a payslip",
+                "{claimed:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn nothing_above_beside_or_off_the_tax_estimates_zero_whatever_the_income() {
+        for claimed in [
+            claim(0, 0, 0),
+            claim(10_000, 0, 0),
+            claim(5_000, -100, 0),
+            claim(10_000, 0, -100),
+        ] {
+            assert_eq!(
+                estimated_claiming(claimed, months(25_037, 3, 2026)),
+                RefundEstimate {
+                    line: "Rough refund estimate: €0.00".into(),
+                    basis: "The Werbungskosten don't go above the €100.00 Pauschale, which payroll already counts."
+                        .into(),
+                },
+                "{claimed:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_buckets_read_in_german_when_the_language_is_german() {
+        let result = crate::i18n::with_lang(Language::De, || {
+            estimated_claiming(claim(60_000, 60_000, 2_000), months(25_037, 3, 2026))
+        });
+
+        assert_eq!(
+            result,
+            RefundEstimate {
+                line: "Grob geschätzte Gutschrift: etwa €220.00".into(),
+                basis: "€500.00 über der Pauschale von €100.00, €600.00 neben der Pauschale, €20.00 direkt von der Steuer, bei etwa €2,900.00 steuerpflichtigem Einkommen (12 × der mittlere Monat aus 3 Lohnzetteln von 2026, ohne 13. und 14. Gehalt). Abgerundet; ohne Familienbonus, Sonderausgaben und andere Abzüge."
+                    .into(),
+            }
+        );
+    }
+
     /// 2026: a Werbungskosten section with books, an item others report and a section of gifts; Pauschale €132.
     fn rules() -> Value {
         let mut rules = minimal_rules(2026);
@@ -968,6 +1183,109 @@ mod tests {
         let result = refund(&db, 2026, &ruleset_of(&rules), &claimed, FORMAT).unwrap();
 
         assert_eq!(result, Some(three_hundred_euros(3, 2026)));
+    }
+
+    fn commuting_rules() -> Value {
+        let mut rules = rules();
+        rules["items"].as_array_mut().unwrap().extend([
+            json!({
+                "key": "commuting", "kz": "718", "name": "Commuting", "section": "werbungskosten",
+                "kind": "documents", "counts": "besidesPauschale"
+            }),
+            json!({
+                "key": "commuter-euro", "kz": "916", "name": "Commuter euro",
+                "section": "werbungskosten", "kind": "documents", "counts": "taxCredit"
+            }),
+        ]);
+        rules
+    }
+
+    #[test]
+    fn the_refund_sorts_each_claimed_item_into_its_bucket_by_how_it_counts() {
+        let rules = commuting_rules();
+        let (_dir, db) = open_year_with(&rules);
+        add_slips(&db, &slips(2026, 3, 230_000, 30_000));
+        let claimed = [
+            placed("books", 113_200),
+            placed("commuting", 100_000),
+            placed("commuter-euro", 20_000),
+        ];
+
+        let result = refund(&db, 2026, &ruleset_of(&rules), &claimed, FORMAT).unwrap();
+
+        // Tax €1,757.40 falls to €1,169.80 on the income lowered by €1,000.00 above the Pauschale and €1,000.00
+        // beside it, and to €969.80 after the €200.00 credit: €787.60 come back.
+        assert_eq!(result.unwrap().line, "Rough refund estimate: about €780.00");
+    }
+
+    #[test]
+    fn an_amount_beside_the_pauschale_estimates_like_the_same_amount_above_it() {
+        let rules = commuting_rules();
+        let (_dir, db) = open_year_with(&rules);
+        add_slips(&db, &slips(2026, 3, 230_000, 30_000));
+
+        let result = refund(
+            &db,
+            2026,
+            &ruleset_of(&rules),
+            &[placed("commuting", 100_000)],
+            FORMAT,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result,
+            Some(RefundEstimate {
+                line: "Rough refund estimate: about €300.00".into(),
+                basis: "€1,000.00 beside the Pauschale, on about €23,800.00 taxable income (12 × the middle month of 3 payslips of 2026, without the 13th and 14th salary). Rounded down; leaves out the Familienbonus, Sonderausgaben and other deductions."
+                    .into(),
+            })
+        );
+    }
+
+    #[test]
+    fn a_tax_credit_item_lowers_the_tax_by_its_amount() {
+        let rules = commuting_rules();
+        let (_dir, db) = open_year_with(&rules);
+        add_slips(&db, &slips(2026, 3, 230_000, 30_000));
+
+        let result = refund(
+            &db,
+            2026,
+            &ruleset_of(&rules),
+            &[placed("commuter-euro", 20_000)],
+            FORMAT,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result,
+            Some(RefundEstimate {
+                line: "Rough refund estimate: about €200.00".into(),
+                basis: "€200.00 off the tax, on about €23,800.00 taxable income (12 × the middle month of 3 payslips of 2026, without the 13th and 14th salary). Rounded down; leaves out the Familienbonus, Sonderausgaben and other deductions."
+                    .into(),
+            })
+        );
+    }
+
+    #[test]
+    fn a_tax_credit_alone_in_a_year_without_a_payslip_asks_for_one() {
+        let rules = commuting_rules();
+        let (_dir, db) = open_year_with(&rules);
+
+        let result = refund(
+            &db,
+            2026,
+            &ruleset_of(&rules),
+            &[placed("commuter-euro", 20_000)],
+            FORMAT,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result.unwrap().line,
+            "Rough refund estimate: needs a payslip"
+        );
     }
 
     #[test]

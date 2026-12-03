@@ -2318,6 +2318,157 @@ fn the_filing_order_keeps_every_kennzahl_under_a_filter() {
     );
 }
 
+/// The year's rules with a commuting allowance counting beside the Pauschale and a commuting credit that starts
+/// hidden and counts as a tax credit; both link to a page.
+pub(crate) fn commuting_rules() -> Value {
+    let link = json!({
+        "label": "Commuting calculator", "url": "https://example.com/commute",
+        "de": { "label": "Pendlerrechner" }
+    });
+    let mut rules = rules();
+    rules["items"].as_array_mut().unwrap().extend([
+        json!({
+            "key": "commuting", "kz": "718", "name": "Commuting", "section": "main",
+            "kind": "documents", "counts": "besidesPauschale", "link": link
+        }),
+        json!({
+            "key": "commuter-euro", "kz": "916", "name": "Commuter euro", "section": "main",
+            "kind": "documents", "counts": "taxCredit", "startsHidden": true, "link": link
+        }),
+    ]);
+    rules
+}
+
+#[test]
+fn a_tax_credit_is_listed_under_its_kennzahl_but_left_out_of_the_total() {
+    let (_dir, db) = open_year_with(&commuting_rules());
+    finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
+    finished(&db, "doc-c", "commuting", "2026-10-15", 10_000, 100);
+    finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
+
+    let page = year_page(&db);
+
+    assert_eq!(page.total, "€146.90");
+    let copies: Vec<(&str, &str)> = kennzahlen(&page)
+        .into_iter()
+        .filter(|(kz, _)| ["718", "916"].contains(kz))
+        .collect();
+    assert_eq!(copies, [("718", "100,00"), ("916", "400,00")]);
+}
+
+#[test]
+fn a_year_with_only_a_tax_credit_totals_zero() {
+    let (_dir, db) = open_year_with(&commuting_rules());
+    finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
+
+    assert_eq!(year_page(&db).total, "€0.00");
+}
+
+#[test]
+fn an_amount_beside_the_pauschale_counts_in_the_total() {
+    let (_dir, db) = open_year_with(&commuting_rules());
+    finished(&db, "doc-c", "commuting", "2026-10-15", 10_000, 100);
+
+    assert_eq!(year_page(&db).total, "€100.00");
+}
+
+#[test]
+fn a_kennzahl_carries_the_label_of_its_link_in_the_language_of_the_page() {
+    let (_dir, db) = open_year_with(&commuting_rules());
+
+    let english = year_page(&db);
+    let german = crate::i18n::with_lang(crate::settings::Language::De, || year_page(&db));
+
+    let links = |page: &YearPage| -> Vec<(String, Option<String>)> {
+        page.kennzahlen
+            .iter()
+            .filter(|k| ["books", "commuting", "commuter-euro"].contains(&k.key.as_str()))
+            .map(|k| (k.key.clone(), k.link.clone()))
+            .collect()
+    };
+    assert_eq!(
+        links(&english),
+        [
+            ("books".to_string(), None),
+            (
+                "commuting".to_string(),
+                Some("Commuting calculator".to_string())
+            ),
+            (
+                "commuter-euro".to_string(),
+                Some("Commuting calculator".to_string())
+            ),
+        ]
+    );
+    assert_eq!(
+        links(&german)[1],
+        ("commuting".to_string(), Some("Pendlerrechner".to_string()))
+    );
+}
+
+#[test]
+fn a_kennzahl_serializes_its_link_label_as_link() {
+    let (_dir, db) = open_year_with(&commuting_rules());
+
+    let shown = serde_json::to_value(year_page(&db)).unwrap();
+
+    let kennzahlen = shown["kennzahlen"].as_array().unwrap();
+    let find = |key: &str| kennzahlen.iter().find(|k| k["key"] == key).unwrap();
+    assert_eq!(find("commuting")["link"], json!("Commuting calculator"));
+    assert_eq!(find("books")["link"], Value::Null);
+}
+
+#[test]
+fn a_kennzahl_that_starts_hidden_and_is_empty_is_off_the_filing_order() {
+    let (_dir, db) = open_year_with(&commuting_rules());
+
+    let page = year_page(&db);
+
+    let euro = page.kennzahlen.iter().find(|k| k.key == "commuter-euro");
+    assert!(euro.unwrap().hidden);
+    assert_eq!(
+        page.filing_order,
+        ["commuting", "books", "phone", "tips", "parking", "employer"]
+    );
+}
+
+#[test]
+fn a_kennzahl_that_starts_hidden_is_listed_once_it_has_an_entry() {
+    let (_dir, db) = open_year_with(&commuting_rules());
+    finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
+
+    let page = year_page(&db);
+
+    let euro = page.kennzahlen.iter().find(|k| k.key == "commuter-euro");
+    assert!(!euro.unwrap().hidden);
+    assert_eq!(
+        page.filing_order,
+        [
+            "commuting",
+            "books",
+            "phone",
+            "tips",
+            "parking",
+            "employer",
+            "commuter-euro"
+        ]
+    );
+}
+
+#[test]
+fn a_kennzahl_hidden_by_the_owner_is_left_off_the_filing_order_until_shown_again() {
+    let (_dir, db) = open_year_with(&commuting_rules());
+    let ruleset: Ruleset = serde_json::from_value(commuting_rules()).unwrap();
+    super::hidden::set_shown(&db, &ruleset, 2026, "phone", false).unwrap();
+    let hidden = year_page(&db).filing_order;
+    super::hidden::set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
+
+    let shown = year_page(&db).filing_order;
+
+    assert!(!hidden.contains(&"phone".to_string()), "{hidden:?}");
+    assert!(shown.contains(&"phone".to_string()), "{shown:?}");
+}
+
 #[test]
 fn a_new_entry_starts_on_the_last_day_of_a_year_that_is_not_the_current_one() {
     let (_dir, db) = open_year();

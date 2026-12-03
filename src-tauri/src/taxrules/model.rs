@@ -278,6 +278,46 @@ pub enum ItemKind {
     ReportedByOthers,
 }
 
+/// How an item's amount lowers the tax beyond its Kennzahl, for the totals and the refund estimate (ADR 0108).
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Counts {
+    /// Werbungskosten, which the Werbungskostenpauschale covers up to its amount.
+    #[default]
+    Werbungskosten,
+    /// Lowers the income on top of the Werbungskostenpauschale, like the Pendlerpauschale.
+    BesidesPauschale,
+    /// Lowers the income tax itself, like the Pendlereuro; never part of the Werbungskosten total.
+    TaxCredit,
+}
+
+fn is_werbungskosten(counts: &Counts) -> bool {
+    *counts == Counts::Werbungskosten
+}
+
+/// A page to open from an item, such as the BMF Pendlerrechner.
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Link {
+    pub label: String,
+    /// `https://` only.
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub de: Option<LinkDe>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LinkDe {
+    pub label: String,
+}
+
+impl Link {
+    pub fn display_label(&self) -> &str {
+        shown(&self.label, self.de.as_ref().map(|d| &d.label))
+    }
+}
+
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Evidence {
@@ -310,6 +350,13 @@ pub struct Item {
     pub kind: ItemKind,
     #[serde(default = "default_true")]
     pub visible: bool,
+    /// Off in the Categories view of every year until the owner shows it (ADR 0108).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub starts_hidden: bool,
+    #[serde(default, skip_serializing_if = "is_werbungskosten")]
+    pub counts: Counts,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<Link>,
     #[serde(default)]
     pub evidence: Option<Evidence>,
     #[serde(default)]
@@ -412,6 +459,24 @@ fn default_true() -> bool {
 }
 
 impl Ruleset {
+    /// The `https://` page the item `key` links to.
+    pub fn link_url(&self, key: &str) -> Option<&str> {
+        self.items
+            .iter()
+            .find(|i| i.key == key)
+            .and_then(|i| i.link.as_ref())
+            .map(|l| l.url.as_str())
+            .filter(|url| url.starts_with("https://"))
+    }
+
+    /// How the item `key` counts; Werbungskosten for a key the rules don't know.
+    pub fn counts_of(&self, key: &str) -> Counts {
+        self.items
+            .iter()
+            .find(|i| i.key == key)
+            .map_or(Counts::Werbungskosten, |i| i.counts)
+    }
+
     /// Rates and items marked `verified: false`; Settings shows the count until they are checked.
     pub fn unverified_count(&self) -> usize {
         let rates = self.rates.kilometergeld.iter().filter(|r| !r.verified);

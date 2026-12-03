@@ -65,8 +65,26 @@ pub async fn year_categories(
     year: i32,
 ) -> AppResult<Vec<super::hidden::CategoryChoice>> {
     let ruleset: Ruleset = serde_json::from_str(&year_row(&state, year)?.rules)?;
-    let hidden = state.db().read(|c| super::hidden::hidden(c, year))?;
+    let hidden = state
+        .db()
+        .read(|c| super::hidden::hidden(c, year, &ruleset))?;
     Ok(super::hidden::choices(&ruleset, &hidden))
+}
+
+/// Opens the page of the year's item `key` in the browser (ADR 0108); Hamster itself loads nothing.
+#[tauri::command]
+pub async fn year_open_link(state: State<'_, AppState>, year: i32, key: String) -> AppResult<()> {
+    let ruleset: Ruleset = serde_json::from_str(&year_row(&state, year)?.rules)?;
+    let url = ruleset.link_url(&key).ok_or_else(|| {
+        AppError::NotFound(crate::tr!(
+            "No page to open for {key}",
+            "Keine Seite zum Öffnen für {key}"
+        ))
+    })?;
+    std::process::Command::new("/usr/bin/open")
+        .arg(url)
+        .status()?;
+    Ok(())
 }
 
 /// Shows or hides a category while recording; the label of the change, or null when nothing changed.

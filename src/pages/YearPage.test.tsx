@@ -75,6 +75,7 @@ beforeEach(() => {
   mocked.yearEntryAttach.mockResolvedValue("Attach PDF");
   mocked.yearCloseCheck.mockResolvedValue({ blockers: [], warnings: [] });
   mocked.yearCategories.mockResolvedValue([]);
+  mocked.yearOpenLink.mockResolvedValue(undefined);
   mocked.getSettings.mockResolvedValue(settings());
   mocked.updateSettings.mockResolvedValue(settings());
   mocked.payslipsYear.mockResolvedValue(payslipsYear());
@@ -597,6 +598,42 @@ describe("YearPage", () => {
       expect(screen.queryByText("Only the work share counts")).toBeNull();
     });
 
+    describe("an item's link", () => {
+      const withLink = () => kennzahlView({ key: "commute", link: "BMF Pendlerrechner" });
+
+      it("shows the link under the examples as a button", async () => {
+        await show({ kennzahlen: [withLink()] });
+
+        const category = within(screen.getByRole("region", { name: "Work books" }));
+        const examples = category.getByText("Books, journals");
+        const link = category.getByRole("button", { name: "BMF Pendlerrechner" });
+        expect(examples.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      });
+
+      it("opens the item's link for the year when clicked", async () => {
+        await show({ kennzahlen: [withLink()] });
+
+        await userEvent.click(screen.getByRole("button", { name: "BMF Pendlerrechner" }));
+
+        expect(mocked.yearOpenLink).toHaveBeenCalledWith(2026, "commute");
+      });
+
+      it("reports a link that cannot be opened as an error toast", async () => {
+        mocked.yearOpenLink.mockRejectedValue({ kind: "io", message: "Cannot open the browser", code: null });
+        await show({ kennzahlen: [withLink()] });
+
+        await userEvent.click(screen.getByRole("button", { name: "BMF Pendlerrechner" }));
+
+        await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Cannot open the browser"]));
+      });
+
+      it("shows no link button for an item without a link", async () => {
+        await show();
+
+        expect(screen.queryByRole("button", { name: /Pendlerrechner/ })).toBeNull();
+      });
+    });
+
     it("keeps the data's order", async () => {
       await show({
         kennzahlen: [
@@ -850,6 +887,41 @@ describe("YearPage", () => {
       const hint = screen.getByText("Only the work share counts");
       const note = screen.getByText("About €928.40 counts");
       expect(hint.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    describe("an item's link", () => {
+      const withLink = () => kennzahlView({ key: "commute", hint: "Only the work share counts", link: "BMF Pendlerrechner" });
+
+      it("shows the link under the hint as a button", async () => {
+        await show({ state: "closed", kennzahlen: [withLink()] });
+
+        const hint = screen.getByText("Only the work share counts");
+        const link = screen.getByRole("button", { name: "BMF Pendlerrechner" });
+        expect(hint.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      });
+
+      it("opens the item's link for the year when clicked", async () => {
+        await show({ state: "closed", kennzahlen: [withLink()] });
+
+        await userEvent.click(screen.getByRole("button", { name: "BMF Pendlerrechner" }));
+
+        expect(mocked.yearOpenLink).toHaveBeenCalledWith(2026, "commute");
+      });
+
+      it("reports a link that cannot be opened as an error toast", async () => {
+        mocked.yearOpenLink.mockRejectedValue({ kind: "io", message: "Cannot open the browser", code: null });
+        await show({ state: "closed", kennzahlen: [withLink()] });
+
+        await userEvent.click(screen.getByRole("button", { name: "BMF Pendlerrechner" }));
+
+        await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Cannot open the browser"]));
+      });
+
+      it("shows no link button for an item without a link", async () => {
+        await show({ state: "closed" });
+
+        expect(screen.queryByRole("button", { name: /Pendlerrechner/ })).toBeNull();
+      });
     });
 
     it("shows Not counted instead of a copy button for a reported item", async () => {

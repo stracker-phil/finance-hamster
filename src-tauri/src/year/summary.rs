@@ -191,6 +191,7 @@ pub fn kennzahlen(
                     .flatten()
                     .map(|cents| format!("× {} / km", eur(cents, format))),
                 reported: !is_countable(item),
+                link: item.link.as_ref().map(|l| l.display_label().to_string()),
                 hidden: false,
             }
         })

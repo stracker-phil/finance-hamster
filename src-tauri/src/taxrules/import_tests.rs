@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::files;
 use super::import::{RulesImport, import, preview};
-use super::tests::{closed, insert, setup, stored, use_item, year_row};
+use super::tests::{closed, hidden_in, insert, setup, stored, use_item, year_row};
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::AppError;
 use crate::settings::Language;
@@ -40,13 +40,6 @@ fn hide_category(db: &Db, year: i32, key: &str) {
     let row = crate::year::hidden::HiddenRow::new(year, key);
     let change = Change::insert(crate::year::hidden::HIDDEN, &row).unwrap();
     db.write(Op::new("Hide", vec![change]), Source::Ui).unwrap();
-}
-
-fn hidden_in(db: &Db, year: i32) -> Vec<String> {
-    db.read(|c| crate::year::hidden::hidden(c, year))
-        .unwrap()
-        .into_iter()
-        .collect()
 }
 
 #[test]

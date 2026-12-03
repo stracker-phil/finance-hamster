@@ -102,6 +102,7 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     yearPage: vi.fn().mockRejectedValue({ kind: "not_found", message: "No tax year", code: null }),
     yearCategories: vi.fn().mockResolvedValue([]),
     yearSetCategoryShown: vi.fn().mockResolvedValue(null),
+    yearOpenLink: vi.fn().mockResolvedValue(undefined),
     yearAnswer:vi.fn().mockResolvedValue(null),
     yearEntryAdd: vi.fn().mockResolvedValue("Add entry"),
     yearEntryDelete: vi.fn().mockResolvedValue("Delete entry"),

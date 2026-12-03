@@ -13,7 +13,7 @@ use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::payslips;
 use crate::settings::NumberFormat;
-use crate::taxrules::model::{Item, Ruleset};
+use crate::taxrules::model::{Counts, Item, Ruleset};
 use crate::taxyears::{self, YearState};
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -130,6 +130,8 @@ pub struct KennzahlView {
     pub add: Option<AddKind>,
     /// A trips item's rate, `× €0.50 / km`.
     pub rate: Option<String>,
+    /// The label of the page the item opens (`year_open_link`), such as the BMF Pendlerrechner.
+    pub link: Option<String>,
     /// Reported by others: shown for reference, never counted.
     pub reported: bool,
     /// Waits behind "Show" in the Categories view: the owner hid it (ADR 0053) and it has no rows.
@@ -206,7 +208,13 @@ pub fn page(
             item.display_name(),
         ])
     };
-    let total: i64 = facts.placed.iter().map(|p| p.cents).sum();
+    // A tax credit lowers the tax, not the income, so it isn't part of the Werbungskosten total.
+    let total: i64 = facts
+        .placed
+        .iter()
+        .filter(|p| ruleset.counts_of(&p.item) != Counts::TaxCredit)
+        .map(|p| p.cents)
+        .sum();
     let in_view: Vec<&Placed> = facts
         .placed
         .iter()
@@ -235,12 +243,13 @@ pub fn page(
         &shown,
         format,
     );
-    let hidden = db.read(|c| hidden::hidden(c, year))?;
+    let hidden = db.read(|c| hidden::hidden(c, year, &ruleset))?;
     for k in &mut kennzahlen {
         k.hidden = hidden.contains(&k.key) && k.rows.is_empty();
     }
     let mut filing: Vec<(u32, String)> = kennzahlen
         .iter()
+        .filter(|k| !k.hidden)
         .map(|k| (k.kz.parse().unwrap_or(u32::MAX), k.key.clone()))
         .collect();
     filing.sort();

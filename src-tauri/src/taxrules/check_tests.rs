@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use super::check::read;
-use super::model::{Evidence, Ruleset};
+use super::model::{Counts, Evidence, Ruleset};
 use crate::test_support::rules::{minimal_rules, set};
 
 const SEED: &str = include_str!("../../resources/rules/rules-2026.json");
@@ -47,21 +47,72 @@ fn a_minimal_file_reads_back_as_typed_rules() {
 }
 
 #[test]
-fn the_shipped_seed_is_valid_with_twelve_items_all_verified() {
+fn the_shipped_seed_is_valid_with_thirteen_items_all_verified() {
     let ruleset = read(SEED, &no_keys()).unwrap();
     assert_eq!(ruleset.year, 2026);
-    assert_eq!(ruleset.ruleset, "2026 v6");
-    assert_eq!(ruleset.items.len(), 12);
+    assert_eq!(ruleset.ruleset, "2026 v7");
+    assert_eq!(ruleset.items.len(), 13);
     assert_eq!(ruleset.unverified_count(), 0);
 }
 
 #[test]
-fn the_shipped_2025_seed_is_valid_with_twelve_items_all_verified() {
+fn the_shipped_2025_seed_is_valid_with_thirteen_items_all_verified() {
     let ruleset = read(SEED_2025, &no_keys()).unwrap();
     assert_eq!(ruleset.year, 2025);
-    assert_eq!(ruleset.ruleset, "2025 v5");
-    assert_eq!(ruleset.items.len(), 12);
+    assert_eq!(ruleset.ruleset, "2025 v6");
+    assert_eq!(ruleset.items.len(), 13);
     assert_eq!(ruleset.unverified_count(), 0);
+}
+
+#[test]
+fn both_shipped_seeds_have_the_two_commuting_items_with_their_counts_and_link() {
+    for (name, text) in [("2025", SEED_2025), ("2026", SEED)] {
+        let ruleset = read(text, &no_keys()).unwrap();
+        let find = |key: &str| ruleset.items.iter().find(|i| i.key == key).unwrap();
+
+        let commuting = find("commuting");
+        let euro = find("commuter-euro");
+
+        assert_eq!(commuting.kz, "718", "{name}");
+        assert_eq!(euro.kz, "916", "{name}");
+        assert_eq!(commuting.counts, Counts::BesidesPauschale, "{name}");
+        assert_eq!(euro.counts, Counts::TaxCredit, "{name}");
+        for item in [commuting, euro] {
+            assert!(item.starts_hidden, "{name} {}", item.key);
+            assert!(item.visible, "{name} {}", item.key);
+            let link = item.link.as_ref().unwrap();
+            assert_eq!(link.url, "https://pendlerrechner.bmf.gv.at/", "{name}");
+            assert_eq!(link.label, "BMF Pendlerrechner", "{name}");
+            assert_eq!(link.display_label(), "BMF Pendlerrechner", "{name}");
+        }
+    }
+}
+
+#[test]
+fn both_shipped_seeds_start_the_rare_categories_hidden_without_taking_them_out_of_the_rules() {
+    for (name, text) in [("2025", SEED_2025), ("2026", SEED)] {
+        let ruleset = read(text, &no_keys()).unwrap();
+
+        let starts_hidden: Vec<&str> = ruleset
+            .items
+            .iter()
+            .filter(|i| i.starts_hidden)
+            .map(|i| i.key.as_str())
+            .collect();
+
+        assert_eq!(
+            starts_hidden,
+            [
+                "commuting",
+                "commuter-euro",
+                "double-household",
+                "home-office-room",
+                "family-trips-home"
+            ],
+            "{name}"
+        );
+        assert!(ruleset.items.iter().all(|i| i.visible), "{name}");
+    }
 }
 
 fn tariff(brackets: Value) -> Value {
@@ -554,7 +605,7 @@ fn a_second_section_and_an_item_reported_by_others_are_valid_without_code_change
     }));
 
     let ruleset = read_value(&rules).unwrap();
-    assert_eq!(ruleset.items.len(), 13);
+    assert_eq!(ruleset.items.len(), 14);
     let info = ruleset.items.last().unwrap();
     assert_eq!(info.section, "extra");
     assert_eq!(info.evidence(), Evidence::None);
@@ -695,6 +746,108 @@ fn a_kz_must_be_three_digits_or_slash_separated_groups_of_three() {
             "{kz}"
         );
     }
+}
+
+fn link(url: &str) -> Value {
+    json!({ "label": "Calculator", "url": url })
+}
+
+#[test]
+fn an_item_link_must_be_an_https_address() {
+    for url in [
+        "http://example.com/calculator",
+        "ftp://example.com/",
+        "example.com",
+        "javascript:alert(1)",
+        "HTTPS://example.com/",
+        "",
+    ] {
+        assert_eq!(
+            problems_of(&[("/items/0/link", link(url))]),
+            vec!["items[0].link.url: only https:// links can be opened".to_string()],
+            "{url}"
+        );
+    }
+}
+
+#[test]
+fn an_https_item_link_reads_back_with_its_label() {
+    let ruleset = read_value(&edited(&[(
+        "/items/0/link",
+        link("https://example.com/calculator"),
+    )]))
+    .unwrap();
+
+    let link = ruleset.items[0].link.as_ref().unwrap();
+    assert_eq!(link.url, "https://example.com/calculator");
+    assert_eq!(link.display_label(), "Calculator");
+}
+
+#[test]
+fn the_refusal_of_an_insecure_link_reads_in_german_when_the_language_is_german() {
+    let german = crate::i18n::with_lang(crate::settings::Language::De, || {
+        problems_of(&[("/items/0/link", link("http://example.com/"))])
+    });
+
+    assert_eq!(
+        german,
+        vec!["items[0].link.url: Nur https://-Links lassen sich öffnen".to_string()]
+    );
+}
+
+#[test]
+fn an_item_counts_as_werbungskosten_without_a_link_or_hidden_start_unless_the_rules_say_otherwise()
+{
+    let ruleset = read_value(&minimal_rules(2026)).unwrap();
+
+    let item = &ruleset.items[0];
+
+    assert!(!item.starts_hidden);
+    assert_eq!(item.counts, Counts::Werbungskosten);
+    assert_eq!(item.link, None);
+    assert_eq!(ruleset.counts_of(&item.key), Counts::Werbungskosten);
+    assert_eq!(ruleset.counts_of("unknown"), Counts::Werbungskosten);
+}
+
+#[test]
+fn the_counts_of_an_item_follow_its_rules() {
+    for (counts, expected) in [
+        ("werbungskosten", Counts::Werbungskosten),
+        ("besidesPauschale", Counts::BesidesPauschale),
+        ("taxCredit", Counts::TaxCredit),
+    ] {
+        let ruleset = read_value(&edited(&[("/items/0/counts", json!(counts))])).unwrap();
+
+        assert_eq!(ruleset.counts_of("books"), expected, "{counts}");
+    }
+}
+
+#[test]
+fn an_unknown_counts_value_fails_to_parse() {
+    let problems = problems_of(&[("/items/0/counts", json!("everything"))]);
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].contains("unknown variant `everything`"),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn the_german_link_label_shows_in_german_and_the_english_one_otherwise() {
+    let with_de = json!({
+        "label": "Calculator", "url": "https://example.com/",
+        "de": { "label": "Rechner" }
+    });
+    let ruleset = read_value(&edited(&[("/items/0/link", with_de)])).unwrap();
+    let link = ruleset.items[0].link.as_ref().unwrap();
+
+    let german = crate::i18n::with_lang(crate::settings::Language::De, || {
+        link.display_label().to_string()
+    });
+
+    assert_eq!(link.display_label(), "Calculator");
+    assert_eq!(german, "Rechner");
 }
 
 #[test]

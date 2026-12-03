@@ -141,8 +141,8 @@ fn the_overview_lists_years_newest_first_with_source_origin_and_built_in_availab
     );
     insert(&db, builtin_row(2025, 1));
     let mut own = rich_rules(2026);
-    set(&mut own, "/ruleset", json!("2026 v6 (own)"));
-    set(&mut own, "/basedOn", json!("2026 v6"));
+    set(&mut own, "/ruleset", json!("2026 v7 (own)"));
+    set(&mut own, "/basedOn", json!("2026 v7"));
     insert(&db, year_row(2026, &own, RulesSource::Own));
 
     assert_eq!(
@@ -153,8 +153,8 @@ fn the_overview_lists_years_newest_first_with_source_origin_and_built_in_availab
                     year: 2026,
                     state: YearState::Open,
                     source: RulesSource::Own,
-                    ruleset: "2026 v6 (own)".into(),
-                    based_on: Some("2026 v6".into()),
+                    ruleset: "2026 v7 (own)".into(),
+                    based_on: Some("2026 v7".into()),
                     builtin_newer: None,
                     problems: vec![],
                     has_builtin: true,
@@ -164,7 +164,7 @@ fn the_overview_lists_years_newest_first_with_source_origin_and_built_in_availab
                     year: 2025,
                     state: YearState::Open,
                     source: RulesSource::Builtin,
-                    ruleset: "2025 v5".into(),
+                    ruleset: "2025 v6".into(),
                     based_on: None,
                     builtin_newer: None,
                     problems: vec![],
@@ -202,13 +202,13 @@ fn the_next_year_is_built_in_while_the_newest_year_is_the_one_before() {
 
 #[test]
 fn an_own_year_shows_the_built_in_version_only_when_it_started_from_an_older_one() {
-    for (based_on, expected) in [("2026 v5", Some("2026 v6")), ("2026 v6", None)] {
+    for (based_on, expected) in [("2026 v6", Some("2026 v7")), ("2026 v7", None)] {
         let (_dir, db) = setup();
         insert(
             &db,
             year_row(
                 2026,
-                &own_rules(2026, "2026 v6 (own)", based_on),
+                &own_rules(2026, "2026 v7 (own)", based_on),
                 RulesSource::Own,
             ),
         );
@@ -245,7 +245,7 @@ fn a_built_in_version_that_drops_a_used_item_is_reported_with_its_problems() {
 
     let year = overview(&db).unwrap().years.remove(0);
 
-    assert_eq!(year.builtin_newer.as_deref(), Some("2026 v6"));
+    assert_eq!(year.builtin_newer.as_deref(), Some("2026 v7"));
     assert_eq!(
         year.problems,
         vec![
@@ -293,7 +293,7 @@ fn the_overview_serializes_with_camel_case_names_and_snake_case_words() {
                 "year": 2026,
                 "state": "open",
                 "source": "builtin",
-                "ruleset": "2026 v6",
+                "ruleset": "2026 v7",
                 "basedOn": "2025 v3",
                 "builtinNewer": null,
                 "problems": [],
@@ -316,11 +316,11 @@ fn an_open_built_in_year_takes_on_the_current_built_in_version_as_one_op() {
 
     let written = adopt_builtin(&db, 99).unwrap().unwrap();
 
-    assert_eq!(written, tax_years_written("Update Tax Rules to 2026 v6"));
+    assert_eq!(written, tax_years_written("Update Tax Rules to 2026 v7"));
     assert_eq!(
         stored(&db, 2026),
         TaxYearRow {
-            ruleset: "2026 v6".into(),
+            ruleset: "2026 v7".into(),
             rules: files::bundled(2026).unwrap().to_string(),
             rules_loaded_at: 99,
             rules_source: RulesSource::Builtin,
@@ -345,7 +345,7 @@ fn an_adopted_version_is_journaled_but_not_on_the_undo_stack() {
 
     assert!(journal() > before);
     assert_eq!(db.undo().unwrap(), None);
-    assert_eq!(stored(&db, 2026).ruleset, "2026 v6");
+    assert_eq!(stored(&db, 2026).ruleset, "2026 v7");
 }
 
 #[test]
@@ -362,7 +362,7 @@ fn every_outdated_built_in_year_moves_in_one_op_named_oldest_first() {
 
     assert_eq!(
         written,
-        tax_years_written("Update Tax Rules to 2025 v5, 2026 v6")
+        tax_years_written("Update Tax Rules to 2025 v6, 2026 v7")
     );
     assert_eq!(stored(&db, 2025).rules, files::bundled(2025).unwrap());
     assert_eq!(stored(&db, 2026).rules, files::bundled(2026).unwrap());
@@ -509,7 +509,7 @@ fn use_builtin_returns_an_own_year_to_the_built_in_rules() {
     assert_eq!(
         stored(&db, 2026),
         TaxYearRow {
-            ruleset: "2026 v6".into(),
+            ruleset: "2026 v7".into(),
             rules: files::bundled(2026).unwrap().to_string(),
             rules_loaded_at: 99,
             rules_source: RulesSource::Builtin,
@@ -596,7 +596,7 @@ fn start_next_copies_the_newest_year_as_the_owners_version_without_built_in_rule
         }
     );
     let copy = check::read(&stored(&db, 2027).rules, &BTreeSet::new()).unwrap();
-    assert_eq!(copy.based_on.as_deref(), Some("2026 v6"));
+    assert_eq!(copy.based_on.as_deref(), Some("2026 v7"));
 }
 
 #[test]
@@ -623,8 +623,21 @@ fn hide_category(db: &Db, year: i32, key: &str) {
     db.write(Op::new("Hide", vec![change]), Source::Ui).unwrap();
 }
 
-fn hidden_in(db: &Db, year: i32) -> Vec<String> {
-    db.read(|c| crate::year::hidden::hidden(c, year))
+/// The item keys of `year` the owner hid, in rules where no item starts hidden.
+pub(super) fn hidden_in(db: &Db, year: i32) -> Vec<String> {
+    let mut rules = minimal_rules(year);
+    let item = |key: &str| {
+        json!({
+            "key": key, "kz": "720", "name": key, "section": "main", "kind": "documents"
+        })
+    };
+    set(
+        &mut rules,
+        "/items",
+        json!([item("books"), item("union-dues"), item("other")]),
+    );
+    let ruleset: crate::taxrules::model::Ruleset = serde_json::from_value(rules).unwrap();
+    db.read(|c| crate::year::hidden::hidden(c, year, &ruleset))
         .unwrap()
         .into_iter()
         .collect()

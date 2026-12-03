@@ -917,6 +917,7 @@ mod tests {
                 "hint": null,
                 "add": "trip",
                 "rate": "× €0.60 / km",
+                "link": null,
                 "reported": false,
                 "hidden": false
             })

@@ -171,6 +171,16 @@ fn schema_constraints(r: &Ruleset, p: &mut Vec<String>) {
                 item.kz
             ));
         }
+        if item
+            .link
+            .as_ref()
+            .is_some_and(|l| !l.url.starts_with("https://"))
+        {
+            p.push(crate::tr!(
+                "{at}.link.url: only https:// links can be opened",
+                "{at}.link.url: Nur https://-Links lassen sich öffnen"
+            ));
+        }
         if item.private_share.is_some_and(|share| share > 100) {
             p.push(crate::tr!(
                 "{at}.privateShare: more than 100 percent",

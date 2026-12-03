@@ -90,6 +90,7 @@ export const api = {
   yearCategories: (year: number) => invoke<CategoryChoice[]>("year_categories", { year }),
   /** The label of the change, or null when nothing changed. */
   yearSetCategoryShown: (year: number, key: string, shown: boolean) => invoke<string | null>("year_set_category_shown", { year, key, shown }),
+  yearOpenLink: (year: number, key: string) => invoke<void>("year_open_link", { year, key }),
   /** Adds an amount or a trip; the label of the change. */
   yearEntryAdd: (year: number, entry: NewEntry) => invoke<string>("year_entry_add", { year, entry }),
   yearEntryDelete: (year: number, id: string) => invoke<string>("year_entry_delete", { year, id }),

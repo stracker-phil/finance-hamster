@@ -41,6 +41,16 @@ Adding a new rule type needs code. Everything else is data.
 `upTo`, the last without one) and the `verkehrsabsetzbetrag`. It only feeds the line under the tax year's total and
 never changes a copy value. Start <year> drops it from a copied draft, since the brackets change every year.
 
+## Starting hidden, how an amount counts, links
+
+- `startsHidden: true`: the item is off in every year's Categories view until the owner shows it there (Choose
+  Categories); pickers and the FinanzOnline view still offer it, and an empty, hidden Kennzahl stays out of the
+  FinanzOnline view and the report (ADR 0108). `visible: false` still hides an item everywhere.
+- `counts`: `werbungskosten` (default), `besidesPauschale` (on top of the Werbungskostenpauschale, like the
+  Pendlerpauschale) or `taxCredit` (off the tax itself, like the Pendlereuro; never in the Werbungskosten total).
+  Only the refund estimate and the totals read it.
+- `link`: `{label, url, de: {label}}`, `https://` only; the item's row opens it in the browser.
+
 ## Labels and examples
 
 `name` is the legal name FinanzOnline uses. `label` is the plain name shown while recording, and `examples` says
@@ -79,3 +89,12 @@ back to the English field for any that are missing. A `de` text may not be empty
 - Kilometergeld for a car is €0.50 per km all year in both years.
 - `usefulLife.furniture` is an estimate; Austria has no official table.
 - From 2027 the Telearbeitspauschale ends and KZ 158 no longer needs Telearbeitstage. A 2027 file needs those changes.
+
+## Notes on 2025 v6 and 2026 v7
+
+- The Pendlerpauschale (KZ 718) and the Pendlereuro (KZ 916) are two items, each the year's sum from the BMF
+  Pendlerrechner, linked from their rows. The Pendlereuro is a `taxCredit` (from 2026 the distance × 6, until
+  2025 × 2, as the BMF states it).
+- Items most people don't need start hidden instead of `visible: false`.
+- Broader examples: work clothing, the train ticket to a course (KZ 722, as the BMF Steuerbuch counts course
+  travel among Fortbildungskosten), car trips to a course in the trip log (KZ 721, Kilometergeld).

@@ -285,12 +285,12 @@ mod tests {
                 TaxYear {
                     year: 2026,
                     state: YearState::Open,
-                    ruleset: "2026 v6".into()
+                    ruleset: "2026 v7".into()
                 },
                 TaxYear {
                     year: 2025,
                     state: YearState::Open,
-                    ruleset: "2025 v5".into()
+                    ruleset: "2025 v6".into()
                 }
             ]
         );
@@ -335,6 +335,15 @@ mod tests {
         assert_eq!(db.read(rows).unwrap(), before);
     }
 
+    /// The built-in items that start hidden, in the order `hidden` returns them.
+    const STARTS_HIDDEN: [&str; 5] = [
+        "commuter-euro",
+        "commuting",
+        "double-household",
+        "family-trips-home",
+        "home-office-room",
+    ];
+
     fn hide_category(db: &Db, year: i32, key: &str) {
         let row = crate::year::hidden::HiddenRow::new(year, key);
         let change = Change::insert(crate::year::hidden::HIDDEN, &row).unwrap();
@@ -342,7 +351,9 @@ mod tests {
     }
 
     fn hidden_in(db: &Db, year: i32) -> Vec<String> {
-        db.read(|c| crate::year::hidden::hidden(c, year))
+        let ruleset: crate::taxrules::model::Ruleset =
+            serde_json::from_str(&db.read(|c| row(c, year)).unwrap().unwrap().rules).unwrap();
+        db.read(|c| crate::year::hidden::hidden(c, year, &ruleset))
             .unwrap()
             .into_iter()
             .collect()
@@ -352,34 +363,43 @@ mod tests {
     fn a_started_year_takes_over_the_hidden_categories_of_the_year_before() {
         let (_dir, db) = setup();
         start_builtin(&db, 2025, 1000).unwrap();
-        hide_category(&db, 2025, "books");
+        hide_category(&db, 2025, "literature");
         hide_category(&db, 2025, "union-dues");
 
         start_builtin(&db, 2026, 2000).unwrap().unwrap();
 
-        assert_eq!(hidden_in(&db, 2026), ["books", "union-dues"]);
-        assert_eq!(hidden_in(&db, 2025), ["books", "union-dues"]);
+        let expected = [
+            "commuter-euro",
+            "commuting",
+            "double-household",
+            "family-trips-home",
+            "home-office-room",
+            "literature",
+            "union-dues",
+        ];
+        assert_eq!(hidden_in(&db, 2026), expected);
+        assert_eq!(hidden_in(&db, 2025), expected);
     }
 
     #[test]
-    fn a_started_year_hides_nothing_when_the_year_before_hid_nothing() {
+    fn a_started_year_hides_only_what_the_rules_start_hidden_when_the_year_before_hid_nothing() {
         let (_dir, db) = setup();
         start_builtin(&db, 2025, 1000).unwrap();
 
         start_builtin(&db, 2026, 2000).unwrap().unwrap();
 
-        assert!(hidden_in(&db, 2026).is_empty());
+        assert_eq!(hidden_in(&db, 2026), STARTS_HIDDEN);
     }
 
     #[test]
     fn a_year_that_already_exists_keeps_its_own_hidden_categories() {
         let (_dir, db) = setup();
         start_builtin(&db, 2026, 1000).unwrap();
-        hide_category(&db, 2025, "books");
+        hide_category(&db, 2025, "literature");
 
         assert_eq!(start_builtin(&db, 2026, 2000).unwrap(), None);
 
-        assert!(hidden_in(&db, 2026).is_empty());
+        assert_eq!(hidden_in(&db, 2026), STARTS_HIDDEN);
     }
 
     #[test]
@@ -436,9 +456,9 @@ mod tests {
         let written = start_on_launch(&db, now).unwrap();
 
         let labels: Vec<&str> = written.iter().map(|w| w.label.as_str()).collect();
-        assert_eq!(labels, ["Start tax year", "Update Tax Rules to 2026 v6"]);
+        assert_eq!(labels, ["Start tax year", "Update Tax Rules to 2026 v7"]);
         let row_2026 = db.read(|c| row(c, 2026)).unwrap().unwrap();
-        assert_eq!(row_2026.ruleset, "2026 v6");
+        assert_eq!(row_2026.ruleset, "2026 v7");
         assert_eq!(row_2026.rules, files::bundled(2026).unwrap());
     }
 
@@ -451,7 +471,7 @@ mod tests {
         assert_eq!(listed, vec![2026, 2025]);
 
         let row_2025 = db.read(|c| row(c, 2025)).unwrap().unwrap();
-        assert_eq!(row_2025.ruleset, "2025 v5");
+        assert_eq!(row_2025.ruleset, "2025 v6");
         assert_eq!(db.read(|c| row(c, 2030)).unwrap(), None);
     }
 
