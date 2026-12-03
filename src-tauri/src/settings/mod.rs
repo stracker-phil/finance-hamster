@@ -243,11 +243,25 @@ impl ReportOwner {
 
     /// Who every page's footer names: `Max Muster · Steuernr 12 345/6789 · SV-Nr 1234 010180`.
     pub fn footer(&self) -> Option<String> {
-        join(&[
+        let fields: Vec<String> = self
+            .footer_fields()
+            .iter()
+            .map(|(label, value)| format!("{label}{value}"))
+            .collect();
+        (!fields.is_empty()).then(|| fields.join(" · "))
+    }
+
+    /// The filled fields of [`Self::footer`], each as its label and its value.
+    pub fn footer_fields(&self) -> Vec<(&'static str, &str)> {
+        [
             ("", &self.name),
             ("Steuernr ", &self.tax_number),
             ("SV-Nr ", &self.sv_number),
-        ])
+        ]
+        .into_iter()
+        .filter(|(_, value)| !value.is_empty())
+        .map(|(label, value)| (label, value.as_str()))
+        .collect()
     }
 }
 
@@ -1050,6 +1064,32 @@ mod tests {
         ] {
             assert_eq!(
                 owner_of(name, tax, sv).footer().as_deref(),
+                expected,
+                "{name:?} {tax:?} {sv:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_footer_fields_pair_each_filled_value_with_its_label() {
+        for (name, tax, sv, expected) in [
+            ("", "", "", vec![]),
+            ("Max Muster", "", "", vec![("", "Max Muster")]),
+            ("", "12 345/6789", "", vec![("Steuernr ", "12 345/6789")]),
+            ("", "", "1234 010180", vec![("SV-Nr ", "1234 010180")]),
+            (
+                "Max Muster",
+                "12 345/6789",
+                "1234 010180",
+                vec![
+                    ("", "Max Muster"),
+                    ("Steuernr ", "12 345/6789"),
+                    ("SV-Nr ", "1234 010180"),
+                ],
+            ),
+        ] {
+            assert_eq!(
+                owner_of(name, tax, sv).footer_fields(),
                 expected,
                 "{name:?} {tax:?} {sv:?}"
             );

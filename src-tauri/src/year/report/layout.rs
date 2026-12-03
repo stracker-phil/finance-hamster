@@ -6,7 +6,6 @@ use super::details::{self, Appendix};
 use super::model::{Made, Report};
 use super::notes_pdf;
 use crate::platform::pdf::metrics::{fit, width};
-use crate::platform::pdf::page_mark;
 use crate::platform::pdf::write::{A4_HEIGHT, Fill, Font, Run, Sheet, Stroke};
 use crate::settings::ReportOwner;
 use crate::taxyears::YearState;
@@ -16,6 +15,8 @@ pub(super) const RIGHT: f32 = 545.0;
 pub(super) const TOP: f32 = A4_HEIGHT - 56.0;
 pub(super) const BOTTOM: f32 = 70.0;
 const FOOTER: f32 = 36.0;
+const FOOTER_SIZE: f32 = 7.5;
+const SEPARATOR: &str = " · ";
 /// The cover's status line, above the footer.
 const STATUS: f32 = FOOTER + 22.0;
 pub(super) const LIGHT: f32 = 0.85;
@@ -218,12 +219,13 @@ fn status_line(p: &mut Pages, report: &Report) {
             YearState::Open => "Entwurf".to_string(),
         });
     }
+    let text = parts.join(SEPARATOR);
     p.sheet().runs.push(Run {
-        x: LEFT,
+        x: RIGHT - width(Font::Helvetica, 8.0, &text),
         y: STATUS,
         size: 8.0,
         font: Font::Helvetica,
-        text: parts.join(" · "),
+        text,
     });
 }
 
@@ -254,39 +256,73 @@ fn kennzahl_table(p: &mut Pages, report: &Report) {
     p.right(RIGHT, 10.5, Font::HelveticaBold, &report.total);
 }
 
-/// `left` and the page's mark at the foot of each of `sheets`; without `numbering` they count only themselves.
+/// `left` and the page's mark at the foot of each of `sheets`, the values in black and the labels muted; without
+/// `numbering` they count only themselves.
 pub(super) fn footers(
     sheets: &mut [Sheet],
     left: &str,
     owner: &ReportOwner,
     numbering: Option<Numbering>,
 ) {
-    let who = owner.footer();
+    let fields = owner.footer_fields();
     let Numbering { first, total } = numbering.unwrap_or(Numbering {
         first: 1,
         total: sheets.len(),
     });
     for (i, sheet) in sheets.iter_mut().enumerate() {
-        let right = page_mark(who.as_deref(), first + i, total);
-        sheet.runs.push(Run {
-            x: LEFT,
-            y: FOOTER,
-            size: 7.5,
-            font: Font::Helvetica,
-            text: left.to_string(),
-        });
-        sheet.runs.push(Run {
-            x: RIGHT - width(Font::Helvetica, 7.5, &right),
-            y: FOOTER,
-            size: 7.5,
-            font: Font::Helvetica,
-            text: right,
-        });
+        sheet.muted.push(footer_run(LEFT, left));
+        let pieces = footer_pieces(&fields, first + i, total);
+        let wide: f32 = pieces
+            .iter()
+            .map(|(text, _)| width(Font::Helvetica, FOOTER_SIZE, text))
+            .sum();
+        let mut x = RIGHT - wide;
+        for (text, muted) in pieces {
+            let next = x + width(Font::Helvetica, FOOTER_SIZE, &text);
+            let run = footer_run(x, &text);
+            if muted {
+                sheet.muted.push(run);
+            } else {
+                sheet.runs.push(run);
+            }
+            x = next;
+        }
         sheet.strokes.push(Stroke {
             from: (LEFT, FOOTER + 11.0),
             to: (RIGHT, FOOTER + 11.0),
             width: 0.4,
             gray: LIGHT,
         });
+    }
+}
+
+/// The mark's pieces as (text, muted): the owner's values and the page number in black, their labels, the
+/// separators and the page count muted.
+fn footer_pieces(fields: &[(&str, &str)], page: usize, total: usize) -> Vec<(String, bool)> {
+    let mut pieces: Vec<(String, bool)> = Vec::new();
+    for (label, value) in fields {
+        if !pieces.is_empty() {
+            pieces.push((SEPARATOR.into(), true));
+        }
+        if !label.is_empty() {
+            pieces.push(((*label).into(), true));
+        }
+        pieces.push(((*value).into(), false));
+    }
+    if !pieces.is_empty() {
+        pieces.push((SEPARATOR.into(), true));
+    }
+    pieces.push((page.to_string(), false));
+    pieces.push((format!("/{total}"), true));
+    pieces
+}
+
+fn footer_run(x: f32, text: &str) -> Run {
+    Run {
+        x,
+        y: FOOTER,
+        size: FOOTER_SIZE,
+        font: Font::Helvetica,
+        text: text.to_string(),
     }
 }

@@ -86,7 +86,11 @@ pub struct Sheet {
     pub fills: Vec<Fill>,
     pub strokes: Vec<Stroke>,
     pub runs: Vec<Run>,
+    /// Text in [`MUTED`] gray, such as the labels beside the values they name.
+    pub muted: Vec<Run>,
 }
+
+const MUTED: f32 = 0.5;
 
 /// A character in WinAnsiEncoding; anything it lacks becomes `?`.
 fn win_ansi(c: char) -> u8 {
@@ -148,17 +152,28 @@ fn content(sheet: &Sheet) -> String {
         out.push_str("0 g\n");
     }
     for run in &sheet.runs {
-        let _ = writeln!(
-            out,
-            "BT /{} {:.2} Tf {:.2} {:.2} Td {} Tj ET",
-            run.font.resource(),
-            run.size,
-            run.x,
-            run.y,
-            literal(&run.text)
-        );
+        text_run(&mut out, run);
+    }
+    if !sheet.muted.is_empty() {
+        let _ = writeln!(out, "{MUTED:.2} g");
+        for run in &sheet.muted {
+            text_run(&mut out, run);
+        }
+        out.push_str("0 g\n");
     }
     out
+}
+
+fn text_run(out: &mut String, run: &Run) {
+    let _ = writeln!(
+        out,
+        "BT /{} {:.2} Tf {:.2} {:.2} Td {} Tj ET",
+        run.font.resource(),
+        run.size,
+        run.x,
+        run.y,
+        literal(&run.text)
+    );
 }
 
 const FIRST_FONT_OBJECT: usize = 3;
@@ -281,6 +296,7 @@ mod tests {
                 gray: 0.5,
             }],
             runs: vec![run(705.0, Font::HelveticaBold, "Beispiel Übersicht")],
+            muted: Vec::new(),
         };
 
         let bytes = write_sheets(&[sheet]);
@@ -315,6 +331,51 @@ mod tests {
                 ..Sheet::default()
             }])
         );
+    }
+
+    fn stream_of(bytes: &[u8]) -> String {
+        String::from_utf8(bytes.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn muted_runs_are_written_in_gray_after_the_black_runs_and_the_gray_is_reset() {
+        let sheet = Sheet {
+            runs: vec![run(705.0, Font::Helvetica, "Schwarz")],
+            muted: vec![run(690.0, Font::Helvetica, "Grau")],
+            ..Sheet::default()
+        };
+
+        let text = stream_of(&write_sheets(&[sheet]));
+
+        let black = text.find("(Schwarz) Tj ET").unwrap();
+        let gray = text.find("0.50 g\n").unwrap();
+        let muted = text.find("(Grau) Tj ET").unwrap();
+        let reset = text.rfind("0 g\n").unwrap();
+        assert!(black < gray && gray < muted && muted < reset, "{text}");
+    }
+
+    #[test]
+    fn a_sheet_without_muted_runs_sets_no_gray_for_its_text() {
+        let sheet = Sheet {
+            runs: vec![run(705.0, Font::Helvetica, "Schwarz")],
+            ..Sheet::default()
+        };
+
+        let text = stream_of(&write_sheets(&[sheet]));
+
+        assert!(!text.contains("0.50 g"), "{text}");
+    }
+
+    #[test]
+    fn muted_text_is_readable_in_the_pdf() {
+        let sheet = Sheet {
+            muted: vec![run(690.0, Font::Helvetica, "Steuernr Grau")],
+            ..Sheet::default()
+        };
+
+        let pages = text_of(&write_sheets(&[sheet]));
+
+        assert!(pages[0].contains("Steuernr Grau"), "{pages:?}");
     }
 
     #[test]

@@ -289,18 +289,117 @@ mod tests {
         assert!(!cover.contains("Mira"), "{cover:?}");
     }
 
-    /// The runs on the lowest line of the sheet, left to right.
+    /// The black and the muted runs on the lowest line of the sheet, left to right.
     fn footer_runs(sheet: &write::Sheet) -> Vec<&write::Run> {
-        let lowest = sheet.runs.iter().map(|r| r.y).fold(f32::MAX, f32::min);
-        let mut runs: Vec<_> = sheet.runs.iter().filter(|r| r.y == lowest).collect();
+        let all = || sheet.runs.iter().chain(&sheet.muted);
+        let lowest = all().map(|r| r.y).fold(f32::MAX, f32::min);
+        let mut runs: Vec<_> = all().filter(|r| r.y == lowest).collect();
         runs.sort_by(|a, b| a.x.total_cmp(&b.x));
         runs
     }
 
-    fn footer_right(sheet: &write::Sheet) -> &str {
-        let runs = footer_runs(sheet);
-        assert_eq!(runs.len(), 2, "{runs:?}");
-        &runs[1].text
+    /// The footer's mark at the right, its pieces joined.
+    fn footer_right(sheet: &write::Sheet) -> String {
+        footer_runs(sheet)[1..]
+            .iter()
+            .map(|r| r.text.as_str())
+            .collect()
+    }
+
+    fn footer_texts(runs: &[write::Run], y: f32) -> Vec<&str> {
+        let mut at: Vec<_> = runs.iter().filter(|r| r.y == y).collect();
+        at.sort_by(|a, b| a.x.total_cmp(&b.x));
+        at.into_iter().map(|r| r.text.as_str()).collect()
+    }
+
+    fn full_owner() -> ReportOwner {
+        ReportOwner {
+            sv_number: "1234 010180".into(),
+            ..owner()
+        }
+    }
+
+    #[test]
+    fn the_footer_values_are_black_and_the_labels_and_the_total_are_muted() {
+        let sheets = layout::pages(&open_report(), &full_owner(), None, None, None);
+        let y = footer_runs(&sheets[0])[0].y;
+
+        assert_eq!(
+            footer_texts(&sheets[0].runs, y),
+            ["Mira Beispiel", "00 000/0000", "1234 010180", "1"]
+        );
+        assert_eq!(
+            footer_texts(&sheets[0].muted, y),
+            [
+                "Arbeitnehmerveranlagung 2026",
+                " · ",
+                "Steuernr ",
+                " · ",
+                "SV-Nr ",
+                " · ",
+                "/2"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_footer_of_an_unnamed_owner_is_the_black_page_number_over_a_muted_total() {
+        let sheets = sheets_of(&open_report(), None, None);
+        let y = footer_runs(&sheets[1])[0].y;
+
+        assert_eq!(footer_texts(&sheets[1].runs, y), ["2"]);
+        assert_eq!(
+            footer_texts(&sheets[1].muted, y),
+            ["Arbeitnehmerveranlagung 2026", "/2"]
+        );
+    }
+
+    #[test]
+    fn the_footer_pieces_abut_and_the_mark_ends_at_the_right_margin() {
+        use crate::platform::pdf::metrics::width;
+
+        for owner in [ReportOwner::default(), owner(), full_owner()] {
+            let sheets = layout::pages(&open_report(), &owner, None, None, None);
+            for sheet in &sheets {
+                let runs = footer_runs(sheet);
+                let mark = &runs[1..];
+                for pair in mark.windows(2) {
+                    let end = pair[0].x + width(pair[0].font, pair[0].size, &pair[0].text);
+                    assert!((end - pair[1].x).abs() < 0.01, "{owner:?}: {pair:?}");
+                }
+                let last = mark.last().unwrap();
+                let end = last.x + width(last.font, last.size, &last.text);
+                assert!((end - layout::RIGHT).abs() < 0.01, "{owner:?}: {end}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_footer_headline_at_the_left_is_muted_and_starts_at_the_left_margin() {
+        let sheets = sheets_of(&open_report(), None, None);
+
+        for sheet in &sheets {
+            let left = footer_runs(sheet)[0];
+            assert_eq!(left.text, "Arbeitnehmerveranlagung 2026");
+            assert_eq!(left.x, layout::LEFT);
+            assert!(sheet.muted.contains(left), "{left:?}");
+            assert!(!sheet.runs.contains(left), "{left:?}");
+        }
+    }
+
+    #[test]
+    fn the_cover_status_line_ends_at_the_right_margin() {
+        use crate::platform::pdf::metrics::width;
+
+        let sheets = sheets_of(&open_report(), None, None);
+
+        let status = sheets[0]
+            .runs
+            .iter()
+            .find(|r| r.text.starts_with("Exportiert am"))
+            .unwrap();
+        let end = status.x + width(status.font, status.size, &status.text);
+        assert!((end - layout::RIGHT).abs() < 0.01, "{end}");
     }
 
     #[test]
