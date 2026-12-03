@@ -3,6 +3,7 @@
 
 use super::details::{self, Appendix};
 use super::model::{Made, Report};
+use super::notes_pdf;
 use crate::platform::pdf::metrics::{fit, width};
 use crate::platform::pdf::write::{A4_HEIGHT, Fill, Font, Run, Sheet, Stroke};
 use crate::taxyears::YearState;
@@ -17,6 +18,7 @@ const STATUS: f32 = FOOTER + 22.0;
 pub(super) const LIGHT: f32 = 0.85;
 pub(super) const SHADE: f32 = 0.93;
 
+const NOTES_GAP: f32 = 16.0;
 /// Most open points the cover lists before it counts the rest.
 const OPEN_SHOWN: usize = 8;
 
@@ -94,10 +96,19 @@ impl Pages {
 }
 
 /// The report's pages; with `appendix`, the detail table also lists the documents that follow the report and
-/// the page each starts on.
-pub fn pages(report: &Report, identity: Option<&str>, appendix: Option<&Appendix>) -> Vec<Sheet> {
+/// the page each starts on. `notes` flow onto the cover under its answers (ADR 0103).
+pub fn pages(
+    report: &Report,
+    identity: Option<&str>,
+    appendix: Option<&Appendix>,
+    notes: Option<&str>,
+) -> Vec<Sheet> {
     let mut p = Pages::new();
     cover(&mut p, report, identity);
+    if let Some(notes) = notes {
+        p.down(NOTES_GAP);
+        p.y = notes_pdf::flow(&mut p.sheets, p.y, notes, BOTTOM);
+    }
     let documents = appendix.is_some_and(|a| !a.documents.is_empty());
     if documents || report.kennzahlen.iter().any(|k| !k.rows.is_empty()) {
         p.new_page();

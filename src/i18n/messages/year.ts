@@ -35,7 +35,7 @@ export const year = both(
       others: "Other Documents",
       othersHint: (c: { others: number }) => `${c.others === 1 ? "1 document" : `${c.others} documents`} set for this tax year.`,
       notes: "Notes",
-      notesHint: "Your notes on this tax year, as the last pages.",
+      notesHint: "Your notes on this tax year on the cover; whatever follows a line (---) as the last pages.",
       cancel: "Cancel",
       export: "Export…",
       done: (year: number) => `Exported Tax Year ${year}`,
@@ -43,6 +43,7 @@ export const year = both(
     notes: {
       label: (year: number) => `Notes on ${year}`,
       placeholder: "No notes yet …",
+      coverBreak: "Above: export cover · Below: last pages",
       shortcuts: "Bold ⌘B · Italic ⌘I · Underline ⌘U · Todo ⌘L · Heading ## · List -",
       closedEmpty: "No notes were kept when this year was closed.",
       closedText: "Closed, read-only: the notes as kept when the year was closed.",
@@ -114,7 +115,7 @@ export const year = both(
       others: "Andere Dokumente",
       othersHint: (c: { others: number }) => `${c.others === 1 ? "1 Dokument" : `${c.others} Dokumente`} für dieses Steuerjahr vorgesehen.`,
       notes: "Notizen",
-      notesHint: "Deine Notizen zu diesem Steuerjahr, als letzte Seiten.",
+      notesHint: "Deine Notizen zu diesem Steuerjahr auf dem Deckblatt; was nach einer Linie (---) folgt, als letzte Seiten.",
       cancel: "Abbrechen",
       export: "Exportieren …",
       done: (year: number) => `Steuerjahr ${year} exportiert`,
@@ -122,6 +123,7 @@ export const year = both(
     notes: {
       label: (year: number) => `Notizen zu ${year}`,
       placeholder: "Noch keine Notizen …",
+      coverBreak: "Darüber: Deckblatt des Exports · Darunter: letzte Seiten",
       shortcuts: "Fett ⌘B · Kursiv ⌘I · Unterstrichen ⌘U · Todo ⌘L · Überschrift ## · Liste -",
       closedEmpty: "Beim Abschließen gab es keine Notizen.",
       closedText: "Abgeschlossen, nur lesbar: die Notizen, wie sie beim Abschließen festgehalten wurden.",

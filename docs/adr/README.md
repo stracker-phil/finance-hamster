@@ -112,3 +112,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0100](0100-a-tax-year-keeps-notes.md) | A tax year keeps notes, archived as a PDF when it closes | Accepted (2026-11-28) |
 | [0101](0101-every-page-of-a-bundled-document-is-stamped.md) | Every page of a bundled document is stamped | Accepted (2026-11-28) |
 | [0102](0102-amounts-follow-the-language.md) | Amounts follow the language | Accepted (2026-11-28) |
+| [0103](0103-notes-above-the-first-rule-go-on-the-export-cover.md) | Notes above the first rule go on the export's cover | Accepted (2026-12-03) |

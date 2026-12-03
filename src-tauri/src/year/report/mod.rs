@@ -12,7 +12,7 @@ use crate::platform::pdf::write;
 
 /// The report's PDF; `identity` is the owner's name and tax number line, when set.
 pub fn pdf(report: &Report, identity: Option<&str>) -> Vec<u8> {
-    write::write_sheets(&layout::pages(report, identity, None))
+    write::write_sheets(&layout::pages(report, identity, None, None))
 }
 
 #[cfg(test)]
@@ -438,7 +438,111 @@ mod tests {
             report,
             None,
             Some(appendix),
+            None,
         )))
+    }
+
+    fn pages_with_notes(report: &Report, appendix: Option<&Appendix>, notes: &str) -> Vec<String> {
+        pages_of(&write::write_sheets(&layout::pages(
+            report,
+            None,
+            appendix,
+            Some(notes),
+        )))
+    }
+
+    /// `count` one-word paragraphs, `Absatz1`, `Absatz2`, ….
+    fn paragraphs(count: usize) -> String {
+        (1..=count)
+            .map(|n| format!("Absatz{n}"))
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
+    #[test]
+    fn cover_notes_come_below_the_answers_and_above_the_status_line() {
+        let mut report = open_report();
+        report.answers = vec![("Telearbeitstage".into(), "30 days".into())];
+        report.open = vec!["Beleg fehlt".into()];
+
+        let pages = pages_with_notes(&report, None, "SVS-Nachzahlung 1.234,56");
+
+        assert_eq!(pages.len(), 2);
+        let cover = &pages[0];
+        let at = |text: &str| {
+            cover
+                .lines()
+                .position(|line| has_words(line, text))
+                .unwrap_or_else(|| panic!("{text}: {cover:?}"))
+        };
+        let notes = at("SVS-Nachzahlung 1.234,56");
+        assert!(at("Summe Werbungskosten") < notes, "{cover:?}");
+        assert!(at("Angaben") < notes, "{cover:?}");
+        assert!(at("Noch offen") < notes, "{cover:?}");
+        assert!(notes < at("Exportiert am"), "{cover:?}");
+    }
+
+    #[test]
+    fn without_cover_notes_the_cover_is_unchanged() {
+        let report = open_report();
+
+        let alone = pages_of(&pdf(&report, None));
+        let with_blank = pages_with_notes(&report, None, "");
+
+        assert_eq!(with_blank, alone);
+    }
+
+    #[test]
+    fn long_cover_notes_continue_on_the_next_page_before_the_detail_table() {
+        let pages = pages_with_notes(&open_report(), None, &paragraphs(40));
+
+        assert_eq!(pages.len(), 3);
+        assert!(has_words(&pages[0], "Absatz1"), "{:?}", pages[0]);
+        assert!(!has_words(&pages[0], "Absatz40"), "{:?}", pages[0]);
+        assert!(has_words(&pages[1], "Absatz40"), "{:?}", pages[1]);
+        assert!(!pages[1].contains("Einzelaufstellung"), "{:?}", pages[1]);
+        assert!(has_words(&pages[2], "Einzelaufstellung"), "{:?}", pages[2]);
+        assert!(!pages[2].contains("Absatz"), "{:?}", pages[2]);
+        for (i, page) in pages.iter().enumerate() {
+            assert!(
+                has_words(page, &format!("Seite {} von 3", i + 1)),
+                "{:?}",
+                page
+            );
+            assert!(
+                has_words(
+                    page,
+                    "Arbeitnehmerveranlagung 2026 · Werbungskosten · Entwurf"
+                ),
+                "{page:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_status_line_stays_on_the_first_page_however_far_the_notes_run() {
+        let pages = pages_with_notes(&open_report(), None, &paragraphs(40));
+
+        assert!(
+            has_words(&pages[0], "Exportiert am 20.11.2026"),
+            "{:?}",
+            pages[0]
+        );
+        for page in &pages[1..] {
+            assert!(!page.contains("Exportiert am"), "{page:?}");
+            assert!(!page.contains("Regelwerk"), "{page:?}");
+        }
+    }
+
+    #[test]
+    fn cover_notes_that_fit_leave_the_page_count_alone() {
+        let report = open_report();
+
+        let alone = pages_of(&pdf(&report, None));
+        let pages = pages_with_notes(&report, None, "Kurz");
+
+        assert_eq!(pages.len(), alone.len());
+        assert!(has_words(&pages[0], "Kurz"), "{:?}", pages[0]);
     }
 
     #[test]

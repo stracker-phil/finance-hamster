@@ -114,6 +114,53 @@ describe("YearNotesView", () => {
     });
   });
 
+  describe("cover break", () => {
+    const label = "Above: export cover · Below: last pages";
+    const markedLines = () => Array.from(document.querySelectorAll(`.cm-line[data-label="${label}"]`));
+    const open = async (text: string) => {
+      mocked.yearNotes.mockResolvedValue({ text, closed: false, archived: false });
+      renderWithQuery(<YearNotesView year={2026} />);
+      await editor();
+    };
+
+    it("labels the line holding the horizontal rule as the split between cover and last pages", async () => {
+      await open("Cover text\n\n---\n\nLast pages text");
+
+      const marked = markedLines();
+      expect(marked).toHaveLength(1);
+      expect(marked[0].textContent).toBe("---");
+    });
+
+    it("labels only the first of two rules", async () => {
+      await open("Cover\n\n---\n\nMiddle\n\n***\n\nEnd");
+
+      const marked = markedLines();
+      expect(marked).toHaveLength(1);
+      expect(marked[0].textContent).toBe("---");
+    });
+
+    it("labels no line when the notes hold no rule", async () => {
+      await open("Just a note\n\nAnother paragraph");
+
+      expect(markedLines()).toHaveLength(0);
+    });
+
+    it("does not label the underline of a setext heading", async () => {
+      await open("Title\n---\n\nBody");
+
+      expect(markedLines()).toHaveLength(0);
+    });
+
+    it("labels a rule typed after the notes were opened without one", async () => {
+      await open("Cover");
+      await userEvent.click(await editor());
+
+      await userEvent.type(await editor(), "{Enter}{Enter}---{Enter}Rest");
+
+      await vi.waitFor(() => expect(markedLines()).toHaveLength(1));
+    });
+  });
+
   describe("closed year", () => {
     it("shows the kept notes as a read-only PDF preview when the closing archived them", async () => {
       mocked.yearNotes.mockResolvedValue({ text: "", closed: true, archived: true });

@@ -190,7 +190,7 @@ receipts: boolean,
  */
 others: boolean, 
 /**
- * The year's notes, last (ADR 0100).
+ * The year's notes: above their first rule on the cover, the rest last (ADR 0100, ADR 0103).
  */
 notes: boolean, };
 

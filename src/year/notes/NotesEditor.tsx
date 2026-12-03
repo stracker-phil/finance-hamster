@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, indentUnit, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { Annotation, EditorState, Transaction, type Extension } from "@codemirror/state";
-import { EditorView, keymap, placeholder, type Command } from "@codemirror/view";
+import { Decoration, EditorView, ViewPlugin, keymap, placeholder, type Command, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { taskBox, textChange, toggleTask, toggleUnderline, toggleWrap, type Edit } from "./markdown";
 
@@ -58,6 +58,35 @@ const clickableTasks = EditorView.domEventHandlers({
   },
 });
 
+/** Marks the line of the first horizontal rule, where the export splits the notes between its cover and its last
+ *  pages (ADR 0103). A setext heading's underline is no rule, as in the export. */
+function coverBreak(label: string): Extension {
+  const mark = (state: EditorState): DecorationSet => {
+    let at: number | null = null;
+    syntaxTree(state).iterate({
+      enter: (node) => {
+        if (at !== null) return false;
+        if (node.name === "HorizontalRule") at = node.from;
+      },
+    });
+    if (at === null) return Decoration.none;
+    const line = Decoration.line({ attributes: { class: "notes-editor__break", "data-label": label } });
+    return Decoration.set([line.range(state.doc.lineAt(at).from)]);
+  };
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = mark(view.state);
+      }
+      update(update: ViewUpdate) {
+        if (update.docChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) this.decorations = mark(update.state);
+      }
+    },
+    { decorations: (plugin) => plugin.decorations },
+  );
+}
+
 const BASE_EXTENSIONS: Extension[] = [
   history(),
   formatKeymap,
@@ -72,7 +101,18 @@ const BASE_EXTENSIONS: Extension[] = [
 
 /** CodeMirror with Markdown. An `outside` text replaces only the differing span, so the cursor and the editor's
  *  undo history survive. */
-export function NotesEditor({ initial, outside, label, hint, onChange, onBlur }: { initial: string; outside?: string; label: string; hint: string; onChange: (value: string) => void; onBlur: () => void }) {
+interface Props {
+  initial: string;
+  outside?: string;
+  label: string;
+  hint: string;
+  /** Names the split at the first rule. */
+  breakLabel: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+}
+
+export function NotesEditor({ initial, outside, label, hint, breakLabel, onChange, onBlur }: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const latest = useRef({ initial, onChange, onBlur });
@@ -84,6 +124,7 @@ export function NotesEditor({ initial, outside, label, hint, onChange, onBlur }:
       ...BASE_EXTENSIONS,
       EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "true" }),
       placeholder(hint),
+      coverBreak(breakLabel),
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !update.transactions.some((tr) => tr.annotation(external))) {
           latest.current.onChange(update.state.doc.toString());
@@ -91,7 +132,7 @@ export function NotesEditor({ initial, outside, label, hint, onChange, onBlur }:
         if (update.focusChanged && !update.view.hasFocus) latest.current.onBlur();
       }),
     ],
-    [label, hint],
+    [label, hint, breakLabel],
   );
   useEffect(() => {
     if (!parent.current) return;

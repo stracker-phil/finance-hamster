@@ -92,6 +92,8 @@
 .notes-editor .cm-content { padding: 12px 0; caret-color: var(--text); }
 .notes-editor .cm-line { padding: 0 14px; }
 .notes-editor .cm-placeholder { color: var(--text-tertiary); }
+/* The export's split between cover and last pages (ADR 0103), named at the end of the rule's line. */
+.notes-editor .notes-editor__break::after { content: attr(data-label); float: right; font-size: 11px; color: var(--text-tertiary); }
 .year-notes__shortcuts { margin: 6px 2px 0; }
 .year-notes__archived { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; }
 .year-notes__archived .pdf-preview { flex: 1 1 auto; min-height: 360px; }

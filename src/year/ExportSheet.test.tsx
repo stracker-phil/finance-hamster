@@ -77,7 +77,7 @@ describe("ExportSheet", () => {
     renderWithQuery(<ExportSheet year={2026} onClose={() => {}} />);
 
     expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: /^Notes/ })).checked).toBe(false);
-    expect(screen.getByText("Your notes on this tax year, as the last pages.")).toBeTruthy();
+    expect(screen.getByText("Your notes on this tax year on the cover; whatever follows a line (---) as the last pages.")).toBeTruthy();
   });
 
   it("exports the summary with the notes when only the Notes box is checked", async () => {

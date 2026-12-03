@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-11-28). Hamster's own. Supersedes `style-src-elem 'self'` of 0017.
+Accepted (2026-11-28). Hamster's own. Supersedes `style-src-elem 'self'` of 0017. Its export line superseded by
+0103.
 
 ## Context
 

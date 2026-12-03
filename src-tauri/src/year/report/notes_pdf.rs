@@ -242,10 +242,11 @@ fn blocks(markdown: &str) -> Vec<Block> {
     blocks.done
 }
 
-/// Fills pages top to bottom.
+/// Fills pages top to bottom, down to `bottom`.
 struct Pages {
     sheets: Vec<Sheet>,
     y: f32,
+    bottom: f32,
 }
 
 impl Pages {
@@ -255,7 +256,7 @@ impl Pages {
 
     /// Moves down to the next line of `height`, on a new page when it doesn't fit.
     fn line(&mut self, height: f32) {
-        if self.y - height < BOTTOM {
+        if self.y - height < self.bottom {
             self.sheets.push(Sheet::default());
             self.y = TOP;
         }
@@ -363,11 +364,36 @@ fn footers(sheets: &mut [Sheet], year: i32) {
     }
 }
 
+/// Splits `markdown` at its first rule (ADR 0103): above for the report's cover, below for the notes' own pages.
+pub(super) fn split(markdown: &str) -> (&str, &str) {
+    Parser::new_ext(markdown, Options::ENABLE_TASKLISTS)
+        .into_offset_iter()
+        .find(|(event, _)| matches!(event, Event::Rule))
+        .map_or((markdown, ""), |(_, at)| {
+            (&markdown[..at.start], &markdown[at.end..])
+        })
+}
+
+/// Lays out `markdown` from `y` on the last of `sheets`, onto new pages below `bottom`; returns where it ends.
+pub(super) fn flow(sheets: &mut Vec<Sheet>, y: f32, markdown: &str, bottom: f32) -> f32 {
+    let mut p = Pages {
+        sheets: std::mem::take(sheets),
+        y,
+        bottom,
+    };
+    for block in blocks(markdown) {
+        place(&mut p, &block);
+    }
+    *sheets = p.sheets;
+    p.y
+}
+
 /// The notes of `year` as a PDF, headed "Notizen <year>".
 pub fn pdf(year: i32, markdown: &str) -> Vec<u8> {
     let mut p = Pages {
         sheets: vec![Sheet::default()],
         y: TOP,
+        bottom: BOTTOM,
     };
     p.run(LEFT, 14.0, Font::HelveticaBold, &format!("Notizen {year}"));
     p.y -= 10.0;
@@ -528,6 +554,38 @@ mod tests {
         let lines: Vec<&str> = pages[0].lines().collect();
         let line_of = |word: &str| lines.iter().position(|l| l.contains(word)).unwrap();
         assert!(line_of("Erste") < line_of("Zweite"), "{lines:?}");
+    }
+
+    #[test]
+    fn the_first_horizontal_rule_splits_the_notes_into_cover_and_rest() {
+        for (markdown, above, below) in [
+            ("Oben\n\n---\n\nUnten", "Oben", "Unten"),
+            ("---\n\nNur unten", "", "Nur unten"),
+            ("Oben\n\n***\n\nUnten", "Oben", "Unten"),
+            ("Oben\n\n___\n\nUnten", "Oben", "Unten"),
+            (
+                "Oben\n\n---\n\nMitte\n\n---\n\nEnde",
+                "Oben",
+                "Mitte\n\n---\n\nEnde",
+            ),
+            ("Oben\n\n---", "Oben", ""),
+        ] {
+            let (cover, rest) = split(markdown);
+            assert_eq!((cover.trim(), rest.trim()), (above, below), "{markdown:?}");
+        }
+    }
+
+    #[test]
+    fn notes_without_a_rule_are_all_cover() {
+        for markdown in [
+            "",
+            "Nur ein Absatz",
+            "Titel\n---\n\nText",
+            "Titel\n=====\n\nText",
+            "```\n---\n```",
+        ] {
+            assert_eq!(split(markdown), (markdown, ""), "{markdown:?}");
+        }
     }
 
     #[test]

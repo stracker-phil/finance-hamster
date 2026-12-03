@@ -35,7 +35,7 @@ function OpenNotes({ year, saved }: { year: number; saved: string }) {
   const { change, flush, outside } = useNotesSave(year, saved);
   return (
     <>
-      <NotesEditor initial={saved} outside={outside} label={text.label(year)} hint={text.placeholder} onChange={change} onBlur={flush} />
+      <NotesEditor initial={saved} outside={outside} label={text.label(year)} hint={text.placeholder} breakLabel={text.coverBreak} onChange={change} onBlur={flush} />
       <p className="add-doc__hint year-notes__shortcuts">{text.shortcuts}</p>
     </>
   );

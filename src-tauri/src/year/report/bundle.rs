@@ -17,8 +17,7 @@ use crate::documents::store as documents;
 use crate::error::AppResult;
 use crate::platform::pdf::write::{self, Font, Run, Sheet};
 use crate::platform::pdf::{self, Label, Part, Pdf};
-use crate::taxyears::YearState;
-use crate::year::{close, year_notes};
+use crate::year::year_notes;
 use crate::{others, payslips};
 
 /// What a bundle of the year would hold, for the export sheet.
@@ -44,7 +43,7 @@ pub struct BundleParts {
     pub receipts: bool,
     /// The other documents set for the year.
     pub others: bool,
-    /// The year's notes, last (ADR 0100).
+    /// The year's notes: above their first rule on the cover, the rest last (ADR 0100, ADR 0103).
     #[serde(default)]
     pub notes: bool,
 }
@@ -204,26 +203,14 @@ pub fn contents(db: &Db, config_dir: &Path, report: &Report) -> AppResult<Bundle
     })
 }
 
-/// The year's notes as a PDF: as a closed year's snapshot kept them, else from their text; None without notes.
-fn notes(db: &Db, config_dir: &Path, report: &Report) -> AppResult<Option<Vec<u8>>> {
-    if report.state == YearState::Closed
-        && let Some(kept) = kept_notes(db, config_dir, report.year)?
-    {
-        return Ok(Some(kept));
-    }
-    let text = year_notes::text(db, report.year)?;
-    Ok((!year_notes::is_blank(&text)).then(|| notes_pdf::pdf(report.year, &text)))
-}
-
-/// The notes PDF the year's snapshot kept. One that is gone or unreadable gives way to the text, which a closed
-/// year can't have changed since.
-fn kept_notes(db: &Db, config_dir: &Path, year: i32) -> AppResult<Option<Vec<u8>>> {
-    let Some(path) = close::snapshot_notes(db, config_dir, year)? else {
-        return Ok(None);
-    };
-    Ok(std::fs::read(path)
-        .ok()
-        .filter(|bytes| Pdf::count_of(bytes).is_some_and(|n| n > 0)))
+/// The year's notes split at their first rule (ADR 0103): (cover, rest), each None when blank.
+fn notes(db: &Db, year: i32) -> AppResult<(Option<String>, Option<String>)> {
+    let text = year_notes::text(db, year)?;
+    let (cover, rest) = notes_pdf::split(&text);
+    Ok((
+        (!year_notes::is_blank(cover)).then(|| cover.to_string()),
+        (!year_notes::is_blank(rest)).then(|| rest.to_string()),
+    ))
 }
 
 /// A page in place of a PDF that is gone.
@@ -280,6 +267,11 @@ pub fn pdf(
     asked: BundleParts,
 ) -> AppResult<Vec<u8>> {
     let items = items(db, report, asked)?;
+    let (cover_notes, last_notes) = if asked.notes {
+        notes(db, report.year)?
+    } else {
+        (None, None)
+    };
     let documents: Vec<Vec<u8>> = items
         .iter()
         .map(|item| read(config_dir, item).unwrap_or_else(|| placeholder(item)))
@@ -287,24 +279,30 @@ pub fn pdf(
     // The page numbers don't change how the table breaks, so a draft with none gives the report's length.
     let draft = appendix_of(&items, &[]);
     let mut first_pages = Vec::with_capacity(items.len());
-    let mut next = layout::pages(report, identity, Some(&draft)).len() + 1;
+    let mut next = layout::pages(report, identity, Some(&draft), cover_notes.as_deref()).len() + 1;
     for bytes in &documents {
         first_pages.push(next);
         next += Pdf::count_of(bytes).unwrap_or(1);
     }
     let appendix = (!items.is_empty()).then(|| appendix_of(&items, &first_pages));
     let mut parts = vec![Part {
-        bytes: write::write_sheets(&layout::pages(report, identity, appendix.as_ref())),
+        bytes: write::write_sheets(&layout::pages(
+            report,
+            identity,
+            appendix.as_ref(),
+            cover_notes.as_deref(),
+        )),
         label: None,
     }];
     parts.extend(items.iter().zip(documents).map(|(item, bytes)| Part {
         bytes,
         label: Some(item.page_label()),
     }));
-    if asked.notes
-        && let Some(bytes) = notes(db, config_dir, report)?
-    {
-        parts.push(Part { bytes, label: None });
+    if let Some(rest) = last_notes {
+        parts.push(Part {
+            bytes: notes_pdf::pdf(report.year, &rest),
+            label: None,
+        });
     }
     pdf::bundle(&parts)
 }
@@ -319,6 +317,7 @@ mod tests {
     use crate::others::edit::{self as other_edit, OtherEdit};
     use crate::payslips::{ANNUAL, PAYSLIPS, PayslipRow};
     use crate::platform::pdf::write::Page;
+    use crate::year::close;
     use crate::year::report::{Made, build};
     use crate::year::tests::{add_document, insert, open_year};
 
@@ -946,10 +945,12 @@ mod tests {
         assert!(!contents(&db, dir.path(), &report).unwrap().notes);
     }
 
+    const SPLIT_NOTES: &str = "Vermieter\n\n---\n\nSVS-Nachzahlung 1.234,56";
+
     #[test]
-    fn the_notes_pages_come_last_after_the_receipts_and_the_other_documents() {
+    fn the_part_below_the_rule_comes_last_after_the_receipts_and_the_other_documents() {
         let (dir, db) = year_with_every_kind();
-        write_notes(&db, "Vermieter");
+        write_notes(&db, SPLIT_NOTES);
         let parts = BundleParts { notes: true, ..ALL };
 
         let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap());
@@ -957,21 +958,107 @@ mod tests {
         assert_eq!(pages.len(), 8);
         assert!(pages[6].contains("Brief 1"), "{:?}", pages[6]);
         assert!(pages[7].contains("Notizen 2026"), "{:?}", pages[7]);
-        assert!(has_words(&pages[7], "Vermieter"), "{:?}", pages[7]);
-        assert!(!pages[..7].join("\n").contains("Vermieter"));
+        assert!(
+            has_words(&pages[7], "SVS-Nachzahlung 1.234,56"),
+            "{:?}",
+            pages[7]
+        );
+        assert!(!has_words(&pages[7], "Vermieter"), "{:?}", pages[7]);
+        assert!(has_words(&pages[0], "Vermieter"), "{:?}", pages[0]);
+        assert!(!pages[..7].join("\n").contains("SVS-Nachzahlung"));
     }
 
     #[test]
-    fn only_notes_are_appended_straight_after_the_report() {
+    fn the_part_above_the_rule_goes_on_the_cover_and_only_the_rest_gets_notes_pages() {
         let (dir, db) = open_year();
-        write_notes(&db, "Vermieter");
+        write_notes(&db, SPLIT_NOTES);
         let report = report_of(&db);
 
         let alone = pages_of(&pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap());
         let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
 
         assert_eq!(pages.len(), alone.len() + 1);
-        assert!(has_words(pages.last().unwrap(), "Vermieter"));
+        let (cover, last) = (&pages[0], pages.last().unwrap());
+        assert!(has_words(cover, "Vermieter"), "{cover:?}");
+        assert!(!cover.contains("SVS-Nachzahlung"), "{cover:?}");
+        assert!(last.contains("Notizen 2026"), "{last:?}");
+        assert!(has_words(last, "SVS-Nachzahlung 1.234,56"), "{last:?}");
+        assert!(!last.contains("Vermieter"), "{last:?}");
+    }
+
+    #[test]
+    fn notes_without_a_rule_are_all_on_the_cover_and_get_no_notes_pages() {
+        let (dir, db) = open_year();
+        write_notes(&db, "Vermieter meldet SVS-Nachzahlung");
+        let report = report_of(&db);
+
+        let alone = pages_of(&pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
+
+        assert_eq!(pages.len(), alone.len());
+        assert!(
+            has_words(&pages[0], "Vermieter meldet SVS-Nachzahlung"),
+            "{:?}",
+            pages[0]
+        );
+        assert!(!pages.join("\n").contains("Notizen 2026"), "{pages:?}");
+    }
+
+    #[test]
+    fn a_rule_on_the_first_line_leaves_the_cover_alone_and_puts_everything_on_the_last_pages() {
+        let (dir, db) = open_year();
+        write_notes(&db, "---\n\nSVS-Nachzahlung 1.234,56");
+        let report = report_of(&db);
+
+        let alone = pages_of(&pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap());
+        let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
+
+        assert_eq!(pages.len(), alone.len() + 1);
+        assert_eq!(pages[0], alone[0]);
+        let last = pages.last().unwrap();
+        assert!(last.contains("Notizen 2026"), "{last:?}");
+        assert!(has_words(last, "SVS-Nachzahlung 1.234,56"), "{last:?}");
+    }
+
+    #[test]
+    fn cover_notes_that_overflow_shift_the_first_pages_the_detail_table_lists() {
+        let (dir, db) = open_year();
+        attach(&db, &dir, "Brief", Some(2026), 1);
+        let long = (1..=40)
+            .map(|n| format!("Absatz{n}"))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        write_notes(&db, &long);
+        let report = report_of(&db);
+        let others = BundleParts {
+            receipts: false,
+            others: true,
+            notes: false,
+        };
+
+        let without = pages_of(&pdf(&db, dir.path(), &report, None, others).unwrap());
+        let with = pages_of(
+            &pdf(
+                &db,
+                dir.path(),
+                &report,
+                None,
+                BundleParts {
+                    notes: true,
+                    ..others
+                },
+            )
+            .unwrap(),
+        );
+
+        assert_eq!(without.len(), 3);
+        assert_eq!(first_page_of(&without[1], "A1"), "3");
+        assert_eq!(with.len(), 4);
+        assert!(has_words(&with[1], "Absatz40"), "{:?}", with[1]);
+        assert!(has_words(&with[2], "Einzelaufstellung"), "{:?}", with[2]);
+        assert_eq!(first_page_of(&with[2], "A1"), "4");
+        assert!(with[3].contains("Brief 1"), "{:?}", with[3]);
+        assert!(!with.join("\n").contains("Notizen 2026"));
     }
 
     #[test]
@@ -981,43 +1068,47 @@ mod tests {
         let alone = pages_of(&pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap());
 
         let without_notes = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
-        write_notes(&db, "Vermieter");
+        write_notes(&db, SPLIT_NOTES);
         let not_asked = pages_of(&pdf(&db, dir.path(), &report, None, ALL).unwrap());
 
         assert_eq!(without_notes, alone);
-        assert_eq!(not_asked.len(), alone.len());
-        assert!(!not_asked.join("\n").contains("Notizen 2026"));
+        assert_eq!(not_asked, alone);
+        let everything = not_asked.join("\n");
+        assert!(!everything.contains("Notizen 2026"), "{everything:?}");
+        assert!(!everything.contains("Vermieter"), "{everything:?}");
     }
 
     #[test]
-    fn a_closed_year_appends_the_notes_pdf_its_snapshot_kept() {
+    fn a_closed_year_exports_its_notes_split_the_same_way_from_their_text() {
         let (dir, db) = open_year();
-        write_notes(&db, "Vermieter");
+        write_notes(&db, SPLIT_NOTES);
         close_2026(&db, &dir);
-        let archived = pdf_of("Archiv", 2);
-        put(&dir, "snapshots/2026-notes.pdf", &archived);
+        put(&dir, "snapshots/2026-notes.pdf", &pdf_of("Archiv", 2));
         let report = report_of(&db);
 
         let alone = pages_of(&pdf(&db, dir.path(), &report, None, BundleParts::default()).unwrap());
         let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
 
-        assert_eq!(pages.len(), alone.len() + 2);
-        assert_eq!(pages[alone.len()..], pages_of(&archived)[..]);
+        assert_eq!(pages.len(), alone.len() + 1);
+        assert!(has_words(&pages[0], "Vermieter"), "{:?}", pages[0]);
+        let last = pages.last().unwrap();
+        assert!(last.contains("Notizen 2026"), "{last:?}");
+        assert!(has_words(last, "SVS-Nachzahlung 1.234,56"), "{last:?}");
+        assert!(!pages.join("\n").contains("Archiv"), "{pages:?}");
     }
 
     #[test]
-    fn a_closed_year_whose_notes_pdf_is_gone_gets_its_notes_from_their_text() {
+    fn a_closed_years_export_does_not_need_its_archived_notes_pdf() {
         let (dir, db) = open_year();
-        write_notes(&db, "Vermieter");
+        write_notes(&db, SPLIT_NOTES);
         close_2026(&db, &dir);
-        std::fs::remove_file(dir.path().join("snapshots/2026-notes.pdf")).unwrap();
         let report = report_of(&db);
+        let with_archive = pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap();
 
-        let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
+        std::fs::remove_file(dir.path().join("snapshots/2026-notes.pdf")).unwrap();
+        let without_archive = pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap();
 
-        let last = pages.last().unwrap();
-        assert!(last.contains("Notizen 2026"), "{last:?}");
-        assert!(has_words(last, "Vermieter"), "{last:?}");
+        assert_eq!(pages_of(&without_archive), pages_of(&with_archive));
     }
 
     #[test]
