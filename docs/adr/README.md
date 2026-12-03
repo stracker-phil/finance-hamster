@@ -113,3 +113,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0101](0101-every-page-of-a-bundled-document-is-stamped.md) | Every page of a bundled document is stamped | Accepted (2026-11-28) |
 | [0102](0102-amounts-follow-the-language.md) | Amounts follow the language | Accepted (2026-11-28) |
 | [0103](0103-notes-above-the-first-rule-go-on-the-export-cover.md) | Notes above the first rule go on the export's cover | Accepted (2026-12-03) |
+| [0104](0104-notes-tables-print-across-the-full-width.md) | Tables in the notes print across the full width | Accepted (2026-12-03) |
