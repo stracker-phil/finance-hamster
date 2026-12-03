@@ -3,7 +3,7 @@
 use tauri::{AppHandle, Emitter, State};
 
 use super::{Settings, SettingsPatch};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::events::{COMMANDS_CHANGED, SETTINGS_CHANGED_EVENT};
 use crate::state::AppState;
 
@@ -20,6 +20,12 @@ pub fn update_settings(
     state: State<'_, AppState>,
     patch: SettingsPatch,
 ) -> AppResult<Settings> {
+    if patch.transactions == Some(false) && !crate::accounts::list(&state.db())?.is_empty() {
+        return Err(AppError::InvalidInput(crate::tr!(
+            "A profile with bank accounts keeps its statements",
+            "Ein Profil mit Bankkonten behält seine Kontoauszüge"
+        )));
+    }
     let before = state.settings.get().language;
     let settings = state.settings.update(patch)?;
     if settings.language != before {

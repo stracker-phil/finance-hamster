@@ -90,7 +90,7 @@ pub struct Sheet {
     pub muted: Vec<Run>,
 }
 
-const MUTED: f32 = 0.5;
+pub(super) const MUTED: f32 = 0.5;
 
 /// A character in WinAnsiEncoding; anything it lacks becomes `?`.
 fn win_ansi(c: char) -> u8 {

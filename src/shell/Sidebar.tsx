@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { SIDEBAR_PAGES, sidebarKey, type Route } from "../state/route";
 import { runPageCommand } from "../commands/pageCommands";
 import { startAddDocument } from "../documents/addFlow";
+import { useSettings } from "../queries/settings";
 import { useCoverage } from "../queries/statements";
 import { useStore } from "../state/store";
 import { ProfileSwitcher } from "./ProfileSwitcher";
@@ -22,6 +23,8 @@ const NAV: { label: keyof typeof SIDEBAR_PAGES; icon: IconName }[] = [
   { label: "statements", icon: "stack" },
   { label: "documents", icon: "docs" },
 ];
+
+const TRANSACTION_PAGES: (keyof typeof SIDEBAR_PAGES)[] = ["subscriptions", "statements"];
 
 function NavArrows() {
   const canBack = useStore((s) => s.back.length > 0);
@@ -79,13 +82,16 @@ export function Sidebar({ years }: { years: SidebarYear[] }) {
   const current = sidebarKey(route);
   const { data: coverage } = useCoverage();
   const toReview = coverage?.toReview ?? 0;
+  const { data: settings } = useSettings();
+  // Without transactions (ADR 0109) there are no subscriptions or accounts to show.
+  const nav = settings?.transactions === false ? NAV.filter((row) => !TRANSACTION_PAGES.includes(row.label)) : NAV;
   const isCurrent = (r: Route) => sidebarKey(r) === current;
   const { sidebar: text, titles } = useT().shell;
   return (
     <aside className="sidebar" aria-label={text.label}>
       <NavArrows />
       <nav className="sidebar__nav">
-        {NAV.map((row) => (
+        {nav.map((row) => (
           <button key={row.label} className="nav-row" aria-current={isCurrent(SIDEBAR_PAGES[row.label]) ? "page" : undefined} onClick={() => runPageCommand(`go:${row.label}`)}>
             <Icon name={row.icon} />
             <span className="nav-row__label">{titles[row.label]}</span>

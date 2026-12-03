@@ -8,6 +8,7 @@ import { api } from "../api";
 import { MenuHost } from "../components/menu";
 import { useStore } from "../state/store";
 import { account } from "../test/accounts";
+import { settings } from "../test/settings";
 import { importPreview } from "../test/statements";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { FirstRun } from "./FirstRun";
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ importPreview: null, toasts: [], menu: null });
   mocked.addAccount.mockResolvedValue(account());
+  mocked.updateSettings.mockResolvedValue(settings());
 });
 
 describe("FirstRun account step", () => {
@@ -73,6 +75,42 @@ describe("FirstRun account step", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("This IBAN is not valid");
     expect(onAccountAdded).not.toHaveBeenCalled();
     expect(screen.getByText("Step 1 of 2")).toBeTruthy();
+  });
+});
+
+describe("FirstRun without transactions", () => {
+  it("offers to set up for documents and tax years only", () => {
+    renderFirstRun();
+
+    expect(screen.getByText(/^Only documents and tax years, /)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set Up Without Transactions" })).toBeTruthy();
+  });
+
+  it("saves the profile as without transactions when chosen, without adding an account", async () => {
+    mocked.updateSettings.mockResolvedValue(settings({ transactions: false }));
+    renderFirstRun();
+
+    await userEvent.click(screen.getByRole("button", { name: "Set Up Without Transactions" }));
+
+    expect(mocked.updateSettings).toHaveBeenCalledWith({ transactions: false });
+    expect(mocked.addAccount).not.toHaveBeenCalled();
+  });
+
+  it("shows the problem when the setting cannot be saved", async () => {
+    mocked.updateSettings.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+    renderFirstRun();
+
+    await userEvent.click(screen.getByRole("button", { name: "Set Up Without Transactions" }));
+
+    await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toContain("Disk full"));
+  });
+
+  it("offers no alternative on the statement step", async () => {
+    renderFirstRun();
+    await addAccount();
+
+    await screen.findByRole("heading", { name: "Import your first statement" });
+    expect(screen.queryByRole("button", { name: "Set Up Without Transactions" })).toBeNull();
   });
 });
 

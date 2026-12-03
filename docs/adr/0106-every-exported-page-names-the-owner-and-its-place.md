@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-03). Hamster's own. Refines ADR 0086 and ADR 0101.
+Accepted (2026-12-03). Hamster's own. Refines ADR 0086 and ADR 0101. Its line on bundled documents and the "16/23" form superseded by 0110.
 
 ## Context
 

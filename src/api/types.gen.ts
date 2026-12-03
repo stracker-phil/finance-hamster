@@ -1216,6 +1216,10 @@ showOriginalCurrency: boolean,
  */
 hideOwnTransfers: boolean, 
 /**
+ * The profile keeps bank statements and subscriptions; off, it holds only documents and tax years (ADR 0109).
+ */
+transactions: boolean, 
+/**
  * Days an excluded document stays in the Archive before it can be deleted.
  */
 archiveDays: number, 
@@ -1267,7 +1271,7 @@ svNumber: string, };
 /**
  * The fields to change; absent ones keep their value.
  */
-export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, svNumber?: string, };
+export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, transactions?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, svNumber?: string, };
 
 export type SliceView = { year: number, amount: string, 
 /**

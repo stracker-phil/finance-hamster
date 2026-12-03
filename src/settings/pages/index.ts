@@ -80,6 +80,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
       icon: "accounts",
       Body: AccountsPage,
       rows: [
+        row("transactions", (s) => s.accounts.transactionsLabel, ["transaktionen", "kontoauszüge", "abos", "statements", "subscriptions"]),
         row("bank-accounts", (s) => s.accounts.bankAccounts, ["iban", "bank"]),
         row("own-transfers", (s) => s.accounts.ownTransfers, ["transfer", "umbuchung"]),
         row("add-account", (s) => s.accounts.add, ["new", "bank", "neu"]),

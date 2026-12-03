@@ -89,6 +89,10 @@ describe("SETTINGS_PAGES", () => {
     expect(found("year check").filter((hit) => hit.includes("year-check"))).toEqual([]);
   });
 
+  it.each(["Bank statements and subscriptions", "transaktionen", "kontoauszüge", "abos", "statements", "subscriptions"])("finds the Accounts transactions row for %s", (query) => {
+    expect(found(query)).toContain("accounts/transactions");
+  });
+
   it.each(["sprache", "deutsch", "german", "englisch"])("finds the Appearance language row for %s", (query) => {
     expect(found(query)).toContain("appearance/language");
   });

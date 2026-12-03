@@ -72,11 +72,11 @@ export function DrillRow({ label, description, anchor, target }: { label: string
 }
 
 /** A row whose control is a switch; its state shows by color only, so it keeps its size. */
-export function Switch({ label, description, anchor, checked, onChange }: { label: string; description?: ReactNode; anchor?: string; checked: boolean; onChange: (on: boolean) => void }) {
+export function Switch({ label, description, anchor, checked, disabled = false, onChange }: { label: string; description?: ReactNode; anchor?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   const id = useId();
   return (
     <Row label={label} description={description} anchor={anchor} htmlFor={id}>
-      <input id={id} className="switch" type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input id={id} className="switch" type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </Row>
   );
 }

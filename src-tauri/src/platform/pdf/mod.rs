@@ -1,6 +1,7 @@
 //! PDFs through PDFKit (ADR 0018, ADR 0037): the text of each page with its layout kept, and pages rendered
 //! to PNG. Files are opened read-only and never changed; a page range can be copied into a new PDF.
 
+mod footer;
 mod label;
 pub mod layout;
 pub mod metrics;
@@ -19,7 +20,8 @@ use objc2_foundation::{NSCopying, NSData, NSDictionary, NSRange, NSSize, NSStrin
 use objc2_pdf_kit::{PDFDisplayBox, PDFDocument, PDFPage};
 
 use crate::error::{AppError, AppResult};
-pub use label::{Footer, Label, page_mark, wrap_note};
+pub use footer::{Footer, page_mark};
+pub use label::{Label, wrap_note};
 use layout::Glyph;
 
 /// A PDF opened by PDFKit.
@@ -206,9 +208,16 @@ pub fn bundle(parts: &[Part]) -> AppResult<Vec<u8>> {
         let pdf = Pdf::from_bytes(&part.bytes)?;
         let count = pdf.page_count();
         for index in 0..count {
-            let page = pdf.page(index)?.copy();
+            let mut page = pdf.page(index)?.copy();
             if let Some(label) = &part.label {
                 label::label_page(&page, label, index, count);
+                if let Some(bytes) = label
+                    .footer
+                    .as_ref()
+                    .and_then(|f| footer::footed(&page, f, index))
+                {
+                    page = Pdf::from_bytes(&bytes)?.page(0)?.copy();
+                }
             }
             // SAFETY: `at` is the document's page count, the next free index.
             unsafe { document.insertPage_atIndex(&page, at) };

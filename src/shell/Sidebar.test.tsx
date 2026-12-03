@@ -11,6 +11,7 @@ import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { renderWithQuery as render } from "../test/renderWithQuery";
 import { addPreview } from "../test/documents";
+import { settings } from "../test/settings";
 import { accountCoverage, coverage } from "../test/statements";
 import { Sidebar } from "./Sidebar";
 
@@ -20,6 +21,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], addPreview: null, documentsTab: "invoices", statementsYear: null });
   mocked.statementsCoverage.mockResolvedValue(coverage());
+  mocked.getSettings.mockResolvedValue(settings());
 });
 
 describe("Sidebar", () => {
@@ -152,6 +154,28 @@ describe("Sidebar", () => {
 
       await waitFor(() => expect(unlisten).toHaveBeenCalled());
       mocked.listen.mockResolvedValue(() => {});
+    });
+  });
+
+  describe("without transactions", () => {
+    it("hides the Subscriptions and Accounts rows and keeps Today and Documents", async () => {
+      mocked.getSettings.mockResolvedValue(settings({ transactions: false }));
+
+      render(<Sidebar years={[]} />);
+
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Accounts" })).toBeNull());
+      expect(screen.queryByRole("button", { name: "Subscriptions" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Today" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Documents" })).toBeTruthy();
+    });
+
+    it("shows all rows while transactions are on", async () => {
+      mocked.getSettings.mockResolvedValue(settings({ transactions: true }));
+
+      render(<Sidebar years={[]} />);
+
+      expect(await screen.findByRole("button", { name: "Accounts" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Subscriptions" })).toBeTruthy();
     });
   });
 

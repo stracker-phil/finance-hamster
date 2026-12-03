@@ -8,6 +8,7 @@ import { CommandPalette } from "../palette/CommandPalette";
 import { FirstRun } from "../pages/FirstRun";
 import { PageBody } from "../pages/PageBody";
 import { useAccounts } from "../queries/accounts";
+import { useSettings } from "../queries/settings";
 import { useDetailTitle } from "../queries/neighbours";
 import { useTaxYears } from "../queries/taxYears";
 import { AddDocumentSheet } from "../documents/AddDocumentSheet";
@@ -50,6 +51,7 @@ function headerTrailing(route: Route) {
 export function Window() {
   const route = useStore((s) => s.route);
   const { data: accounts } = useAccounts();
+  const { data: settings } = useSettings();
   const { data: years = [] } = useTaxYears();
   const importPreview = useStore((s) => s.importPreview);
   const addPreview = useStore((s) => s.addPreview);
@@ -68,7 +70,8 @@ export function Window() {
   usePageScroll(page);
   useWindowKeys();
   const importSheet = importPreview && <ImportSheet preview={importPreview} onImported={() => setFinishingFirstRun(false)} />;
-  if (accounts?.length === 0 || finishingFirstRun) {
+  // A profile set up without transactions (ADR 0109) never needs an account.
+  if ((accounts?.length === 0 && settings?.transactions !== false) || finishingFirstRun) {
     return (
       <div className="window window--first-run">
         <FirstRun onAccountAdded={() => setFinishingFirstRun(true)} onDone={() => setFinishingFirstRun(false)} />

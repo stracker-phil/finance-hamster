@@ -289,7 +289,7 @@ mod bundling {
     fn footed_part(
         text: &str,
         pages: usize,
-        owner: Option<&str>,
+        fields: &[(&str, &str)],
         first: usize,
         total: usize,
     ) -> Part {
@@ -299,7 +299,10 @@ mod bundling {
                 stamp: "A1 · Anlage".into(),
                 note: vec![],
                 footer: Some(Footer {
-                    owner: owner.map(str::to_string),
+                    fields: fields
+                        .iter()
+                        .map(|(label, value)| ((*label).to_string(), (*value).to_string()))
+                        .collect(),
                     first,
                     total,
                 }),
@@ -307,47 +310,134 @@ mod bundling {
         }
     }
 
+    fn pieces(expected: &[(&str, bool)]) -> Vec<(String, bool)> {
+        expected
+            .iter()
+            .map(|(text, muted)| ((*text).to_string(), *muted))
+            .collect()
+    }
+
     #[test]
-    fn a_page_mark_is_the_number_and_the_total_with_the_owner_in_front_when_given() {
-        assert_eq!(page_mark(None, 3, 9), "3/9");
+    fn a_page_mark_without_fields_is_the_number_and_a_muted_total() {
         assert_eq!(
-            page_mark(Some("Max Muster · SV-Nr 1234 010180"), 3, 9),
-            "Max Muster · SV-Nr 1234 010180 · 3/9"
+            page_mark(&[], 3, 9),
+            pieces(&[("3", false), (" von 9", true)])
         );
     }
 
     #[test]
-    fn a_footer_adds_one_more_annotation_to_every_page_of_the_part() {
-        let footed = bundle(&[footed_part("Alpha", 3, None, 4, 9)]).expect("bundle");
-        let unfooted = bundle(&[part("Alpha", 3, Some("A1 · Anlage"))]).expect("bundle");
+    fn a_page_mark_with_one_field_puts_its_muted_label_and_black_value_before_the_number() {
+        assert_eq!(
+            page_mark(&[("", "Max Muster")], 3, 9),
+            pieces(&[
+                ("Max Muster", false),
+                (" · ", true),
+                ("3", false),
+                (" von 9", true),
+            ])
+        );
+        assert_eq!(
+            page_mark(&[("SV-Nr ", "1234 010180")], 1, 2),
+            pieces(&[
+                ("SV-Nr ", true),
+                ("1234 010180", false),
+                (" · ", true),
+                ("1", false),
+                (" von 2", true),
+            ])
+        );
+    }
 
-        assert_eq!(count(&unfooted, b"/FreeText"), 3 + 3);
-        assert_eq!(count(&footed, b"/FreeText"), 3 + 3 + 3);
+    #[test]
+    fn a_page_mark_with_all_three_fields_separates_them_with_muted_dots() {
+        let fields = [
+            ("", "Max Muster"),
+            ("Steuernr ", "00 000/0000"),
+            ("SV-Nr ", "1234 010180"),
+        ];
+        assert_eq!(
+            page_mark(&fields, 3, 9),
+            pieces(&[
+                ("Max Muster", false),
+                (" · ", true),
+                ("Steuernr ", true),
+                ("00 000/0000", false),
+                (" · ", true),
+                ("SV-Nr ", true),
+                ("1234 010180", false),
+                (" · ", true),
+                ("3", false),
+                (" von 9", true),
+            ])
+        );
+    }
+
+    /// Each page's extracted text without any whitespace: redrawn pages extract with irregular spacing.
+    fn page_texts(bytes: &[u8]) -> Vec<String> {
+        Pdf::from_bytes(bytes)
+            .expect("opens")
+            .text_pages()
+            .expect("text")
+            .into_iter()
+            .map(|page| squashed(&page.join(" ")))
+            .collect()
+    }
+
+    fn squashed(text: &str) -> String {
+        text.split_whitespace().collect()
+    }
+
+    #[test]
+    fn a_footed_part_is_redrawn_without_annotations_and_keeps_its_page_count() {
+        let footed = bundle(&[footed_part("Alpha", 3, &[], 4, 9)]).expect("bundle");
+
+        assert_eq!(count(&footed, b"/Square"), 0);
+        assert_eq!(count(&footed, b"/FreeText"), 0);
         assert_eq!(Pdf::count_of(&footed), Some(3));
     }
 
     #[test]
-    fn the_footer_of_each_page_carries_its_number_in_the_bundle() {
-        let bytes = bundle(&[footed_part("Alpha", 2, None, 3, 5)]).expect("bundle");
+    fn a_footed_page_keeps_its_text_and_its_stamp() {
+        let bytes = bundle(&[footed_part("Alpha", 2, &[], 4, 9)]).expect("bundle");
 
-        assert!(count(&bytes, b"(3/5)") >= 1);
-        assert!(count(&bytes, b"(4/5)") >= 1);
-        assert_eq!(count(&bytes, b"(1/5)"), 0);
-        assert_eq!(count(&bytes, b"(5/5)"), 0);
+        let pages = page_texts(&bytes);
+        assert_eq!(pages.len(), 2);
+        for (n, page) in pages.iter().enumerate() {
+            assert!(
+                page.contains(&squashed(&format!("Alpha {}", n + 1))),
+                "{page:?}"
+            );
+            assert!(page.contains(&squashed("A1 · Anlage")), "{page:?}");
+        }
     }
 
     #[test]
-    fn a_label_without_a_footer_adds_no_page_mark() {
+    fn the_footer_of_each_page_carries_its_number_in_the_bundle() {
+        let bytes = bundle(&[footed_part("Alpha", 2, &[], 3, 5)]).expect("bundle");
+
+        let pages = page_texts(&bytes);
+        assert!(pages[0].contains(&squashed("3 von 5")), "{:?}", pages[0]);
+        assert!(pages[1].contains(&squashed("4 von 5")), "{:?}", pages[1]);
+    }
+
+    #[test]
+    fn the_footer_names_the_owner_before_the_page_number() {
+        let fields = [("", "Max Muster"), ("SV-Nr ", "1234 010180")];
+        let bytes = bundle(&[footed_part("Alpha", 2, &fields, 1, 2)]).expect("bundle");
+
+        let pages = page_texts(&bytes);
+        for (page, number) in [(0, 1), (1, 2)] {
+            let mark = squashed(&format!("Max Muster · SV-Nr 1234 010180 · {number} von 2"));
+            assert!(pages[page].contains(&mark), "{mark}: {:?}", pages[page]);
+        }
+    }
+
+    #[test]
+    fn a_label_without_a_footer_adds_no_page_mark_and_keeps_its_annotations() {
         let bytes = bundle(&[part("Alpha", 2, Some("A1 · Anlage"))]).expect("bundle");
 
-        assert_eq!(count(&bytes, b"/5)"), 0);
-    }
-
-    #[test]
-    fn a_footer_with_an_owner_still_adds_one_annotation_per_page() {
-        let bytes = bundle(&[footed_part("Alpha", 2, Some("Max Muster"), 1, 2)]).expect("bundle");
-
-        assert_eq!(count(&bytes, b"/FreeText"), 2 + 2 + 2);
+        assert!(page_texts(&bytes).iter().all(|page| !page.contains("von")));
+        assert_eq!(count(&bytes, b"/FreeText"), 2 + 2);
     }
 
     fn count(haystack: &[u8], needle: &[u8]) -> usize {

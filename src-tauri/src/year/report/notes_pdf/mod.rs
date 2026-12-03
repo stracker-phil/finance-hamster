@@ -130,7 +130,11 @@ mod tests {
         assert_eq!(pages.len(), 1);
         assert!(pages[0].contains("Notizen 2026"), "{:?}", pages[0]);
         assert!(
-            pages[0].split_whitespace().any(|w| w == "1/1"),
+            pages[0]
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .contains("1 von 1"),
             "{:?}",
             pages[0]
         );
@@ -149,7 +153,7 @@ mod tests {
 
         let page = pages[0].split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(
-            page.contains("Max Muster · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 1/1"),
+            page.contains("Max Muster · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 1 von 1"),
             "{page:?}"
         );
     }
@@ -172,12 +176,20 @@ mod tests {
 
         assert_eq!(pages.len(), 2);
         assert!(
-            pages[0].split_whitespace().any(|w| w == "9/12"),
+            pages[0]
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .contains("9 von 12"),
             "{:?}",
             pages[0]
         );
         assert!(
-            pages[1].split_whitespace().any(|w| w == "10/12"),
+            pages[1]
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .contains("10 von 12"),
             "{:?}",
             pages[1]
         );
@@ -332,12 +344,20 @@ mod tests {
 
         assert_eq!(pages.len(), 2);
         assert!(
-            pages[0].split_whitespace().any(|w| w == "1/2"),
+            pages[0]
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .contains("1 von 2"),
             "{:?}",
             pages[0]
         );
         assert!(
-            pages[1].split_whitespace().any(|w| w == "2/2"),
+            pages[1]
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .contains("2 von 2"),
             "{:?}",
             pages[1]
         );

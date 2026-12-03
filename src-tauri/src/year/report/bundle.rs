@@ -303,7 +303,11 @@ pub fn pdf(
         )),
         label: None,
     }];
-    let footer_owner = owner.footer();
+    let fields: Vec<(String, String)> = owner
+        .footer_fields()
+        .into_iter()
+        .map(|(label, value)| (label.to_string(), value.to_string()))
+        .collect();
     parts.extend(
         items
             .iter()
@@ -312,7 +316,7 @@ pub fn pdf(
             .map(|((item, bytes), first)| Part {
                 bytes,
                 label: Some(item.page_label(Footer {
-                    owner: footer_owner.clone(),
+                    fields: fields.clone(),
                     first: *first,
                     total,
                 })),
@@ -404,6 +408,12 @@ mod tests {
             .into_iter()
             .map(|lines| lines.join("\n"))
             .collect()
+    }
+
+    /// Whether `page` holds `text`, ignoring all whitespace: redrawn pages extract with irregular spacing.
+    fn has_text(page: &str, text: &str) -> bool {
+        let squash = |s: &str| s.split_whitespace().collect::<String>();
+        squash(page).contains(&squash(text))
     }
 
     fn has_words(page: &str, words: &str) -> bool {
@@ -514,7 +524,7 @@ mod tests {
         let details = &pages[1];
         assert!(details.contains("Einzelaufstellung"), "{details:?}");
         assert!(details.contains("Weitere Dokumente"), "{details:?}");
-        assert!(has_words(details, "2/7"), "{details:?}");
+        assert!(has_words(details, "2 von 7"), "{details:?}");
         assert!(!details.contains("Anhang"), "{details:?}");
         for (code, first_page) in [("B1", "3"), ("B2", "5"), ("L16", "6"), ("A1", "7")] {
             assert_eq!(first_page_of(details, code), first_page, "{code}");
@@ -527,7 +537,7 @@ mod tests {
             (6, "Brief 1"),
         ] {
             assert!(
-                pages[page].contains(expected),
+                has_text(&pages[page], expected),
                 "{expected}: {:?}",
                 pages[page]
             );
@@ -565,8 +575,8 @@ mod tests {
             assert_eq!(first_page_of(details, code), first_page, "{code}");
         }
         assert!(!details.contains("A1"), "{details:?}");
-        assert!(pages[2].contains("Rechnung A 1"), "{:?}", pages[2]);
-        assert!(pages[5].contains("Lohnzettel 1"), "{:?}", pages[5]);
+        assert!(has_text(&pages[2], "Rechnung A 1"), "{:?}", pages[2]);
+        assert!(has_text(&pages[5], "Lohnzettel 1"), "{:?}", pages[5]);
         assert!(!pages.join("\n").contains("Brief"));
     }
 
@@ -588,7 +598,7 @@ mod tests {
         assert_eq!(first_page_of(details, "B1"), "–");
         assert_eq!(first_page_of(details, "B2"), "–");
         assert!(!details.contains("Lohnzettel"), "{details:?}");
-        assert!(pages[2].contains("Brief 1"), "{:?}", pages[2]);
+        assert!(has_text(&pages[2], "Brief 1"), "{:?}", pages[2]);
         let everything = pages.join("\n");
         assert!(!everything.contains("Rechnung"), "{everything:?}");
         assert!(!everything.contains("Lohnzettel 1"), "{everything:?}");
@@ -723,7 +733,7 @@ mod tests {
             assert!(has_words(&pages[page], MISSING_NOTE), "{:?}", pages[page]);
             assert!(has_words(&pages[page], label), "{label}: {:?}", pages[page]);
         }
-        assert!(pages[4].contains("Lohnzettel 1"), "{:?}", pages[4]);
+        assert!(has_text(&pages[4], "Lohnzettel 1"), "{:?}", pages[4]);
         for (code, first_page) in [("B1", "3"), ("B2", "4"), ("L16", "5")] {
             assert_eq!(first_page_of(&pages[1], code), first_page, "{code}");
         }
@@ -767,7 +777,7 @@ mod tests {
             }
         );
         assert_eq!(pages.len(), 1);
-        assert!(has_words(&pages[0], "1/1"), "{:?}", pages[0]);
+        assert!(has_words(&pages[0], "1 von 1"), "{:?}", pages[0]);
         assert!(!pages[0].contains("Einzelaufstellung"), "{:?}", pages[0]);
     }
 
@@ -821,7 +831,7 @@ mod tests {
             (5, "Mappe 1"),
         ] {
             assert!(
-                pages[page].contains(expected),
+                has_text(&pages[page], expected),
                 "{expected}: {:?}",
                 pages[page]
             );
@@ -874,41 +884,26 @@ mod tests {
         assert_eq!(details.matches("Quittung").count(), 1, "{details:?}");
     }
 
-    fn squares_in(bytes: &[u8]) -> usize {
-        bytes.windows(7).filter(|w| *w == b"/Square").count()
-    }
-
     #[test]
-    fn an_other_document_with_a_note_gets_the_note_box_on_its_first_page() {
+    fn an_other_documents_note_is_drawn_into_its_own_page_only() {
         let (dir, db) = open_year();
         let letter = attach(&db, &dir, "Brief", Some(2026), 1);
+        attach(&db, &dir, "Zettel", Some(2026), 2);
         noted(&db, &letter, "Quittung");
 
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
 
-        assert_eq!(squares_in(&bytes), 1);
-    }
-
-    #[test]
-    fn an_other_document_without_a_note_gets_no_note_box() {
-        let (dir, db) = open_year();
-        attach(&db, &dir, "Brief", Some(2026), 1);
-
-        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
-
-        assert_eq!(squares_in(&bytes), 0);
-    }
-
-    #[test]
-    fn receipts_and_the_payslip_get_no_note_box() {
-        let (dir, db) = year_with_two_documents();
-        put_documents(&dir);
-        annual_payslip(&db, Some("docs/payslips/l16.pdf"));
-        put(&dir, "docs/payslips/l16.pdf", &pdf_of("Lohnzettel", 1));
-
-        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
-
-        assert_eq!(squares_in(&bytes), 0);
+        let pages = pages_of(&bytes);
+        assert_eq!(pages.len(), 4);
+        let with_note: Vec<usize> = (2..4)
+            .filter(|i| has_words(&pages[*i], "Quittung"))
+            .collect();
+        assert_eq!(with_note.len(), 1, "{pages:?}");
+        assert!(
+            has_text(&pages[with_note[0]], "Brief 1"),
+            "{:?}",
+            pages[with_note[0]]
+        );
     }
 
     #[test]
@@ -947,7 +942,7 @@ mod tests {
         }
         for (page, expected) in [(3, "Anlage 1 1"), (10, "Anlage 8 1"), (11, "Anlage 9 1")] {
             assert!(
-                pages[page].contains(expected),
+                has_text(&pages[page], expected),
                 "{expected}: {:?}",
                 pages[page]
             );
@@ -1002,7 +997,7 @@ mod tests {
         let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap());
 
         assert_eq!(pages.len(), 8);
-        assert!(pages[6].contains("Brief 1"), "{:?}", pages[6]);
+        assert!(has_text(&pages[6], "Brief 1"), "{:?}", pages[6]);
         assert!(pages[7].contains("Notizen 2026"), "{:?}", pages[7]);
         assert!(
             has_words(&pages[7], "SVS-Nachzahlung 1.234,56"),
@@ -1062,8 +1057,8 @@ mod tests {
         assert_eq!(pages.len(), alone.len() + 1);
         let without_mark = |page: &str| page.trim_end().rsplit_once(' ').unwrap().0.to_string();
         assert_eq!(without_mark(&pages[0]), without_mark(&alone[0]));
-        assert!(has_words(&pages[0], "1/2"), "{:?}", pages[0]);
-        assert!(has_words(&alone[0], "1/1"), "{:?}", alone[0]);
+        assert!(has_words(&pages[0], "1 von 2"), "{:?}", pages[0]);
+        assert!(has_words(&alone[0], "1 von 1"), "{:?}", alone[0]);
         let last = pages.last().unwrap();
         assert!(last.contains("Notizen 2026"), "{last:?}");
         assert!(has_words(last, "SVS-Nachzahlung 1.234,56"), "{last:?}");
@@ -1106,7 +1101,7 @@ mod tests {
         assert!(has_words(&with[1], "Absatz40"), "{:?}", with[1]);
         assert!(has_words(&with[2], "Einzelaufstellung"), "{:?}", with[2]);
         assert_eq!(first_page_of(&with[2], "A1"), "4");
-        assert!(with[3].contains("Brief 1"), "{:?}", with[3]);
+        assert!(has_text(&with[3], "Brief 1"), "{:?}", with[3]);
         assert!(!with.join("\n").contains("Notizen 2026"));
     }
 
@@ -1160,13 +1155,6 @@ mod tests {
         assert_eq!(pages_of(&without_archive), pages_of(&with_archive));
     }
 
-    fn count(haystack: &[u8], needle: &[u8]) -> usize {
-        haystack
-            .windows(needle.len())
-            .filter(|w| *w == needle)
-            .count()
-    }
-
     #[test]
     fn the_page_marks_run_across_the_report_the_documents_and_the_notes_with_one_total() {
         let (dir, db) = year_with_every_kind();
@@ -1178,7 +1166,7 @@ mod tests {
         let pages = pages_of(&bytes);
         assert_eq!(pages.len(), 8);
         let owner = "Max Muster · SV-Nr 1234 010180";
-        for (index, text) in [(0, "1/8"), (1, "2/8"), (7, "8/8")] {
+        for (index, text) in [(0, "1 von 8"), (1, "2 von 8"), (7, "8 von 8")] {
             let mark = format!("{owner} · {text}");
             assert!(
                 has_words(&pages[index], &mark),
@@ -1198,9 +1186,10 @@ mod tests {
 
         let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
 
-        assert!(has_words(&pages[0], "1/7"), "{:?}", pages[0]);
-        assert!(has_words(&pages[1], "2/7"), "{:?}", pages[1]);
-        assert!(!pages[0].contains("1/2"), "{:?}", pages[0]);
+        assert!(has_words(&pages[0], "1 von 7"), "{:?}", pages[0]);
+        assert!(has_words(&pages[1], "2 von 7"), "{:?}", pages[1]);
+        let first = pages[0].split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(!first.contains("1 von 2"), "{first:?}");
     }
 
     #[test]
@@ -1211,10 +1200,27 @@ mod tests {
 
         let bytes = pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap();
 
+        let pages = pages_of(&bytes);
+        assert_eq!(pages.len(), 8);
         for number in 3..=7 {
-            let mark = format!("({number}/8)");
-            assert!(count(&bytes, mark.as_bytes()) >= 1, "{mark}");
+            let mark = format!("{number} von 8");
+            assert!(
+                has_text(&pages[number - 1], &mark),
+                "{mark}: {:?}",
+                pages[number - 1]
+            );
         }
+    }
+
+    #[test]
+    fn a_footed_document_page_keeps_its_stamp_in_the_page_text() {
+        let (dir, db) = open_year();
+        attach(&db, &dir, "Brief", Some(2026), 1);
+
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
+
+        assert!(has_text(&pages[2], "A1 · Anlage"), "{:?}", pages[2]);
+        assert!(has_text(&pages[2], "Brief 1"), "{:?}", pages[2]);
     }
 
     #[test]
@@ -1225,9 +1231,9 @@ mod tests {
         let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, NOTES_ONLY).unwrap());
 
         assert_eq!(pages.len(), 2);
-        assert!(has_words(&pages[0], "1/2"), "{:?}", pages[0]);
+        assert!(has_words(&pages[0], "1 von 2"), "{:?}", pages[0]);
         assert!(has_words(&pages[1], "Notizen 2026"), "{:?}", pages[1]);
-        assert!(has_words(&pages[1], "2/2"), "{:?}", pages[1]);
+        assert!(has_words(&pages[1], "2 von 2"), "{:?}", pages[1]);
     }
 
     #[test]
@@ -1257,11 +1263,11 @@ mod tests {
             "{:?}",
             pages[2]
         );
-        assert!(has_words(&pages[1], "2/63"), "{:?}", pages[1]);
-        assert!(has_words(&pages[2], "3/63"), "{:?}", pages[2]);
+        assert!(has_words(&pages[1], "2 von 63"), "{:?}", pages[1]);
+        assert!(has_words(&pages[2], "3 von 63"), "{:?}", pages[2]);
         assert_eq!(first_page_of(&pages[1], "A1"), "4");
         assert_eq!(first_page_of(&pages[2], "A60"), "63");
-        assert!(pages[3].contains("Anlage 1 1"), "{:?}", pages[3]);
-        assert!(pages[62].contains("Anlage 60 1"), "{:?}", pages[62]);
+        assert!(has_text(&pages[3], "Anlage 1 1"), "{:?}", pages[3]);
+        assert!(has_text(&pages[62], "Anlage 60 1"), "{:?}", pages[62]);
     }
 }

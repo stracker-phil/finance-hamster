@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
-import { Segmented } from "./controls";
+import { describe, expect, it, vi } from "vitest";
+import { Segmented, Switch } from "./controls";
 
 const options = [
   { value: "a", label: "Alpha" },
@@ -15,6 +15,35 @@ function Picker({ optionKeys }: { optionKeys?: boolean }) {
 }
 
 const pressed = () => screen.getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+
+describe("Switch", () => {
+  it("reports the new value when clicked", async () => {
+    const onChange = vi.fn();
+    render(<Switch label="Option" checked={false} onChange={onChange} />);
+
+    await userEvent.click(screen.getByRole("switch", { name: "Option" }));
+
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("is disabled and ignores clicks with disabled", async () => {
+    const onChange = vi.fn();
+    render(<Switch label="Option" checked disabled onChange={onChange} />);
+    const toggle = screen.getByRole("switch", { name: "Option" });
+
+    await userEvent.click(toggle);
+
+    expect(toggle).toBeDisabled();
+    expect(toggle).toBeChecked();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("is enabled by default", () => {
+    render(<Switch label="Option" checked onChange={() => {}} />);
+
+    expect(screen.getByRole("switch", { name: "Option" })).toBeEnabled();
+  });
+});
 
 describe("Segmented", () => {
   it("shows the key of each segment in its tooltip with optionKeys", () => {

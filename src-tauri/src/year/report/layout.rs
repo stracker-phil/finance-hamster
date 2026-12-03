@@ -6,6 +6,7 @@ use super::details::{self, Appendix};
 use super::model::{Made, Report};
 use super::notes_pdf;
 use crate::platform::pdf::metrics::{fit, width};
+use crate::platform::pdf::page_mark;
 use crate::platform::pdf::write::{A4_HEIGHT, Fill, Font, Run, Sheet, Stroke};
 use crate::settings::ReportOwner;
 use crate::taxyears::YearState;
@@ -271,7 +272,7 @@ pub(super) fn footers(
     });
     for (i, sheet) in sheets.iter_mut().enumerate() {
         sheet.muted.push(footer_run(LEFT, left));
-        let pieces = footer_pieces(&fields, first + i, total);
+        let pieces = page_mark(&fields, first + i, total);
         let wide: f32 = pieces
             .iter()
             .map(|(text, _)| width(Font::Helvetica, FOOTER_SIZE, text))
@@ -294,27 +295,6 @@ pub(super) fn footers(
             gray: LIGHT,
         });
     }
-}
-
-/// The mark's pieces as (text, muted): the owner's values and the page number in black, their labels, the
-/// separators and the page count muted.
-fn footer_pieces(fields: &[(&str, &str)], page: usize, total: usize) -> Vec<(String, bool)> {
-    let mut pieces: Vec<(String, bool)> = Vec::new();
-    for (label, value) in fields {
-        if !pieces.is_empty() {
-            pieces.push((SEPARATOR.into(), true));
-        }
-        if !label.is_empty() {
-            pieces.push(((*label).into(), true));
-        }
-        pieces.push(((*value).into(), false));
-    }
-    if !pieces.is_empty() {
-        pieces.push((SEPARATOR.into(), true));
-    }
-    pieces.push((page.to_string(), false));
-    pieces.push((format!("/{total}"), true));
-    pieces
 }
 
 fn footer_run(x: f32, text: &str) -> Run {

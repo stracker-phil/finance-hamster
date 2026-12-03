@@ -23,6 +23,7 @@ const mocked = vi.mocked(api, true);
 beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], confirmation: null, paletteOpen: false, pdfCovers: [], menu: null, importPreview: null, addPreview: null, subscriptionSheet: null, statementsYear: null });
+  mocked.getSettings.mockResolvedValue(settings());
   mocked.runCommand.mockResolvedValue(undefined);
   mocked.listCommands.mockResolvedValue([]);
   mocked.listAccounts.mockResolvedValue([account()]);
@@ -192,6 +193,27 @@ describe("first run", () => {
     expect(await screen.findByRole("heading", { name: "Add your first account" })).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "Sidebar" })).toBeNull();
     expect(screen.getByText("Step 1 of 2")).toBeTruthy();
+  });
+
+  it("shows the main window without an account when the profile is set up without transactions", async () => {
+    mocked.getSettings.mockResolvedValue(settings({ transactions: false }));
+
+    render(<Window />);
+
+    expect(await screen.findByRole("complementary", { name: "Sidebar" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Add your first account" })).toBeNull();
+    expect(title()).toBe("Today");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Accounts" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Subscriptions" })).toBeNull();
+  });
+
+  it("offers Set Up Without Transactions on the account step and saves that choice", async () => {
+    mocked.updateSettings.mockResolvedValue(settings({ transactions: false }));
+    render(<Window />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Set Up Without Transactions" }));
+
+    expect(mocked.updateSettings).toHaveBeenCalledWith({ transactions: false });
   });
 
   it("moves to the statement step with the open tax year once the account is added", async () => {

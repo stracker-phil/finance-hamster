@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AccountForm } from "../accounts/AccountForm";
+import { useUpdateSettings } from "../queries/settings";
 import { useOpenTaxYears } from "../queries/taxYears";
 import { startImport } from "../statements/importFlow";
 import { useT } from "../i18n";
@@ -10,12 +11,14 @@ interface Props {
   onDone: () => void;
 }
 
-/** The first launch, without the sidebar: add the first account, then import the first statement or skip. The
- *  profile switcher stays reachable, so a new, empty profile can go back to another. */
+/** The first launch, without the sidebar: add the first account, then import the first statement or skip; or set
+ *  the profile up without transactions, for documents and tax years only (ADR 0109). The profile switcher stays
+ *  reachable, so a new, empty profile can go back to another. */
 export function FirstRun({ onAccountAdded, onDone }: Props) {
   const [step, setStep] = useState<"account" | "statement">("account");
   const year = useOpenTaxYears().at(0);
   const text = useT().pages.firstRun;
+  const { mutate } = useUpdateSettings();
   return (
     <div className="first-run">
       <div className="first-run__titlebar" data-tauri-drag-region>
@@ -34,6 +37,12 @@ export function FirstRun({ onAccountAdded, onDone }: Props) {
                 setStep("statement");
               }}
             />
+            <div className="first-run__alternative">
+              <p>{text.noTransactionsText}</p>
+              <button type="button" className="btn" onClick={() => mutate({ transactions: false })}>
+                {text.noTransactions}
+              </button>
+            </div>
           </>
         ) : (
           <>

@@ -82,6 +82,8 @@ pub struct Settings {
     pub show_original_currency: bool,
     /// Transfers between two of the owner's accounts show as Transfer and never count twice.
     pub hide_own_transfers: bool,
+    /// The profile keeps bank statements and subscriptions; off, it holds only documents and tax years (ADR 0109).
+    pub transactions: bool,
     /// Days an excluded document stays in the Archive before it can be deleted.
     pub archive_days: u32,
     /// The reminder a new subscription starts with.
@@ -116,6 +118,7 @@ impl Default for Settings {
             accent: Accent::default(),
             show_original_currency: true,
             hide_own_transfers: true,
+            transactions: true,
             archive_days: 7,
             default_reminder: Reminder::ThreeDays,
             remind_price_changes: true,
@@ -142,6 +145,7 @@ pub struct SettingsPatch {
     pub accent: Option<Accent>,
     pub show_original_currency: Option<bool>,
     pub hide_own_transfers: Option<bool>,
+    pub transactions: Option<bool>,
     pub archive_days: Option<u32>,
     pub default_reminder: Option<Reminder>,
     pub remind_price_changes: Option<bool>,
@@ -172,6 +176,9 @@ impl Settings {
         }
         if let Some(hide) = patch.hide_own_transfers {
             self.hide_own_transfers = hide;
+        }
+        if let Some(transactions) = patch.transactions {
+            self.transactions = transactions;
         }
         if let Some(days) = patch.archive_days {
             self.archive_days = days.max(1);
@@ -413,6 +420,7 @@ mod tests {
                 "accent": "system",
                 "showOriginalCurrency": true,
                 "hideOwnTransfers": true,
+                "transactions": true,
                 "archiveDays": 7,
                 "defaultReminder": "three_days",
                 "remindPriceChanges": true,
@@ -525,6 +533,54 @@ mod tests {
             assert_eq!(updated.archive_days, expected, "{days}");
             assert_eq!(store_in(&dir).get().archive_days, expected, "{days}");
         }
+    }
+
+    #[test]
+    fn the_transactions_switch_is_patched_in_the_profile_file_and_survives_reopening() {
+        let dir = temp_config_dir();
+        let updated = store_in(&dir)
+            .update(SettingsPatch {
+                transactions: Some(false),
+                ..SettingsPatch::default()
+            })
+            .unwrap();
+
+        assert!(!updated.transactions);
+        assert!(!store_in(&dir).get().transactions);
+        assert_eq!(read_json(&profile_file(&dir))["transactions"], json!(false));
+        assert_eq!(read_json(&app_file(&dir)).get("transactions"), None);
+    }
+
+    #[test]
+    fn a_patch_without_transactions_keeps_the_switch() {
+        let mut settings = Settings {
+            transactions: false,
+            ..Settings::default()
+        };
+
+        settings.apply(SettingsPatch::default());
+        assert!(!settings.transactions);
+
+        settings.apply(SettingsPatch {
+            transactions: Some(true),
+            ..SettingsPatch::default()
+        });
+        assert!(settings.transactions);
+    }
+
+    #[test]
+    fn an_old_settings_file_without_transactions_loads_it_as_true() {
+        let dir = temp_config_dir();
+        write_json(&profile_file(&dir), json!({ "archiveDays": 3 }));
+
+        assert!(store_in(&dir).get().transactions);
+    }
+
+    #[test]
+    fn a_patch_reads_transactions_in_camel_case() {
+        let patch: SettingsPatch =
+            serde_json::from_value(json!({ "transactions": false })).unwrap();
+        assert_eq!(patch.transactions, Some(false));
     }
 
     #[test]
@@ -691,6 +747,7 @@ mod tests {
             json!({
                 "showOriginalCurrency": true,
                 "hideOwnTransfers": true,
+                "transactions": true,
                 "archiveDays": 14,
                 "defaultReminder": "three_days",
                 "remindPriceChanges": true,

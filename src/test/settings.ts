@@ -14,6 +14,7 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     reportName: "",
     taxNumber: "",
     svNumber: "",
+    transactions: true,
     ...patch,
   };
 }

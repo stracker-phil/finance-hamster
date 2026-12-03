@@ -85,6 +85,10 @@ export const settings = both(
     },
     accounts: {
       label: "Accounts",
+      transactions: "Transactions",
+      transactionsLabel: "Bank statements and subscriptions",
+      transactionsDescription: "Off, this profile keeps only documents and tax years.",
+      transactionsKept: "A profile with bank accounts keeps its statements.",
       bankAccounts: "Bank accounts",
       none: "No accounts yet",
       noneDescription: "Add the account whose statements you import.",
@@ -384,6 +388,10 @@ export const settings = both(
     },
     accounts: {
       label: "Konten",
+      transactions: "Transaktionen",
+      transactionsLabel: "Kontoauszüge und Abos",
+      transactionsDescription: "Aus behält dieses Profil nur Belege und Steuerjahre.",
+      transactionsKept: "Ein Profil mit Bankkonten behält seine Kontoauszüge.",
       bankAccounts: "Bankkonten",
       none: "Noch keine Konten",
       noneDescription: "Füge das Konto hinzu, dessen Kontoauszüge du importierst.",

@@ -52,6 +52,7 @@
   background: var(--switch-knob); box-shadow: var(--shadow-control); transition: transform var(--motion-base) var(--ease-out);
 }
 .switch:checked { background: var(--accent); }
+.switch:disabled { opacity: 0.5; cursor: default; }
 .switch:checked::after { transform: translateX(16px); }
 
 .accent-dots { display: flex; gap: 8px; }

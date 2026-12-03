@@ -85,6 +85,7 @@
 .first-run__card { width: min(440px, calc(100% - 32px)); margin-top: 8vh; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
 .first-run__card h1 { margin: 0; font-size: 22px; font-weight: 700; }
 .first-run__card p { margin: 0; line-height: 1.5; color: var(--text-tertiary); }
+.first-run__alternative { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--hairline); }
 .first-run__step { font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .first-run .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 

@@ -24,6 +24,8 @@ export const pages = both(
       ready: (year: number) => `Tax year ${year} is ready, with its tax rules built in.`,
       skip: "Skip for Now",
       import: "Import Statement…",
+      noTransactions: "Set Up Without Transactions",
+      noTransactionsText: "Only documents and tax years, no bank statements or subscriptions. You can add an account later in Settings → Accounts.",
     },
     document: {
       missingTitle: "No such document",
@@ -250,6 +252,8 @@ export const pages = both(
       ready: (year: number) => `Das Steuerjahr ${year} ist bereit, die Steuerregeln sind eingebaut.`,
       skip: "Später",
       import: "Kontoauszug importieren …",
+      noTransactions: "Ohne Transaktionen einrichten",
+      noTransactionsText: "Nur Belege und Steuerjahre, ohne Kontoauszüge und Abos. Ein Konto kannst du später unter Einstellungen → Konten hinzufügen.",
     },
     document: {
       missingTitle: "Diesen Beleg gibt es nicht",

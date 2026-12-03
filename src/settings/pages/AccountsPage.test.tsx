@@ -95,6 +95,53 @@ describe("AccountsPage", () => {
     });
   });
 
+  describe("transactions switch", () => {
+    const toggle = () => screen.getByRole("switch", { name: "Bank statements and subscriptions" });
+
+    it("is on and locked with the reason while the profile has bank accounts", async () => {
+      renderWithQuery(<AccountsPage />);
+
+      await screen.findByText("Private");
+      expect(toggle()).toBeChecked();
+      expect(toggle()).toBeDisabled();
+      expect(screen.getByText("A profile with bank accounts keeps its statements.")).toBeTruthy();
+    });
+
+    it("turns transactions off without accounts and saves it", async () => {
+      mocked.listAccounts.mockResolvedValue([]);
+      renderWithQuery(<AccountsPage />);
+      await screen.findByText("No accounts yet");
+      expect(toggle()).toBeEnabled();
+
+      await userEvent.click(toggle());
+
+      expect(mocked.updateSettings).toHaveBeenCalledWith({ transactions: false });
+    });
+
+    it("turns transactions back on and saves it", async () => {
+      mocked.listAccounts.mockResolvedValue([]);
+      mocked.getSettings.mockResolvedValue(settings({ transactions: false }));
+      renderWithQuery(<AccountsPage />);
+      await waitFor(() => expect(toggle()).not.toBeChecked());
+
+      await userEvent.click(toggle());
+
+      expect(mocked.updateSettings).toHaveBeenCalledWith({ transactions: true });
+    });
+
+    it("shows only the transactions group while transactions are off", async () => {
+      mocked.listAccounts.mockResolvedValue([]);
+      mocked.getSettings.mockResolvedValue(settings({ transactions: false }));
+      renderWithQuery(<AccountsPage />);
+
+      await waitFor(() => expect(toggle()).not.toBeChecked());
+      expect(screen.getByText("Off, this profile keeps only documents and tax years.")).toBeTruthy();
+      expect(screen.queryByText("No accounts yet")).toBeNull();
+      expect(screen.queryByRole("switch", { name: "Hide transfers between my accounts" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add Account…" })).toBeNull();
+    });
+  });
+
   describe("hide transfers switch", () => {
     const toggle = () => screen.getByRole("switch", { name: "Hide transfers between my accounts" });
 

@@ -205,11 +205,12 @@ mod tests {
     fn a_standalone_report_counts_its_own_pages_at_the_right_of_every_footer() {
         let sheets = sheets_of(&open_report(), None, None);
 
-        assert_eq!(footer_right(&sheets[0]), "1/2");
-        assert_eq!(footer_right(&sheets[1]), "2/2");
+        assert_eq!(footer_right(&sheets[0]), "1 von 2");
+        assert_eq!(footer_right(&sheets[1]), "2 von 2");
         let pages = pages_of(&pdf(&open_report(), None));
-        assert!(has_words(&pages[0], "1/2"), "{:?}", pages[0]);
-        assert!(has_words(&pages[1], "2/2"), "{:?}", pages[1]);
+        assert!(has_words(&pages[0], "1 von 2"), "{:?}", pages[0]);
+        assert!(has_words(&pages[1], "2 von 2"), "{:?}", pages[1]);
+        assert!(!pages[0].contains("1/2"), "{:?}", pages[0]);
         assert!(!pages[0].contains("Seite"), "{:?}", pages[0]);
     }
 
@@ -224,11 +225,11 @@ mod tests {
 
         assert_eq!(
             footer_right(&sheets[0]),
-            "Mira Beispiel · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 1/2"
+            "Mira Beispiel · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 1 von 2"
         );
         assert_eq!(
             footer_right(&sheets[1]),
-            "Mira Beispiel · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 2/2"
+            "Mira Beispiel · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 2 von 2"
         );
     }
 
@@ -238,11 +239,11 @@ mod tests {
 
         assert_eq!(
             footer_right(&sheets[0]),
-            "Mira Beispiel · Steuernr 00 000/0000 · 1/7"
+            "Mira Beispiel · Steuernr 00 000/0000 · 1 von 7"
         );
         assert_eq!(
             footer_right(&sheets[1]),
-            "Mira Beispiel · Steuernr 00 000/0000 · 2/7"
+            "Mira Beispiel · Steuernr 00 000/0000 · 2 von 7"
         );
     }
 
@@ -337,7 +338,7 @@ mod tests {
                 " · ",
                 "SV-Nr ",
                 " · ",
-                "/2"
+                " von 2"
             ]
         );
     }
@@ -350,7 +351,7 @@ mod tests {
         assert_eq!(footer_texts(&sheets[1].runs, y), ["2"]);
         assert_eq!(
             footer_texts(&sheets[1].muted, y),
-            ["Arbeitnehmerveranlagung 2026", "/2"]
+            ["Arbeitnehmerveranlagung 2026", " von 2"]
         );
     }
 
@@ -420,7 +421,7 @@ mod tests {
             at("Steuernummer 00 000/0000"),
             at("Kennzahlen für FinanzOnline"),
             at("Exportiert am 20.11.2026 · Regelwerk 2026 v1 · Entwurf"),
-            at("1/2"),
+            at("1 von 2"),
         ];
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
     }
@@ -505,7 +506,7 @@ mod tests {
         let pages = pages_of(&pdf(&empty, None));
 
         assert_eq!(pages.len(), 1);
-        assert!(has_words(&pages[0], "1/1"), "{:?}", pages[0]);
+        assert!(has_words(&pages[0], "1 von 1"), "{:?}", pages[0]);
         assert!(!pages[0].contains("Einzelaufstellung"));
     }
 
@@ -582,7 +583,7 @@ mod tests {
             }
         }
         for (i, page) in pages.iter().enumerate() {
-            let mark = format!("{}/{count}", i + 1);
+            let mark = format!("{} von {count}", i + 1);
             assert!(has_words(page, &mark), "{mark}: {page:?}");
         }
         assert!(pages[count - 1].contains("Fachbuch 120"));
@@ -817,7 +818,7 @@ mod tests {
         assert!(has_words(&pages[2], "Einzelaufstellung"), "{:?}", pages[2]);
         assert!(!pages[2].contains("Absatz"), "{:?}", pages[2]);
         for (i, page) in pages.iter().enumerate() {
-            assert!(has_words(page, &format!("{}/3", i + 1)), "{page:?}");
+            assert!(has_words(page, &format!("{} von 3", i + 1)), "{page:?}");
             assert!(has_words(page, "Arbeitnehmerveranlagung 2026"), "{page:?}");
         }
     }
