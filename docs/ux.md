@@ -167,7 +167,7 @@ Own window in System Settings layout: 190px page list with drag strip and search
 an optional one-line intro; groups of rows (label and description left, control right). A row with a chevron
 opens a page one level down in the same pane (System Settings' drill-down): a back button beside its title
 returns, the parent page stays selected in the list. Tax Rules lists Start <next year> above the years (newest
-first), each year drilling down to its values, Import JSON…, and Tax year report: the name and tax number for the exported report's cover (ADR 0086). The current page is
+first), each year drilling down to its values, Import JSON…, and Tax year report: the name, tax number and SV-Nummer for the exported report's cover and every page's footer (ADR 0086, ADR 0106). The current page is
 filled with the accent. Pages, Finance: Rules, Vendors, Accounts, Tax Rules; App: Reminders, Privacy & Data,
 Appearance, Shortcuts, Status, About. The search finds every row. Status values copy on click ("Copied
 <label>"); only ok, warning and error carry an icon, and a clipboard icon takes its place on hover or focus.

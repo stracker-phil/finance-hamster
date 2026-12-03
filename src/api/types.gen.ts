@@ -1254,12 +1254,16 @@ reportName: string,
 /**
  * The Steuernummer on the tax year report's cover; empty leaves it off.
  */
-taxNumber: string, };
+taxNumber: string, 
+/**
+ * The SV-Nummer beside the Steuernummer; empty leaves it off.
+ */
+svNumber: string, };
 
 /**
  * The fields to change; absent ones keep their value.
  */
-export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, };
+export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, svNumber?: string, };
 
 export type SliceView = { year: number, amount: string, 
 /**

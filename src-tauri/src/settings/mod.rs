@@ -104,6 +104,8 @@ pub struct Settings {
     pub report_name: String,
     /// The Steuernummer on the tax year report's cover; empty leaves it off.
     pub tax_number: String,
+    /// The SV-Nummer beside the Steuernummer; empty leaves it off.
+    pub sv_number: String,
 }
 
 impl Default for Settings {
@@ -125,6 +127,7 @@ impl Default for Settings {
             payslip_panel: false,
             report_name: String::new(),
             tax_number: String::new(),
+            sv_number: String::new(),
         }
     }
 }
@@ -150,6 +153,7 @@ pub struct SettingsPatch {
     pub payslip_panel: Option<bool>,
     pub report_name: Option<String>,
     pub tax_number: Option<String>,
+    pub sv_number: Option<String>,
 }
 
 impl Settings {
@@ -202,23 +206,59 @@ impl Settings {
         if let Some(number) = patch.tax_number {
             self.tax_number = number.trim().to_string();
         }
+        if let Some(number) = patch.sv_number {
+            self.sv_number = number.trim().to_string();
+        }
     }
 
     pub fn number_format(&self) -> NumberFormat {
         self.language.number_format()
     }
 
-    /// The report cover's line naming the owner, `Max Muster · Steuernummer 12 345/6789`; None when both are empty.
-    pub fn report_identity(&self) -> Option<String> {
-        let mut parts = Vec::new();
-        if !self.report_name.is_empty() {
-            parts.push(self.report_name.clone());
+    pub fn report_owner(&self) -> ReportOwner {
+        ReportOwner {
+            name: self.report_name.clone(),
+            tax_number: self.tax_number.clone(),
+            sv_number: self.sv_number.clone(),
         }
-        if !self.tax_number.is_empty() {
-            parts.push(format!("Steuernummer {}", self.tax_number));
-        }
-        (!parts.is_empty()).then(|| parts.join(" · "))
     }
+}
+
+/// Who the tax year report is about; empty fields are left off.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ReportOwner {
+    pub name: String,
+    pub tax_number: String,
+    pub sv_number: String,
+}
+
+impl ReportOwner {
+    /// The cover's line under the name: `Steuernummer 12 345/6789 · SV-Nummer 1234 010180`.
+    pub fn numbers(&self) -> Option<String> {
+        join(&[
+            ("Steuernummer ", &self.tax_number),
+            ("SV-Nummer ", &self.sv_number),
+        ])
+    }
+
+    /// Who every page's footer names: `Max Muster · Steuernr 12 345/6789 · SV-Nr 1234 010180`.
+    pub fn footer(&self) -> Option<String> {
+        join(&[
+            ("", &self.name),
+            ("Steuernr ", &self.tax_number),
+            ("SV-Nr ", &self.sv_number),
+        ])
+    }
+}
+
+/// The filled values, each after its prefix, joined by ` · `; None when all are empty.
+fn join(parts: &[(&str, &String)]) -> Option<String> {
+    let filled: Vec<String> = parts
+        .iter()
+        .filter(|(_, value)| !value.is_empty())
+        .map(|(prefix, value)| format!("{prefix}{value}"))
+        .collect();
+    (!filled.is_empty()).then(|| filled.join(" · "))
 }
 
 /// The settings the whole app shares, whichever profile is open; every other one belongs to the profile.
@@ -369,7 +409,8 @@ mod tests {
                 "remindQuestions": true,
                 "payslipPanel": false,
                 "reportName": "",
-                "taxNumber": ""
+                "taxNumber": "",
+                "svNumber": ""
             })
         );
     }
@@ -646,7 +687,8 @@ mod tests {
                 "remindQuestions": true,
                 "payslipPanel": false,
                 "reportName": "",
-                "taxNumber": ""
+                "taxNumber": "",
+                "svNumber": ""
             })
         );
     }
@@ -897,35 +939,40 @@ mod tests {
         assert_eq!(patch.payslip_panel, Some(false));
     }
 
-    fn identity_of(name: &str, number: &str) -> Option<String> {
+    fn owner_of(name: &str, tax: &str, sv: &str) -> ReportOwner {
         Settings {
             report_name: name.into(),
-            tax_number: number.into(),
+            tax_number: tax.into(),
+            sv_number: sv.into(),
             ..Settings::default()
         }
-        .report_identity()
+        .report_owner()
     }
 
     #[test]
-    fn the_report_name_and_tax_number_start_empty() {
+    fn the_report_name_and_numbers_start_empty() {
         let settings = Settings::default();
 
         assert_eq!(settings.report_name, "");
         assert_eq!(settings.tax_number, "");
+        assert_eq!(settings.sv_number, "");
+        assert_eq!(settings.report_owner(), ReportOwner::default());
     }
 
     #[test]
-    fn the_report_name_and_tax_number_are_trimmed_when_applied() {
+    fn the_report_name_and_numbers_are_trimmed_when_applied() {
         let mut settings = Settings::default();
 
         settings.apply(SettingsPatch {
             report_name: Some("  Max Muster \n".into()),
             tax_number: Some("\t12 345/6789  ".into()),
+            sv_number: Some(" 1234 010180\t".into()),
             ..SettingsPatch::default()
         });
 
         assert_eq!(settings.report_name, "Max Muster");
         assert_eq!(settings.tax_number, "12 345/6789");
+        assert_eq!(settings.sv_number, "1234 010180");
     }
 
     #[test]
@@ -933,6 +980,7 @@ mod tests {
         let mut settings = Settings {
             report_name: "Max Muster".into(),
             tax_number: "12 345/6789".into(),
+            sv_number: "1234 010180".into(),
             ..Settings::default()
         };
 
@@ -942,43 +990,81 @@ mod tests {
         });
         assert_eq!(settings.report_name, "Max Muster");
         assert_eq!(settings.tax_number, "12 345/6789");
+        assert_eq!(settings.sv_number, "1234 010180");
 
         settings.apply(SettingsPatch {
             report_name: Some("   ".into()),
+            sv_number: Some("  ".into()),
             ..SettingsPatch::default()
         });
         assert_eq!(settings.report_name, "");
         assert_eq!(settings.tax_number, "12 345/6789");
+        assert_eq!(settings.sv_number, "");
     }
 
     #[test]
-    fn the_report_identity_joins_the_name_and_the_tax_number() {
-        for (name, number, expected) in [
+    fn the_cover_numbers_line_lists_the_filled_numbers_only() {
+        for (tax, sv, expected) in [
             ("", "", None),
-            ("Max Muster", "", Some("Max Muster")),
-            ("", "12 345/6789", Some("Steuernummer 12 345/6789")),
+            ("12 345/6789", "", Some("Steuernummer 12 345/6789")),
+            ("", "1234 010180", Some("SV-Nummer 1234 010180")),
             (
-                "Max Muster",
                 "12 345/6789",
-                Some("Max Muster · Steuernummer 12 345/6789"),
+                "1234 010180",
+                Some("Steuernummer 12 345/6789 · SV-Nummer 1234 010180"),
             ),
         ] {
             assert_eq!(
-                identity_of(name, number).as_deref(),
+                owner_of("Max Muster", tax, sv).numbers().as_deref(),
                 expected,
-                "{name:?} {number:?}"
+                "{tax:?} {sv:?}"
             );
         }
     }
 
     #[test]
-    fn the_report_name_and_tax_number_belong_to_the_profile_not_the_app() {
+    fn the_footer_names_the_owner_by_the_filled_fields_only() {
+        for (name, tax, sv, expected) in [
+            ("", "", "", None),
+            ("Max Muster", "", "", Some("Max Muster")),
+            ("", "12 345/6789", "", Some("Steuernr 12 345/6789")),
+            ("", "", "1234 010180", Some("SV-Nr 1234 010180")),
+            (
+                "",
+                "12 345/6789",
+                "1234 010180",
+                Some("Steuernr 12 345/6789 · SV-Nr 1234 010180"),
+            ),
+            (
+                "Max Muster",
+                "",
+                "1234 010180",
+                Some("Max Muster · SV-Nr 1234 010180"),
+            ),
+            (
+                "Max Muster",
+                "12 345/6789",
+                "1234 010180",
+                Some("Max Muster · Steuernr 12 345/6789 · SV-Nr 1234 010180"),
+            ),
+        ] {
+            assert_eq!(
+                owner_of(name, tax, sv).footer().as_deref(),
+                expected,
+                "{name:?} {tax:?} {sv:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_report_name_and_numbers_belong_to_the_profile_not_the_app() {
         let dir = temp_config_dir();
 
         store_in(&dir)
             .update(SettingsPatch {
                 report_name: Some("Max Muster".into()),
                 tax_number: Some("12 345/6789".into()),
+                sv_number: Some("1234 010180".into()),
                 ..SettingsPatch::default()
             })
             .unwrap();
@@ -986,12 +1072,18 @@ mod tests {
         let app = read_json(&app_file(&dir));
         assert_eq!(app.get("reportName"), None);
         assert_eq!(app.get("taxNumber"), None);
+        assert_eq!(app.get("svNumber"), None);
         let profile = read_json(&profile_file(&dir));
         assert_eq!(profile["reportName"], json!("Max Muster"));
         assert_eq!(profile["taxNumber"], json!("12 345/6789"));
+        assert_eq!(profile["svNumber"], json!("1234 010180"));
         assert_eq!(
-            store_in(&dir).get().report_identity().as_deref(),
-            Some("Max Muster · Steuernummer 12 345/6789")
+            store_in(&dir).get().report_owner(),
+            ReportOwner {
+                name: "Max Muster".into(),
+                tax_number: "12 345/6789".into(),
+                sv_number: "1234 010180".into(),
+            }
         );
     }
 

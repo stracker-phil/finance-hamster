@@ -9,14 +9,14 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::details::{Appendix, AppendixDocument, NOTE_LINES};
-use super::layout;
 use super::model::{ReceiptSource, Report};
-use super::notes_pdf;
+use super::{Numbering, layout, notes_pdf};
 use crate::db::Db;
 use crate::documents::store as documents;
 use crate::error::AppResult;
 use crate::platform::pdf::write::{self, Font, Run, Sheet};
-use crate::platform::pdf::{self, Label, Part, Pdf};
+use crate::platform::pdf::{self, Footer, Label, Part, Pdf};
+use crate::settings::ReportOwner;
 use crate::year::year_notes;
 use crate::{others, payslips};
 
@@ -79,13 +79,14 @@ enum Listed {
 }
 
 impl Item {
-    fn page_label(&self) -> Label {
+    fn page_label(&self, footer: Footer) -> Label {
         Label {
             stamp: self.stamp.clone(),
             note: self
                 .note
                 .as_deref()
                 .map_or_else(Vec::new, |note| pdf::wrap_note(note, NOTE_LINES)),
+            footer: Some(footer),
         }
     }
 }
@@ -258,12 +259,12 @@ fn appendix_of(items: &[Item], first_pages: &[usize]) -> Appendix {
     appendix
 }
 
-/// The report followed by the parts `asked` for.
+/// The report followed by the parts `asked` for, every page footed (ADR 0106).
 pub fn pdf(
     db: &Db,
     config_dir: &Path,
     report: &Report,
-    identity: Option<&str>,
+    owner: &ReportOwner,
     asked: BundleParts,
 ) -> AppResult<Vec<u8>> {
     let items = items(db, report, asked)?;
@@ -278,29 +279,49 @@ pub fn pdf(
         .collect();
     // The page numbers don't change how the table breaks, so a draft with none gives the report's length.
     let draft = appendix_of(&items, &[]);
+    let report_pages =
+        layout::pages(report, owner, Some(&draft), cover_notes.as_deref(), None).len();
     let mut first_pages = Vec::with_capacity(items.len());
-    let mut next = layout::pages(report, identity, Some(&draft), cover_notes.as_deref()).len() + 1;
+    let mut next = report_pages + 1;
     for bytes in &documents {
         first_pages.push(next);
         next += Pdf::count_of(bytes).unwrap_or(1);
     }
+    // The notes' page count doesn't depend on the numbers in their footers.
+    let notes_pages = last_notes.as_ref().map_or(0, |rest| {
+        Pdf::count_of(&notes_pdf::pdf(report.year, rest, owner, None)).unwrap_or(1)
+    });
+    let total = next - 1 + notes_pages;
     let appendix = (!items.is_empty()).then(|| appendix_of(&items, &first_pages));
     let mut parts = vec![Part {
         bytes: write::write_sheets(&layout::pages(
             report,
-            identity,
+            owner,
             appendix.as_ref(),
             cover_notes.as_deref(),
+            Some(total),
         )),
         label: None,
     }];
-    parts.extend(items.iter().zip(documents).map(|(item, bytes)| Part {
-        bytes,
-        label: Some(item.page_label()),
-    }));
+    let footer_owner = owner.footer();
+    parts.extend(
+        items
+            .iter()
+            .zip(documents)
+            .zip(&first_pages)
+            .map(|((item, bytes), first)| Part {
+                bytes,
+                label: Some(item.page_label(Footer {
+                    owner: footer_owner.clone(),
+                    first: *first,
+                    total,
+                })),
+            }),
+    );
     if let Some(rest) = last_notes {
+        let numbering = Numbering { first: next, total };
         parts.push(Part {
-            bytes: notes_pdf::pdf(report.year, &rest),
+            bytes: notes_pdf::pdf(report.year, &rest, owner, Some(numbering)),
             label: None,
         });
     }
@@ -328,6 +349,31 @@ mod tests {
         others: true,
         notes: false,
     };
+
+    /// The bundle's PDF; `None` names nobody.
+    fn pdf(
+        db: &Db,
+        config_dir: &Path,
+        report: &Report,
+        owner: Option<&ReportOwner>,
+        asked: BundleParts,
+    ) -> AppResult<Vec<u8>> {
+        super::pdf(
+            db,
+            config_dir,
+            report,
+            &owner.cloned().unwrap_or_default(),
+            asked,
+        )
+    }
+
+    fn max_muster() -> ReportOwner {
+        ReportOwner {
+            name: "Max Muster".into(),
+            tax_number: String::new(),
+            sv_number: "1234 010180".into(),
+        }
+    }
 
     fn pdf_of(text: &str, pages: usize) -> Vec<u8> {
         let pages: Vec<Page> = (1..=pages)
@@ -468,7 +514,7 @@ mod tests {
         let details = &pages[1];
         assert!(details.contains("Einzelaufstellung"), "{details:?}");
         assert!(details.contains("Weitere Dokumente"), "{details:?}");
-        assert!(details.contains("Seite 2 von 2"), "{details:?}");
+        assert!(has_words(details, "2/7"), "{details:?}");
         assert!(!details.contains("Anhang"), "{details:?}");
         for (code, first_page) in [("B1", "3"), ("B2", "5"), ("L16", "6"), ("A1", "7")] {
             assert_eq!(first_page_of(details, code), first_page, "{code}");
@@ -559,7 +605,7 @@ mod tests {
         assert_eq!(pages.len(), 2);
         let everything = pages.join("\n");
         assert!(!everything.contains("Weitere Dokumente"), "{everything:?}");
-        assert_eq!(pages[1].matches("Seite").count(), 1, "{:?}", pages[1]);
+        assert_eq!(pages[1].matches("Seite").count(), 0, "{:?}", pages[1]);
         assert!(!everything.contains("Rechnung"), "{everything:?}");
         assert!(!everything.contains("Brief"), "{everything:?}");
     }
@@ -721,7 +767,7 @@ mod tests {
             }
         );
         assert_eq!(pages.len(), 1);
-        assert!(pages[0].contains("Seite 1 von 1"), "{:?}", pages[0]);
+        assert!(has_words(&pages[0], "1/1"), "{:?}", pages[0]);
         assert!(!pages[0].contains("Einzelaufstellung"), "{:?}", pages[0]);
     }
 
@@ -1014,7 +1060,10 @@ mod tests {
         let pages = pages_of(&pdf(&db, dir.path(), &report, None, NOTES_ONLY).unwrap());
 
         assert_eq!(pages.len(), alone.len() + 1);
-        assert_eq!(pages[0], alone[0]);
+        let without_mark = |page: &str| page.trim_end().rsplit_once(' ').unwrap().0.to_string();
+        assert_eq!(without_mark(&pages[0]), without_mark(&alone[0]));
+        assert!(has_words(&pages[0], "1/2"), "{:?}", pages[0]);
+        assert!(has_words(&alone[0], "1/1"), "{:?}", alone[0]);
         let last = pages.last().unwrap();
         assert!(last.contains("Notizen 2026"), "{last:?}");
         assert!(has_words(last, "SVS-Nachzahlung 1.234,56"), "{last:?}");
@@ -1111,6 +1160,86 @@ mod tests {
         assert_eq!(pages_of(&without_archive), pages_of(&with_archive));
     }
 
+    fn count(haystack: &[u8], needle: &[u8]) -> usize {
+        haystack
+            .windows(needle.len())
+            .filter(|w| *w == needle)
+            .count()
+    }
+
+    #[test]
+    fn the_page_marks_run_across_the_report_the_documents_and_the_notes_with_one_total() {
+        let (dir, db) = year_with_every_kind();
+        write_notes(&db, SPLIT_NOTES);
+        let parts = BundleParts { notes: true, ..ALL };
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), Some(&max_muster()), parts).unwrap();
+
+        let pages = pages_of(&bytes);
+        assert_eq!(pages.len(), 8);
+        let owner = "Max Muster · SV-Nr 1234 010180";
+        for (index, text) in [(0, "1/8"), (1, "2/8"), (7, "8/8")] {
+            let mark = format!("{owner} · {text}");
+            assert!(
+                has_words(&pages[index], &mark),
+                "{mark}: {:?}",
+                pages[index]
+            );
+        }
+        assert!(has_words(&pages[7], "Notizen 2026"), "{:?}", pages[7]);
+        for page in &pages[..2] {
+            assert!(has_words(page, "Arbeitnehmerveranlagung 2026"), "{page:?}");
+        }
+    }
+
+    #[test]
+    fn the_report_pages_of_a_bundle_do_not_count_themselves_alone() {
+        let (dir, db) = year_with_every_kind();
+
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
+
+        assert!(has_words(&pages[0], "1/7"), "{:?}", pages[0]);
+        assert!(has_words(&pages[1], "2/7"), "{:?}", pages[1]);
+        assert!(!pages[0].contains("1/2"), "{:?}", pages[0]);
+    }
+
+    #[test]
+    fn every_bundled_document_page_carries_its_number_in_the_whole_pdf() {
+        let (dir, db) = year_with_every_kind();
+        write_notes(&db, SPLIT_NOTES);
+        let parts = BundleParts { notes: true, ..ALL };
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, parts).unwrap();
+
+        for number in 3..=7 {
+            let mark = format!("({number}/8)");
+            assert!(count(&bytes, mark.as_bytes()) >= 1, "{mark}");
+        }
+    }
+
+    #[test]
+    fn a_bundle_without_documents_numbers_the_notes_pages_after_the_report() {
+        let (dir, db) = open_year();
+        write_notes(&db, SPLIT_NOTES);
+
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, NOTES_ONLY).unwrap());
+
+        assert_eq!(pages.len(), 2);
+        assert!(has_words(&pages[0], "1/2"), "{:?}", pages[0]);
+        assert!(has_words(&pages[1], "Notizen 2026"), "{:?}", pages[1]);
+        assert!(has_words(&pages[1], "2/2"), "{:?}", pages[1]);
+    }
+
+    #[test]
+    fn a_draft_bundle_footer_does_not_say_draft_on_any_page() {
+        let (dir, db) = year_with_every_kind();
+
+        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
+
+        assert!(has_words(&pages[0], "Entwurf"), "{:?}", pages[0]);
+        assert_eq!(pages.join("\n").matches("Entwurf").count(), 1);
+    }
+
     #[test]
     fn many_documents_continue_the_table_and_shift_the_page_numbers() {
         let (dir, db) = open_year();
@@ -1128,8 +1257,8 @@ mod tests {
             "{:?}",
             pages[2]
         );
-        assert!(has_words(&pages[1], "Seite 2 von 3"), "{:?}", pages[1]);
-        assert!(has_words(&pages[2], "Seite 3 von 3"), "{:?}", pages[2]);
+        assert!(has_words(&pages[1], "2/63"), "{:?}", pages[1]);
+        assert!(has_words(&pages[2], "3/63"), "{:?}", pages[2]);
         assert_eq!(first_page_of(&pages[1], "A1"), "4");
         assert_eq!(first_page_of(&pages[2], "A60"), "63");
         assert!(pages[3].contains("Anlage 1 1"), "{:?}", pages[3]);

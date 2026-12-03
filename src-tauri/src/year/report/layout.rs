@@ -1,11 +1,14 @@
 //! The report on A4 pages: a cover page with the value to enter per Kennzahl, then the rows behind them as a
 //! table grouped by Kennzahl, each page with its footer.
 
+use super::Numbering;
 use super::details::{self, Appendix};
 use super::model::{Made, Report};
 use super::notes_pdf;
 use crate::platform::pdf::metrics::{fit, width};
+use crate::platform::pdf::page_mark;
 use crate::platform::pdf::write::{A4_HEIGHT, Fill, Font, Run, Sheet, Stroke};
+use crate::settings::ReportOwner;
 use crate::taxyears::YearState;
 
 pub(super) const LEFT: f32 = 50.0;
@@ -102,15 +105,16 @@ impl Pages {
 
 /// The report's pages; with `appendix`, the detail table also lists the documents that follow the report and
 /// the page each starts on. `notes` flow onto the cover under its answers, a rule and their title (ADR 0103,
-/// ADR 0105).
+/// ADR 0105). The footers count `total` pages, or the report's own without it (ADR 0106).
 pub fn pages(
     report: &Report,
-    identity: Option<&str>,
+    owner: &ReportOwner,
     appendix: Option<&Appendix>,
     notes: Option<&str>,
+    total: Option<usize>,
 ) -> Vec<Sheet> {
     let mut p = Pages::new();
-    cover(&mut p, report, identity);
+    cover(&mut p, report, owner);
     if let Some(notes) = notes {
         notes_head(&mut p);
         p.y = notes_pdf::flow(&mut p.sheets, p.y, notes, BOTTOM);
@@ -120,7 +124,8 @@ pub fn pages(
         p.new_page();
         details::details(&mut p, report, appendix);
     }
-    footers(&mut p.sheets, report);
+    let numbering = total.map(|total| Numbering { first: 1, total });
+    footers(&mut p.sheets, &headline(report), owner, numbering);
     p.sheets
 }
 
@@ -138,10 +143,6 @@ fn notes_head(p: &mut Pages) {
     p.down(NOTES_TITLE_GAP);
 }
 
-fn preliminary(report: &Report) -> bool {
-    matches!(report.made, Made::Exported(_)) && report.state == YearState::Open
-}
-
 pub(super) fn day(date: chrono::NaiveDate) -> String {
     date.format("%d.%m.%Y").to_string()
 }
@@ -151,20 +152,19 @@ fn headline(report: &Report) -> String {
     format!("Arbeitnehmerveranlagung {}", report.year)
 }
 
-fn cover(p: &mut Pages, report: &Report, identity: Option<&str>) {
+fn cover(p: &mut Pages, report: &Report, owner: &ReportOwner) {
     p.center(22.0, Font::HelveticaBold, &headline(report));
     p.down(20.0);
     p.center(11.0, Font::Helvetica, "Werbungskosten · Formular L1");
-    if let Some(identity) = identity {
-        let mut parts = identity.split(" · ");
-        if let Some(name) = parts.next() {
-            p.down(28.0);
-            p.center(12.0, Font::HelveticaBold, name);
-        }
-        for rest in parts {
-            p.down(15.0);
-            p.center(10.0, Font::Helvetica, rest);
-        }
+    let mut gap = 28.0;
+    if !owner.name.is_empty() {
+        p.down(gap);
+        p.center(12.0, Font::HelveticaBold, &owner.name);
+        gap = 15.0;
+    }
+    if let Some(numbers) = owner.numbers() {
+        p.down(gap);
+        p.center(10.0, Font::Helvetica, &numbers);
     }
     p.down(40.0);
     p.text(
@@ -254,21 +254,26 @@ fn kennzahl_table(p: &mut Pages, report: &Report) {
     p.right(RIGHT, 10.5, Font::HelveticaBold, &report.total);
 }
 
-fn footers(sheets: &mut [Sheet], report: &Report) {
-    let count = sheets.len();
-    let left = if preliminary(report) {
-        format!("{} · Werbungskosten · Entwurf", headline(report))
-    } else {
-        format!("{} · Werbungskosten", headline(report))
-    };
+/// `left` and the page's mark at the foot of each of `sheets`; without `numbering` they count only themselves.
+pub(super) fn footers(
+    sheets: &mut [Sheet],
+    left: &str,
+    owner: &ReportOwner,
+    numbering: Option<Numbering>,
+) {
+    let who = owner.footer();
+    let Numbering { first, total } = numbering.unwrap_or(Numbering {
+        first: 1,
+        total: sheets.len(),
+    });
     for (i, sheet) in sheets.iter_mut().enumerate() {
-        let right = format!("Seite {} von {count}", i + 1);
+        let right = page_mark(who.as_deref(), first + i, total);
         sheet.runs.push(Run {
             x: LEFT,
             y: FOOTER,
             size: 7.5,
             font: Font::Helvetica,
-            text: left.clone(),
+            text: left.to_string(),
         });
         sheet.runs.push(Run {
             x: RIGHT - width(Font::Helvetica, 7.5, &right),

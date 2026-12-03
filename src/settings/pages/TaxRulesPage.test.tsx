@@ -168,14 +168,16 @@ describe("TaxRulesPage", () => {
   describe("tax year report identity", () => {
     const name = () => screen.getByLabelText<HTMLInputElement>("Name");
     const taxNumber = () => screen.getByLabelText<HTMLInputElement>("Tax number");
+    const svNumber = () => screen.getByLabelText<HTMLInputElement>("Social security number");
 
-    it("shows the saved name and tax number in the Tax year report group", async () => {
-      mocked.getSettings.mockResolvedValue(settings({ reportName: "Alex Example", taxNumber: "12 345/6789" }));
+    it("shows the saved name, tax number and social security number in the Tax year report group", async () => {
+      mocked.getSettings.mockResolvedValue(settings({ reportName: "Alex Example", taxNumber: "12 345/6789", svNumber: "1234 010180" }));
       renderPage();
 
       expect(screen.getByText("Tax year report")).toBeTruthy();
       await waitFor(() => expect(name().value).toBe("Alex Example"));
       expect(taxNumber().value).toBe("12 345/6789");
+      expect(svNumber().value).toBe("1234 010180");
     });
 
     it("shows empty fields by default", async () => {
@@ -184,6 +186,7 @@ describe("TaxRulesPage", () => {
       await screen.findByText("Built-in rules 2026 v1 · open");
       expect(name().value).toBe("");
       expect(taxNumber().value).toBe("");
+      expect(svNumber().value).toBe("");
     });
 
     it("saves a typed name on blur", async () => {
@@ -201,6 +204,14 @@ describe("TaxRulesPage", () => {
       await userEvent.type(taxNumber(), "12 345/6789{Enter}");
 
       expect(mocked.updateSettings).toHaveBeenCalledWith({ taxNumber: "12 345/6789" });
+    });
+
+    it("saves a typed social security number on Return", async () => {
+      renderPage();
+
+      await userEvent.type(svNumber(), "1234 010180{Enter}");
+
+      expect(mocked.updateSettings).toHaveBeenCalledWith({ svNumber: "1234 010180" });
     });
 
     it("saves nothing when a field is left unchanged", async () => {

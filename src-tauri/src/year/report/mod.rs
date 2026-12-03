@@ -9,10 +9,18 @@ pub mod notes_pdf;
 pub use model::{Made, Report, build};
 
 use crate::platform::pdf::write;
+use crate::settings::ReportOwner;
 
-/// The report's PDF; `identity` is the owner's name and tax number line, when set.
-pub fn pdf(report: &Report, identity: Option<&str>) -> Vec<u8> {
-    write::write_sheets(&layout::pages(report, identity, None, None))
+/// Where a part's pages sit in the exported PDF: its first page's number and the PDF's page count.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Numbering {
+    pub first: usize,
+    pub total: usize,
+}
+
+/// The report's PDF, naming `owner` on its cover and in every page's footer.
+pub fn pdf(report: &Report, owner: &ReportOwner) -> Vec<u8> {
+    write::write_sheets(&layout::pages(report, owner, None, None, None))
 }
 
 #[cfg(test)]
@@ -27,7 +35,26 @@ mod tests {
     use crate::platform::pdf::Pdf;
     use crate::taxyears::YearState;
 
-    const IDENTITY: &str = "Mira Beispiel · Steuernummer 00 000/0000";
+    fn owner() -> ReportOwner {
+        ReportOwner {
+            name: "Mira Beispiel".into(),
+            tax_number: "00 000/0000".into(),
+            sv_number: String::new(),
+        }
+    }
+
+    /// The report's PDF; `None` names nobody.
+    fn pdf(report: &Report, owner: Option<&ReportOwner>) -> Vec<u8> {
+        super::pdf(report, &owner.cloned().unwrap_or_default())
+    }
+
+    fn sheets_of(
+        report: &Report,
+        appendix: Option<&Appendix>,
+        notes: Option<&str>,
+    ) -> Vec<write::Sheet> {
+        layout::pages(report, &ReportOwner::default(), appendix, notes, None)
+    }
 
     fn date(day: u32, month: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, month, day).unwrap()
@@ -142,22 +169,23 @@ mod tests {
     }
 
     #[test]
-    fn an_exported_open_year_is_a_draft_in_the_status_line_and_every_footer() {
+    fn an_exported_open_year_is_a_draft_in_the_status_line_only() {
         let pages = pages_of(&pdf(&open_report(), None));
 
         assert_eq!(
             status_of(&pages[0]),
             "Exportiert am 20.11.2026 · Regelwerk 2026 v1 · Entwurf"
         );
-        for page in &pages {
-            assert!(
-                has_words(
-                    page,
-                    "Arbeitnehmerveranlagung 2026 · Werbungskosten · Entwurf"
-                ),
-                "{page:?}"
-            );
-            assert!(!page.contains("VORLÄUFIG"), "{page:?}");
+        assert_eq!(pages[0].matches("Entwurf").count(), 1, "{:?}", pages[0]);
+        assert!(!pages[1].contains("Entwurf"), "{:?}", pages[1]);
+    }
+
+    #[test]
+    fn every_footer_names_the_year_on_the_left_without_werbungskosten() {
+        let sheets = sheets_of(&open_report(), None, None);
+
+        for sheet in &sheets {
+            assert_eq!(footer_runs(sheet)[0].text, "Arbeitnehmerveranlagung 2026");
         }
     }
 
@@ -168,17 +196,116 @@ mod tests {
         let pages = pages_of(&pdf(&closing, None));
 
         for page in &pages {
-            assert!(
-                has_words(page, "Arbeitnehmerveranlagung 2026 · Werbungskosten"),
-                "{page:?}"
-            );
+            assert!(has_words(page, "Arbeitnehmerveranlagung 2026"), "{page:?}");
             assert!(!page.contains("Entwurf"), "{page:?}");
         }
     }
 
     #[test]
+    fn a_standalone_report_counts_its_own_pages_at_the_right_of_every_footer() {
+        let sheets = sheets_of(&open_report(), None, None);
+
+        assert_eq!(footer_right(&sheets[0]), "1/2");
+        assert_eq!(footer_right(&sheets[1]), "2/2");
+        let pages = pages_of(&pdf(&open_report(), None));
+        assert!(has_words(&pages[0], "1/2"), "{:?}", pages[0]);
+        assert!(has_words(&pages[1], "2/2"), "{:?}", pages[1]);
+        assert!(!pages[0].contains("Seite"), "{:?}", pages[0]);
+    }
+
+    #[test]
+    fn the_footer_mark_names_the_owner_before_the_page_number() {
+        let owner = ReportOwner {
+            sv_number: "1234 010180".into(),
+            ..owner()
+        };
+
+        let sheets = layout::pages(&open_report(), &owner, None, None, None);
+
+        assert_eq!(
+            footer_right(&sheets[0]),
+            "Mira Beispiel · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 1/2"
+        );
+        assert_eq!(
+            footer_right(&sheets[1]),
+            "Mira Beispiel · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 2/2"
+        );
+    }
+
+    #[test]
+    fn a_given_total_replaces_the_reports_own_page_count_in_the_footer() {
+        let sheets = layout::pages(&open_report(), &owner(), None, None, Some(7));
+
+        assert_eq!(
+            footer_right(&sheets[0]),
+            "Mira Beispiel · Steuernr 00 000/0000 · 1/7"
+        );
+        assert_eq!(
+            footer_right(&sheets[1]),
+            "Mira Beispiel · Steuernr 00 000/0000 · 2/7"
+        );
+    }
+
+    #[test]
+    fn the_cover_shows_the_numbers_line_for_the_tax_number_the_sv_number_or_both() {
+        for (tax, sv, expected) in [
+            ("00 000/0000", "", Some("Steuernummer 00 000/0000")),
+            ("", "1234 010180", Some("SV-Nummer 1234 010180")),
+            (
+                "00 000/0000",
+                "1234 010180",
+                Some("Steuernummer 00 000/0000 · SV-Nummer 1234 010180"),
+            ),
+            ("", "", None),
+        ] {
+            let owner = ReportOwner {
+                tax_number: tax.into(),
+                sv_number: sv.into(),
+                ..owner()
+            };
+
+            let cover = pages_of(&pdf(&open_report(), Some(&owner))).remove(0);
+
+            let line = cover
+                .lines()
+                .find(|l| l.contains("Steuernummer") || l.contains("SV-Nummer"))
+                .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "));
+            assert_eq!(line.as_deref(), expected, "{tax:?} {sv:?}: {cover:?}");
+            assert!(has_words(&cover, "Mira Beispiel"), "{cover:?}");
+        }
+    }
+
+    #[test]
+    fn the_cover_names_the_numbers_even_without_a_name() {
+        let owner = ReportOwner {
+            name: String::new(),
+            sv_number: "1234 010180".into(),
+            ..owner()
+        };
+
+        let cover = pages_of(&pdf(&open_report(), Some(&owner))).remove(0);
+
+        assert!(has_words(&cover, "SV-Nummer 1234 010180"), "{cover:?}");
+        assert!(!cover.contains("Mira"), "{cover:?}");
+    }
+
+    /// The runs on the lowest line of the sheet, left to right.
+    fn footer_runs(sheet: &write::Sheet) -> Vec<&write::Run> {
+        let lowest = sheet.runs.iter().map(|r| r.y).fold(f32::MAX, f32::min);
+        let mut runs: Vec<_> = sheet.runs.iter().filter(|r| r.y == lowest).collect();
+        runs.sort_by(|a, b| a.x.total_cmp(&b.x));
+        runs
+    }
+
+    fn footer_right(sheet: &write::Sheet) -> &str {
+        let runs = footer_runs(sheet);
+        assert_eq!(runs.len(), 2, "{runs:?}");
+        &runs[1].text
+    }
+
+    #[test]
     fn the_cover_runs_from_the_headline_and_the_form_down_to_the_status_line_above_the_footer() {
-        let pages = pages_of(&pdf(&open_report(), Some(IDENTITY)));
+        let pages = pages_of(&pdf(&open_report(), Some(&owner())));
         let lines: Vec<&str> = pages[0].lines().collect();
         let at = |text: &str| {
             lines
@@ -194,14 +321,14 @@ mod tests {
             at("Steuernummer 00 000/0000"),
             at("Kennzahlen für FinanzOnline"),
             at("Exportiert am 20.11.2026 · Regelwerk 2026 v1 · Entwurf"),
-            at("Seite 1 von 2"),
+            at("1/2"),
         ];
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
     }
 
     #[test]
     fn the_name_and_the_tax_number_are_on_separate_lines() {
-        let pages = pages_of(&pdf(&open_report(), Some(IDENTITY)));
+        let pages = pages_of(&pdf(&open_report(), Some(&owner())));
 
         let name = pages[0].lines().find(|l| has_words(l, "Mira Beispiel"));
         let number = pages[0]
@@ -279,7 +406,7 @@ mod tests {
         let pages = pages_of(&pdf(&empty, None));
 
         assert_eq!(pages.len(), 1);
-        assert!(pages[0].contains("Seite 1 von 1"), "{:?}", pages[0]);
+        assert!(has_words(&pages[0], "1/1"), "{:?}", pages[0]);
         assert!(!pages[0].contains("Einzelaufstellung"));
     }
 
@@ -356,15 +483,15 @@ mod tests {
             }
         }
         for (i, page) in pages.iter().enumerate() {
-            let footer = format!("Seite {} von {count}", i + 1);
-            assert!(page.contains(&footer), "{footer}: {page:?}");
+            let mark = format!("{}/{count}", i + 1);
+            assert!(has_words(page, &mark), "{mark}: {page:?}");
         }
         assert!(pages[count - 1].contains("Fachbuch 120"));
     }
 
     #[test]
     fn the_identity_line_is_printed_only_when_given() {
-        let with = pages_of(&pdf(&open_report(), Some(IDENTITY)));
+        let with = pages_of(&pdf(&open_report(), Some(&owner())));
         let without = pages_of(&pdf(&open_report(), None));
 
         assert!(has_words(&with[0], "Mira Beispiel"), "{:?}", with[0]);
@@ -375,6 +502,7 @@ mod tests {
         );
         assert!(!without[0].contains("Mira Beispiel"));
         assert!(!without[0].contains("Steuernummer"));
+        assert!(!without[0].contains("Steuernr"));
     }
 
     #[test]
@@ -434,18 +562,16 @@ mod tests {
     }
 
     fn pages_with_appendix(report: &Report, appendix: &Appendix) -> Vec<String> {
-        pages_of(&write::write_sheets(&layout::pages(
+        pages_of(&write::write_sheets(&sheets_of(
             report,
-            None,
             Some(appendix),
             None,
         )))
     }
 
     fn pages_with_notes(report: &Report, appendix: Option<&Appendix>, notes: &str) -> Vec<String> {
-        pages_of(&write::write_sheets(&layout::pages(
+        pages_of(&write::write_sheets(&sheets_of(
             report,
-            None,
             appendix,
             Some(notes),
         )))
@@ -494,7 +620,7 @@ mod tests {
 
     #[test]
     fn the_sum_row_has_no_black_rule_and_the_kennzahl_rows_keep_their_light_rules() {
-        let sheets = layout::pages(&open_report(), None, None, None);
+        let sheets = sheets_of(&open_report(), None, None);
 
         assert!(black_strokes(&sheets[0]).is_empty());
         let light = sheets[0]
@@ -507,7 +633,7 @@ mod tests {
 
     #[test]
     fn the_sum_row_is_bold_and_sits_twenty_points_below_the_last_kennzahl() {
-        let sheets = layout::pages(&open_report(), None, None, None);
+        let sheets = sheets_of(&open_report(), None, None);
 
         let sum = sheets[0]
             .runs
@@ -520,7 +646,7 @@ mod tests {
 
     #[test]
     fn consecutive_kennzahl_rows_are_seventeen_points_apart() {
-        let sheets = layout::pages(&open_report(), None, None, None);
+        let sheets = sheets_of(&open_report(), None, None);
 
         assert_eq!(run_y(&sheets[0], "720") - run_y(&sheets[0], "721"), 17.0);
     }
@@ -530,7 +656,7 @@ mod tests {
         let mut report = open_report();
         report.answers = vec![("Telearbeitstage".into(), "30 days".into())];
 
-        let sheets = layout::pages(&report, None, None, Some("Kurz"));
+        let sheets = sheets_of(&report, None, Some("Kurz"));
 
         let black = black_strokes(&sheets[0]);
         assert_eq!(black.len(), 1);
@@ -554,7 +680,7 @@ mod tests {
 
     #[test]
     fn without_cover_notes_there_is_no_notes_title() {
-        let sheets = layout::pages(&open_report(), None, None, None);
+        let sheets = sheets_of(&open_report(), None, None);
 
         let titled = sheets
             .iter()
@@ -571,7 +697,7 @@ mod tests {
             .map(|n| (format!("Angabe {n}"), format!("{n} days")))
             .collect();
 
-        let sheets = layout::pages(&report, None, None, Some("Kurz"));
+        let sheets = sheets_of(&report, None, Some("Kurz"));
 
         assert!(black_strokes(&sheets[0]).is_empty());
         assert!(black_strokes(&sheets[1]).is_empty());
@@ -592,18 +718,8 @@ mod tests {
         assert!(has_words(&pages[2], "Einzelaufstellung"), "{:?}", pages[2]);
         assert!(!pages[2].contains("Absatz"), "{:?}", pages[2]);
         for (i, page) in pages.iter().enumerate() {
-            assert!(
-                has_words(page, &format!("Seite {} von 3", i + 1)),
-                "{:?}",
-                page
-            );
-            assert!(
-                has_words(
-                    page,
-                    "Arbeitnehmerveranlagung 2026 · Werbungskosten · Entwurf"
-                ),
-                "{page:?}"
-            );
+            assert!(has_words(page, &format!("{}/3", i + 1)), "{page:?}");
+            assert!(has_words(page, "Arbeitnehmerveranlagung 2026"), "{page:?}");
         }
     }
 
@@ -649,7 +765,7 @@ mod tests {
         let pages = pages_with_appendix(&report, &appendix_of(vec![]));
 
         assert_eq!(pages.len(), 2);
-        assert_eq!(pages[1].matches("Seite").count(), 2, "{:?}", pages[1]);
+        assert_eq!(pages[1].matches("Seite").count(), 1, "{:?}", pages[1]);
         assert_eq!(last_word(&pages[1], "Fachbuch 1"), "3");
         assert_eq!(last_word(&pages[1], "Fachbuch 2"), "–");
         assert_eq!(last_word(&pages[1], "Fahrt"), "–");
@@ -660,7 +776,7 @@ mod tests {
         let pages = pages_of(&pdf(&open_report(), None));
 
         assert_eq!(pages.len(), 2);
-        assert_eq!(pages[1].matches("Seite").count(), 1, "{:?}", pages[1]);
+        assert_eq!(pages[1].matches("Seite").count(), 0, "{:?}", pages[1]);
         assert_eq!(last_word(&pages[1], "Fachbuch 1"), "B1");
         assert!(!pages[1].contains("Weitere Dokumente"), "{:?}", pages[1]);
     }
@@ -769,7 +885,7 @@ mod tests {
     fn the_same_report_gives_the_same_bytes() {
         let long = report(Made::Closing(date(13, 11)), YearState::Open, 60);
 
-        assert_eq!(pdf(&long, Some(IDENTITY)), pdf(&long, Some(IDENTITY)));
+        assert_eq!(pdf(&long, Some(&owner())), pdf(&long, Some(&owner())));
     }
 
     #[test]

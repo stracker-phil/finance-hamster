@@ -13,6 +13,7 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     payslipPanel: false,
     reportName: "",
     taxNumber: "",
+    svNumber: "",
     ...patch,
   };
 }

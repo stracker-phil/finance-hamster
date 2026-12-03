@@ -15,7 +15,7 @@ use crate::date::DateOrder;
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::documents::store as documents;
 use crate::error::{AppError, AppResult};
-use crate::settings::NumberFormat;
+use crate::settings::{NumberFormat, ReportOwner};
 use crate::store::json_file::write_private_file;
 use crate::taxyears::{self, TaxYearRow, YearState};
 use chrono::NaiveDate;
@@ -136,7 +136,7 @@ fn write_summary(db: &Db, config_dir: &Path, year: i32, closed_on: NaiveDate) ->
     let report = report::build(db, year, Made::Closing(closed_on))?;
     let file = free_name(config_dir, year, "summary");
     let path = config_dir.join(&file);
-    write_private_file(&path, &report::pdf(&report, None))?;
+    write_private_file(&path, &report::pdf(&report, &ReportOwner::default()))?;
     Ok(file)
 }
 
@@ -149,7 +149,7 @@ fn write_notes(db: &Db, config_dir: &Path, year: i32) -> AppResult<Option<String
     let file = free_name(config_dir, year, "notes");
     write_private_file(
         &config_dir.join(&file),
-        &report::notes_pdf::pdf(year, &text),
+        &report::notes_pdf::pdf(year, &text, &ReportOwner::default(), None),
     )?;
     Ok(Some(file))
 }
@@ -655,7 +655,7 @@ mod tests {
         let bytes = std::fs::read(dir.path().join("snapshots/2026-summary.pdf")).unwrap();
         let expected = report::pdf(
             &report::build(&db, 2026, Made::Closing(closed_on())).unwrap(),
-            None,
+            &ReportOwner::default(),
         );
         assert_eq!(bytes, expected);
         let pages = Pdf::from_bytes(&bytes).unwrap().text_pages().unwrap();
@@ -861,7 +861,10 @@ mod tests {
             Some("snapshots/2026-notes.pdf")
         );
         let bytes = std::fs::read(dir.path().join("snapshots/2026-notes.pdf")).unwrap();
-        assert_eq!(bytes, report::notes_pdf::pdf(2026, "# Todo\n\nBelege"));
+        assert_eq!(
+            bytes,
+            report::notes_pdf::pdf(2026, "# Todo\n\nBelege", &ReportOwner::default(), None)
+        );
         let text = page_text(&bytes);
         assert!(text.contains("Notizen 2026"), "{text:?}");
         assert!(text.contains("Belege"), "{text:?}");

@@ -9,14 +9,15 @@ use pulldown_cmark::{Event, Parser};
 
 use self::blocks::{OPTIONS, pieces};
 use self::place::{Pages, place};
-use crate::platform::pdf::metrics::width;
-use crate::platform::pdf::write::{self, A4_HEIGHT, Font, Run, Sheet};
+use super::Numbering;
+use super::layout::footers;
+use crate::platform::pdf::write::{self, A4_HEIGHT, Font, Sheet};
+use crate::settings::ReportOwner;
 
 const LEFT: f32 = 50.0;
 const RIGHT: f32 = 545.0;
 const TOP: f32 = A4_HEIGHT - 56.0;
 const BOTTOM: f32 = 60.0;
-const FOOTER: f32 = 36.0;
 const BODY: f32 = 10.0;
 const LEADING: f32 = 1.4;
 const INDENT: f32 = 16.0;
@@ -28,27 +29,6 @@ const ITEM_GAP: f32 = 3.0;
 const NESTED_ITEM_GAP: f32 = 2.0;
 /// How far below the baseline an underline runs.
 const UNDERLINE_DROP: f32 = 1.5;
-
-fn footers(sheets: &mut [Sheet], year: i32) {
-    let count = sheets.len();
-    for (i, sheet) in sheets.iter_mut().enumerate() {
-        let right = format!("Seite {} von {count}", i + 1);
-        sheet.runs.push(Run {
-            x: LEFT,
-            y: FOOTER,
-            size: 7.5,
-            font: Font::Helvetica,
-            text: format!("Notizen {year}"),
-        });
-        sheet.runs.push(Run {
-            x: RIGHT - width(Font::Helvetica, 7.5, &right),
-            y: FOOTER,
-            size: 7.5,
-            font: Font::Helvetica,
-            text: right,
-        });
-    }
-}
 
 /// Splits `markdown` at its first rule (ADR 0103): above for the report's cover, below for the notes' own pages.
 pub(super) fn split(markdown: &str) -> (&str, &str) {
@@ -74,8 +54,14 @@ pub(super) fn flow(sheets: &mut Vec<Sheet>, y: f32, markdown: &str, bottom: f32)
     p.y
 }
 
-/// The notes of `year` as a PDF, headed "Notizen <year>".
-pub fn pdf(year: i32, markdown: &str) -> Vec<u8> {
+/// The notes of `year` as a PDF, headed "Notizen <year>", with `owner` in the footers; they count the notes' own
+/// pages without `numbering`.
+pub fn pdf(
+    year: i32,
+    markdown: &str,
+    owner: &ReportOwner,
+    numbering: Option<Numbering>,
+) -> Vec<u8> {
     let mut p = Pages {
         sheets: vec![Sheet::default()],
         y: TOP,
@@ -86,7 +72,7 @@ pub fn pdf(year: i32, markdown: &str) -> Vec<u8> {
     for piece in pieces(markdown) {
         place(&mut p, &piece);
     }
-    footers(&mut p.sheets, year);
+    footers(&mut p.sheets, &format!("Notizen {year}"), owner, numbering);
     write::write_sheets(&p.sheets)
 }
 
@@ -94,9 +80,19 @@ pub fn pdf(year: i32, markdown: &str) -> Vec<u8> {
 mod tests {
     use super::*;
     use crate::platform::pdf::Pdf;
+    use crate::platform::pdf::metrics::width;
+    use crate::platform::pdf::write::Run;
 
     fn pages_of(markdown: &str) -> Vec<String> {
-        Pdf::from_bytes(&pdf(2026, markdown))
+        pages_with(markdown, &ReportOwner::default(), None)
+    }
+
+    fn pages_with(
+        markdown: &str,
+        owner: &ReportOwner,
+        numbering: Option<Numbering>,
+    ) -> Vec<String> {
+        Pdf::from_bytes(&pdf(2026, markdown, owner, numbering))
             .unwrap()
             .text_pages()
             .unwrap()
@@ -133,7 +129,58 @@ mod tests {
 
         assert_eq!(pages.len(), 1);
         assert!(pages[0].contains("Notizen 2026"), "{:?}", pages[0]);
-        assert!(pages[0].contains("Seite 1 von 1"), "{:?}", pages[0]);
+        assert!(
+            pages[0].split_whitespace().any(|w| w == "1/1"),
+            "{:?}",
+            pages[0]
+        );
+        assert!(!pages[0].contains("Seite"), "{:?}", pages[0]);
+    }
+
+    #[test]
+    fn the_footer_names_the_owner_before_the_notes_own_page_number() {
+        let owner = ReportOwner {
+            name: "Max Muster".into(),
+            tax_number: "00 000/0000".into(),
+            sv_number: "1234 010180".into(),
+        };
+
+        let pages = pages_with("Text", &owner, None);
+
+        let page = pages[0].split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            page.contains("Max Muster · Steuernr 00 000/0000 · SV-Nr 1234 010180 · 1/1"),
+            "{page:?}"
+        );
+    }
+
+    #[test]
+    fn a_numbering_continues_the_page_numbers_of_the_whole_pdf() {
+        let text = (1..=50)
+            .map(|n| format!("Absatz{n}"))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+
+        let pages = pages_with(
+            &text,
+            &ReportOwner::default(),
+            Some(Numbering {
+                first: 9,
+                total: 12,
+            }),
+        );
+
+        assert_eq!(pages.len(), 2);
+        assert!(
+            pages[0].split_whitespace().any(|w| w == "9/12"),
+            "{:?}",
+            pages[0]
+        );
+        assert!(
+            pages[1].split_whitespace().any(|w| w == "10/12"),
+            "{:?}",
+            pages[1]
+        );
     }
 
     #[test]
@@ -284,8 +331,22 @@ mod tests {
         let pages = pages_of(&text);
 
         assert_eq!(pages.len(), 2);
-        assert!(pages[0].contains("Seite 1 von 2"), "{:?}", pages[0]);
-        assert!(pages[1].contains("Seite 2 von 2"), "{:?}", pages[1]);
+        assert!(
+            pages[0].split_whitespace().any(|w| w == "1/2"),
+            "{:?}",
+            pages[0]
+        );
+        assert!(
+            pages[1].split_whitespace().any(|w| w == "2/2"),
+            "{:?}",
+            pages[1]
+        );
+        assert_eq!(
+            pages[1].matches("Notizen 2026").count(),
+            1,
+            "{:?}",
+            pages[1]
+        );
         assert!(pages[0].contains("Absatz1"), "{:?}", pages[0]);
         assert!(!pages[0].contains("Absatz50"), "{:?}", pages[0]);
         assert!(pages[1].contains("Absatz50"), "{:?}", pages[1]);

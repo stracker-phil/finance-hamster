@@ -340,11 +340,11 @@ pub async fn year_export(
     let db = state.db();
     let made = report::Made::Exported(chrono::Local::now().date_naive());
     let report = report::build(&db, year, made)?;
-    let identity = state.settings.get().report_identity();
+    let owner = state.settings.get().report_owner();
     let bytes = if parts.any() {
-        report::bundle::pdf(&db, db.dir(), &report, identity.as_deref(), parts)?
+        report::bundle::pdf(&db, db.dir(), &report, &owner, parts)?
     } else {
-        report::pdf(&report, identity.as_deref())
+        report::pdf(&report, &owner)
     };
     // The owner's folder keeps its permissions: only the app's own folders are made private.
     write_file_atomically(&path, &bytes)?;

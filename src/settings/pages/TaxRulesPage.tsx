@@ -54,6 +54,9 @@ function ReportIdentity() {
       <Row label={text.taxNumber} description={text.taxNumberDescription} htmlFor="tax-number">
         <SavedInput id="tax-number" className="settings-text" value={settings?.taxNumber ?? ""} placeholder="12 345/6789" onSave={(taxNumber) => mutate({ taxNumber })} />
       </Row>
+      <Row label={text.svNumber} description={text.svNumberDescription} htmlFor="sv-number">
+        <SavedInput id="sv-number" className="settings-text" value={settings?.svNumber ?? ""} placeholder="1234 010180" onSave={(svNumber) => mutate({ svNumber })} />
+      </Row>
     </Group>
   );
 }

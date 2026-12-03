@@ -1,10 +1,10 @@
 //! The label on a bundled document's pages: its stamp at the top right, always in the same place, on a document
-//! of several pages its page number, and on the first page the owner's note in a framed box headed "NOTIZ", so it
-//! reads as added, not as part of the document.
+//! of several pages its page number, on the first page the owner's note in a framed box headed "NOTIZ", so it
+//! reads as added, not as part of the document, and the page mark the report's own pages have in their footer.
 
 use objc2::AnyThread;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSColor, NSFont};
+use objc2_app_kit::{NSColor, NSFont, NSTextAlignment};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use objc2_pdf_kit::{
     PDFAnnotation, PDFAnnotationSubtypeFreeText, PDFAnnotationSubtypeSquare, PDFBorder,
@@ -20,12 +20,24 @@ pub struct Label {
     pub stamp: String,
     /// The note's lines as [`wrap_note`] breaks them; empty for no note box.
     pub note: Vec<String>,
+    pub footer: Option<Footer>,
+}
+
+/// Each page's mark at the bottom right: who the bundle is about and the page's number in it.
+pub struct Footer {
+    pub owner: Option<String>,
+    /// The bundle's number of the document's first page, and the bundle's page count.
+    pub first: usize,
+    pub total: usize,
 }
 
 /// Points per millimetre.
 const MM: f64 = 72.0 / 25.4;
 const MARGIN: f64 = 8.0 * MM;
 const STAMP_SIZE: f64 = 11.0;
+const FOOTER_SIZE: f64 = 7.5;
+/// How much wider than measured a footer's box is.
+const FOOTER_ROOM: f64 = 1.3;
 const PAGE_OF_SIZE: f64 = 7.0;
 const BOX_WIDTH: f64 = 70.0 * MM;
 const BOX_GAP: f64 = 2.0 * MM;
@@ -82,6 +94,44 @@ pub(super) fn label_page(page: &PDFPage, label: &Label, index: usize, count: usi
     if index == 0 && !label.note.is_empty() {
         add_note_box(page, &label.note, right, bottom - BOX_GAP);
     }
+    if let Some(footer) = &label.footer {
+        add_footer(page, crop, footer, index);
+    }
+}
+
+/// The page's mark at the bottom right, where the report's own pages have theirs.
+fn add_footer(page: &PDFPage, crop: NSRect, footer: &Footer, index: usize) {
+    let right = crop.origin.x + crop.size.width - MARGIN;
+    let height = tag_height(FOOTER_SIZE);
+    let mark = page_mark(footer.owner.as_deref(), footer.first + index, footer.total);
+    // PDFKit sets a long free text wider than its metrics: a right-aligned box with room to spare keeps it on
+    // one line and still ends at the margin.
+    let width = f64::from(metrics::width(Font::Helvetica, FOOTER_SIZE as f32, &mark)) * FOOTER_ROOM
+        + INSET_X;
+    let bounds = rect(right - width, crop.origin.y + MARGIN, width, height);
+    let annotation = text(
+        bounds,
+        &mark,
+        Font::Helvetica,
+        FOOTER_SIZE,
+        &NSColor::blackColor(),
+        &NSColor::whiteColor(),
+    );
+    // SAFETY: a plain setter on a new annotation.
+    unsafe { annotation.setAlignment(NSTextAlignment::Right) };
+    add(page, &annotation);
+}
+
+/// A page's mark in the bundle: `Max Muster · Steuernr 12 345/6789 · 3/9`, or `3/9` without an owner.
+pub fn page_mark(owner: Option<&str>, number: usize, total: usize) -> String {
+    match owner {
+        Some(owner) => format!("{owner} · {number}/{total}"),
+        None => format!("{number}/{total}"),
+    }
+}
+
+fn tag_height(size: f64) -> f64 {
+    size * LINE_HEIGHT + INSET_Y
 }
 
 /// One line on white, its right edge at `right` and its top at `top`; returns where its box ends below.
@@ -95,7 +145,7 @@ fn add_tag(
     top: f64,
 ) -> f64 {
     let width = f64::from(metrics::width(font, size as f32, contents)) + INSET_X;
-    let height = size * LINE_HEIGHT + INSET_Y;
+    let height = tag_height(size);
     let bounds = rect(right - width, top - height, width, height);
     add(
         page,

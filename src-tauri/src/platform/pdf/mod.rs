@@ -19,7 +19,7 @@ use objc2_foundation::{NSCopying, NSData, NSDictionary, NSRange, NSSize, NSStrin
 use objc2_pdf_kit::{PDFDisplayBox, PDFDocument, PDFPage};
 
 use crate::error::{AppError, AppResult};
-pub use label::{Label, wrap_note};
+pub use label::{Footer, Label, page_mark, wrap_note};
 use layout::Glyph;
 
 /// A PDF opened by PDFKit.

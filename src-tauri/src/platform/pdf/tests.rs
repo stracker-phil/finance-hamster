@@ -1,6 +1,6 @@
 use super::layout::{self, Glyph};
 use super::write::{self, Font, Page, Run};
-use super::{Label, Part, Pdf, bundle, wrap_note};
+use super::{Footer, Label, Part, Pdf, bundle, page_mark, wrap_note};
 use crate::error::AppError;
 use crate::test_support::statements::{self, demo_month};
 use crate::test_support::temp_config_dir;
@@ -270,6 +270,7 @@ mod bundling {
             label: label.map(|stamp| Label {
                 stamp: stamp.into(),
                 note: vec![],
+                footer: None,
             }),
         }
     }
@@ -280,8 +281,73 @@ mod bundling {
             label: Some(Label {
                 stamp: stamp.into(),
                 note: lines(note),
+                footer: None,
             }),
         }
+    }
+
+    fn footed_part(
+        text: &str,
+        pages: usize,
+        owner: Option<&str>,
+        first: usize,
+        total: usize,
+    ) -> Part {
+        Part {
+            bytes: document(text, pages),
+            label: Some(Label {
+                stamp: "A1 · Anlage".into(),
+                note: vec![],
+                footer: Some(Footer {
+                    owner: owner.map(str::to_string),
+                    first,
+                    total,
+                }),
+            }),
+        }
+    }
+
+    #[test]
+    fn a_page_mark_is_the_number_and_the_total_with_the_owner_in_front_when_given() {
+        assert_eq!(page_mark(None, 3, 9), "3/9");
+        assert_eq!(
+            page_mark(Some("Max Muster · SV-Nr 1234 010180"), 3, 9),
+            "Max Muster · SV-Nr 1234 010180 · 3/9"
+        );
+    }
+
+    #[test]
+    fn a_footer_adds_one_more_annotation_to_every_page_of_the_part() {
+        let footed = bundle(&[footed_part("Alpha", 3, None, 4, 9)]).expect("bundle");
+        let unfooted = bundle(&[part("Alpha", 3, Some("A1 · Anlage"))]).expect("bundle");
+
+        assert_eq!(count(&unfooted, b"/FreeText"), 3 + 3);
+        assert_eq!(count(&footed, b"/FreeText"), 3 + 3 + 3);
+        assert_eq!(Pdf::count_of(&footed), Some(3));
+    }
+
+    #[test]
+    fn the_footer_of_each_page_carries_its_number_in_the_bundle() {
+        let bytes = bundle(&[footed_part("Alpha", 2, None, 3, 5)]).expect("bundle");
+
+        assert!(count(&bytes, b"(3/5)") >= 1);
+        assert!(count(&bytes, b"(4/5)") >= 1);
+        assert_eq!(count(&bytes, b"(1/5)"), 0);
+        assert_eq!(count(&bytes, b"(5/5)"), 0);
+    }
+
+    #[test]
+    fn a_label_without_a_footer_adds_no_page_mark() {
+        let bytes = bundle(&[part("Alpha", 2, Some("A1 · Anlage"))]).expect("bundle");
+
+        assert_eq!(count(&bytes, b"/5)"), 0);
+    }
+
+    #[test]
+    fn a_footer_with_an_owner_still_adds_one_annotation_per_page() {
+        let bytes = bundle(&[footed_part("Alpha", 2, Some("Max Muster"), 1, 2)]).expect("bundle");
+
+        assert_eq!(count(&bytes, b"/FreeText"), 2 + 2 + 2);
     }
 
     fn count(haystack: &[u8], needle: &[u8]) -> usize {
@@ -420,6 +486,7 @@ mod bundling {
             label: Some(Label {
                 stamp: "B2 · KZ 720".into(),
                 note: vec![],
+                footer: None,
             }),
         };
 
