@@ -19,6 +19,9 @@ pub const SETTINGS_CHANGED_EVENT: &str = "settings_changed";
 pub const IMPORT_READY_EVENT: &str = "import_ready";
 /// A dropped invoice PDF was read (or refused); payload `AddReady`.
 pub const ADD_READY_EVENT: &str = "add_ready";
+/// Payload: whether the files dragged over the main window could be dropped there (a PDF among them); false
+/// once they leave or are dropped.
+pub const DROP_HOVER_EVENT: &str = "drop_hover";
 /// No payload; a check of the stored PDFs finished (`integrity::LastCheck`).
 pub const FILES_CHECKED: &str = "files_checked";
 /// No payload; what macOS allows Hamster's notifications changed (`notify::Permission`).

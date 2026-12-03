@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "../api";
 import { Icon, type IconName } from "../components/icons";
@@ -45,26 +45,22 @@ const openSettings = () => {
   api.runCommand("app:settings").catch(showError);
 };
 
-const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
-
-/** Drop target for invoice PDFs. */
-function DropZone() {
+/** Whether a PDF is dragged anywhere over the window; macOS tells Rust, which tells the page. */
+function useDropHover() {
   const [over, setOver] = useState(false);
+  useEffect(() => {
+    const unlisten = api.listen("drop_hover", setOver);
+    return () => void unlisten.then((stop) => stop());
+  }, []);
+  return over;
+}
+
+/** Drop target for PDFs; it lights up while one is dragged anywhere over the window, where every drop lands. */
+function DropZone() {
+  const over = useDropHover();
   const text = useT().shell.sidebar;
   return (
-    <div
-      className={over ? "dropzone dropzone--over" : "dropzone"}
-      onDragOver={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-      }}
-    >
+    <div className={over ? "dropzone dropzone--over" : "dropzone"}>
       <span className="dropzone__icon">
         <Icon name="addDoc" size={18} />
       </span>

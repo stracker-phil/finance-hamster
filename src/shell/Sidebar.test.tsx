@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -103,6 +103,56 @@ describe("Sidebar", () => {
     await userEvent.click(choose);
 
     await waitFor(() => expect(useStore.getState().addPreview).toEqual(preview));
+  });
+
+  describe("drop zone hover", () => {
+    async function dropHoverHandler() {
+      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "drop_hover")).toBe(true));
+      const handler = mocked.listen.mock.calls.find(([name]) => name === "drop_hover")![1] as (over: boolean) => void;
+      return (over: boolean) => {
+        act(() => handler(over));
+      };
+    }
+
+    it("asks to drop a PDF while nothing is dragged over the window", async () => {
+      render(<Sidebar years={[]} />);
+
+      expect(await screen.findByText("Drop a PDF")).toBeTruthy();
+      expect(screen.queryByText("Release to add")).toBeNull();
+    });
+
+    it("asks to release once Rust reports a PDF over the window", async () => {
+      render(<Sidebar years={[]} />);
+      const hover = await dropHoverHandler();
+
+      hover(true);
+
+      expect(screen.getByText("Release to add")).toBeTruthy();
+      expect(screen.queryByText("Drop a PDF")).toBeNull();
+    });
+
+    it("asks to drop a PDF again once Rust reports the drag left", async () => {
+      render(<Sidebar years={[]} />);
+      const hover = await dropHoverHandler();
+
+      hover(true);
+      hover(false);
+
+      expect(screen.getByText("Drop a PDF")).toBeTruthy();
+      expect(screen.queryByText("Release to add")).toBeNull();
+    });
+
+    it("stops listening on unmount", async () => {
+      const unlisten = vi.fn();
+      mocked.listen.mockResolvedValue(unlisten);
+      const { unmount } = render(<Sidebar years={[]} />);
+      await dropHoverHandler();
+
+      unmount();
+
+      await waitFor(() => expect(unlisten).toHaveBeenCalled());
+      mocked.listen.mockResolvedValue(() => {});
+    });
   });
 
   describe("in German", () => {

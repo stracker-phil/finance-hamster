@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -74,24 +74,11 @@ describe("sidebar", () => {
     expect(row("Accounts").getAttribute("aria-current")).toBeNull();
   });
 
-  it("shows the PDF dropzone and switches its text while files are dragged over", () => {
+  it("shows the PDF dropzone", () => {
     render(<Window />);
-    const zone = screen.getByText("Drop a PDF");
 
-    expect(screen.getByText("Statements are recognized; for anything else Hamster asks what it is")).toBeTruthy();
-    fireEvent.dragOver(zone, { dataTransfer: { types: ["Files"] } });
-    expect(screen.getByText("Release to add")).toBeTruthy();
-
-    fireEvent.dragLeave(screen.getByText("Release to add"));
     expect(screen.getByText("Drop a PDF")).toBeTruthy();
-  });
-
-  it("ignores a drag that carries no files", () => {
-    render(<Window />);
-
-    fireEvent.dragOver(screen.getByText("Drop a PDF"), { dataTransfer: { types: ["text/plain"] } });
-
-    expect(screen.queryByText("Release to add")).toBeNull();
+    expect(screen.getByText("Statements are recognized; for anything else Hamster asks what it is")).toBeTruthy();
   });
 });
 

@@ -31,6 +31,8 @@ export interface EventPayloads {
   /** A dropped statement was read, or refused. */
   import_ready: ImportReady;
   add_ready: AddReady;
+  /** Files dragged over the main window could be dropped there (a PDF among them); false once they leave. */
+  drop_hover: boolean;
   /** A check of the stored PDFs finished. */
   files_checked: null;
   /** A shortcut changed; the commands list reads it again. */

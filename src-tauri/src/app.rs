@@ -6,7 +6,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
 use crate::cli::LogLevel;
-use crate::events::DAY_CHANGED_EVENT;
+use crate::events::{DAY_CHANGED_EVENT, DROP_HOVER_EVENT};
 use crate::handlers::handlers;
 use crate::ipc::IpcMessage;
 use crate::lock::MutexExt;
@@ -14,6 +14,18 @@ use crate::state::AppState;
 use crate::{ipc, launch, remote, window};
 
 const MAX_LOG_BYTES: u128 = 5 * 1024 * 1024;
+
+/// Tells the page whether the files dragged over the window could be dropped, so the drop zone lights up.
+fn drop_hover(app: &AppHandle, droppable: bool) {
+    if let Err(e) = app.emit(DROP_HOVER_EVENT, droppable) {
+        log::warn!("Couldn't tell the page about a drag: {e}");
+    }
+}
+
+fn is_pdf(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+}
 
 pub fn start(
     state: AppState,
@@ -49,11 +61,17 @@ pub fn start(
             {
                 api.prevent_close();
             }
-            WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. })
-                if window.label() == window::MAIN =>
-            {
-                crate::statements::commands::dropped(window.app_handle(), paths.clone());
-            }
+            WindowEvent::DragDrop(drag) if window.label() == window::MAIN => match drag {
+                tauri::DragDropEvent::Enter { paths, .. } => {
+                    drop_hover(window.app_handle(), paths.iter().any(|p| is_pdf(p)));
+                }
+                tauri::DragDropEvent::Leave => drop_hover(window.app_handle(), false),
+                tauri::DragDropEvent::Drop { paths, .. } => {
+                    drop_hover(window.app_handle(), false);
+                    crate::statements::commands::dropped(window.app_handle(), paths.clone());
+                }
+                _ => {}
+            },
             // The owner may come back from changing the notifications in System Settings.
             WindowEvent::Focused(true) => {
                 crate::notify::commands::refresh_later(window.app_handle())
