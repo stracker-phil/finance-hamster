@@ -818,32 +818,38 @@ describe("YearPage", () => {
     const names = () => screen.getAllByRole("region", { name: /^KZ / }).map((r) => r.getAttribute("aria-label"));
     const oneGroup = (keys: string[]) => [{ step: 3, title: "Werbungskosten", groups: [{ title: "Allgemein", note: null, keys }] }];
 
-    it("lists every item, also those without entries, in the filing order from Rust, with KZ and legal name", async () => {
+    it("lists exactly the Kennzahlen the filing names, in the filing order, with KZ and legal name", async () => {
       await show({
         state: "closed",
-        filing: oneGroup(["equipment", "empty", "books", "other"]),
+        filing: oneGroup(["equipment", "books", "other"]),
         kennzahlen: [
           kennzahlView({ key: "other", kz: "724", name: "Sonstige Werbungskosten" }),
-          kennzahlView({ key: "empty", kz: "300", name: "Leere Position", rows: [] }),
+          kennzahlView({ key: "unlisted", kz: "300", name: "Nicht aufgeführt" }),
           kennzahlView({ key: "books", kz: "720", name: "Fachliteratur" }),
           kennzahlView({ key: "equipment", kz: "169", name: "Arbeitsmittel" }),
         ],
       });
 
-      expect(names()).toEqual(["KZ 169 Arbeitsmittel", "KZ 300 Leere Position", "KZ 720 Fachliteratur", "KZ 724 Sonstige Werbungskosten"]);
+      expect(names()).toEqual(["KZ 169 Arbeitsmittel", "KZ 720 Fachliteratur", "KZ 724 Sonstige Werbungskosten"]);
       expect(screen.getByText("KZ 720")).toBeTruthy();
     });
 
-    it("shows an item without entries with its zero value to copy and no rows", async () => {
-      await show({ state: "closed", kennzahlen: [kennzahlView({ key: "empty", kz: "300", name: "Leere Position", copy: "0,00", total: "€0.00", rows: [] })] });
+    it("says nothing is to be entered and lists no Kennzahl when the filing is empty", async () => {
+      await show({ state: "closed", filing: [], kennzahlen: [kennzahlView({ key: "empty", kz: "300", name: "Leere Position", copy: "0,00", rows: [] })] });
 
-      const item = within(screen.getByRole("region", { name: "KZ 300 Leere Position" }));
-      expect(item.getByRole("button", { name: "Copy 0,00 for KZ 300" })).toBeTruthy();
-      expect(item.queryByRole("button", { name: /Demo Books Ltd/ })).toBeNull();
+      expect(screen.getByText("Nothing to enter for 2026 yet; fields without an amount stay empty in FinanzOnline.")).toBeTruthy();
+      expect(screen.queryAllByRole("region", { name: /^KZ / })).toEqual([]);
     });
 
-    it("lists every item, also hidden ones without entries", async () => {
-      await show({ state: "closed", kennzahlen: [kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", rows: [], hidden: true })] });
+    it("does not say nothing is to be entered when the filing has Kennzahlen", async () => {
+      await show({ state: "closed", filing: oneGroup(["a"]), kennzahlen: [kennzahlView({ key: "a", kz: "720", name: "Fachliteratur" })] });
+
+      expect(screen.getByRole("region", { name: "KZ 720 Fachliteratur" })).toBeTruthy();
+      expect(screen.queryByText(/Nothing to enter for/)).toBeNull();
+    });
+
+    it("lists a hidden Kennzahl the filing names", async () => {
+      await show({ state: "closed", kennzahlen: [kennzahlView({ key: "union", kz: "300", name: "Gewerkschaftsbeiträge", hidden: true })] });
 
       expect(names()).toEqual(["KZ 300 Gewerkschaftsbeiträge"]);
     });

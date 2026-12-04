@@ -12,6 +12,7 @@ use super::{answers, drift, hidden, summary};
 use crate::date::DateOrder;
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
+use crate::money::parse_cents;
 use crate::payslips;
 use crate::settings::NumberFormat;
 use crate::taxrules::model::{Counts, Item, Ruleset};
@@ -169,7 +170,7 @@ pub struct YearPage {
     pub questions: Vec<QuestionView>,
     pub attention: Vec<AttentionView>,
     pub kennzahlen: Vec<KennzahlView>,
-    /// The Kennzahlen to file, by the L1 form's tabs and headings (ADR 0114).
+    /// The Kennzahlen with a value to enter, by the L1 form's tabs and headings (ADR 0114, ADR 0115).
     pub filing: Vec<FilingTab>,
     /// The keys of `filing` in the form's order.
     pub filing_order: Vec<String>,
@@ -259,16 +260,16 @@ pub fn page(
     for k in &mut kennzahlen {
         k.hidden = hidden.contains(&k.key) && k.rows.is_empty();
     }
-    let filed: Vec<(&str, &str)> = kennzahlen
-        .iter()
-        .filter(|k| !k.hidden)
-        .map(|k| (k.key.as_str(), k.kz.as_str()))
-        .collect();
-    let filing = form::place(&filed);
     let mut attention = facts.attention;
     if row.state == YearState::Closed && filter.is_empty() {
         attention.extend(drift::restore_filed(db, year, &mut kennzahlen)?);
     }
+    let filed: Vec<(&str, &str)> = kennzahlen
+        .iter()
+        .filter(|k| to_file(k))
+        .map(|k| (k.key.as_str(), k.kz.as_str()))
+        .collect();
+    let filing = form::place(&filed);
     Ok(YearPage {
         year,
         ruleset: row.ruleset.clone(),
@@ -291,6 +292,11 @@ pub fn page(
         archived: facts.archived as u32,
         attention,
     })
+}
+
+/// A field left at 0,00 stays empty in FinanzOnline, so it isn't listed for filing (ADR 0115).
+fn to_file(k: &KennzahlView) -> bool {
+    parse_cents(&k.copy).is_some_and(|cents| cents != 0)
 }
 
 /// Today while it is in `year`, else the year's last day.

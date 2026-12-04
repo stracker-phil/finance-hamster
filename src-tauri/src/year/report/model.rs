@@ -424,7 +424,7 @@ mod tests {
     }
 
     #[test]
-    fn every_entered_kennzahl_is_listed_in_filing_order_and_those_without_rows_read_zero() {
+    fn every_entered_kennzahl_is_listed_in_filing_order_and_those_without_rows_are_left_out() {
         let (_dir, db) = two_documents_year();
 
         let report = build(&db, 2026, exported()).unwrap();
@@ -435,16 +435,35 @@ mod tests {
             .filter(|k| !k.reported)
             .map(|k| (k.kz.as_str(), k.copy.as_str()))
             .collect();
-        assert_eq!(
-            entered,
-            [
-                ("720", "46,90"),
-                ("721", "72,00"),
-                ("722", "0,00"),
-                ("724", "0,00")
-            ]
-        );
-        assert!(kz(&report, "722").rows.is_empty());
+        assert_eq!(entered, [("720", "46,90"), ("721", "72,00")]);
+    }
+
+    #[test]
+    fn the_cover_lists_no_kennzahl_with_a_zero_copy_value() {
+        let (_dir, db) = two_documents_year();
+        add_document(&db, "doc-d", |d| {
+            d.state = crate::documents::store::DocState::Draft;
+            d.item_key = Some("parking".into());
+            d.pay_date = Some("2026-03-03".into());
+        });
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        let copies: Vec<(&str, &str)> = report
+            .kennzahlen
+            .iter()
+            .map(|k| (k.kz.as_str(), k.copy.as_str()))
+            .collect();
+        assert_eq!(copies, [("720", "46,90"), ("721", "72,00")]);
+    }
+
+    #[test]
+    fn a_year_without_entries_lists_no_kennzahl_in_the_report() {
+        let (_dir, db) = open_year();
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        assert!(report.kennzahlen.is_empty());
     }
 
     #[test]
@@ -479,6 +498,7 @@ mod tests {
     #[test]
     fn a_kennzahl_that_starts_hidden_is_left_out_while_empty_and_listed_with_an_entry() {
         let (_dir, db) = open_year_with(&commuting_rules());
+        finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
         let listed = |report: &Report| -> Vec<String> {
             report.kennzahlen.iter().map(|k| k.kz.clone()).collect()
         };
@@ -487,17 +507,22 @@ mod tests {
         finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
         let with = build(&db, 2026, exported()).unwrap();
 
-        assert_eq!(listed(&without), ["718", "720", "721", "722", "724", "726"]);
-        assert_eq!(
-            listed(&with),
-            ["718", "916", "720", "721", "722", "724", "726"]
-        );
+        assert_eq!(listed(&without), ["720"]);
+        assert_eq!(listed(&with), ["916", "720"]);
     }
 
     #[test]
     fn kennzahlen_carry_their_tab_and_group_in_form_order() {
-        let (_dir, db) = open_year_with(&commuting_rules());
+        let mut rules = commuting_rules();
+        rules["items"].as_array_mut().unwrap().push(json!({
+            "key": "misc", "kz": "999", "name": "Misc", "section": "main", "kind": "documents"
+        }));
+        let (_dir, db) = open_year_with(&rules);
+        finished(&db, "doc-m", "misc", "2026-10-17", 3_000, 100);
         finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
+        finished(&db, "doc-c", "commuting", "2026-10-15", 10_000, 100);
+        finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
+        finished(&db, "doc-b", "phone", "2026-11-02", 12_000, 60);
 
         let report = build(&db, 2026, exported()).unwrap();
 
@@ -515,9 +540,7 @@ mod tests {
                 (tab, "Pendlerpauschale / Pendlereuro", "916"),
                 (tab, with, "720"),
                 (tab, with, "721"),
-                (tab, with, "722"),
-                (tab, with, "724"),
-                ("Weitere Kennzahlen", "", "726"),
+                ("Weitere Kennzahlen", "", "999"),
             ]
         );
     }
@@ -670,14 +693,13 @@ mod tests {
     }
 
     #[test]
-    fn an_amount_still_missing_its_evidence_is_marked_missing_and_counts_nothing() {
+    fn an_amount_still_missing_its_evidence_counts_nothing_and_is_left_out_of_the_kennzahlen() {
         let (_dir, db) = rich_year();
 
         let report = build(&db, 2026, exported()).unwrap();
 
-        assert_eq!(proofs(&report, "727"), [Proof::Missing]);
-        assert_eq!(kz(&report, "727").rows[0].amount, "0,00");
-        assert_eq!(kz(&report, "727").copy, "0,00");
+        assert!(report.kennzahlen.iter().all(|k| k.kz != "727"));
+        assert_eq!(report.total, "179,90");
         assert_eq!(report.receipts.len(), 4);
     }
 

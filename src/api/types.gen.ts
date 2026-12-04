@@ -1651,7 +1651,7 @@ pauschaleNote: string | null,
  */
 refundEstimate: RefundEstimate | null, questions: Array<QuestionView>, attention: Array<AttentionView>, kennzahlen: Array<KennzahlView>, 
 /**
- * The Kennzahlen to file, by the L1 form's tabs and headings (ADR 0114).
+ * The Kennzahlen with a value to enter, by the L1 form's tabs and headings (ADR 0114, ADR 0115).
  */
 filing: Array<FilingTab>, 
 /**

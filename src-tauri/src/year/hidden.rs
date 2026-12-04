@@ -513,6 +513,11 @@ mod tests {
     #[test]
     fn a_hidden_kennzahl_without_rows_stays_on_the_page_but_off_the_filing_order() {
         let (_dir, db) = open_year();
+        add_document(&db, "doc-b", |d| {
+            d.pay_date = Some("2026-11-02".into());
+            d.paid_cents = Some(12_000);
+            d.item_key = Some("phone".into());
+        });
         hide(&db, 2026, "books");
 
         let year_page = page_of(&db);
@@ -523,10 +528,7 @@ mod tests {
             .find(|k| k.key == "books")
             .unwrap();
         assert!(books.hidden);
-        assert_eq!(
-            year_page.filing_order,
-            ["phone", "tips", "parking", "employer"]
-        );
+        assert_eq!(year_page.filing_order, ["phone"]);
     }
 
     #[test]
@@ -541,15 +543,17 @@ mod tests {
 
         let year_page = page_of(&db);
 
-        assert_eq!(
-            year_page.filing_order,
-            ["books", "phone", "tips", "parking", "employer"]
-        );
+        assert_eq!(year_page.filing_order, ["books"]);
     }
 
     #[test]
-    fn a_kennzahl_that_starts_hidden_joins_the_filing_order_once_shown() {
+    fn showing_a_kennzahl_that_starts_hidden_leaves_the_filing_order_to_the_amounts() {
         let (_dir, db) = open_year_with(&phone_starts_hidden());
+        add_document(&db, "doc-a", |d| {
+            d.pay_date = Some("2026-10-14".into());
+            d.paid_cents = Some(4_690);
+            d.item_key = Some("books".into());
+        });
         let before = page_of(&db);
         set_shown(&db, &phone_starts_hidden_ruleset(), 2026, "phone", true).unwrap();
 
@@ -563,15 +567,9 @@ mod tests {
                 .hidden
         };
         assert!(phone_hidden(&before));
-        assert_eq!(
-            before.filing_order,
-            ["books", "tips", "parking", "employer"]
-        );
+        assert_eq!(before.filing_order, ["books"]);
         assert!(!phone_hidden(&after));
-        assert_eq!(
-            after.filing_order,
-            ["books", "phone", "tips", "parking", "employer"]
-        );
+        assert_eq!(after.filing_order, ["books"]);
     }
 
     #[test]

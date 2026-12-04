@@ -287,13 +287,14 @@ function Categories({ year, items, open }: { year: number; items: KennzahlView[]
   );
 }
 
-/** The Kennzahlen to file under the L1 form's tabs and headings, in its order, with 0,00 where nothing counts. */
+/** The Kennzahlen with a value to enter, under the L1 form's tabs and headings, in its order. */
 function FinanzOnline({ year, items, filing, pauschaleNote }: { year: number; items: KennzahlView[]; filing: FilingTab[]; pauschaleNote: string | null }) {
   const byKey = new Map(items.map((item) => [item.key, item]));
   const text = useT().pages.year;
   return (
     <>
       {pauschaleNote && <p className="add-doc__hint year-pauschale">{pauschaleNote}</p>}
+      {filing.length === 0 && <p className="add-doc__hint year-pauschale">{text.nothingToFile(year)}</p>}
       {filing.map((tab) => (
         <section key={tab.title} className="filing-tab" aria-label={tab.title}>
           <h3 className="filing-tab__title">

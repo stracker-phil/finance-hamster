@@ -2354,15 +2354,23 @@ fn the_filing_order_follows_the_form_whatever_the_rules_order_or_the_numbers() {
     set(&mut reordered, "/items/3/kz", json!("169"));
     set(&mut reordered, "/items/5/kz", json!("99"));
     let (_dir, db) = open_year_with(&reordered);
+    finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
+    finished(&db, "doc-b", "phone", "2026-11-02", 12_000, 60);
+    add_lines(
+        &db,
+        &[
+            debit("l-tips", "2026-09-09", -5_000, "Lastschrift COPYSHOP"),
+            debit("l-park", "2026-08-20", -2_500, "Parkhaus Mitte"),
+        ],
+    );
+    decide(&db, "l-tips", Action::Anv, Some("tips"));
+    decide(&db, "l-park", Action::Anv, Some("parking"));
 
     let page = year_page(&db);
 
     let shown: Vec<&str> = page.kennzahlen.iter().map(|k| k.key.as_str()).collect();
     assert_eq!(shown, ["books", "phone", "tips", "parking", "employer"]);
-    assert_eq!(
-        page.filing_order,
-        ["phone", "tips", "parking", "books", "employer"]
-    );
+    assert_eq!(page.filing_order, ["phone", "tips", "parking", "books"]);
     let placed: Vec<(Option<u32>, &str, Vec<(&str, Vec<&str>)>)> = page
         .filing
         .iter()
@@ -2382,25 +2390,89 @@ fn the_filing_order_follows_the_form_whatever_the_rules_order_or_the_numbers() {
         .collect();
     assert_eq!(
         placed,
+        [(
+            Some(3),
+            "Pendlerpauschale/-euro, Werbungskosten",
+            vec![
+                ("Pendlerpauschale / Pendlereuro", vec!["phone"]),
+                (
+                    "Werbungskosten ohne Anrechnung auf das Werbungskostenpauschale",
+                    vec!["tips"]
+                ),
+                (
+                    "Werbungskosten mit Anrechnung auf das Werbungskostenpauschale",
+                    vec!["parking", "books"]
+                ),
+            ]
+        ),]
+    );
+}
+
+#[test]
+fn a_kennzahl_without_rows_is_listed_in_the_categories_but_not_for_filing() {
+    let (_dir, db) = open_year();
+    finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
+
+    let page = year_page(&db);
+
+    assert_eq!(
+        kennzahlen(&page),
         [
-            (
-                Some(3),
-                "Pendlerpauschale/-euro, Werbungskosten",
-                vec![
-                    ("Pendlerpauschale / Pendlereuro", vec!["phone"]),
-                    (
-                        "Werbungskosten ohne Anrechnung auf das Werbungskostenpauschale",
-                        vec!["tips"]
-                    ),
-                    (
-                        "Werbungskosten mit Anrechnung auf das Werbungskostenpauschale",
-                        vec!["parking", "books"]
-                    ),
-                ]
-            ),
-            (None, "Other Kennzahlen", vec![("", vec!["employer"])]),
+            ("720", "46,90"),
+            ("721", "0,00"),
+            ("722", "0,00"),
+            ("724", "0,00"),
+            ("726", "0,00")
         ]
     );
+    assert_eq!(page.filing_order, ["books"]);
+    let filed: Vec<&str> = page
+        .filing
+        .iter()
+        .flat_map(|tab| &tab.groups)
+        .flat_map(|group| group.keys.iter().map(String::as_str))
+        .collect();
+    assert_eq!(filed, ["books"]);
+}
+
+#[test]
+fn a_year_without_entries_has_nothing_to_file_and_still_lists_every_category() {
+    let (_dir, db) = open_year();
+
+    let page = year_page(&db);
+
+    assert_eq!(page.kennzahlen.len(), 5);
+    assert!(page.filing.is_empty());
+    assert!(page.filing_order.is_empty());
+}
+
+#[test]
+fn a_kennzahl_whose_rows_sum_to_zero_is_left_out_of_the_filing_order() {
+    let (_dir, db) = open_year();
+    finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
+    add_document(&db, "doc-d", |d| {
+        d.state = DocState::Draft;
+        d.item_key = Some("phone".into());
+        d.pay_date = Some("2026-11-02".into());
+    });
+
+    let page = year_page(&db);
+
+    assert_eq!(rows_of(&page, "721").len(), 1);
+    assert_eq!(amounts(rows_of(&page, "721")), ["€0.00"]);
+    assert_eq!(page.filing_order, ["books"]);
+}
+
+#[test]
+fn a_closed_year_judges_what_to_file_by_the_values_it_was_filed_with() {
+    let (_dir, db) = closed_subscription_year();
+    drop_the_subscriptions_item(&db);
+
+    let page = year_page(&db);
+
+    assert_eq!(page.state, YearState::Closed);
+    assert!(kennzahlen(&page).contains(&("722", "40,00")));
+    assert_eq!(page.filing_order, ["books", "tips"]);
 }
 
 #[test]
@@ -2520,52 +2592,42 @@ fn a_kennzahl_serializes_its_link_label_as_link() {
 #[test]
 fn a_kennzahl_that_starts_hidden_and_is_empty_is_off_the_filing_order() {
     let (_dir, db) = open_year_with(&commuting_rules());
+    finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
+    finished(&db, "doc-c", "commuting", "2026-10-15", 10_000, 100);
 
     let page = year_page(&db);
 
     let euro = page.kennzahlen.iter().find(|k| k.key == "commuter-euro");
     assert!(euro.unwrap().hidden);
-    assert_eq!(
-        page.filing_order,
-        ["commuting", "books", "phone", "tips", "parking", "employer"]
-    );
+    assert_eq!(page.filing_order, ["commuting", "books"]);
 }
 
 #[test]
 fn a_kennzahl_that_starts_hidden_is_listed_once_it_has_an_entry() {
     let (_dir, db) = open_year_with(&commuting_rules());
     finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
+    finished(&db, "doc-a", "books", "2026-10-14", 4_690, 100);
 
     let page = year_page(&db);
 
     let euro = page.kennzahlen.iter().find(|k| k.key == "commuter-euro");
     assert!(!euro.unwrap().hidden);
-    assert_eq!(
-        page.filing_order,
-        [
-            "commuting",
-            "commuter-euro",
-            "books",
-            "phone",
-            "tips",
-            "parking",
-            "employer"
-        ]
-    );
+    assert_eq!(page.filing_order, ["commuter-euro", "books"]);
 }
 
 #[test]
-fn a_kennzahl_hidden_by_the_owner_is_left_off_the_filing_order_until_shown_again() {
+fn hiding_a_kennzahl_never_changes_what_is_listed_for_filing() {
     let (_dir, db) = open_year_with(&commuting_rules());
+    finished(&db, "doc-b", "phone", "2026-11-02", 12_000, 60);
     let ruleset: Ruleset = serde_json::from_value(commuting_rules()).unwrap();
+    let before = year_page(&db).filing_order;
     super::hidden::set_shown(&db, &ruleset, 2026, "phone", false).unwrap();
+    super::hidden::set_shown(&db, &ruleset, 2026, "books", false).unwrap();
+
     let hidden = year_page(&db).filing_order;
-    super::hidden::set_shown(&db, &ruleset, 2026, "phone", true).unwrap();
 
-    let shown = year_page(&db).filing_order;
-
-    assert!(!hidden.contains(&"phone".to_string()), "{hidden:?}");
-    assert!(shown.contains(&"phone".to_string()), "{shown:?}");
+    assert_eq!(before, ["phone"]);
+    assert_eq!(hidden, ["phone"]);
 }
 
 #[test]
