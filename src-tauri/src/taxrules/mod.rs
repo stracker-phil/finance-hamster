@@ -181,6 +181,28 @@ fn with_rules(
     }
 }
 
+/// The row on the newer built-in version when it is open, follows the built-in rules and that version passes
+/// the checks; otherwise the row as it is.
+pub(crate) fn with_newer_builtin(
+    row: &TaxYearRow,
+    used: &BTreeSet<String>,
+    now: i64,
+) -> TaxYearRow {
+    if row.state != YearState::Open || row.rules_source != RulesSource::Builtin {
+        return row.clone();
+    }
+    match pending_builtin(row, used) {
+        Some((text, Ok(next))) => with_rules(
+            row,
+            next.ruleset,
+            text.to_string(),
+            RulesSource::Builtin,
+            now,
+        ),
+        _ => row.clone(),
+    }
+}
+
 /// Moves every open year that follows the built-in rules to a newer built-in version, as one undoable change.
 /// A version that fails the checks is left for Settings to explain.
 pub fn adopt_builtin(db: &Db, now: i64) -> AppResult<Option<Written>> {
@@ -188,21 +210,11 @@ pub fn adopt_builtin(db: &Db, now: i64) -> AppResult<Option<Written>> {
     let mut changes = Vec::new();
     let mut names = Vec::new();
     for row in db.read(taxyears::rows)? {
-        if row.state != YearState::Open || row.rules_source != RulesSource::Builtin {
-            continue;
+        let after = with_newer_builtin(&row, &used, now);
+        if after.ruleset != row.ruleset {
+            changes.push(Change::update(taxyears::TABLE, &row, &after)?);
+            names.push(after.ruleset);
         }
-        let Some((text, Ok(next))) = pending_builtin(&row, &used) else {
-            continue;
-        };
-        let after = with_rules(
-            &row,
-            next.ruleset.clone(),
-            text.to_string(),
-            RulesSource::Builtin,
-            now,
-        );
-        changes.push(Change::update(taxyears::TABLE, &row, &after)?);
-        names.push(next.ruleset);
     }
     if changes.is_empty() {
         return Ok(None);

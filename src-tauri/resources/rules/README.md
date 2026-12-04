@@ -11,6 +11,7 @@ editing it here and releasing. Bump `ruleset` (`2026 v4` → `2026 v5`) with eve
 | Open, built-in rules | At launch the year takes on a newer version of its file, after the checks below. |
 | Open, the owner's version | A value changed in Settings → Tax Rules (or JSON saved there) made it the owner's. A newer built-in version is offered, never applied by itself. |
 | Closed | The year keeps a frozen copy; nothing changes it. |
+| Reopened | A year that follows the built-in rules takes on a newer built-in version in the same step. |
 
 - **Start <year>** in Settings begins the next year from its built-in file, or as a copy of the newest year.
 - **Import JSON…** in Settings takes a file like these for the year it names: it replaces an open year's rules or

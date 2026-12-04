@@ -246,7 +246,8 @@ pub fn close(
     )
 }
 
-/// Opens a closed year again; its snapshots stay.
+/// Opens a closed year again; its snapshots stay. A year that follows the built-in rules takes on a newer
+/// built-in version in the same step, as launching would have while it was closed.
 pub fn reopen(db: &Db, year: i32, source: Source) -> AppResult<Written> {
     let before = year_row(db, year)?;
     if before.state == YearState::Open {
@@ -255,11 +256,14 @@ pub fn reopen(db: &Db, year: i32, source: Source) -> AppResult<Written> {
             "Das Steuerjahr {year} ist offen"
         )));
     }
-    let after = TaxYearRow {
+    let opened = TaxYearRow {
         state: YearState::Open,
         closed_at: None,
         ..before.clone()
     };
+    let used = db.read(crate::taxrules::used_keys)?;
+    let after =
+        crate::taxrules::with_newer_builtin(&opened, &used, chrono::Utc::now().timestamp_millis());
     db.write(
         Op::new(
             crate::tr!("Reopen Tax Year {year}", "Steuerjahr {year} wieder öffnen"),
@@ -798,6 +802,101 @@ mod tests {
         assert_eq!(written.label, "Reopen Tax Year 2026");
         assert_eq!(year_state(&db), (YearState::Open, None));
         assert_eq!(snapshots(&db).len(), 1);
+    }
+
+    fn bundled_2026() -> &'static str {
+        crate::taxrules::files::bundled(2026).unwrap()
+    }
+
+    fn bundled_2026_version() -> String {
+        crate::taxrules::check::read(bundled_2026(), &std::collections::BTreeSet::new())
+            .unwrap()
+            .ruleset
+    }
+
+    /// The bundled 2026 rules with an older version name.
+    fn older_2026_text() -> String {
+        let mut rules: serde_json::Value = serde_json::from_str(bundled_2026()).unwrap();
+        crate::test_support::rules::set(&mut rules, "/ruleset", serde_json::json!("2026 v0"));
+        crate::test_support::rules::rules_text(&rules)
+    }
+
+    fn closed_2026_row(source: taxyears::RulesSource) -> TaxYearRow {
+        TaxYearRow {
+            state: YearState::Closed,
+            closed_at: Some(500),
+            rules_source: source,
+            ..TaxYearRow::new(2026, "2026 v0".into(), older_2026_text(), 1)
+        }
+    }
+
+    fn db_with_row(row: &TaxYearRow) -> (tempfile::TempDir, Db) {
+        let (dir, db) = crate::statements::import_tests::open_with_accounts();
+        crate::year::tests::insert(&db, taxyears::TABLE, row);
+        (dir, db)
+    }
+
+    fn stored_2026(db: &Db) -> TaxYearRow {
+        db.read(|c| taxyears::row(c, 2026)).unwrap().unwrap()
+    }
+
+    #[test]
+    fn reopening_a_built_in_year_moves_it_to_the_newer_built_in_rules_in_one_op() {
+        let closed = closed_2026_row(taxyears::RulesSource::Builtin);
+        let (_dir, db) = db_with_row(&closed);
+
+        reopen(&db, 2026, Source::Ui).unwrap();
+
+        let reopened = stored_2026(&db);
+        assert_eq!(reopened.state, YearState::Open);
+        assert_eq!(reopened.closed_at, None);
+        assert_eq!(reopened.ruleset, bundled_2026_version());
+        assert_eq!(reopened.rules, bundled_2026());
+        assert_eq!(reopened.rules_source, taxyears::RulesSource::Builtin);
+
+        db.undo().unwrap().unwrap();
+
+        assert_eq!(stored_2026(&db), closed);
+    }
+
+    #[test]
+    fn reopening_a_year_with_own_rules_keeps_them() {
+        let closed = closed_2026_row(taxyears::RulesSource::Own);
+        let (_dir, db) = db_with_row(&closed);
+
+        reopen(&db, 2026, Source::Ui).unwrap();
+
+        assert_eq!(
+            stored_2026(&db),
+            TaxYearRow {
+                state: YearState::Open,
+                closed_at: None,
+                ..closed
+            }
+        );
+    }
+
+    #[test]
+    fn reopening_keeps_the_old_built_in_rules_when_the_newer_version_fails_the_checks() {
+        let (_dir, db) = crate::statements::import_tests::open_with_accounts();
+        add_document(&db, "doc-retired", |d| {
+            d.item_key = Some("item_missing_from_bundled_rules".into());
+            d.pay_date = Some("2026-03-03".into());
+            d.paid_cents = Some(1_000);
+        });
+        let closed = closed_2026_row(taxyears::RulesSource::Builtin);
+        crate::year::tests::insert(&db, taxyears::TABLE, &closed);
+
+        reopen(&db, 2026, Source::Ui).unwrap();
+
+        assert_eq!(
+            stored_2026(&db),
+            TaxYearRow {
+                state: YearState::Open,
+                closed_at: None,
+                ..closed
+            }
+        );
     }
 
     #[test]
