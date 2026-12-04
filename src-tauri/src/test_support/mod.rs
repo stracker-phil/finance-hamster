@@ -5,6 +5,8 @@ pub mod demo;
 #[cfg(any(test, feature = "test-util"))]
 mod fixtures;
 #[cfg(test)]
+pub mod rates;
+#[cfg(test)]
 pub mod rules;
 #[cfg(any(test, debug_assertions, feature = "test-util"))]
 pub mod statements;

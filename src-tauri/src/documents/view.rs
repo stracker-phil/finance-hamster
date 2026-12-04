@@ -11,10 +11,11 @@ use super::payments::{self, LineChoice};
 use super::standing::StandingView;
 use super::store::{self, DocState, DocumentRow, VendorRow};
 use super::title_of;
-use crate::date::DateOrder;
+use crate::date::{self, DateOrder};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::money::{Money, format_money, format_plain};
+use crate::rates;
 use crate::rules::{self, ItemOption};
 use crate::settings::NumberFormat;
 use crate::statements::store::{self as statements, TransactionRow};
@@ -62,6 +63,9 @@ pub struct DocumentView {
     pub note: String,
     pub invoice_amount: Option<String>,
     pub invoice_currency: String,
+    /// The ECB rate of a foreign invoice currency on the payment day, else the invoice day, with the invoice amount
+    /// in euros (ADR 0117): `ECB reference rate of 22 Jan 2026: 1 EUR = 1.1720 USD · 48.00 USD ≈ €40.96`.
+    pub invoice_rate: Option<String>,
     /// The facts still missing before it can be finished, e.g. `payment date`.
     pub missing: Vec<String>,
     /// `3 Apr 2026`, while finished.
@@ -73,6 +77,47 @@ pub struct DocumentView {
     pub depreciation: Option<DepreciationView>,
     /// The other years of a standing invoice, and whether it can continue into the next.
     pub standing: StandingView,
+}
+
+fn invoice_rate(doc: &DocumentRow, format: NumberFormat, order: DateOrder) -> Option<String> {
+    let currency = doc
+        .invoice_currency
+        .as_deref()
+        .filter(|c| !c.eq_ignore_ascii_case("EUR"))?;
+    let day = doc
+        .pay_date
+        .as_deref()
+        .or(doc.invoice_date.as_deref())
+        .and_then(date::parse)?;
+    if rates::settled_through().is_none_or(|settled| day > settled) {
+        let day = date::day_month_year(day, order);
+        return Some(tr!(
+            "No ECB rate for {day} yet",
+            "Noch kein EZB-Kurs für den {day}"
+        ));
+    }
+    let rate = rates::current().ecb(currency, day)?;
+    let on = date::day_month_year(rate.day, order);
+    let per_euro = match format {
+        NumberFormat::CommaDecimal => rate.per_euro.replace('.', ","),
+        NumberFormat::DotDecimal => rate.per_euro.clone(),
+    };
+    let line = tr!(
+        "ECB reference rate of {on}: 1 EUR = {per_euro} {currency}",
+        "EZB-Referenzkurs vom {on}: 1 EUR = {per_euro} {currency}"
+    );
+    let converted = doc.invoice_cents.and_then(|cents| {
+        let eur = rate.to_eur_cents(cents)?;
+        Some(format!(
+            "{} {currency} ≈ {}",
+            format_plain(cents, format),
+            format_money(&Money::eur(eur), format)
+        ))
+    });
+    Some(match converted {
+        Some(converted) => format!("{line} · {converted}"),
+        None => line,
+    })
 }
 
 fn year_of(date: &str) -> Option<i32> {
@@ -263,6 +308,7 @@ pub fn document(
         note: doc.note.clone(),
         invoice_amount: doc.invoice_cents.map(|c| format_plain(c, format)),
         invoice_currency: doc.invoice_currency.clone().unwrap_or_else(|| "EUR".into()),
+        invoice_rate: invoice_rate(&doc, format, order),
         missing,
         finished_on: on(doc.finished_at),
         excluded_on: on(doc.excluded_at),

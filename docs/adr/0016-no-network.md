@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-13). Inherited from the family catalog (app-blueprint: `network-policy`); reference implementation: TimeTracker ADR 0013.
+Accepted (2026-11-13); superseded in part by 0117 (the ECB rates). Inherited from the family catalog (app-blueprint: `network-policy`); reference implementation: TimeTracker ADR 0013.
 
 ## Context
 

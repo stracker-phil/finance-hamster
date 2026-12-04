@@ -35,6 +35,8 @@ export interface EventPayloads {
   drop_hover: boolean;
   /** A check of the stored PDFs finished. */
   files_checked: null;
+  /** Newer ECB rates arrived; a document showing a rate reads it again. */
+  rates_changed: null;
   /** A shortcut changed; the commands list reads it again. */
   commands_changed: null;
   /** What macOS allows Hamster's notifications changed. */

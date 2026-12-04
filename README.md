@@ -34,7 +34,7 @@ support. To build it or port it, point a coding agent at [AGENTS.md](AGENTS.md).
   charge at another amount asks: a new price, a one-off, or not this subscription. A subscription takes one
   charge per period, so a second charge the next day isn't mistaken for it.
 - **Invoices:** drop an invoice PDF and Hamster reads the vendor, amount and date, and finds the bank line
-  that paid it. Finished documents are locked; deleting one needs a reason and is logged.
+  that paid it. An invoice in another currency shows the ECB reference rate of its payment day and its euro amount. Finished documents are locked; deleting one needs a reason and is logged.
 - **The tax year:** expenses recorded in plain categories with examples ("Computer, phone & software"), the
   home office days as one number, and a FinanzOnline view that turns them into one copy value per Kennzahl and
   works out what the tax office makes of them. The rules are built into the app for each year (kept up to date,
@@ -58,8 +58,9 @@ All screenshots show made-up demo data from the debug build (`scripts/dev/screen
 
 ## Privacy and persistence
 
-- **No network at all:** the app contains no HTTP client, and a test checks the dependency tree for one. PDF
-  text and previews come from macOS's own PDFKit.
+- **One network request, nothing sent:** the app only fetches the ECB's euro reference rates (the request
+  carries a date, nothing else); a test checks the dependency tree for any other network crate. PDF text and
+  previews come from macOS's own PDFKit.
 - **One folder per profile:** a profile's data is one SQLite file plus the original PDFs in
   `~/Library/Application Support/com.philippstracker.hamster/profiles/<id>/`. Original PDFs are never
   modified.
@@ -93,6 +94,8 @@ The app binary is also its command line, and talks to the running app.
 | `hamster show`, `focus`, `hide`, `quit` | shows the window (`focus` also brings it to the front), hides it, quits |
 | `hamster commands` | every command with its id and shortcut |
 | `hamster run <command-id>` | runs a command as its menu item would, e.g. `go:statements`, `app:settings` |
+| `hamster link [--markdown]` | a link to the page the window shows (`--markdown`: as `[title](url)`) |
+| `hamster open <url>` | opens a `finance-hamster://` link; starts Hamster when it isn't running |
 | `hamster profile [list]` | every profile; `*` marks the one Hamster opens |
 | `hamster profile switch <name>` | opens that profile; a running Hamster switches to it in place |
 | `hamster profile add <name> [--switch]` | adds an empty profile, and with `--switch` opens it |

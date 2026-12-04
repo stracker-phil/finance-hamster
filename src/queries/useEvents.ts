@@ -26,6 +26,7 @@ export const INVALIDATIONS: Partial<Record<EventName, QueryKey[]>> = {
   // Every view Rust formats follows the language, its number format included.
   settings_changed: [[]],
   files_checked: [FILE_CHECK_KEY, STATUS_KEY],
+  rates_changed: [DOCUMENT_KEY],
   commands_changed: [COMMANDS_KEY],
   profiles_changed: [PROFILES_KEY],
   notifications_changed: [NOTIFICATIONS_KEY, TODAY_KEY],

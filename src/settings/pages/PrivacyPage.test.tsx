@@ -173,10 +173,11 @@ describe("PrivacyPage", () => {
     });
   });
 
-  it("states that Hamster uses no internet", () => {
+  it("states that the only internet access is for ECB rates", () => {
     renderWithQuery(<PrivacyPage />);
 
     expect(screen.getByText("Internet access")).toBeTruthy();
-    expect(screen.getByText("None")).toBeTruthy();
+    expect(screen.getByText("ECB rates only")).toBeTruthy();
+    expect(screen.queryByText("None")).toBeNull();
   });
 });

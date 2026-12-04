@@ -28,6 +28,7 @@ pub mod payslips;
 pub mod platform;
 pub mod preview;
 pub mod profiles;
+pub mod rates;
 pub mod reminders;
 mod remote;
 pub mod review;

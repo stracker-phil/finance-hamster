@@ -24,6 +24,8 @@ pub const ADD_READY_EVENT: &str = "add_ready";
 pub const DROP_HOVER_EVENT: &str = "drop_hover";
 /// No payload; a check of the stored PDFs finished (`integrity::LastCheck`).
 pub const FILES_CHECKED: &str = "files_checked";
+/// No payload; newer ECB rates arrived (`rates::refresh`), so a document showing a rate is stale.
+pub const RATES_CHANGED: &str = "rates_changed";
 /// No payload; what macOS allows Hamster's notifications changed (`notify::Permission`).
 pub const NOTIFICATIONS_CHANGED: &str = "notifications_changed";
 /// No payload; a shortcut changed (`commands::keys`).

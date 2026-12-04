@@ -1,0 +1,14 @@
+//! The one rates fixture every test that installs rates uses: the global is shared by parallel tests.
+
+/// ECB API CSV: USD on 21..23 Jan 2026 and JPY on 21..23 and 26 Jan 2026 (so Monday the 26th is the newest
+/// day and the weekend of 24..25 Jan has no quote of its own).
+pub const FIXTURE: &str = "\
+KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE
+EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-01-21,1.1739
+EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-01-22,1.1720
+EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-01-23,1.1742
+EXR.D.JPY.EUR.SP00.A,D,JPY,EUR,SP00,A,2026-01-21,183.45
+EXR.D.JPY.EUR.SP00.A,D,JPY,EUR,SP00,A,2026-01-22,184.01
+EXR.D.JPY.EUR.SP00.A,D,JPY,EUR,SP00,A,2026-01-23,184.52
+EXR.D.JPY.EUR.SP00.A,D,JPY,EUR,SP00,A,2026-01-26,184.90
+";

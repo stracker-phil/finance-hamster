@@ -1,14 +1,14 @@
-//! ADR 0016: the crate makes no network request, so no network crate may be declared or resolved.
+//! ADR 0016, ADR 0117: the only network request is ureq's fetch of the ECB rates (`rates.rs`), so no other
+//! network crate may be declared or resolved.
 
 use std::path::Path;
 use std::process::Command;
 
 const MANIFEST_DIR: &str = env!("CARGO_MANIFEST_DIR");
 
-const BANNED_CRATES: [&str; 11] = [
+const BANNED_CRATES: [&str; 10] = [
     "reqwest",
     "hyper",
-    "ureq",
     "isahc",
     "surf",
     "attohttpc",

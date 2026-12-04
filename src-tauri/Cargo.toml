@@ -47,6 +47,8 @@ sha2 = "0.10"
 # Reads whether notifications are allowed and persistent (ADR 0093).
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNUserNotificationCenter", "UNNotificationSettings"] }
 block2 = "0.6"
+# Fetches the ECB reference rates, the only network request (ADR 0117).
+ureq = "3"
 
 [features]
 # Exposes test helpers to integration tests in tests/.

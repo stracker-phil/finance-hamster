@@ -411,6 +411,11 @@ items: Array<ItemOption>, itemKey: string | null, workShare: number,
  */
 estimate: Estimate | null, note: string, invoiceAmount: string | null, invoiceCurrency: string, 
 /**
+ * The ECB rate of a foreign invoice currency on the payment day, else the invoice day, with the invoice amount
+ * in euros (ADR 0117): `ECB reference rate of 22 Jan 2026: 1 EUR = 1.1720 USD · 48.00 USD ≈ €40.96`.
+ */
+invoiceRate: string | null, 
+/**
  * The facts still missing before it can be finished, e.g. `payment date`.
  */
 missing: Array<string>, 

@@ -585,6 +585,34 @@ describe("DocumentForm", () => {
     });
   });
 
+  describe("invoice rate", () => {
+    const rate = "1 USD = 0.9397 EUR (ECB, 10 Nov 2026)";
+
+    it("shows the rate line below the invoice amount while the section is open", () => {
+      renderForm({ invoiceAmount: "129.00", invoiceCurrency: "USD", invoiceRate: rate });
+
+      expect(screen.getByText(rate)).toBeTruthy();
+    });
+
+    it("shows no line when Rust sends no rate", () => {
+      renderForm({ invoiceAmount: "129.00", invoiceCurrency: "USD", invoiceRate: null });
+
+      expect(screen.getByLabelText("Invoice amount")).toBeTruthy();
+      expect(screen.queryByText(/ECB/)).toBeNull();
+    });
+
+    it("hides the line while the section is folded and shows it again when reopened", async () => {
+      renderForm({ invoiceAmount: "129.00", invoiceCurrency: "USD", invoiceRate: rate });
+      const toggle = screen.getByRole("button", { name: "More: invoice amount" });
+
+      await userEvent.click(toggle);
+      expect(screen.queryByText(rate)).toBeNull();
+
+      await userEvent.click(toggle);
+      expect(screen.getByText(rate)).toBeTruthy();
+    });
+  });
+
   describe("Exclude Document…", () => {
     it("asks to exclude when clicked", async () => {
       renderForm();

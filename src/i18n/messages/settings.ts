@@ -194,7 +194,7 @@ export const settings = both(
     },
     privacy: {
       label: "Privacy & Data",
-      intro: "Everything stays on this Mac in one folder. Hamster contains no network code, so nothing can leave it.",
+      intro: "Everything stays on this Mac in one folder. Hamster sends none of it anywhere; it only fetches the ECB's exchange rates.",
       dataFolder: "Data folder",
       location: "Location",
       documents: "Documents and statements",
@@ -228,8 +228,8 @@ export const settings = both(
       unknownDescription: "Time Machine isn't set up, or can't be asked.",
       network: "Network",
       internet: "Internet access",
-      internetDescription: "Hamster contains no network code. Invoice text is read on this Mac.",
-      none: "None",
+      internetDescription: "Once a day the ECB's reference rates, from data-api.ecb.europa.eu; the request carries only a date. Invoice text is read on this Mac.",
+      ecbOnly: "ECB rates only",
     },
     appearance: {
       label: "Appearance",
@@ -500,7 +500,7 @@ export const settings = both(
     },
     privacy: {
       label: "Datenschutz & Daten",
-      intro: "Alles bleibt auf diesem Mac in einem Ordner. Hamster enthält keinen Netzwerkcode, nichts kann ihn verlassen.",
+      intro: "Alles bleibt auf diesem Mac in einem Ordner. Hamster schickt nichts davon weg; es lädt nur die Wechselkurse der EZB.",
       dataFolder: "Datenordner",
       location: "Ort",
       documents: "Belege und Kontoauszüge",
@@ -534,8 +534,8 @@ export const settings = both(
       unknownDescription: "Time Machine ist nicht eingerichtet oder kann nicht gefragt werden.",
       network: "Netzwerk",
       internet: "Internetzugang",
-      internetDescription: "Hamster enthält keinen Netzwerkcode. Rechnungstext wird auf diesem Mac gelesen.",
-      none: "Keiner",
+      internetDescription: "Einmal täglich die EZB-Referenzkurse von data-api.ecb.europa.eu; die Anfrage enthält nur ein Datum. Rechnungstext wird auf diesem Mac gelesen.",
+      ecbOnly: "Nur EZB-Kurse",
     },
     appearance: {
       label: "Darstellung",

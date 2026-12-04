@@ -155,6 +155,7 @@ export function DocumentForm({ doc, onExclude }: { doc: DocumentView; onExclude:
             <FieldError message={errors["document.invoice"]} />
           </div>
         )}
+        {moreOpen && doc.invoiceRate && <p className="add-doc__hint doc-form__rate">{doc.invoiceRate}</p>}
       </fieldset>
       {doc.state !== "excluded" && <StandingInvoice doc={doc} />}
       {doc.state !== "excluded" && (

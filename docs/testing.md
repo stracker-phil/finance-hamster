@@ -39,7 +39,9 @@ step.
 - **Parsers** are tested against synthetic statements in the bank's layout (`test_support/statements.rs`):
   balance check, a tampered copy, card and FX lines, a gap in the chain. Real sample statements never enter
   the repo; `HAMSTER_REAL_FIXTURES=<dir>` runs an ignored test against local copies.
-- **No network:** `src-tauri/tests/no_network.rs` scans `Cargo.toml` and `cargo tree` for HTTP crates (ADR 0016); it runs with the unit tests.
+- **No network:** `src-tauri/tests/no_network.rs` scans `Cargo.toml` and `cargo tree` for network crates other than
+  ureq, which fetches the ECB rates (ADR 0016, ADR 0117); it runs with the unit tests. Tests that need rates install
+  `test_support/rates.rs` `FIXTURE`, never a fetch.
 
 ## Frontend
 

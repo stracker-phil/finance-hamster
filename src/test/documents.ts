@@ -29,6 +29,7 @@ export function documentView(patch: Partial<DocumentView> = {}): DocumentView {
     note: "",
     invoiceAmount: null,
     invoiceCurrency: "EUR",
+    invoiceRate: null,
     missing: [],
     finishedOn: null,
     excludedOn: null,

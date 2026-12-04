@@ -25,7 +25,7 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0013](0013-json-stores-repair-on-load.md) | JSON stores repair themselves on load | Accepted (2026-11-13) |
 | [0014](0014-reads-go-through-tanstack-query.md) | Reads go through TanStack Query | Accepted (2026-11-13) |
 | [0015](0015-undo-runs-ops-with-inverses.md) | Undo runs ops with inverses | Accepted (2026-11-13) |
-| [0016](0016-no-network.md) | No network | Accepted (2026-11-13) |
+| [0016](0016-no-network.md) | No network | Accepted (2026-11-13); superseded in part by 0117 |
 | [0017](0017-hardened-runtime-strict-csp-and-no-navigation.md) | Hardened runtime, strict CSP and no navigation | Accepted (2026-11-13) |
 | [0018](0018-pdfs-and-bank-text-are-untrusted.md) | PDFs and bank text are untrusted content | Accepted (2026-11-13); preview superseded by 0037 |
 | [0019](0019-signing.md) | Builds are signed with an Apple Development certificate | Accepted (2026-11-13) |
@@ -126,3 +126,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0114](0114-the-finanzonline-view-follows-the-l1-form.md) | The FinanzOnline view follows the L1 form | Accepted (2026-12-04) |
 | [0115](0115-kennzahlen-without-an-amount-are-not-listed-for-filing.md) | Kennzahlen without an amount are not listed for filing | Accepted (2026-12-04) |
 | [0116](0116-coming-up-lists-only-charges-ahead.md) | Coming up lists only charges ahead | Accepted (2026-12-04) |
+| [0117](0117-fetched-ecb-reference-rates.md) | Fetched ECB reference rates | Accepted (2026-12-04) |

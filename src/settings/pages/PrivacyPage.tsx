@@ -99,7 +99,7 @@ export function PrivacyPage() {
         <Row label={text.internet} description={text.internetDescription}>
           <span className="settings-value settings-value--ok">
             <Icon name="check" size={14} strokeWidth={2.4} />
-            {text.none}
+            {text.ecbOnly}
           </span>
         </Row>
       </Group>

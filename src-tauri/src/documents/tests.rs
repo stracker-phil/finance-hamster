@@ -1404,6 +1404,7 @@ fn the_page_of_a_dated_document_shows_its_lines_amount_vendor_items_and_estimate
             note: "Seminar".into(),
             invoice_amount: Some("46.90".into()),
             invoice_currency: "EUR".into(),
+            invoice_rate: None,
             missing: vec![],
             finished_on: None,
             excluded_on: None,
@@ -1563,6 +1564,130 @@ fn an_invoice_in_a_foreign_currency_shows_its_code_and_plain_amount() {
     assert_eq!(page.invoice_currency, "USD");
 }
 
+fn rate_page(format: NumberFormat, patch: impl FnOnce(&mut DocumentRow)) -> Option<String> {
+    crate::rates::install(crate::rates::Rates::parse(
+        crate::test_support::rates::FIXTURE,
+    ));
+    let (_dir, db) = setup();
+    draft(&db, "doc-r", patch);
+    view::document(&db, "doc-r", format, ORDER)
+        .unwrap()
+        .invoice_rate
+}
+
+fn usd_invoice(
+    pay_date: Option<&str>,
+    invoice_date: Option<&str>,
+) -> impl FnOnce(&mut DocumentRow) {
+    let pay_date = pay_date.map(String::from);
+    let invoice_date = invoice_date.map(String::from);
+    move |d| {
+        d.invoice_cents = Some(4_800);
+        d.invoice_currency = Some("USD".into());
+        d.pay_date = pay_date;
+        d.invoice_date = invoice_date;
+    }
+}
+
+#[test]
+fn a_foreign_invoice_shows_the_ecb_rate_of_the_payment_day_and_the_amount_in_euros() {
+    assert_eq!(
+        rate_page(FORMAT, usd_invoice(Some("2026-01-22"), None)).as_deref(),
+        Some("ECB reference rate of 22 Jan 2026: 1 EUR = 1.1720 USD · 48.00 USD ≈ €40.96")
+    );
+}
+
+#[test]
+fn the_rate_line_uses_the_decimal_comma_of_the_number_format() {
+    assert_eq!(
+        rate_page(
+            NumberFormat::CommaDecimal,
+            usd_invoice(Some("2026-01-22"), None)
+        )
+        .as_deref(),
+        Some("ECB reference rate of 22 Jan 2026: 1 EUR = 1,1720 USD · 48,00 USD ≈ €40,96")
+    );
+}
+
+#[test]
+fn without_an_invoice_amount_the_rate_line_has_only_the_rate() {
+    assert_eq!(
+        rate_page(FORMAT, |d| {
+            usd_invoice(Some("2026-01-22"), None)(d);
+            d.invoice_cents = None;
+        })
+        .as_deref(),
+        Some("ECB reference rate of 22 Jan 2026: 1 EUR = 1.1720 USD")
+    );
+}
+
+#[test]
+fn the_rate_falls_back_to_the_invoice_date_without_a_payment_date() {
+    assert_eq!(
+        rate_page(FORMAT, usd_invoice(None, Some("2026-01-23"))).as_deref(),
+        Some("ECB reference rate of 23 Jan 2026: 1 EUR = 1.1742 USD · 48.00 USD ≈ €40.88")
+    );
+}
+
+#[test]
+fn the_payment_date_wins_over_the_invoice_date_for_the_rate() {
+    assert_eq!(
+        rate_page(FORMAT, usd_invoice(Some("2026-01-22"), Some("2026-01-23"))).as_deref(),
+        Some("ECB reference rate of 22 Jan 2026: 1 EUR = 1.1720 USD · 48.00 USD ≈ €40.96")
+    );
+}
+
+#[test]
+fn a_weekend_payment_shows_the_rate_of_the_last_quoted_day() {
+    assert_eq!(
+        rate_page(FORMAT, usd_invoice(Some("2026-01-24"), None)).as_deref(),
+        Some("ECB reference rate of 23 Jan 2026: 1 EUR = 1.1742 USD · 48.00 USD ≈ €40.88")
+    );
+}
+
+#[test]
+fn a_payment_after_the_newest_rate_says_that_there_is_no_rate_yet() {
+    for (day, shown) in [("2026-01-27", "27 Jan 2026"), ("2026-03-01", "1 Mar 2026")] {
+        assert_eq!(
+            rate_page(FORMAT, usd_invoice(Some(day), None)),
+            Some(format!("No ECB rate for {shown} yet")),
+            "{day}"
+        );
+    }
+}
+
+#[test]
+fn no_rate_line_shows_for_euros_a_missing_currency_a_missing_date_or_an_unknown_currency() {
+    let cases: [(&str, Box<dyn FnOnce(&mut DocumentRow)>); 4] = [
+        (
+            "euro",
+            Box::new(|d: &mut DocumentRow| {
+                usd_invoice(Some("2026-01-22"), None)(d);
+                d.invoice_currency = Some("EUR".into());
+            }),
+        ),
+        (
+            "no currency",
+            Box::new(|d: &mut DocumentRow| {
+                usd_invoice(Some("2026-01-22"), None)(d);
+                d.invoice_currency = None;
+            }),
+        ),
+        ("no date", Box::new(usd_invoice(None, None))),
+        (
+            "unknown currency",
+            Box::new(|d: &mut DocumentRow| {
+                usd_invoice(Some("2026-01-22"), None)(d);
+                d.invoice_currency = Some("XYZ".into());
+            }),
+        ),
+    ];
+
+    for (name, patch) in cases {
+        assert_eq!(rate_page(FORMAT, patch), None, "{name}");
+    }
+}
+
 #[test]
 fn the_items_come_from_the_payment_years_rules_or_else_the_newest_open_year() {
     let (_dir, db) = setup();
@@ -1647,6 +1772,7 @@ fn a_document_page_travels_in_camel_case() {
             "note": "",
             "invoiceAmount": null,
             "invoiceCurrency": "EUR",
+            "invoiceRate": null,
             "missing": ["payment date", "amount paid", "vendor", "item"],
             "finishedOn": null,
             "excludedOn": null,

@@ -81,6 +81,7 @@ pub fn start(
         .setup(move |app| {
             log::info!("Hamster {} started", env!("CARGO_PKG_VERSION"));
             open_first_profile(app);
+            crate::rates::load(&crate::config_dir());
             crate::integrity::check_in_background(app.handle().clone());
             start_reminders(app.handle().clone());
             take_initial(app.handle(), initial);
@@ -171,6 +172,31 @@ fn open_first_profile(app: &tauri::App) {
     state.notices.lock_unpoisoned().extend(notices);
 }
 
+/// How long a failed or empty fetch of the ECB rates waits before the next try.
+const RATES_RETRY: std::time::Duration = std::time::Duration::from_secs(3 * 60 * 60);
+
+/// Fetches the ECB rates the app lacks: at start, then while today's are missing, at most every three hours
+/// (ADR 0117).
+fn refresh_rates(app: &AppHandle, last_try: &mut Option<std::time::Instant>) {
+    let today = chrono::Local::now().date_naive();
+    if crate::rates::current().newest() >= Some(today)
+        || last_try.is_some_and(|t| t.elapsed() < RATES_RETRY)
+    {
+        return;
+    }
+    *last_try = Some(std::time::Instant::now());
+    match crate::rates::refresh(&crate::config_dir()) {
+        Ok(0) => {}
+        Ok(added) => {
+            log::info!("Fetched {added} ECB rates");
+            if let Err(e) = app.emit(crate::events::RATES_CHANGED, ()) {
+                log::warn!("Couldn't tell the page about the new rates: {e}");
+            }
+        }
+        Err(e) => log::info!("Couldn't fetch the ECB rates: {e}"),
+    }
+}
+
 /// How often the running app looks for due reminders.
 const REMINDER_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
@@ -178,6 +204,7 @@ const REMINDER_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30
 /// (ADR 0042, ADR 0093).
 fn start_reminders(app: AppHandle) {
     std::thread::spawn(move || {
+        let mut rates_tried = None;
         loop {
             check_day(&app);
             crate::notify::commands::refresh(&app);
@@ -196,6 +223,7 @@ fn start_reminders(app: AppHandle) {
                 Ok(n) => log::info!("Told {n} reminders"),
                 Err(e) => log::warn!("Couldn't tell the reminders: {e}"),
             }
+            refresh_rates(&app, &mut rates_tried);
             std::thread::sleep(REMINDER_INTERVAL);
         }
     });

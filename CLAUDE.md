@@ -6,7 +6,7 @@ A private, offline macOS app for one person with three jobs: collect ANV documen
 real EUR amount paid, keep bank statements as a permanent record, and track subscriptions. It imports the
 bank's text PDF statements, asks only what it cannot know (ANV, subscription or ignore), files invoice PDFs by
 payment date, and ends each tax year in Kennzahl totals to copy into FinanzOnline. It does no budgeting, no
-bookkeeping, no tax calculation (only a rough refund estimate, ADR 0065), no bank APIs and makes no network request at all. Four principles decide
+bookkeeping, no tax calculation (only a rough refund estimate, ADR 0065), no bank APIs and makes no network request except fetching the ECB exchange rates (ADR 0117). Four principles decide
 every trade-off, earlier wins: privacy, persistence (nothing disappears by accident; an append-only journal),
 frozen history (finished documents and closed years are locked), simplicity (the monthly ritual takes under
 ten minutes).
@@ -79,7 +79,8 @@ Document by file and symbol, never by line number.
 - Undo: ops with inverses; undo is a new journaled op (ADR 0015).
 - Reads: TanStack Query hooks in `src/queries/`, invalidated by Rust events (ADR 0014).
 - Appearance: Automatic / Light / Dark, one palette each, plus an accent (ADR 0026).
-- Network: none; no HTTP client in the crate, tests check the dependency tree (ADR 0016). PDF text and
+- Network: only `rates.rs` fetches the ECB reference rates with ureq (ADR 0117); no other network crate, tests
+  check the dependency tree (ADR 0016). PDF text and
   previews come from PDFKit: a native `PDFView` over the page, so text can be selected (ADR 0018,
   ADR 0037).
 - Tax rules are built in from `resources/rules/rules-<year>.json` (schema-validated; open years follow newer
