@@ -499,6 +499,32 @@ what: string, };
 
 export type FileTrouble = "missing" | "changed";
 
+/**
+ * A heading within a tab and the Kennzahlen under it, as the form orders them.
+ */
+export type FilingGroup = { title: string, 
+/**
+ * What the form asks around this heading that Hamster doesn't track.
+ */
+note: string | null, 
+/**
+ * Item keys.
+ */
+keys: Array<string>, };
+
+/**
+ * One tab of the form with the Kennzahlen the year files there.
+ */
+export type FilingTab = { 
+/**
+ * The tab's place in the form, from 1; None for Kennzahlen the form table doesn't know.
+ */
+step: number | null, 
+/**
+ * `Pendlerpauschale/-euro, Werbungskosten`.
+ */
+title: string, groups: Array<FilingGroup>, };
+
 export type FilterChoice = { 
 /**
  * `2026-01`, an item key, a subscription id.
@@ -1625,7 +1651,11 @@ pauschaleNote: string | null,
  */
 refundEstimate: RefundEstimate | null, questions: Array<QuestionView>, attention: Array<AttentionView>, kennzahlen: Array<KennzahlView>, 
 /**
- * The Kennzahlen's keys in number order, as FinanzOnline lists them.
+ * The Kennzahlen to file, by the L1 form's tabs and headings (ADR 0114).
+ */
+filing: Array<FilingTab>, 
+/**
+ * The keys of `filing` in the form's order.
  */
 filingOrder: Array<string>, months: Array<MonthView>, 
 /**

@@ -123,3 +123,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0111](0111-a-deleted-profile-stays-as-a-zip.md) | A deleted profile stays as a zip | Accepted (2026-12-03) |
 | [0112](0112-a-profile-can-skip-the-home-office-question.md) | A profile can skip the home office question | Accepted (2026-12-03) |
 | [0113](0113-the-subscriptions-page-opens-with-an-overview.md) | The Subscriptions page opens with an overview | Accepted (2026-12-03) |
+| [0114](0114-the-finanzonline-view-follows-the-l1-form.md) | The FinanzOnline view follows the L1 form | Accepted (2026-12-04) |

@@ -60,6 +60,7 @@ export function monthView(patch: Partial<MonthView> = {}): MonthView {
 
 /** A demo tax year page, with `patch` applied. */
 export function yearPage(patch: Partial<YearPage> = {}): YearPage {
+  const keys = (patch.kennzahlen ?? [kennzahlView()]).map((item) => item.key);
   return {
     year: 2026,
     ruleset: "2026 v1",
@@ -72,7 +73,8 @@ export function yearPage(patch: Partial<YearPage> = {}): YearPage {
     questions: [],
     attention: [],
     kennzahlen: [kennzahlView()],
-    filingOrder: (patch.kennzahlen ?? [kennzahlView()]).map((item) => item.key),
+    filingOrder: keys,
+    filing: [{ step: 3, title: "Pendlerpauschale/-euro, Werbungskosten", groups: [{ title: "Werbungskosten", note: null, keys }] }],
     months: [monthView()],
     entryDate: "2026-11-05",
     archived: 0,

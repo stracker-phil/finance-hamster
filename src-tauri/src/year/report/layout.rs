@@ -235,7 +235,24 @@ fn kennzahl_table(p: &mut Pages, report: &Report) {
     p.text(LEFT, 9.0, Font::HelveticaBold, "KZ");
     p.text(LEFT + 40.0, 9.0, Font::HelveticaBold, "Bezeichnung");
     p.right(RIGHT, 9.0, Font::HelveticaBold, "Betrag in EUR");
+    let mut last: Option<(&str, &str)> = None;
     for k in &report.kennzahlen {
+        let new_tab = last.is_none_or(|(tab, _)| tab != k.tab);
+        if new_tab {
+            p.down(22.0);
+            p.text(LEFT, 9.5, Font::HelveticaBold, &format!("Reiter {}", k.tab));
+        }
+        let new_group = new_tab || last.is_some_and(|(_, group)| group != k.group);
+        if new_group && !k.group.is_empty() {
+            p.down(16.0);
+            p.text(
+                LEFT,
+                8.5,
+                Font::HelveticaOblique,
+                &fit(Font::HelveticaOblique, 8.5, &k.group, RIGHT - LEFT),
+            );
+        }
+        last = Some((&k.tab, &k.group));
         p.down(17.0);
         p.text(LEFT, 9.5, Font::Helvetica, &k.kz);
         let name = if k.reported {

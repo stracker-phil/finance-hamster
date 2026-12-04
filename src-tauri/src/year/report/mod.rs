@@ -73,11 +73,26 @@ mod tests {
 
     fn kennzahl(kz: &str, name: &str, copy: &str, rows: Vec<ReportRow>) -> ReportKennzahl {
         ReportKennzahl {
+            tab: TAB_3.into(),
+            group: GROUP_WITH_PAUSCHALE.into(),
             kz: kz.into(),
             name: name.into(),
             copy: copy.into(),
             reported: false,
             rows,
+        }
+    }
+
+    const TAB_3: &str = "3 · Pendlerpauschale/-euro, Werbungskosten";
+    const GROUP_WITH_PAUSCHALE: &str =
+        "Werbungskosten mit Anrechnung auf das Werbungskostenpauschale";
+
+    /// A Kennzahl the form doesn't know: in the last tab, under no heading.
+    fn other_kennzahl(kz: &str, name: &str, copy: &str) -> ReportKennzahl {
+        ReportKennzahl {
+            tab: "Weitere Kennzahlen".into(),
+            group: String::new(),
+            ..kennzahl(kz, name, copy, vec![])
         }
     }
 
@@ -93,7 +108,7 @@ mod tests {
                 kennzahl("721", "Phone", "72,00", vec![]),
                 kennzahl("722", "Tips", "0,00", vec![]),
                 kennzahl("724", "Parking", "0,00", vec![]),
-                kennzahl("727", "Fees", "0,00", vec![]),
+                other_kennzahl("727", "Fees", "0,00"),
             ],
             answers: vec![],
             open: vec![],
@@ -716,6 +731,18 @@ mod tests {
         let runs: Vec<_> = sheet.runs.iter().filter(|r| r.text == text).collect();
         assert_eq!(runs.len(), 1, "{text}: {runs:?}");
         runs[0].y
+    }
+
+    #[test]
+    fn the_cover_names_each_tab_and_group_once_above_its_kennzahlen() {
+        let sheets = sheets_of(&open_report(), None, None);
+
+        let tab = format!("Reiter {TAB_3}");
+        let y = |text: &str| run_y(&sheets[0], text);
+        assert!(y(&tab) > y(GROUP_WITH_PAUSCHALE));
+        assert!(y(GROUP_WITH_PAUSCHALE) > y("720"));
+        assert!(y("724") > y("Reiter Weitere Kennzahlen"));
+        assert!(y("Reiter Weitere Kennzahlen") > y("727"));
     }
 
     #[test]

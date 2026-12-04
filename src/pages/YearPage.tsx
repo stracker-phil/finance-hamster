@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Car, Copy, Euro, ExternalLink, FileText, Landmark, Trash2 } from "lucide-react";
-import { api, type AttentionKind, type AttentionView, type KennzahlView, type MonthView, type YearRow } from "../api";
+import { api, type AttentionKind, type AttentionView, type FilingTab, type KennzahlView, type MonthView, type YearRow } from "../api";
 import { startAddDocument } from "../documents/addFlow";
 import { AssignLineButton } from "../year/AssignLineButton";
 import { copyText } from "../lib/clipboard";
@@ -287,16 +287,31 @@ function Categories({ year, items, open }: { year: number; items: KennzahlView[]
   );
 }
 
-/** Every Kennzahl in Rust's filing order, as the form lists them, with 0,00 where nothing counts. */
-function FinanzOnline({ year, items, order, pauschaleNote }: { year: number; items: KennzahlView[]; order: string[]; pauschaleNote: string | null }) {
+/** The Kennzahlen to file under the L1 form's tabs and headings, in its order, with 0,00 where nothing counts. */
+function FinanzOnline({ year, items, filing, pauschaleNote }: { year: number; items: KennzahlView[]; filing: FilingTab[]; pauschaleNote: string | null }) {
   const byKey = new Map(items.map((item) => [item.key, item]));
+  const text = useT().pages.year;
   return (
     <>
       {pauschaleNote && <p className="add-doc__hint year-pauschale">{pauschaleNote}</p>}
-      {order.map((key) => {
-        const item = byKey.get(key);
-        return item && <Kennzahl key={key} item={item} year={year} />;
-      })}
+      {filing.map((tab) => (
+        <section key={tab.title} className="filing-tab" aria-label={tab.title}>
+          <h3 className="filing-tab__title">
+            {tab.step !== null && <span className="filing-tab__step">{text.formTab(tab.step)}</span>}
+            {tab.title}
+          </h3>
+          {tab.groups.map((group) => (
+            <section key={group.title} className="filing-group" aria-label={group.title || undefined}>
+              {group.title && <h4 className="year-heading filing-group__title">{group.title}</h4>}
+              {group.note && <p className="add-doc__hint filing-group__note">{group.note}</p>}
+              {group.keys.map((key) => {
+                const item = byKey.get(key);
+                return item && <Kennzahl key={key} item={item} year={year} />;
+              })}
+            </section>
+          ))}
+        </section>
+      ))}
     </>
   );
 }
@@ -367,7 +382,7 @@ export function YearPage({ year, attention, view: chosen }: { year: number; atte
 
         {view === "categories" && <Categories year={data.year} items={data.kennzahlen} open={open} />}
         {view === "months" && <MonthList year={data.year} months={data.months} open={open} />}
-        {view === "finanzonline" && <FinanzOnline year={data.year} items={data.kennzahlen} order={data.filingOrder} pauschaleNote={data.pauschaleNote} />}
+        {view === "finanzonline" && <FinanzOnline year={data.year} items={data.kennzahlen} filing={data.filing} pauschaleNote={data.pauschaleNote} />}
         {view === "notes" && <YearNotesView year={data.year} />}
       </div>
       </div>

@@ -356,6 +356,7 @@ mod tests {
                 })
                 .collect(),
             kennzahlen: Vec::new(),
+            filing: Vec::new(),
             filing_order: Vec::new(),
             months: Vec::new(),
             entry_date: "2026-12-31".into(),

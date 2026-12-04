@@ -68,6 +68,11 @@
 .category__text .kennzahl__link { margin-top: 2px; }
 .category__total { min-width: 96px; text-align: right; }
 .year-pauschale { margin: 18px 0 0; }
+.filing-tab__title { display: flex; align-items: baseline; gap: 10px; margin: 40px 0 0; font-size: 18px; font-weight: 700; }
+.filing-tab__step { font-size: 12px; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.filing-group__title { margin-top: 24px; }
+.filing-group__note { margin: 0; }
+.filing-group .kennzahl:first-of-type { margin-top: 16px; }
 .year-hidden { margin: 18px 0 0; }
 .year-hidden__list { animation: fade-in var(--motion-base) var(--ease-out); }
 

@@ -7,6 +7,7 @@ use ts_rs::TS;
 
 use super::estimate::{self, RefundEstimate};
 use super::facts::{self, Placed, eur};
+use super::form::{self, FilingTab};
 use super::{answers, drift, hidden, summary};
 use crate::date::DateOrder;
 use crate::db::Db;
@@ -168,7 +169,9 @@ pub struct YearPage {
     pub questions: Vec<QuestionView>,
     pub attention: Vec<AttentionView>,
     pub kennzahlen: Vec<KennzahlView>,
-    /// The Kennzahlen's keys in number order, as FinanzOnline lists them.
+    /// The Kennzahlen to file, by the L1 form's tabs and headings (ADR 0114).
+    pub filing: Vec<FilingTab>,
+    /// The keys of `filing` in the form's order.
     pub filing_order: Vec<String>,
     pub months: Vec<MonthView>,
     /// The date a new amount or trip starts with: today while it is this year, else the year's last day.
@@ -256,12 +259,12 @@ pub fn page(
     for k in &mut kennzahlen {
         k.hidden = hidden.contains(&k.key) && k.rows.is_empty();
     }
-    let mut filing: Vec<(u32, String)> = kennzahlen
+    let filed: Vec<(&str, &str)> = kennzahlen
         .iter()
         .filter(|k| !k.hidden)
-        .map(|k| (k.kz.parse().unwrap_or(u32::MAX), k.key.clone()))
+        .map(|k| (k.key.as_str(), k.kz.as_str()))
         .collect();
-    filing.sort();
+    let filing = form::place(&filed);
     let mut attention = facts.attention;
     if row.state == YearState::Closed && filter.is_empty() {
         attention.extend(drift::restore_filed(db, year, &mut kennzahlen)?);
@@ -280,7 +283,8 @@ pub fn page(
         pauschale_note: summary::pauschale_note(&ruleset, total, format),
         refund_estimate: estimate::refund(db, year, &ruleset, &facts.placed, format)?,
         kennzahlen,
-        filing_order: filing.into_iter().map(|(_, key)| key).collect(),
+        filing_order: form::order(&filing),
+        filing,
         months: summary::months(&in_view, &facts.payments, format),
         entry_date: entry_date(year, today),
         questions,

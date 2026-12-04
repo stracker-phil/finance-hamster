@@ -4,6 +4,7 @@
 use chrono::NaiveDate;
 
 use super::super::facts::{self, Placed};
+use super::super::form::FilingTab;
 use super::super::page::{self, RowKind, YearPage};
 use crate::date::DateOrder;
 use crate::db::Db;
@@ -44,6 +45,10 @@ pub struct Report {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReportKennzahl {
+    /// The L1 form's tab, `3 · Pendlerpauschale/-euro, Werbungskosten`.
+    pub tab: String,
+    /// The heading above it within the tab; empty where the tab has none.
+    pub group: String,
     pub kz: String,
     pub name: String,
     /// The value to enter, `1.228,40`, `0,00` when nothing counts.
@@ -107,7 +112,15 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
     let evidence = evidence_of(db, year)?;
     let mut receipts: Vec<Receipt> = Vec::new();
     let mut kennzahlen = Vec::new();
-    for key in &page.filing_order {
+    let filed = page.filing.iter().flat_map(|tab| {
+        tab.groups.iter().flat_map(move |group| {
+            group
+                .keys
+                .iter()
+                .map(move |key| (tab_label(tab), &group.title, key))
+        })
+    });
+    for (tab, group, key) in filed {
         let Some(view) = page.kennzahlen.iter().find(|k| &k.key == key) else {
             continue;
         };
@@ -124,6 +137,8 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
             .map(|p| report_row(p, &view.kz, &evidence, &mut receipts))
             .collect();
         kennzahlen.push(ReportKennzahl {
+            tab,
+            group: group.clone(),
             kz: view.kz.clone(),
             name: view.name.clone(),
             copy: parse_cents(&view.copy).map_or_else(|| view.copy.clone(), grouped),
@@ -151,6 +166,14 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
         kennzahlen,
         receipts,
     })
+}
+
+/// `3 · Pendlerpauschale/-euro, Werbungskosten`, the step left out for a tab the form doesn't have.
+fn tab_label(tab: &FilingTab) -> String {
+    match tab.step {
+        Some(step) => format!("{step} · {}", tab.title),
+        None => tab.title.clone(),
+    }
 }
 
 /// `1.228,40`: grouped thousands, a decimal comma and no currency.
@@ -467,7 +490,35 @@ mod tests {
         assert_eq!(listed(&without), ["718", "720", "721", "722", "724", "726"]);
         assert_eq!(
             listed(&with),
-            ["718", "720", "721", "722", "724", "726", "916"]
+            ["718", "916", "720", "721", "722", "724", "726"]
+        );
+    }
+
+    #[test]
+    fn kennzahlen_carry_their_tab_and_group_in_form_order() {
+        let (_dir, db) = open_year_with(&commuting_rules());
+        finished(&db, "doc-e", "commuter-euro", "2026-10-16", 40_000, 100);
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        let placed: Vec<(&str, &str, &str)> = report
+            .kennzahlen
+            .iter()
+            .map(|k| (k.tab.as_str(), k.group.as_str(), k.kz.as_str()))
+            .collect();
+        let tab = "3 · Pendlerpauschale/-euro, Werbungskosten";
+        let with = "Werbungskosten mit Anrechnung auf das Werbungskostenpauschale";
+        assert_eq!(
+            placed,
+            [
+                (tab, "Pendlerpauschale / Pendlereuro", "718"),
+                (tab, "Pendlerpauschale / Pendlereuro", "916"),
+                (tab, with, "720"),
+                (tab, with, "721"),
+                (tab, with, "722"),
+                (tab, with, "724"),
+                ("Weitere Kennzahlen", "", "726"),
+            ]
         );
     }
 

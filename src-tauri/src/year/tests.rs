@@ -2346,10 +2346,13 @@ fn archived_counts_the_excluded_documents_paid_in_the_year() {
 }
 
 #[test]
-fn the_filing_order_lists_the_kennzahlen_by_number_whatever_the_rules_order() {
+fn the_filing_order_follows_the_form_whatever_the_rules_order_or_the_numbers() {
     let mut reordered = rules();
-    set(&mut reordered, "/items/0/kz", json!("730"));
-    set(&mut reordered, "/items/3/kz", json!("99"));
+    set(&mut reordered, "/items/0/kz", json!("724"));
+    set(&mut reordered, "/items/1/kz", json!("718"));
+    set(&mut reordered, "/items/2/kz", json!("274"));
+    set(&mut reordered, "/items/3/kz", json!("169"));
+    set(&mut reordered, "/items/5/kz", json!("99"));
     let (_dir, db) = open_year_with(&reordered);
 
     let page = year_page(&db);
@@ -2358,7 +2361,45 @@ fn the_filing_order_lists_the_kennzahlen_by_number_whatever_the_rules_order() {
     assert_eq!(shown, ["books", "phone", "tips", "parking", "employer"]);
     assert_eq!(
         page.filing_order,
-        ["parking", "phone", "tips", "employer", "books"]
+        ["phone", "tips", "parking", "books", "employer"]
+    );
+    let placed: Vec<(Option<u32>, &str, Vec<(&str, Vec<&str>)>)> = page
+        .filing
+        .iter()
+        .map(|tab| {
+            let groups = tab
+                .groups
+                .iter()
+                .map(|g| {
+                    (
+                        g.title.as_str(),
+                        g.keys.iter().map(String::as_str).collect(),
+                    )
+                })
+                .collect();
+            (tab.step, tab.title.as_str(), groups)
+        })
+        .collect();
+    assert_eq!(
+        placed,
+        [
+            (
+                Some(3),
+                "Pendlerpauschale/-euro, Werbungskosten",
+                vec![
+                    ("Pendlerpauschale / Pendlereuro", vec!["phone"]),
+                    (
+                        "Werbungskosten ohne Anrechnung auf das Werbungskostenpauschale",
+                        vec!["tips"]
+                    ),
+                    (
+                        "Werbungskosten mit Anrechnung auf das Werbungskostenpauschale",
+                        vec!["parking", "books"]
+                    ),
+                ]
+            ),
+            (None, "Other Kennzahlen", vec![("", vec!["employer"])]),
+        ]
     );
 }
 
@@ -2503,12 +2544,12 @@ fn a_kennzahl_that_starts_hidden_is_listed_once_it_has_an_entry() {
         page.filing_order,
         [
             "commuting",
+            "commuter-euro",
             "books",
             "phone",
             "tips",
             "parking",
-            "employer",
-            "commuter-euro"
+            "employer"
         ]
     );
 }
@@ -2687,6 +2728,7 @@ fn the_page_travels_with_camel_case_field_names_and_snake_case_words() {
             "archived",
             "attention",
             "entryDate",
+            "filing",
             "filingOrder",
             "kennzahlen",
             "months",

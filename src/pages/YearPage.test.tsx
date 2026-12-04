@@ -816,11 +816,12 @@ describe("YearPage", () => {
   describe("FinanzOnline", () => {
     const pauschale = "Below the Werbungskostenpauschale of €132";
     const names = () => screen.getAllByRole("region", { name: /^KZ / }).map((r) => r.getAttribute("aria-label"));
+    const oneGroup = (keys: string[]) => [{ step: 3, title: "Werbungskosten", groups: [{ title: "Allgemein", note: null, keys }] }];
 
     it("lists every item, also those without entries, in the filing order from Rust, with KZ and legal name", async () => {
       await show({
         state: "closed",
-        filingOrder: ["equipment", "empty", "books", "other"],
+        filing: oneGroup(["equipment", "empty", "books", "other"]),
         kennzahlen: [
           kennzahlView({ key: "other", kz: "724", name: "Sonstige Werbungskosten" }),
           kennzahlView({ key: "empty", kz: "300", name: "Leere Position", rows: [] }),
@@ -850,21 +851,74 @@ describe("YearPage", () => {
     it("follows the filing order even where it disagrees with the Kennzahl numbers", async () => {
       await show({
         state: "closed",
-        filingOrder: ["a", "b"],
+        filing: oneGroup(["a", "b"]),
         kennzahlen: [kennzahlView({ key: "b", kz: "169", name: "Hundert" }), kennzahlView({ key: "a", kz: "1000", name: "Tausend" })],
       });
 
       expect(names()).toEqual(["KZ 1000 Tausend", "KZ 169 Hundert"]);
     });
 
-    it("leaves out an item the filing order does not name", async () => {
+    it("leaves out an item the form does not name", async () => {
       await show({
         state: "closed",
-        filingOrder: ["a"],
+        filing: oneGroup(["a"]),
         kennzahlen: [kennzahlView({ key: "a", kz: "720", name: "Fachliteratur" }), kennzahlView({ key: "b", kz: "169", name: "Hundert" })],
       });
 
       expect(names()).toEqual(["KZ 720 Fachliteratur"]);
+    });
+
+    describe("the L1 form's tabs and groups", () => {
+      const items = [kennzahlView({ key: "a", kz: "169", name: "Hundert" }), kennzahlView({ key: "b", kz: "720", name: "Fachliteratur" }), kennzahlView({ key: "c", kz: "724", name: "Sonstige" })];
+
+      it("shows the tab's step and title as a heading", async () => {
+        await show({ state: "closed", filing: [{ step: 3, title: "Pendlerpauschale/-euro, Werbungskosten", groups: [{ title: "Allgemein", note: null, keys: ["a"] }] }], kennzahlen: items });
+
+        const heading = screen.getByRole("heading", { level: 3 });
+        expect(heading.textContent).toBe("Tab 3Pendlerpauschale/-euro, Werbungskosten");
+      });
+
+      it("shows no Tab label for a tab without a step", async () => {
+        await show({ state: "closed", filing: [{ step: null, title: "Sonstiges", groups: [{ title: "Allgemein", note: null, keys: ["a"] }] }], kennzahlen: items });
+
+        expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Sonstiges");
+        expect(screen.queryByText(/^Tab /)).toBeNull();
+      });
+
+      it("lists each group's Kennzahlen under its heading in the group's order, not the number order", async () => {
+        await show({
+          state: "closed",
+          filing: [
+            {
+              step: 3,
+              title: "Werbungskosten",
+              groups: [
+                { title: "Erste Gruppe", note: null, keys: ["c", "a"] },
+                { title: "Zweite Gruppe", note: null, keys: ["b"] },
+              ],
+            },
+          ],
+          kennzahlen: items,
+        });
+
+        const regions = (group: string) => within(screen.getByRole("region", { name: group })).getAllByRole("region", { name: /^KZ / }).map((r) => r.getAttribute("aria-label"));
+        expect(screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["Erste Gruppe", "Zweite Gruppe"]);
+        expect(regions("Erste Gruppe")).toEqual(["KZ 724 Sonstige", "KZ 169 Hundert"]);
+        expect(regions("Zweite Gruppe")).toEqual(["KZ 720 Fachliteratur"]);
+      });
+
+      it("shows a group's note inside the group", async () => {
+        await show({ state: "closed", filing: [{ step: 3, title: "Werbungskosten", groups: [{ title: "Allgemein", note: "Nur bei Fahrten über 20 km", keys: ["a"] }] }], kennzahlen: items });
+
+        expect(within(screen.getByRole("region", { name: "Allgemein" })).getByText("Nur bei Fahrten über 20 km")).toBeTruthy();
+      });
+
+      it("shows a group without a title with no group heading but with its Kennzahlen", async () => {
+        await show({ state: "closed", filing: [{ step: 3, title: "Werbungskosten", groups: [{ title: "", note: null, keys: ["a", "b"] }] }], kennzahlen: items });
+
+        expect(screen.queryByRole("heading", { level: 4 })).toBeNull();
+        expect(names()).toEqual(["KZ 169 Hundert", "KZ 720 Fachliteratur"]);
+      });
     });
 
     it("shows the legal name and no plain label or examples", async () => {
@@ -932,7 +986,7 @@ describe("YearPage", () => {
     });
 
     it("is reachable in an open year with the same list and order", async () => {
-      await show({ filingOrder: ["a", "b"], kennzahlen: [kennzahlView({ key: "b", kz: "724", name: "Sonstige" }), kennzahlView({ key: "a", kz: "720", name: "Fachliteratur", rows: [] })] });
+      await show({ filing: oneGroup(["a", "b"]), kennzahlen: [kennzahlView({ key: "b", kz: "724", name: "Sonstige" }), kennzahlView({ key: "a", kz: "720", name: "Fachliteratur", rows: [] })] });
 
       await showView("FinanzOnline");
 
