@@ -125,3 +125,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0113](0113-the-subscriptions-page-opens-with-an-overview.md) | The Subscriptions page opens with an overview | Accepted (2026-12-03) |
 | [0114](0114-the-finanzonline-view-follows-the-l1-form.md) | The FinanzOnline view follows the L1 form | Accepted (2026-12-04) |
 | [0115](0115-kennzahlen-without-an-amount-are-not-listed-for-filing.md) | Kennzahlen without an amount are not listed for filing | Accepted (2026-12-04) |
+| [0116](0116-coming-up-lists-only-charges-ahead.md) | Coming up lists only charges ahead | Accepted (2026-12-04) |

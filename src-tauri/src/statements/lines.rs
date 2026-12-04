@@ -211,6 +211,11 @@ fn subscription_choices(subscriptions: &[SubscriptionRow]) -> Vec<FilterChoice> 
         .collect()
 }
 
+/// By value date, newest first; a day's lines in reverse bank order, so the latest booking leads.
+fn newest_first(lines: &mut [TransactionRow]) {
+    lines.sort_by(|a, b| (&b.value_date, b.page, b.row).cmp(&(&a.value_date, a.page, a.row)));
+}
+
 /// `10 Nov` from a stored `YYYY-MM-DD`; empty when unreadable.
 fn day_month_or_empty(iso: &str, order: DateOrder) -> String {
     date::parse(iso)
@@ -322,10 +327,11 @@ pub fn account_lines(
                 all.iter()
                     .filter_map(|t| t.value_date.get(..7).map(str::to_string)),
             );
-            let lines: Vec<TransactionRow> = all
+            let mut lines: Vec<TransactionRow> = all
                 .into_iter()
                 .filter(|t| text.keeps(texts(t)) && filter.keeps(t, &facts(t), today))
                 .collect();
+            newest_first(&mut lines);
             if lines.is_empty() && narrowed {
                 continue;
             }

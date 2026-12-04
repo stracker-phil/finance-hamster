@@ -179,7 +179,7 @@ fn upcoming(db: &Db, today: NaiveDate, format: &Format) -> AppResult<Vec<Upcomin
         .iter()
         .filter_map(|sub| {
             let running = book.running(sub);
-            let next = running.next_charge(today)?;
+            let next = running.next_charge_ahead(today)?;
             let days = (next - today).num_days();
             Some((
                 next,
@@ -190,7 +190,7 @@ fn upcoming(db: &Db, today: NaiveDate, format: &Format) -> AppResult<Vec<Upcomin
                     tone: sub.tone,
                     anv: sub.item_key.is_some(),
                     when: match days {
-                        i64::MIN..=0 => tr!("today", "heute"),
+                        0 => tr!("today", "heute"),
                         1 => tr!("tomorrow", "morgen"),
                         2..=31 => tr!("in {days} days", "in {days} Tagen"),
                         _ => date::day_month_year(next, format.order),

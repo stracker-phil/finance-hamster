@@ -20,20 +20,45 @@ impl Running<'_> {
         plan_on(&self.plans, &date::iso(today))
     }
 
-    /// The last charge plus the plan's interval; with no charge yet, the plan's start. None once ended.
-    pub fn next_charge(&self, today: NaiveDate) -> Option<NaiveDate> {
+    /// Where the charges count from, the step of the next charge after it, and the interval in months: the last
+    /// charge and one step, or the plan's start and none when there is no charge yet or the plan started after
+    /// the last one. None once ended.
+    fn series(&self, today: NaiveDate) -> Option<(NaiveDate, u32, u32)> {
         if self.sub.ended_on.is_some() {
             return None;
         }
         let plan = self.current(today)?;
-        let next = match self.charges.last() {
-            Some(last) => date::parse(&last.value_date)?
-                .checked_add_months(Months::new(plan.interval.months()))?,
-            None => date::parse(&plan.start)?,
-        };
-        // A plan that started after the last charge charges first on its start.
+        let months = plan.interval.months();
         let start = date::parse(&plan.start)?;
-        Some(if start > next { start } else { next })
+        Some(match self.charges.last() {
+            Some(last) => {
+                let last = date::parse(&last.value_date)?;
+                if last.checked_add_months(Months::new(months))? >= start {
+                    (last, 1, months)
+                } else {
+                    (start, 0, months)
+                }
+            }
+            None => (start, 0, months),
+        })
+    }
+
+    /// The last charge plus the plan's interval; with no charge yet, or a plan that started after it, the plan's
+    /// start. None once ended.
+    pub fn next_charge(&self, today: NaiveDate) -> Option<NaiveDate> {
+        let (anchor, step, months) = self.series(today)?;
+        anchor.checked_add_months(Months::new(step * months))
+    }
+
+    /// The next charge on or after `today`. A charge whose date has passed is taken as made, even while no
+    /// statement shows it yet, so the series moves on by the plan's interval, counted from its anchor so a
+    /// month-end day keeps its place.
+    pub fn next_charge_ahead(&self, today: NaiveDate) -> Option<NaiveDate> {
+        let (anchor, step, months) = self.series(today)?;
+        (step..)
+            .map(|n| anchor.checked_add_months(Months::new(n * months)))
+            .find(|date| date.is_none_or(|d| d >= today))
+            .flatten()
     }
 
     /// Euro cents per month, rounded to the cent: the plan's amount in euros, else its last charge's euro amount.

@@ -289,43 +289,10 @@ fn lines_show_their_day_title_foreign_amount_signed_amount_and_flags() {
         lines,
         [
             (
-                "1 Oct",
-                "NORDWIND SOFTWARE GMBH",
+                "21 Oct",
+                "CAFE LINDE DORNBIRN 6850",
                 None,
-                "+€2,850.00",
-                true,
-                false
-            ),
-            ("2 Oct", "HOUSEHOLD", None, "−€500.00", false, true),
-            (
-                "3 Oct",
-                "HAUSVERWALTUNG MUSTER",
-                None,
-                "−€980.00",
-                false,
-                false
-            ),
-            (
-                "5 Oct",
-                "TANKSTELLE RHEIN LUSTENAU 6890",
-                None,
-                "−€58.30",
-                false,
-                false
-            ),
-            (
-                "7 Oct",
-                "STREAMFLIX WIEN 1010",
-                None,
-                "−€12.99",
-                false,
-                false
-            ),
-            (
-                "10 Oct",
-                "LUMEN AI SAN FRANCISCO",
-                Some("USD 24.00"),
-                "−€22.48",
+                "−€6.21",
                 false,
                 false
             ),
@@ -338,13 +305,101 @@ fn lines_show_their_day_title_foreign_amount_signed_amount_and_flags() {
                 false
             ),
             (
-                "21 Oct",
-                "CAFE LINDE DORNBIRN 6850",
-                None,
-                "−€6.21",
+                "10 Oct",
+                "LUMEN AI SAN FRANCISCO",
+                Some("USD 24.00"),
+                "−€22.48",
                 false,
                 false
             ),
+            (
+                "7 Oct",
+                "STREAMFLIX WIEN 1010",
+                None,
+                "−€12.99",
+                false,
+                false
+            ),
+            (
+                "5 Oct",
+                "TANKSTELLE RHEIN LUSTENAU 6890",
+                None,
+                "−€58.30",
+                false,
+                false
+            ),
+            (
+                "3 Oct",
+                "HAUSVERWALTUNG MUSTER",
+                None,
+                "−€980.00",
+                false,
+                false
+            ),
+            ("2 Oct", "HOUSEHOLD", None, "−€500.00", false, true),
+            (
+                "1 Oct",
+                "NORDWIND SOFTWARE GMBH",
+                None,
+                "+€2,850.00",
+                true,
+                false
+            ),
+        ]
+    );
+}
+
+#[test]
+fn lines_are_listed_newest_first_by_value_date_whatever_their_bank_order() {
+    let (dir, db) = open_with_accounts();
+    let mut statement = october();
+    let line = |text: &str, d, cents| StatementLine {
+        text: text.into(),
+        extra: vec![],
+        value_date: day(2026, 10, d),
+        cents,
+    };
+    statement.lines = vec![
+        line("Entgelt A", 12, -100),
+        line("Entgelt B", 5, -200),
+        line("Entgelt C", 20, -300),
+    ];
+    import_statement(&db, dir.path(), &statement);
+
+    let page = lines_of(&db, "account-1");
+
+    assert_eq!(titles(&page), ["Entgelt C", "Entgelt A", "Entgelt B"]);
+}
+
+#[test]
+fn lines_of_the_same_day_are_listed_in_reverse_bank_order() {
+    let (dir, db) = open_with_accounts();
+    let mut statement = october();
+    let line = |text: &str, d, cents| StatementLine {
+        text: text.into(),
+        extra: vec![],
+        value_date: day(2026, 10, d),
+        cents,
+    };
+    statement.lines = vec![
+        line("Entgelt A", 3, -100),
+        line("Entgelt B", 5, -200),
+        line("Entgelt C", 5, -300),
+        line("Entgelt D", 5, -400),
+        line("Entgelt E", 7, -500),
+    ];
+    import_statement(&db, dir.path(), &statement);
+
+    let page = lines_of(&db, "account-1");
+
+    assert_eq!(
+        titles(&page),
+        [
+            "Entgelt E",
+            "Entgelt D",
+            "Entgelt C",
+            "Entgelt B",
+            "Entgelt A"
         ]
     );
 }
@@ -364,13 +419,13 @@ fn amounts_and_days_follow_the_number_format_and_date_order() {
     )
     .unwrap();
 
-    let first = &page.groups[1].lines[0];
+    let first = &page.groups[1].lines[7];
     assert_eq!(
         (first.date.as_str(), first.amount.as_str()),
         ("Oct 1", "+€2.850,00")
     );
     assert_eq!(page.groups[1].range, "Oct 1 – Oct 21");
-    let foreign = &page.groups[1].lines[5];
+    let foreign = &page.groups[1].lines[2];
     assert_eq!(foreign.original.as_deref(), Some("USD 24,00"));
 }
 
@@ -868,12 +923,12 @@ fn not_ignored_drops_ignored_lines_and_transfers_but_keeps_the_rest() {
     assert_eq!(
         titles(&page),
         [
-            "HAUSVERWALTUNG MUSTER",
-            "TANKSTELLE RHEIN LUSTENAU 6890",
-            "STREAMFLIX WIEN 1010",
-            "LUMEN AI SAN FRANCISCO",
-            "BUCHHANDLUNG SEITENWEISE",
             "CAFE LINDE DORNBIRN 6850",
+            "BUCHHANDLUNG SEITENWEISE",
+            "LUMEN AI SAN FRANCISCO",
+            "STREAMFLIX WIEN 1010",
+            "TANKSTELLE RHEIN LUSTENAU 6890",
+            "HAUSVERWALTUNG MUSTER",
         ]
     );
 }
@@ -887,11 +942,11 @@ fn showing_open_lines_keeps_only_those_waiting_for_review() {
     assert_eq!(
         titles(&page),
         [
-            "HAUSVERWALTUNG MUSTER",
-            "TANKSTELLE RHEIN LUSTENAU 6890",
-            "STREAMFLIX WIEN 1010",
-            "LUMEN AI SAN FRANCISCO",
             "CAFE LINDE DORNBIRN 6850",
+            "LUMEN AI SAN FRANCISCO",
+            "STREAMFLIX WIEN 1010",
+            "TANKSTELLE RHEIN LUSTENAU 6890",
+            "HAUSVERWALTUNG MUSTER",
         ]
     );
     assert_eq!(page.groups[0].count, "5 lines");
@@ -1052,9 +1107,9 @@ fn amount_conditions_compare_without_sign() {
     import_statement(&db, dir.path(), &statement);
 
     for (op, value, expected) in [
-        (AmountOp::Above, "10", vec!["Gebuehr", "Gutschrift"]),
+        (AmountOp::Above, "10", vec!["Gutschrift", "Gebuehr"]),
         (AmountOp::Below, "10", vec!["Kleinbetrag"]),
-        (AmountOp::Equals, "12", vec!["Gebuehr", "Gutschrift"]),
+        (AmountOp::Equals, "12", vec!["Gutschrift", "Gebuehr"]),
         (AmountOp::Equals, "5,00", vec!["Kleinbetrag"]),
         (AmountOp::Above, "12", vec![]),
         (AmountOp::Below, "-10", vec!["Kleinbetrag"]),
@@ -1076,9 +1131,9 @@ fn two_amount_conditions_form_a_range() {
     assert_eq!(
         titles_with(&db, &filter),
         [
-            "STREAMFLIX WIEN 1010",
+            "BUCHHANDLUNG SEITENWEISE",
             "LUMEN AI SAN FRANCISCO",
-            "BUCHHANDLUNG SEITENWEISE"
+            "STREAMFLIX WIEN 1010"
         ]
     );
 }
@@ -1103,7 +1158,7 @@ fn date_conditions_compare_the_value_date_of_a_line() {
         (
             DateOp::Before,
             "2026-10-03",
-            vec!["NORDWIND SOFTWARE GMBH", "HOUSEHOLD"],
+            vec!["HOUSEHOLD", "NORDWIND SOFTWARE GMBH"],
         ),
         (
             DateOp::After,
@@ -1304,13 +1359,13 @@ fn direction_keeps_credits_or_debits() {
     assert_eq!(
         outgoing,
         [
-            "HOUSEHOLD",
-            "HAUSVERWALTUNG MUSTER",
-            "TANKSTELLE RHEIN LUSTENAU 6890",
-            "STREAMFLIX WIEN 1010",
-            "LUMEN AI SAN FRANCISCO",
-            "BUCHHANDLUNG SEITENWEISE",
             "CAFE LINDE DORNBIRN 6850",
+            "BUCHHANDLUNG SEITENWEISE",
+            "LUMEN AI SAN FRANCISCO",
+            "STREAMFLIX WIEN 1010",
+            "TANKSTELLE RHEIN LUSTENAU 6890",
+            "HAUSVERWALTUNG MUSTER",
+            "HOUSEHOLD",
         ]
     );
 }
@@ -1336,7 +1391,7 @@ fn an_anv_item_condition_also_keeps_lines_of_a_subscription_that_counts_as_it() 
 
     let kept = titles_with(&db, &only(anv_item("books")));
 
-    assert_eq!(kept, ["STREAMFLIX WIEN 1010", "BUCHHANDLUNG SEITENWEISE"]);
+    assert_eq!(kept, ["BUCHHANDLUNG SEITENWEISE", "STREAMFLIX WIEN 1010"]);
 }
 
 #[test]
@@ -1368,7 +1423,7 @@ fn an_anv_item_condition_without_a_choice_keeps_every_anv_line_and_nothing_else(
 
     let kept = titles_with(&db, &only(anv_item("")));
 
-    assert_eq!(kept, ["STREAMFLIX WIEN 1010", "BUCHHANDLUNG SEITENWEISE"]);
+    assert_eq!(kept, ["BUCHHANDLUNG SEITENWEISE", "STREAMFLIX WIEN 1010"]);
 }
 
 #[test]
@@ -1463,7 +1518,7 @@ fn no_receipt_keeps_a_subscription_charge_whose_subscription_has_an_item_and_no_
 
     let kept = titles_with(&db, &only(LineCondition::NoReceipt));
 
-    assert_eq!(kept, ["STREAMFLIX WIEN 1010", "BUCHHANDLUNG SEITENWEISE"]);
+    assert_eq!(kept, ["BUCHHANDLUNG SEITENWEISE", "STREAMFLIX WIEN 1010"]);
 }
 
 #[test]

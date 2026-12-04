@@ -795,6 +795,92 @@ fn an_ended_subscription_or_one_without_a_plan_has_no_next_charge() {
 }
 
 #[test]
+fn the_next_charge_ahead_rolls_a_past_charge_forward_by_the_plans_interval() {
+    let sub = subscription_row("s", "S", "S");
+    let monthly = plan_row("p", "s", 1_000, "2026-01-01", None);
+    let quarterly = plan_with(monthly.clone(), Interval::Quarterly, "EUR");
+    let yearly = plan_with(monthly.clone(), Interval::Yearly, "EUR");
+
+    for (plan, last_charge, expected) in [
+        (monthly.clone(), "2026-10-20", day(2026, 11, 20)),
+        (monthly.clone(), "2026-10-13", day(2026, 11, 13)),
+        (monthly.clone(), "2026-10-11", day(2026, 12, 11)),
+        (monthly.clone(), "2026-05-07", day(2026, 12, 7)),
+        (quarterly, "2026-05-07", day(2027, 2, 7)),
+        (yearly, "2025-10-01", day(2027, 10, 1)),
+    ] {
+        let charge = line("l1", last_charge, -1_000, "S");
+        let running = Running {
+            sub: &sub,
+            plans: vec![&plan],
+            charges: vec![&charge],
+        };
+
+        assert_eq!(
+            running.next_charge_ahead(today()),
+            Some(expected),
+            "{:?} after {last_charge}",
+            plan.interval
+        );
+    }
+}
+
+#[test]
+fn the_next_charge_ahead_of_a_month_end_charge_keeps_its_anchor_day() {
+    let sub = subscription_row("s", "S", "S");
+    let plan = plan_row("p", "s", 1_000, "2026-01-01", None);
+    let charge = line("l1", "2026-01-31", -1_000, "S");
+    let running = Running {
+        sub: &sub,
+        plans: vec![&plan],
+        charges: vec![&charge],
+    };
+
+    for (on, expected) in [
+        (day(2026, 2, 10), day(2026, 2, 28)),
+        (day(2026, 3, 1), day(2026, 3, 31)),
+    ] {
+        assert_eq!(running.next_charge_ahead(on), Some(expected), "{on}");
+    }
+}
+
+#[test]
+fn the_next_charge_ahead_of_a_plan_without_a_charge_follows_its_start_in_steps() {
+    let sub = subscription_row("s", "S", "S");
+    let plan = plan_row("p", "s", 1_000, "2026-01-31", None);
+    let running = Running {
+        sub: &sub,
+        plans: vec![&plan],
+        charges: vec![],
+    };
+
+    assert_eq!(
+        running.next_charge_ahead(day(2026, 3, 1)),
+        Some(day(2026, 3, 31))
+    );
+    assert_eq!(
+        running.next_charge_ahead(day(2026, 2, 10)),
+        Some(day(2026, 2, 28))
+    );
+}
+
+#[test]
+fn an_ended_subscription_has_no_next_charge_ahead() {
+    let ended = SubscriptionRow {
+        ended_on: Some("2026-09-30".into()),
+        ..subscription_row("s", "S", "S")
+    };
+    let plan = plan_row("p", "s", 1_000, "2026-01-01", None);
+    let running = Running {
+        sub: &ended,
+        plans: vec![&plan],
+        charges: vec![],
+    };
+
+    assert_eq!(running.next_charge_ahead(today()), None);
+}
+
+#[test]
 fn the_current_plan_is_the_one_in_effect_today_and_before_the_first_it_is_the_first() {
     let sub = subscription_row("s", "S", "S");
     let first = plan_row("first", "s", 1_000, "2026-01-01", Some("2026-05-31"));

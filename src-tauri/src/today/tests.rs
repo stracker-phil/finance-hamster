@@ -9,7 +9,7 @@ use crate::documents::store::DocState;
 use crate::rules::store::{Action, DECISIONS, DecisionRow};
 use crate::statements::import_tests::open_with_accounts;
 use crate::statements::store::{STATEMENTS, StatementRow, TRANSACTIONS, TransactionRow};
-use crate::subscriptions::store::SubscriptionRow;
+use crate::subscriptions::store::{Interval, PlanRow, SubscriptionRow};
 use crate::test_support::rules::{minimal_rules, minimal_text};
 use crate::test_support::subscriptions::{day, insert_rows, plan_row, subscription_row, today};
 use crate::year::tests::{add_document, debit, insert, open_year_with, rules, ruleset};
@@ -171,6 +171,56 @@ fn add_sub(db: &Db, n: u32, name: &str, start: &str, patch: impl FnOnce(&mut Sub
         &sub,
         &[plan_row(&format!("plan-{n}"), &id, 1_299, start, None)],
     );
+}
+
+/// A subscription with one open plan every `interval` from `plan_start`, and its last charge on `last_charge`.
+fn add_charged(
+    db: &Db,
+    n: u32,
+    name: &str,
+    interval: Interval,
+    plan_start: &str,
+    last_charge: Option<&str>,
+) {
+    let id = format!("sub-{n}");
+    let plan = PlanRow {
+        interval,
+        ..plan_row(&format!("plan-{n}"), &id, 1_299, plan_start, None)
+    };
+    insert_rows(
+        db,
+        &subscription_row(&id, name, &name.to_uppercase()),
+        &[plan],
+    );
+    if let Some(date) = last_charge {
+        add_line(db, n, "account-1", date, name);
+        insert(
+            db,
+            DECISIONS,
+            &DecisionRow {
+                id: format!("line-{n}"),
+                kind: Action::Subscription,
+                item_key: None,
+                subscription_id: Some(id),
+                document_id: None,
+                rule_id: None,
+                decided_at: 1,
+            },
+        );
+    }
+}
+
+fn first_upcoming_on(db: &Db, on: NaiveDate) -> UpcomingCharge {
+    today_view(
+        db,
+        on,
+        NumberFormat::DotDecimal,
+        DateOrder::DayFirst,
+        BEHIND_AFTER_DAYS,
+    )
+    .unwrap()
+    .upcoming
+    .remove(0)
 }
 
 fn upcoming_names(view: &TodayView) -> Vec<&str> {
@@ -850,7 +900,7 @@ fn a_subscription_with_an_item_is_marked_anv() {
 #[test]
 fn the_charge_day_reads_as_today_tomorrow_in_days_or_a_full_date() {
     for (start, when, soon) in [
-        ("2026-11-01", "today", true),
+        ("2026-11-01", "in 18 days", false),
         ("2026-11-13", "today", true),
         ("2026-11-14", "tomorrow", true),
         ("2026-11-16", "in 3 days", true),
@@ -901,6 +951,126 @@ fn only_the_five_nearest_charges_show_ordered_by_day_then_name() {
         upcoming_names(&view),
         ["Zed", "Alpha", "Bravo", "Echo", "Delta"]
     );
+}
+
+#[test]
+fn an_overdue_monthly_charge_shows_the_following_date_not_today() {
+    let (_dir, db) = quiet();
+    add_charged(
+        &db,
+        1,
+        "Streamflix",
+        Interval::Monthly,
+        "2026-01-01",
+        Some("2026-10-11"),
+    );
+
+    let charge = view(&db).upcoming.remove(0);
+
+    assert_eq!((charge.when.as_str(), charge.soon), ("in 28 days", false));
+}
+
+#[test]
+fn a_charge_due_exactly_today_says_today() {
+    let (_dir, db) = quiet();
+    add_charged(
+        &db,
+        1,
+        "Streamflix",
+        Interval::Monthly,
+        "2026-01-01",
+        Some("2026-10-13"),
+    );
+
+    let charge = view(&db).upcoming.remove(0);
+
+    assert_eq!((charge.when.as_str(), charge.soon), ("today", true));
+}
+
+#[test]
+fn a_plan_started_long_ago_without_a_charge_shows_its_next_date_in_the_series_ahead() {
+    let (_dir, db) = quiet();
+    add_charged(&db, 1, "Streamflix", Interval::Monthly, "2026-01-15", None);
+
+    let charge = view(&db).upcoming.remove(0);
+
+    assert_eq!((charge.when.as_str(), charge.soon), ("in 2 days", true));
+}
+
+#[test]
+fn an_overdue_yearly_charge_moves_on_by_twelve_months() {
+    let (_dir, db) = quiet();
+    add_charged(
+        &db,
+        1,
+        "Streamflix",
+        Interval::Yearly,
+        "2024-01-01",
+        Some("2025-10-01"),
+    );
+
+    let charge = view(&db).upcoming.remove(0);
+
+    assert_eq!(charge.when, "1 Oct 2027");
+}
+
+#[test]
+fn upcoming_charges_are_ordered_by_their_rolled_dates() {
+    let (_dir, db) = quiet();
+    add_charged(
+        &db,
+        1,
+        "Alpha",
+        Interval::Monthly,
+        "2026-01-01",
+        Some("2026-10-11"),
+    );
+    add_charged(&db, 2, "Bravo", Interval::Monthly, "2026-11-20", None);
+    add_charged(
+        &db,
+        3,
+        "Charlie",
+        Interval::Monthly,
+        "2026-01-01",
+        Some("2026-10-14"),
+    );
+
+    let view = view(&db);
+
+    assert_eq!(upcoming_names(&view), ["Charlie", "Bravo", "Alpha"]);
+}
+
+#[test]
+fn a_month_end_series_keeps_its_anchor_day_without_drifting() {
+    for (plan_start, on, when) in [
+        ("2026-01-31", day(2026, 2, 10), "in 18 days"),
+        ("2026-01-31", day(2026, 3, 1), "in 30 days"),
+        ("2028-01-31", day(2028, 2, 10), "in 19 days"),
+        ("2028-01-31", day(2028, 3, 1), "in 30 days"),
+    ] {
+        let (_dir, db) = quiet();
+        add_charged(&db, 1, "Streamflix", Interval::Monthly, plan_start, None);
+
+        let charge = first_upcoming_on(&db, on);
+
+        assert_eq!(charge.when, when, "{plan_start} on {on}");
+    }
+}
+
+#[test]
+fn a_month_end_last_charge_rolls_to_the_anchor_day_again() {
+    let (_dir, db) = quiet();
+    add_charged(
+        &db,
+        1,
+        "Streamflix",
+        Interval::Monthly,
+        "2026-01-01",
+        Some("2026-01-31"),
+    );
+
+    assert_eq!(first_upcoming_on(&db, day(2026, 2, 10)).when, "in 18 days");
+    assert_eq!(first_upcoming_on(&db, day(2026, 3, 1)).when, "in 30 days");
 }
 
 #[test]
