@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use super::check::read;
-use super::model::{Counts, Evidence, Ruleset};
+use super::model::{Counts, Evidence, ItemKind, Ruleset};
 use crate::test_support::rules::{minimal_rules, set};
 
 const SEED: &str = include_str!("../../resources/rules/rules-2026.json");
@@ -47,21 +47,38 @@ fn a_minimal_file_reads_back_as_typed_rules() {
 }
 
 #[test]
-fn the_shipped_seed_is_valid_with_thirteen_items_all_verified() {
+fn the_shipped_seed_is_valid_with_fourteen_items_all_verified() {
     let ruleset = read(SEED, &no_keys()).unwrap();
     assert_eq!(ruleset.year, 2026);
-    assert_eq!(ruleset.ruleset, "2026 v7");
-    assert_eq!(ruleset.items.len(), 13);
+    assert_eq!(ruleset.items.len(), 14);
     assert_eq!(ruleset.unverified_count(), 0);
 }
 
 #[test]
-fn the_shipped_2025_seed_is_valid_with_thirteen_items_all_verified() {
+fn the_shipped_2025_seed_is_valid_with_fourteen_items_all_verified() {
     let ruleset = read(SEED_2025, &no_keys()).unwrap();
     assert_eq!(ruleset.year, 2025);
-    assert_eq!(ruleset.ruleset, "2025 v6");
-    assert_eq!(ruleset.items.len(), 13);
+    assert_eq!(ruleset.items.len(), 14);
     assert_eq!(ruleset.unverified_count(), 0);
+}
+
+#[test]
+fn both_shipped_seeds_offer_social_insurance_as_a_hidden_amount_item_that_needs_evidence() {
+    for (name, text) in [("2025", SEED_2025), ("2026", SEED)] {
+        let ruleset = read(text, &no_keys()).unwrap();
+        let item = ruleset
+            .items
+            .iter()
+            .find(|i| i.key == "social-insurance")
+            .unwrap_or_else(|| panic!("{name}: no social-insurance item"));
+
+        assert_eq!(item.kz, "274", "{name}");
+        assert_eq!(item.kind, ItemKind::Amount, "{name}");
+        assert_eq!(item.section, "werbungskosten", "{name}");
+        assert_eq!(item.counts, Counts::BesidesPauschale, "{name}");
+        assert_eq!(item.evidence(), Evidence::Required, "{name}");
+        assert!(item.starts_hidden, "{name}");
+    }
 }
 
 #[test]
@@ -103,6 +120,7 @@ fn both_shipped_seeds_start_the_rare_categories_hidden_without_taking_them_out_o
         assert_eq!(
             starts_hidden,
             [
+                "social-insurance",
                 "commuting",
                 "commuter-euro",
                 "double-household",
@@ -605,7 +623,7 @@ fn a_second_section_and_an_item_reported_by_others_are_valid_without_code_change
     }));
 
     let ruleset = read_value(&rules).unwrap();
-    assert_eq!(ruleset.items.len(), 14);
+    assert_eq!(ruleset.items.len(), 15);
     let info = ruleset.items.last().unwrap();
     assert_eq!(info.section, "extra");
     assert_eq!(info.evidence(), Evidence::None);

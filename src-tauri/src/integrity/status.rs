@@ -821,7 +821,15 @@ mod tests {
             rows_of(&groups(&db, dir.path(), None), "Rules")[0],
             row(
                 "Tax rules 2026",
-                "Built-in 2026 v7 can't be taken on: items: \"books\" is missing, but entries use it; keys can't be removed or renamed",
+                &format!(
+                    "Built-in {} can't be taken on: items: \"books\" is missing, but entries use it; keys can't be removed or renamed",
+                    crate::taxrules::check::read(
+                        crate::taxrules::files::bundled(2026).unwrap(),
+                        &Default::default()
+                    )
+                    .unwrap()
+                    .ruleset
+                ),
                 "Kept",
                 Tone::Warning
             )

@@ -98,3 +98,10 @@ back to the English field for any that are missing. A `de` text may not be empty
 - Items most people don't need start hidden instead of `visible: false`.
 - Broader examples: work clothing, the train ticket to a course (KZ 722, as the BMF Steuerbuch counts course
   travel among Fortbildungskosten), car trips to a course in the trip log (KZ 721, Kilometergeld).
+
+## Notes on 2025 v7 and 2026 v8
+
+- KZ 274 (Pflichtbeiträge auf Grund einer geringfügigen Beschäftigung, für mitversicherte Angehörige sowie selbst
+  einbezahlte Sozialversicherungsbeiträge; BMF L1 field list and Steuerbuch 11.1.3) is an `amount` item that starts
+  hidden: one amount per letter from the insurer, each with its PDF. It sits among the Werbungskosten without
+  Anrechnung auf das Werbungskostenpauschale, so it counts `besidesPauschale`.

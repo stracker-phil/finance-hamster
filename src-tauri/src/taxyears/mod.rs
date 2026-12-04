@@ -248,6 +248,10 @@ mod tests {
         (dir, db)
     }
 
+    fn builtin_version(year: i32) -> String {
+        builtin_row(year, 0).ruleset
+    }
+
     fn builtin_row(year: i32, now: i64) -> TaxYearRow {
         let text = files::bundled(year).unwrap();
         let ruleset = check::read(text, &BTreeSet::new()).unwrap().ruleset;
@@ -285,12 +289,12 @@ mod tests {
                 TaxYear {
                     year: 2026,
                     state: YearState::Open,
-                    ruleset: "2026 v7".into()
+                    ruleset: builtin_version(2026)
                 },
                 TaxYear {
                     year: 2025,
                     state: YearState::Open,
-                    ruleset: "2025 v6".into()
+                    ruleset: builtin_version(2025)
                 }
             ]
         );
@@ -336,12 +340,13 @@ mod tests {
     }
 
     /// The built-in items that start hidden, in the order `hidden` returns them.
-    const STARTS_HIDDEN: [&str; 5] = [
+    const STARTS_HIDDEN: [&str; 6] = [
         "commuter-euro",
         "commuting",
         "double-household",
         "family-trips-home",
         "home-office-room",
+        "social-insurance",
     ];
 
     fn hide_category(db: &Db, year: i32, key: &str) {
@@ -375,6 +380,7 @@ mod tests {
             "family-trips-home",
             "home-office-room",
             "literature",
+            "social-insurance",
             "union-dues",
         ];
         assert_eq!(hidden_in(&db, 2026), expected);
@@ -456,9 +462,15 @@ mod tests {
         let written = start_on_launch(&db, now).unwrap();
 
         let labels: Vec<&str> = written.iter().map(|w| w.label.as_str()).collect();
-        assert_eq!(labels, ["Start tax year", "Update Tax Rules to 2026 v7"]);
+        assert_eq!(
+            labels,
+            [
+                "Start tax year",
+                format!("Update Tax Rules to {}", builtin_version(2026)).as_str()
+            ]
+        );
         let row_2026 = db.read(|c| row(c, 2026)).unwrap().unwrap();
-        assert_eq!(row_2026.ruleset, "2026 v7");
+        assert_eq!(row_2026.ruleset, builtin_version(2026));
         assert_eq!(row_2026.rules, files::bundled(2026).unwrap());
     }
 
@@ -471,7 +483,7 @@ mod tests {
         assert_eq!(listed, vec![2026, 2025]);
 
         let row_2025 = db.read(|c| row(c, 2025)).unwrap().unwrap();
-        assert_eq!(row_2025.ruleset, "2025 v6");
+        assert_eq!(row_2025.ruleset, builtin_version(2025));
         assert_eq!(db.read(|c| row(c, 2030)).unwrap(), None);
     }
 

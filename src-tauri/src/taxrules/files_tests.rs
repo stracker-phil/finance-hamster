@@ -10,6 +10,10 @@ use crate::test_support::rules::{minimal_rules, minimal_text, rules_text, set};
 const SEED: &str = include_str!("../../resources/rules/rules-2026.json");
 const SEED_2025: &str = include_str!("../../resources/rules/rules-2025.json");
 
+fn version_of(text: &str) -> String {
+    check::read(text, &BTreeSet::new()).unwrap().ruleset
+}
+
 #[test]
 fn the_built_in_rules_are_the_checked_files_of_the_resources_folder() {
     assert_eq!(bundled(2025), Some(SEED_2025));
@@ -44,7 +48,7 @@ fn next_year_of_the_seed_moves_the_year_the_ruleset_and_the_kilometergeld_dates(
     let mut expected: Value = serde_json::from_str(SEED).unwrap();
     set(&mut expected, "/year", json!(2027));
     set(&mut expected, "/ruleset", json!("2027 v1"));
-    set(&mut expected, "/basedOn", json!("2026 v7"));
+    set(&mut expected, "/basedOn", json!(version_of(SEED)));
     expected["rates"]
         .as_object_mut()
         .unwrap()
@@ -90,8 +94,8 @@ fn next_year_of_the_seed_passes_the_checks() {
     let text = next_year_text(SEED).unwrap();
     let ruleset = check::read(&text, &BTreeSet::new()).unwrap();
     assert_eq!(ruleset.year, 2027);
-    assert_eq!(ruleset.based_on.as_deref(), Some("2026 v7"));
-    assert_eq!(ruleset.items.len(), 13);
+    assert_eq!(ruleset.based_on, Some(version_of(SEED)));
+    assert_eq!(ruleset.items.len(), 14);
 }
 
 #[test]
