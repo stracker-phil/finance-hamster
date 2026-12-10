@@ -121,6 +121,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         crate::subscriptions::commands::subscription_new_form,
         crate::subscriptions::commands::subscription_plan_form,
         crate::subscriptions::commands::subscription_plan_ends,
+        crate::subscriptions::commands::subscription_open_link,
         crate::year::commands::year_entry_delete,
         crate::year::commands::year_entry_attach,
         crate::year::commands::year_evidence_choose,

@@ -20,6 +20,7 @@ struct Demo {
     reminder: Reminder,
     /// The last day of a cancelled one, in the seed year.
     ended: Option<(u32, u32)>,
+    notes: &'static str,
 }
 
 const DEMOS: [Demo; 4] = [
@@ -33,6 +34,7 @@ const DEMOS: [Demo; 4] = [
         item_key: None,
         reminder: Reminder::Off,
         ended: None,
+        notes: "",
     },
     Demo {
         name: "Lumen AI",
@@ -44,6 +46,7 @@ const DEMOS: [Demo; 4] = [
         item_key: Some("digital-equipment"),
         reminder: Reminder::ThreeDays,
         ended: None,
+        notes: "Invoices: https://lumen.example.com/billing\nPaid with the company card",
     },
     Demo {
         name: "Household insurance",
@@ -55,6 +58,7 @@ const DEMOS: [Demo; 4] = [
         item_key: None,
         reminder: Reminder::Off,
         ended: None,
+        notes: "",
     },
     Demo {
         name: "Tonfeld Audiobooks",
@@ -66,6 +70,7 @@ const DEMOS: [Demo; 4] = [
         item_key: None,
         reminder: Reminder::Off,
         ended: Some((6, 30)),
+        notes: "",
     },
 ];
 
@@ -87,6 +92,7 @@ pub fn seed(db: &Db, today: NaiveDate, now: i64) -> AppResult<usize> {
             item_key: demo.item_key.map(Into::into),
             match_text: demo.match_text.into(),
             exact_only: false,
+            notes: demo.notes.into(),
         };
         edit::create(db, &form, today, now, Source::Seed)?;
     }

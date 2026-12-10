@@ -43,7 +43,7 @@ CLI's Unix socket in the config dir. A new host or listener needs an ADR and a r
   reads whether they are allowed and persistent and opens `x-apple.systempreferences:` on Hamster's page;
   `NSUserNotificationAlertStyle` in `src-tauri/macos/links*.plist` (ADR 0093).
 - `/usr/bin/ditto` (`platform/archive.rs`) zips a deleted profile's folder (ADR 0111).
-- `/usr/bin/open` (`year/commands.rs` `year_open_link`) opens a rules link in the browser; `tmutil`
+- `/usr/bin/open` (`platform/browser.rs`) opens a rules link or a link in a subscription's notes in the browser; `tmutil`
   (`handlers.rs` `backup_included`) tells whether Time Machine backs up the data folder.
 
 ## Common changes

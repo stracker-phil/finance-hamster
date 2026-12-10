@@ -7,6 +7,7 @@ use super::Book;
 use super::detail::{ChargeView, PlanView, TimelineMonth, detail};
 use super::edit::{self, PlanForm, SubscriptionForm};
 use super::matcher::{Matchers, charged_in, plan_on};
+use super::notes::NotePiece;
 use super::schedule::Running;
 use super::sheet::{MatchCount, blank, interval_of, match_count, plan_ends, prefill};
 use super::store::{self, Interval, PlanRow, Reminder, SubscriptionRow};
@@ -795,6 +796,38 @@ fn an_ended_subscription_or_one_without_a_plan_has_no_next_charge() {
 }
 
 #[test]
+fn a_subscription_without_bank_text_is_never_overdue_but_a_matched_one_is() {
+    let unmatched = subscription_row("s", "S", "");
+    let matched = subscription_row("s", "S", "S");
+    let past_charge = line("l1", "2026-09-07", -1_000, "S");
+
+    for (start, charges, unmatched_next, matched_next) in [
+        ("2026-11-01", vec![], day(2026, 12, 1), day(2026, 11, 1)),
+        ("2026-11-13", vec![], day(2026, 11, 13), day(2026, 11, 13)),
+        ("2027-01-15", vec![], day(2027, 1, 15), day(2027, 1, 15)),
+        (
+            "2026-01-01",
+            vec![past_charge],
+            day(2026, 12, 7),
+            day(2026, 10, 7),
+        ),
+    ] {
+        let plan = plan_row("p", "s", 1_000, start, None);
+
+        assert_eq!(
+            next_charge(&unmatched, std::slice::from_ref(&plan), &charges),
+            Some(unmatched_next),
+            "unmatched from {start}"
+        );
+        assert_eq!(
+            next_charge(&matched, std::slice::from_ref(&plan), &charges),
+            Some(matched_next),
+            "matched from {start}"
+        );
+    }
+}
+
+#[test]
 fn the_next_charge_ahead_rolls_a_past_charge_forward_by_the_plans_interval() {
     let sub = subscription_row("s", "S", "S");
     let monthly = plan_row("p", "s", 1_000, "2026-01-01", None);
@@ -994,6 +1027,7 @@ fn creating_a_subscription_stores_it_with_its_first_plan_and_names_the_change() 
             item_key: None,
             match_text: "STREAMFLIX".into(),
             exact_only: true,
+            notes: String::new(),
             created_at: NOW,
         }]
     );
@@ -1037,6 +1071,47 @@ fn an_item_of_the_year_is_accepted() {
 }
 
 #[test]
+fn a_blank_bank_text_is_accepted_and_stored_empty() {
+    let (_dir, db) = imported(&[]);
+    let mut new = streamflix();
+    new.match_text = "   ".into();
+
+    edit::create(&db, &new, today(), NOW, Source::Ui).unwrap();
+
+    let (subscriptions, plans) = rows(&db);
+    assert_eq!(subscriptions[0].match_text, "");
+    assert_eq!(plans.len(), 1);
+}
+
+#[test]
+fn a_subscription_without_bank_text_takes_no_line_as_its_charge_even_at_the_plans_amount() {
+    let (_dir, db) = imported(&[month(9), month(10)]);
+    let mut new = streamflix();
+    new.match_text = String::new();
+
+    let id = add(&db, &new);
+
+    assert_eq!(linked_dates(&db, &id), Vec::<String>::new());
+    assert!(decisions(&db).values().all(|d| d.subscription_id.is_none()));
+    let book = book(&db);
+    let sub = book.find(&id).unwrap();
+    assert!(book.running(sub).charges.is_empty());
+}
+
+#[test]
+fn notes_are_saved_without_trailing_whitespace_and_come_back_in_the_edit_form() {
+    let (_dir, db) = imported(&[]);
+    let mut new = streamflix();
+    new.notes = "Cancel in the app.\nPaid by the family card. \n\n".into();
+
+    let id = add(&db, &new);
+
+    let expected = "Cancel in the app.\nPaid by the family card.";
+    assert_eq!(rows(&db).0[0].notes, expected);
+    assert_eq!(detail_of(&db, &id).form.notes, expected);
+}
+
+#[test]
 fn an_invalid_form_names_the_field_and_writes_nothing() {
     let (_dir, db) = imported(&[]);
     let base = streamflix();
@@ -1045,13 +1120,6 @@ fn an_invalid_form_names_the_field_and_writes_nothing() {
             "subscription.name",
             SubscriptionForm {
                 name: "  ".into(),
-                ..base.clone()
-            },
-        ),
-        (
-            "subscription.match",
-            SubscriptionForm {
-                match_text: " ".into(),
                 ..base.clone()
             },
         ),
@@ -1795,6 +1863,41 @@ fn the_overdue_group_is_named_in_german() {
     assert_eq!(view.groups[0].label, "Überfällig");
 }
 
+#[test]
+fn a_subscription_without_bank_text_whose_start_has_passed_is_listed_ahead_not_overdue() {
+    let (_dir, db) = imported(&[]);
+    sub_with_plan(&db, "sub-matched", "Matched Club", 500, "2026-11-01");
+    insert_rows(
+        &db,
+        &subscription_row("sub-reminder", "Reminder Club", ""),
+        &[plan_row(
+            "plan-reminder",
+            "sub-reminder",
+            700,
+            "2026-11-01",
+            None,
+        )],
+    );
+
+    let view = view(&db, "");
+
+    let shown: Vec<(&str, Vec<&str>)> = view
+        .groups
+        .iter()
+        .map(|g| {
+            (
+                g.label.as_str(),
+                g.rows.iter().map(|r| r.next.as_str()).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [("Overdue", vec!["1 Nov"]), ("Next 30 days", vec!["1 Dec"])]
+    );
+    assert_eq!(view.groups[1].rows[0].id, "sub-reminder");
+}
+
 fn sub_in(db: &Db, id: &str, name: &str, category: &str, cents: i64, start: &str) {
     insert_rows(
         db,
@@ -2215,6 +2318,25 @@ fn the_match_count_travels_with_camel_case_names() {
 }
 
 #[test]
+fn without_bank_text_the_sheet_says_it_is_a_reminder_only_and_counts_no_charge() {
+    let (_dir, db) = imported(&[month(9), month(10)]);
+    let mut new = streamflix();
+    new.match_text = String::new();
+
+    let found = match_count(&all_lines(&db), &new, today(), &fmt());
+
+    assert_eq!(
+        found,
+        MatchCount {
+            text: "Not looked for in the statements: a reminder only".into(),
+            count: 0,
+            letter: "S".into(),
+            start_label: "First charge".into(),
+        }
+    );
+}
+
+#[test]
 fn the_blank_form_starts_on_the_given_day_with_the_default_reminder() {
     for reminder in Reminder::ALL {
         assert_eq!(
@@ -2233,6 +2355,7 @@ fn the_blank_form_starts_on_the_given_day_with_the_default_reminder() {
                 item_key: None,
                 match_text: String::new(),
                 exact_only: false,
+                notes: String::new(),
             },
             "{reminder:?}"
         );
@@ -2422,6 +2545,7 @@ fn a_new_sheet_starts_from_a_bank_line() {
             item_key: None,
             match_text: "STREAMFLIX".into(),
             exact_only: false,
+            notes: String::new(),
         }
     );
     assert_eq!(
@@ -2744,9 +2868,9 @@ fn the_detail_shows_amount_next_charge_timeline_plans_rule_charges_and_the_edit_
         (
             detail.anv.as_str(),
             detail.reminder.as_str(),
-            detail.rule.as_str()
+            detail.rule.as_deref()
         ),
-        ("No", "Off", "STREAMFLIX · another amount asks")
+        ("No", "Off", Some("STREAMFLIX · another amount asks"))
     );
     let charge = |id: String, date: &str| ChargeView {
         id,
@@ -2782,6 +2906,7 @@ fn the_detail_shows_amount_next_charge_timeline_plans_rule_charges_and_the_edit_
             "itemKey": null,
             "matchText": "STREAMFLIX",
             "exactOnly": false,
+            "notes": "",
         })
     );
 }
@@ -2814,6 +2939,7 @@ fn the_detail_travels_with_camel_case_names() {
             "letter",
             "name",
             "next",
+            "notes",
             "plans",
             "reminder",
             "rule",
@@ -2843,7 +2969,7 @@ fn a_subscription_for_anv_in_dollars_shows_the_item_euro_cost_reminder_and_rule(
             detail.next.as_deref(),
             detail.anv.as_str(),
             detail.reminder.as_str(),
-            detail.rule.as_str(),
+            detail.rule.as_deref(),
         ),
         (
             "Monthly · USD 24.00",
@@ -2851,7 +2977,7 @@ fn a_subscription_for_anv_in_dollars_shows_the_item_euro_cost_reminder_and_rule(
             Some("Tue, 10 Nov · 3 days ago"),
             "Yes · Books",
             "3 days before",
-            "LUMEN AI · another amount asks",
+            Some("LUMEN AI · another amount asks"),
         )
     );
     assert_eq!(item.label, "Books");
@@ -2862,8 +2988,8 @@ fn a_subscription_for_anv_in_dollars_shows_the_item_euro_cost_reminder_and_rule(
 fn the_rule_text_says_whether_another_amount_asks_or_only_the_exact_amount_counts() {
     let (_dir, db) = imported(&[]);
     for (exact_only, expected) in [
-        (false, "STREAMFLIX · another amount asks"),
-        (true, "STREAMFLIX · exact amount only"),
+        (false, Some("STREAMFLIX · another amount asks")),
+        (true, Some("STREAMFLIX · exact amount only")),
     ] {
         let mut new = streamflix();
         new.name = format!("Streamflix {exact_only}");
@@ -2872,9 +2998,62 @@ fn the_rule_text_says_whether_another_amount_asks_or_only_the_exact_amount_count
 
         let detail = detail_of(&db, &id);
 
-        assert_eq!(detail.rule, expected, "{exact_only}");
+        assert_eq!(detail.rule.as_deref(), expected, "{exact_only}");
         assert_eq!(detail.form.exact_only, exact_only);
     }
+}
+
+#[test]
+fn the_detail_has_no_rule_without_bank_text_and_its_next_charge_is_ahead() {
+    let (_dir, db) = imported(&[]);
+    let mut reminder_only = form("Reminder Club", "", "7.00");
+    reminder_only.start = "2026-11-01".into();
+    let mut matched = form("Matched Club", "MATCHED", "7.00");
+    matched.start = "2026-11-01".into();
+    let reminder_id = add(&db, &reminder_only);
+    let matched_id = add(&db, &matched);
+
+    let without = detail_of(&db, &reminder_id);
+    let with = detail_of(&db, &matched_id);
+
+    assert_eq!(
+        (without.rule, without.next.as_deref()),
+        (None, Some("Tue, 1 Dec · in 18 days"))
+    );
+    assert_eq!(
+        (with.rule.as_deref(), with.next.as_deref()),
+        (
+            Some("MATCHED · another amount asks"),
+            Some("Sun, 1 Nov · 12 days ago")
+        )
+    );
+}
+
+#[test]
+fn the_detail_cuts_the_notes_into_plain_text_and_links() {
+    let (_dir, db) = imported(&[]);
+    let mut new = streamflix();
+    new.notes = "Cancel at https://example.com/cancel, then wait.\nPaid by the family card.".into();
+    let id = add(&db, &new);
+
+    let detail = detail_of(&db, &id);
+
+    let piece = |text: &str, link| NotePiece {
+        text: text.into(),
+        link,
+    };
+    assert_eq!(
+        detail.notes,
+        [
+            piece("Cancel at ", false),
+            piece("https://example.com/cancel", true),
+            piece(", then wait.\nPaid by the family card.", false),
+        ]
+    );
+    assert_eq!(
+        serde_json::to_value(&detail.notes[1]).unwrap(),
+        json!({ "text": "https://example.com/cancel", "link": true })
+    );
 }
 
 #[test]

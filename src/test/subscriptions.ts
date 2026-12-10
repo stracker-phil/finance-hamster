@@ -33,6 +33,7 @@ export function subscriptionForm(patch: Partial<SubscriptionForm> = {}): Subscri
     itemKey: null,
     matchText: "LUMEN AI",
     exactOnly: false,
+    notes: "",
     ...patch,
   };
 }
@@ -105,6 +106,7 @@ export function subscriptionDetail(patch: Partial<SubscriptionDetail> = {}): Sub
     anv: "Not for ANV",
     reminder: "Off",
     rule: "LUMEN AI",
+    notes: [],
     charges: [{ id: "tx-1", date: "15 Nov", account: "Private", amount: "−€20.00" }],
     form: subscriptionForm(),
     currentPlan: "Plus · €20.00 monthly",

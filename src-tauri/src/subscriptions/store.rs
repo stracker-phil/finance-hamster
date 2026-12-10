@@ -153,11 +153,20 @@ pub struct SubscriptionRow {
     pub reminder: Reminder,
     /// Each charge counts as an ANV payment on this item.
     pub item_key: Option<String>,
-    /// Bank text a charge contains, case-insensitive.
+    /// Bank text a charge contains, case-insensitive; empty for one never looked for in the statements.
     pub match_text: String,
     /// Only the plan's exact amount is this subscription; otherwise another amount asks in Review.
     pub exact_only: bool,
+    /// Free text, such as where to cancel it or which account pays it.
+    pub notes: String,
     pub created_at: i64,
+}
+
+impl SubscriptionRow {
+    /// Whether its charges are looked for in the statements.
+    pub fn matched(&self) -> bool {
+        !self.match_text.trim().is_empty()
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -184,7 +193,7 @@ impl PlanRow {
 
 pub fn subscriptions(conn: &Connection) -> AppResult<Vec<SubscriptionRow>> {
     let mut query = conn.prepare(&format!(
-        "SELECT id, name, tone, category, ended_on, reminder, item_key, match_text, exact_only, created_at \
+        "SELECT id, name, tone, category, ended_on, reminder, item_key, match_text, exact_only, notes, created_at \
          FROM {SUBSCRIPTIONS} ORDER BY name COLLATE NOCASE, id"
     ))?;
     let rows = query.query_map([], |row| {
@@ -199,7 +208,8 @@ pub fn subscriptions(conn: &Connection) -> AppResult<Vec<SubscriptionRow>> {
             item_key: row.get(6)?,
             match_text: row.get(7)?,
             exact_only: row.get(8)?,
-            created_at: row.get(9)?,
+            notes: row.get(9)?,
+            created_at: row.get(10)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

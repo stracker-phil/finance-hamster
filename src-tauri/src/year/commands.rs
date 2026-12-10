@@ -81,10 +81,7 @@ pub async fn year_open_link(state: State<'_, AppState>, year: i32, key: String) 
             "Keine Seite zum Öffnen für {key}"
         ))
     })?;
-    std::process::Command::new("/usr/bin/open")
-        .arg(url)
-        .status()?;
-    Ok(())
+    crate::platform::browser::open(url)
 }
 
 /// Shows or hides a category while recording; the label of the change, or null when nothing changed.

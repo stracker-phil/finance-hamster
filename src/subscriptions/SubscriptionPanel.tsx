@@ -1,5 +1,8 @@
 import { CreditCard, X } from "lucide-react";
+import type { MouseEvent } from "react";
+import { api, type NotePiece } from "../api";
 import { accountTone } from "../lib/accountTone";
+import { showError } from "../lib/undoToast";
 import { useSubscription } from "../queries/subscriptions";
 import { changePlan, editSubscription, endSubscription, resumeSubscription } from "./flow";
 import { useT } from "../i18n";
@@ -7,7 +10,31 @@ import { useT } from "../i18n";
 /** How many timeline colours there are (`.plan-tone-N`); later plans reuse them. */
 const PLAN_TONES = 4;
 
-/** The detail panel beside the list: amount, next charge, the year's plans, ANV, reminder, rule and charges. */
+function openLink(e: MouseEvent, id: string, url: string) {
+  e.preventDefault();
+  api.subscriptionOpenLink(id, url).catch(showError);
+}
+
+function SubscriptionNotes({ id, notes, label }: { id: string; notes: NotePiece[]; label: string }) {
+  return (
+    <section aria-label={label}>
+      <h3 className="sub-sheet__heading">{label}</h3>
+      <p className="sub-panel__notes">
+        {notes.map((piece, i) =>
+          piece.link ? (
+            <a key={i} href={piece.text} onClick={(e) => openLink(e, id, piece.text)}>
+              {piece.text}
+            </a>
+          ) : (
+            piece.text
+          ),
+        )}
+      </p>
+    </section>
+  );
+}
+
+/** The detail panel beside the list. */
 export function SubscriptionPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const { data: detail } = useSubscription(id);
   const text = useT().subscriptions.panel;
@@ -63,21 +90,25 @@ export function SubscriptionPanel({ id, onClose }: { id: string; onClose: () => 
             <dt>{text.reminder}</dt>
             <dd>{detail.reminder}</dd>
             <dt>{text.rule}</dt>
-            <dd className="mono">{detail.rule}</dd>
+            {detail.rule === null ? <dd>{text.notMatched}</dd> : <dd className="mono">{detail.rule}</dd>}
           </dl>
 
-          <section aria-label={text.charges}>
-            <h3 className="sub-sheet__heading">{text.charges}</h3>
-            {detail.charges.length === 0 && <p className="add-doc__hint">{text.noCharge}</p>}
-            {detail.charges.map((charge) => (
-              <div key={charge.id} className="sub-line">
-                <CreditCard size={14} className="docs-row__icon" />
-                <span className="sub-line__main">{charge.date}</span>
-                <span className="add-doc__hint">{charge.account}</span>
-                <span className="year-row__amount">{charge.amount}</span>
-              </div>
-            ))}
-          </section>
+          {detail.notes.length > 0 && <SubscriptionNotes id={id} notes={detail.notes} label={text.notes} />}
+
+          {(detail.rule !== null || detail.charges.length > 0) && (
+            <section aria-label={text.charges}>
+              <h3 className="sub-sheet__heading">{text.charges}</h3>
+              {detail.charges.length === 0 && <p className="add-doc__hint">{text.noCharge}</p>}
+              {detail.charges.map((charge) => (
+                <div key={charge.id} className="sub-line">
+                  <CreditCard size={14} className="docs-row__icon" />
+                  <span className="sub-line__main">{charge.date}</span>
+                  <span className="add-doc__hint">{charge.account}</span>
+                  <span className="year-row__amount">{charge.amount}</span>
+                </div>
+              ))}
+            </section>
+          )}
 
           <div className="sub-panel__actions">
             {detail.ended ? (

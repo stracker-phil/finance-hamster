@@ -182,6 +182,8 @@ export const api = {
   /** What Change Plan starts from; `lineId` is the bank line it was opened from. */
   subscriptionPlanForm: (id: string, lineId: string | null = null) => invoke<PlanForm>("subscription_plan_form", { id, lineId }),
   /** The last day of the current plan when the next starts on `start`, formatted; null for no date. */
+  /** Opens `url`, a link in the subscription's notes, in the browser. */
+  subscriptionOpenLink: (id: string, url: string) => invoke<void>("subscription_open_link", { id, url }),
   subscriptionPlanEnds: (start: string) => invoke<string | null>("subscription_plan_ends", { start }),
   pdfViewShow: (source: PdfSource, frame: Frame) => invoke<void>("pdf_view_show", { source, frame }),
   pdfViewMove: (frame: Frame) => invoke<void>("pdf_view_move", { frame }),

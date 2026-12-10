@@ -1,5 +1,5 @@
 //! A subscription's detail panel: amount, next charge, the year's plan timeline, its plans, ANV, reminder,
-//! the rule that finds it and the charges found in the statements.
+//! the rule that finds it, its notes and the charges found in the statements.
 
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
@@ -8,6 +8,7 @@ use ts_rs::TS;
 use super::Book;
 use super::edit::{PlanForm, SubscriptionForm};
 use super::matcher::{charged_in, plan_on};
+use super::notes::{self, NotePiece};
 use super::store::{Interval, PlanRow, SubscriptionRow};
 use super::view::{Format, interval_text};
 use crate::accounts::AccountRow;
@@ -74,8 +75,9 @@ pub struct SubscriptionDetail {
     /// `Yes · Computer, phone & software` or `No`.
     pub anv: String,
     pub reminder: String,
-    /// `LUMEN AI · another amount asks`.
-    pub rule: String,
+    /// `LUMEN AI · another amount asks`; None when it is not looked for in the statements.
+    pub rule: Option<String>,
+    pub notes: Vec<NotePiece>,
     pub charges: Vec<ChargeView>,
     /// What Edit starts from.
     pub form: SubscriptionForm,
@@ -158,6 +160,7 @@ fn form_of(sub: &SubscriptionRow, plan: Option<&PlanRow>, format: &Format) -> Su
         item_key: sub.item_key.clone(),
         match_text: sub.match_text.clone(),
         exact_only: sub.exact_only,
+        notes: sub.notes.clone(),
     }
 }
 
@@ -249,7 +252,10 @@ pub fn detail(
             .collect(),
         anv,
         reminder: sub.reminder.label().into(),
-        rule: format!("{} · {amount_rule}", sub.match_text.to_uppercase()),
+        rule: sub
+            .matched()
+            .then(|| format!("{} · {amount_rule}", sub.match_text.to_uppercase())),
+        notes: notes::pieces(&sub.notes),
         charges,
         form: form_of(sub, plan_on(&running.plans, &date::iso(today)), format),
         current_plan,

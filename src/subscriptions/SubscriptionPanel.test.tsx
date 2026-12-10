@@ -86,6 +86,75 @@ describe("SubscriptionPanel", () => {
       expect(await screen.findByText("No charge found yet.")).toBeTruthy();
     });
 
+    it("shows no notes section when there are no notes", async () => {
+      render();
+
+      await screen.findByText("Lumen AI");
+      expect(screen.queryByRole("region", { name: "Notes" })).toBeNull();
+    });
+
+    describe("with notes", () => {
+      const URL = "https://example.com/cancel";
+
+      beforeEach(() => {
+        mocked.subscriptionDetail.mockResolvedValue(
+          subscriptionDetail({
+            notes: [
+              { text: "Cancel at ", link: false },
+              { text: URL, link: true },
+              { text: " before March", link: false },
+            ],
+          }),
+        );
+      });
+
+      it("shows them as text with the link as a link named by its URL", async () => {
+        render();
+
+        const notes = within(await screen.findByRole("region", { name: "Notes" }));
+        expect(notes.getByText(/Cancel at/).textContent).toBe(`Cancel at ${URL} before March`);
+        expect(notes.getByRole("link", { name: URL })).toBeTruthy();
+      });
+
+      it("opens a clicked link through the app for that subscription", async () => {
+        render();
+
+        await userEvent.click(await screen.findByRole("link", { name: URL }));
+
+        expect(mocked.subscriptionOpenLink).toHaveBeenCalledWith("sub-1", URL);
+      });
+
+      it("shows the error when opening the link fails", async () => {
+        mocked.subscriptionOpenLink.mockRejectedValue({ kind: "io", message: "No browser", code: null });
+        render();
+
+        await userEvent.click(await screen.findByRole("link", { name: URL }));
+
+        await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "No browser" }));
+      });
+    });
+
+    describe("without a bank text", () => {
+      it("says the rule row is not looked for in the statements and shows no charges section", async () => {
+        mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ rule: null, charges: [] }));
+
+        render();
+
+        expect(await screen.findByText("Not looked for in the statements")).toBeTruthy();
+        expect(screen.queryByRole("region", { name: "Charges found in statements" })).toBeNull();
+      });
+
+      it("still lists the charges it has", async () => {
+        mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ rule: null }));
+
+        render();
+
+        const charges = within(await screen.findByRole("region", { name: "Charges found in statements" }));
+        expect(charges.getByText("15 Nov")).toBeTruthy();
+        expect(screen.getByText("Not looked for in the statements")).toBeTruthy();
+      });
+    });
+
     it("calls onClose from its Close button", async () => {
       const onClose = vi.fn();
       render(onClose);

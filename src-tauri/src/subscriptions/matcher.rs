@@ -76,10 +76,9 @@ impl Matchers {
         self.subscriptions
             .iter()
             .filter(|s| {
-                let token = s.match_text.trim().to_uppercase();
                 !text.is_empty()
-                    && !token.is_empty()
-                    && text.contains(&token)
+                    && s.matched()
+                    && text.contains(&s.match_text.trim().to_uppercase())
                     && s.ended_on
                         .as_deref()
                         .is_none_or(|end| t.value_date.as_str() <= end)

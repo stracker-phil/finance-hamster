@@ -1,10 +1,11 @@
-//! Subscriptions: services with a history of plans, matched to their charges in the statements and always
-//! shown as of today.
+//! Subscriptions: services with a history of plans, matched to their charges in the statements (unless they
+//! have no bank text) and always shown as of today.
 
 pub mod commands;
 pub mod detail;
 pub mod edit;
 pub mod matcher;
+pub mod notes;
 pub mod overview;
 pub mod schedule;
 pub mod sheet;

@@ -45,6 +45,7 @@ pub fn match_count(
         item_key: None,
         match_text: form.match_text.clone(),
         exact_only: form.exact_only,
+        notes: String::new(),
         created_at: 0,
     };
     let plan = PlanRow {
@@ -58,6 +59,7 @@ pub fn match_count(
         end: None,
         created_at: 0,
     };
+    let looked_for = sub.matched();
     let matchers = Matchers::new(vec![sub], vec![plan]);
     let assignment = matchers.assign(lines, &[], |_| true);
     let matched: Vec<&TransactionRow> = lines
@@ -70,6 +72,10 @@ pub fn match_count(
         .filter_map(|l| date::parse(&l.value_date))
         .max();
     let text = match (count, last) {
+        _ if !looked_for => tr!(
+            "Not looked for in the statements: a reminder only",
+            "Wird in den Kontoauszügen nicht gesucht: nur eine Erinnerung"
+        ),
         (0, _) | (_, None) => tr!(
             "No charge in the statements matches yet",
             "Noch keine Abbuchung in den Kontoauszügen passt"
@@ -158,6 +164,7 @@ pub fn blank(start: String, reminder: Reminder) -> SubscriptionForm {
         item_key: None,
         match_text: String::new(),
         exact_only: false,
+        notes: String::new(),
     }
 }
 

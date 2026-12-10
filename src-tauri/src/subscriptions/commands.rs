@@ -3,6 +3,7 @@ use tauri::{AppHandle, State};
 use super::Book;
 use super::detail::{self, SubscriptionDetail};
 use super::edit::{self, PlanForm, SubscriptionForm};
+use super::notes;
 use super::sheet::{self, MatchCount};
 use super::view::{self, Format, SubscriptionsView};
 use crate::date::DateOrder;
@@ -165,4 +166,15 @@ pub async fn subscription_plan_ends(
     start: String,
 ) -> AppResult<Option<String>> {
     Ok(sheet::plan_ends(&start, &format(&state)))
+}
+
+/// Opens `url`, one of the links in the subscription's notes, in the browser; Hamster itself loads nothing.
+#[tauri::command]
+pub async fn subscription_open_link(
+    state: State<'_, AppState>,
+    id: String,
+    url: String,
+) -> AppResult<()> {
+    let book = state.db().read(Book::load)?;
+    crate::platform::browser::open(notes::link_of(&book, &id, &url)?)
 }

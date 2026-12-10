@@ -338,6 +338,8 @@ pub const MIGRATIONS: &[&str] = &[
         updated_at INTEGER NOT NULL
     );
     ALTER TABLE snapshots ADD COLUMN notes_file TEXT;",
+    // 25: a subscription's free notes, such as where to cancel it or which account pays it.
+    "ALTER TABLE subscriptions ADD COLUMN notes TEXT NOT NULL DEFAULT '';",
 ];
 
 pub fn version(conn: &Connection) -> AppResult<usize> {
@@ -643,6 +645,41 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM year_notes", [], |r| r.get(0))
             .unwrap();
         assert_eq!(notes, 0);
+    }
+
+    #[test]
+    fn a_file_at_version_twenty_four_gains_empty_notes_for_every_subscription_and_keeps_the_rest() {
+        let dir = temp_config_dir();
+        let mut conn = Connection::open(dir.path().join("v24.sqlite")).unwrap();
+        for sql in &MIGRATIONS[..24] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 24i64).unwrap();
+        conn.execute(
+            "INSERT INTO subscriptions (id, name, tone, category, reminder, match_text, created_at) \
+             VALUES ('sub-1', 'Streamflix', 1, 'Media', 'off', 'STREAMFLIX', 1)",
+            [],
+        )
+        .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(version(&conn).unwrap(), MIGRATIONS.len());
+        let kept: (String, String, String) = conn
+            .query_row(
+                "SELECT name, match_text, notes FROM subscriptions WHERE id = 'sub-1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            kept,
+            (
+                "Streamflix".to_string(),
+                "STREAMFLIX".to_string(),
+                String::new()
+            )
+        );
     }
 
     #[test]

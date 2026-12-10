@@ -423,6 +423,26 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_subscription_without_bank_text_is_due_before_its_next_charge_still_ahead() {
+        let (_dir, db) = imported(&[]);
+        let (sub, plan) = renewing("s1", "Reminder Club", Reminder::ThreeDays, "2026-11-01");
+        let reminder_only = SubscriptionRow {
+            match_text: String::new(),
+            ..sub
+        };
+        insert_rows(&db, &reminder_only, &[plan]);
+
+        for (on, expected) in [
+            (day(2026, 11, 13), vec![]),
+            (day(2026, 11, 28), vec!["renewal:s1:2026-12-01"]),
+            (day(2026, 12, 1), vec!["renewal:s1:2026-12-01"]),
+        ] {
+            let dues = due_with(&db, &Settings::default(), on, "renewal:");
+            assert_eq!(keys(&dues), expected, "{on}");
+        }
+    }
+
     fn lumen_form() -> SubscriptionForm {
         SubscriptionForm {
             currency: "USD".into(),

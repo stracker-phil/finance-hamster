@@ -29,6 +29,7 @@ const EMPTY_FORM: SubscriptionForm = {
   itemKey: null,
   matchText: "",
   exactOnly: false,
+  notes: "",
 };
 
 function renderSheet({ id = null, initial = EMPTY_FORM, onClose = vi.fn() }: { id?: string | null; initial?: SubscriptionForm; onClose?: () => void } = {}) {
@@ -80,7 +81,7 @@ describe("SubscriptionSheet", () => {
       await userEvent.type(screen.getByLabelText("Category"), "Media");
       await userEvent.clear(screen.getByLabelText("Currency"));
       await userEvent.type(screen.getByLabelText("Currency"), "usd");
-      await userEvent.type(screen.getByLabelText("Bank text contains"), "LUMEN");
+      await userEvent.type(screen.getByLabelText(/^Bank text contains/), "LUMEN");
       await submit();
 
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "5", interval: "yearly", reminder: "one_week", category: "Media", currency: "USD", matchText: "LUMEN" });
@@ -160,7 +161,7 @@ describe("SubscriptionSheet", () => {
       renderSheet({ initial: subscriptionForm({ name: "Example Bookshop", matchText: "EXAMPLEBOOKS", amount: "34.90" }) });
 
       expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Example Bookshop");
-      expect(screen.getByLabelText<HTMLInputElement>("Bank text contains").value).toBe("EXAMPLEBOOKS");
+      expect(screen.getByLabelText<HTMLInputElement>(/^Bank text contains/).value).toBe("EXAMPLEBOOKS");
       expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("34.90");
     });
 
@@ -373,6 +374,39 @@ describe("SubscriptionSheet", () => {
     });
   });
 
+  describe("the bank text hint", () => {
+    it("says a subscription may never show up in a statement when the sheet has no source line", () => {
+      renderSheet({ initial: subscriptionForm() });
+
+      expect(screen.getByText("Leave empty for one that never shows up in a statement.")).toBeTruthy();
+      expect(screen.queryByText("Or select text in the line above, such as a contract number.")).toBeNull();
+    });
+
+    it("tells to select text in the line above when the sheet has a source line", () => {
+      renderWithQuery(<SubscriptionSheet id={null} initial={subscriptionForm()} source={reviewLine()} onClose={vi.fn()} />);
+
+      expect(screen.getByText("Or select text in the line above, such as a contract number.")).toBeTruthy();
+      expect(screen.queryByText("Leave empty for one that never shows up in a statement.")).toBeNull();
+    });
+  });
+
+  describe("the notes", () => {
+    it("sends the typed multi-line notes with the form", async () => {
+      renderSheet({ initial: subscriptionForm() });
+
+      await userEvent.type(screen.getByLabelText("Notes"), "Cancel by mail{Enter}https://example.com/cancel");
+      await submit();
+
+      expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, expect.objectContaining({ notes: "Cancel by mail\nhttps://example.com/cancel" }));
+    });
+
+    it("shows the stored notes of an edited subscription", () => {
+      renderSheet({ id: "sub-1", initial: subscriptionForm({ notes: "Paid by Private account" }) });
+
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Notes").value).toBe("Paid by Private account");
+    });
+  });
+
   describe("the live match text", () => {
     it("shows how many lines the bank text finds", async () => {
       mocked.subscriptionMatchCount.mockResolvedValue(matchCount({ text: "Finds 3 lines in your statements", count: 3 }));
@@ -385,7 +419,7 @@ describe("SubscriptionSheet", () => {
     it("asks again for the form as typed", async () => {
       renderSheet({ initial: subscriptionForm({ matchText: "" }) });
 
-      await userEvent.type(screen.getByLabelText("Bank text contains"), "PIXEL");
+      await userEvent.type(screen.getByLabelText(/^Bank text contains/), "PIXEL");
 
       await waitFor(() => expect(mocked.subscriptionMatchCount).toHaveBeenCalledWith(expect.objectContaining({ matchText: "PIXEL" })));
     });
@@ -437,7 +471,7 @@ describe("SubscriptionSheet", () => {
       await submit();
 
       expect((await screen.findByRole("alert")).textContent).toBe(message);
-      expect(screen.getByLabelText(label).getAttribute("aria-invalid")).toBe("true");
+      expect(screen.getByLabelText(new RegExp(`^${label}`)).getAttribute("aria-invalid")).toBe("true");
     });
 
     it("shows an error without a field at the bottom of the sheet", async () => {

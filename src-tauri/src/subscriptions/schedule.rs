@@ -44,8 +44,12 @@ impl Running<'_> {
     }
 
     /// The last charge plus the plan's interval; with no charge yet, or a plan that started after it, the plan's
-    /// start. None once ended.
+    /// start. One never looked for in the statements is never overdue: its next charge still ahead. None once
+    /// ended.
     pub fn next_charge(&self, today: NaiveDate) -> Option<NaiveDate> {
+        if !self.sub.matched() {
+            return self.next_charge_ahead(today);
+        }
         let (anchor, step, months) = self.series(today)?;
         anchor.checked_add_months(Months::new(step * months))
     }

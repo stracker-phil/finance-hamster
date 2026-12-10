@@ -78,6 +78,7 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     reviewDecide:vi.fn().mockResolvedValue("Ignore: Demo Shop"),
     subscriptionsView: vi.fn().mockResolvedValue({ groups: [], ended: [], empty: true, overview: { active: 0, monthly: "", yearly: "", charged: "", months: [], categories: [] }, categories: [], items: [], intervals: [], reminders: [], tones: 1 }),
     subscriptionDetail: vi.fn().mockRejectedValue({ kind: "not_found", message: "Subscription not found", code: null }),
+    subscriptionOpenLink: vi.fn().mockResolvedValue(undefined),
     subscriptionSave: vi.fn().mockResolvedValue("Add subscription"),
     subscriptionChangePlan: vi.fn().mockResolvedValue("Change plan"),
     subscriptionSetEnded: vi.fn().mockResolvedValue("End subscription"),

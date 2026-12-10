@@ -47,6 +47,7 @@ pub fn form(name: &str, match_text: &str, amount: &str) -> SubscriptionForm {
         item_key: None,
         match_text: match_text.into(),
         exact_only: false,
+        notes: String::new(),
     }
 }
 
@@ -72,6 +73,7 @@ pub fn subscription_row(id: &str, name: &str, match_text: &str) -> SubscriptionR
         item_key: None,
         match_text: match_text.into(),
         exact_only: false,
+        notes: String::new(),
         created_at: 1,
     }
 }

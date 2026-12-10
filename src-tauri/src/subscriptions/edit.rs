@@ -34,9 +34,11 @@ pub struct SubscriptionForm {
     pub start: String,
     pub reminder: Reminder,
     pub item_key: Option<String>,
+    /// Empty: never looked for in the statements.
     pub match_text: String,
     /// Only the plan's exact amount is this subscription; otherwise another amount asks in Review.
     pub exact_only: bool,
+    pub notes: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, TS)]
@@ -104,15 +106,6 @@ fn row_of(
             tr!("Give it a name", "Gib ihm einen Namen"),
         ));
     }
-    if form.match_text.trim().is_empty() {
-        return Err(invalid(
-            "match",
-            tr!(
-                "The bank text its charges contain",
-                "Der Banktext, den seine Abbuchungen enthalten"
-            ),
-        ));
-    }
     if let Some(key) = &form.item_key
         && !rules::items(db)?.iter().any(|i| &i.key == key)
     {
@@ -142,6 +135,7 @@ fn row_of(
         item_key: form.item_key.clone(),
         match_text: form.match_text.trim().to_string(),
         exact_only: form.exact_only,
+        notes: form.notes.trim_end().to_string(),
         created_at,
     })
 }

@@ -68,6 +68,8 @@ button.sub-row:hover { background: var(--fill-hover); }
 .sub-facts { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px 16px; margin: 14px 0 6px; font-size: 13px; }
 .sub-facts dt { color: var(--text-muted); }
 .sub-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sub-panel__notes { margin: 0; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; cursor: text; }
+.sub-panel__notes a { color: var(--accent-text); cursor: pointer; }
 
 /* Head and buttons stay; only the body scrolls when the window is too short. */
 .dialog.sheet.sub-sheet { width: min(600px, calc(100vw - 32px)); padding: 0; gap: 0; overflow: hidden; }
@@ -89,6 +91,7 @@ button.sub-row:hover { background: var(--fill-hover); }
 .sub-sheet__currency { width: 64px; text-transform: uppercase; }
 .sub-sheet__match { flex: 1; min-width: 0; }
 .sub-sheet__count { min-height: 18px; }
+.sub-sheet__notes { width: 100%; min-height: 64px; resize: vertical; padding: 8px 10px; font: inherit; line-height: 1.45; }
 .dialog .sub-sheet__actions { flex: none; margin: 0; padding: 12px 20px 16px; border-top: 1px solid var(--hairline); }
 .sub-sheet__delete { margin-right: auto; color: var(--danger-text); }
 .sub-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: start; gap: 6px 16px; font-size: 13px; }

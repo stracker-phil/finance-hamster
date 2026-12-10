@@ -156,7 +156,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
             <div className="sub-group__row">
               <label htmlFor={field("match")} className="sub-group__text">
                 {text.contains}
-                {source && <span className="add-doc__hint">{text.containsHint}</span>}
+                <span className="add-doc__hint">{source ? text.containsHint : text.containsOptional}</span>
               </label>
               <input id={field("match")} className="field mono sub-sheet__match" value={form.matchText} placeholder="LUMEN AI" aria-invalid={!!message("match")} onChange={(e) => set({ matchText: e.target.value })} />
             </div>
@@ -172,6 +172,11 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
           <p className="add-doc__hint sub-sheet__count" aria-live="polite">
             {count?.text ?? " "}
           </p>
+
+          <h3 id={field("notes-heading")} className="sub-sheet__heading">
+            {text.notes}
+          </h3>
+          <textarea aria-labelledby={field("notes-heading")} className="field sub-sheet__notes" rows={3} value={form.notes} placeholder={text.notesPlaceholder} onChange={(e) => set({ notes: e.target.value })} />
           {fieldError("form")}
         </div>
         <div className="actions sub-sheet__actions">

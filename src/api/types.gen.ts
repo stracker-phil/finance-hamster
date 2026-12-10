@@ -851,6 +851,12 @@ export type NewEntry = { "kind": "amount", itemKey: string, date: string, amount
  */
 evidence: string | null, } | { "kind": "trip", itemKey: string, date: string, km: string, text: string, };
 
+export type NotePiece = { text: string, 
+/**
+ * An `http` or `https` address, opened by `subscription_open_link`.
+ */
+link: boolean, };
+
 export type OpenDocument = { id: string, title: string, 
 /**
  * `9 Nov 2026 · €129.00`, `No payment date`.
@@ -1456,9 +1462,9 @@ ended: string | null, year: number, timeline: Array<TimelineMonth>, plans: Array
  */
 anv: string, reminder: string, 
 /**
- * `LUMEN AI · another amount asks`.
+ * `LUMEN AI · another amount asks`; None when it is not looked for in the statements.
  */
-rule: string, charges: Array<ChargeView>, 
+rule: string | null, notes: Array<NotePiece>, charges: Array<ChargeView>, 
 /**
  * What Edit starts from.
  */
@@ -1476,11 +1482,15 @@ endedOn: string | null, amount: string, currency: string, interval: Interval,
 /**
  * The first charge of a new subscription; ignored when editing.
  */
-start: string, reminder: Reminder, itemKey: string | null, matchText: string, 
+start: string, reminder: Reminder, itemKey: string | null, 
+/**
+ * Empty: never looked for in the statements.
+ */
+matchText: string, 
 /**
  * Only the plan's exact amount is this subscription; otherwise another amount asks in Review.
  */
-exactOnly: boolean, };
+exactOnly: boolean, notes: string, };
 
 export type SubscriptionGroup = { label: string, total: string, rows: Array<SubscriptionRowView>, };
 
