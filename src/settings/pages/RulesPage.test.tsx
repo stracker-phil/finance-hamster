@@ -143,6 +143,17 @@ describe("RulesPage", () => {
 
       expect(screen.getAllByRole("button", { name: "Edit…" })).toHaveLength(4);
     });
+
+    it("clears the query on Escape", async () => {
+      searchable();
+      renderPage();
+      await search("biohof");
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.getByRole("searchbox", { name: "Search rules" })).toHaveValue("");
+      expect(screen.getAllByRole("button", { name: "Edit…" })).toHaveLength(4);
+    });
   });
 
   describe("sheets", () => {

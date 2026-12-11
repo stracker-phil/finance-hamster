@@ -1,14 +1,13 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { api, toAppError, type CommandInfo } from "../../api";
+import { useState } from "react";
+import { chordLabel, Group, matching, Row, SettingsFilter, ShortcutsPage as BurrowShortcutsPage, type ShortcutItem } from "@burrow/ui";
+import { api, toAppError } from "../../api";
 import { OPTION_KEYS_LABEL } from "../../commands/pageKeys";
 import { STEP_KEYS } from "../../components/Stepper";
-import { chordLabel, chordOfEvent, formatBinding, ranked } from "@burrow/ui";
 import { useCommands } from "../../queries/commands";
 import { CONFIRM_KEY, KEYS, PLAN_KEYS, SKIP_KEY } from "../../review/choices";
 import { LEAVE_KEY, ROW_KEYS } from "../../shell/useWindowKeys";
-import { ConfirmSheet } from "../../components/ConfirmSheet";
 import { useT, type Messages } from "../../i18n";
-import { Group, Row, SettingsSearch } from "../controls";
+import { showError } from "../../lib/undoToast";
 
 const labels = (keys: readonly string[]) => keys.map(chordLabel).join(" ");
 const pair = (a: readonly string[], b: readonly string[]) => `${labels(a)} / ${labels(b)}`;
@@ -38,104 +37,55 @@ const pageKeys = (text: Messages["settings"]["shortcuts"]) => [
   },
 ];
 
-function ShortcutRow({ command }: { command: CommandInfo }) {
-  const text = useT().settings.shortcuts;
-  const [recording, setRecording] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [taking, setTaking] = useState<{ accelerator: string; label: string; from: string } | null>(null);
-  const run = (call: Promise<void>) => {
-    setRecording(false);
-    call.then(() => setError(null)).catch((e: unknown) => setError(toAppError(e).message));
-  };
-  const take = (accelerator: string) => {
-    setRecording(false);
-    api
-      .keybindingConflict(command.id, accelerator)
-      .then((conflict) => {
-        if (conflict) setTaking({ accelerator, label: conflict.shortcut, from: conflict.holder });
-        else run(api.keybindingSet(command.id, accelerator));
-      })
-      .catch((e: unknown) => setError(toAppError(e).message));
-  };
-  const onKey = (e: KeyboardEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.key === "Escape") {
-      setRecording(false);
-      return;
-    }
-    if (e.key === "Backspace" || e.key === "Delete") {
-      run(api.keybindingSet(command.id, null));
-      return;
-    }
-    const chord = chordOfEvent(e);
-    if (chord) take(formatBinding(chord));
-  };
-  let description: ReactNode = undefined;
-  if (recording) description = text.recording;
-  if (error)
-    description = (
-      <span className="settings-row__error" role="alert">
-        {error}
-      </span>
-    );
-  return (
-    <Row label={command.title} description={description}>
-      {/* Keeps its slot, so the shortcut beside it never moves. */}
-      <button
-        className="link-btn shortcut-reset"
-        style={command.custom ? undefined : { visibility: "hidden" }}
-        aria-hidden={!command.custom}
-        tabIndex={command.custom ? undefined : -1}
-        disabled={!command.custom}
-        onClick={() => run(api.keybindingReset(command.id))}
-      >
-        {text.reset}
-      </button>
-      <button
-        className={recording ? "shortcut-btn shortcut-btn--recording" : "shortcut-btn"}
-        aria-label={text.shortcutFor(command.title)}
-        aria-pressed={recording}
-        onClick={() => setRecording((r) => !r)}
-        onKeyDown={recording ? onKey : undefined}
-        onBlur={() => setRecording(false)}
-      >
-        {recording ? text.typeShortcut : (command.shortcut ?? text.none)}
-      </button>
-      {taking && (
-        <ConfirmSheet
-          title={text.reassignTitle(taking.label)}
-          text={text.reassignText(taking.label, taking.from)}
-          action={text.reassign}
-          onCancel={() => setTaking(null)}
-          onConfirm={() => {
-            setTaking(null);
-            run(api.keybindingReassign(command.id, taking.accelerator));
-          }}
-        />
-      )}
-    </Row>
+/** Rust's reason a command can never have the key, shown on its row. */
+const refuse = (item: ShortcutItem, binding: string) =>
+  api.keybindingCheck(item.id, binding).then(
+    () => undefined,
+    (e: unknown) => toAppError(e).message,
   );
+
+/** Saves in one step: a key taken from other commands moves, the default is a reset, null removes it. */
+function save(item: ShortcutItem, binding: string | null, takenFrom: string[]) {
+  let call: Promise<void>;
+  if (binding === null) call = api.keybindingSet(item.id, null);
+  else if (takenFrom.length > 0) call = api.keybindingReassign(item.id, binding);
+  else if (binding === item.defaultBinding) call = api.keybindingReset(item.id);
+  else call = api.keybindingSet(item.id, binding);
+  call.catch(showError);
 }
 
+const pauseMenuKeys = (recording: boolean) => void api.menuKeysPause(recording).catch(showError);
+
 export function ShortcutsPage() {
-  const { data = [] } = useCommands();
+  const { data } = useCommands();
   const text = useT().settings.shortcuts;
   const [query, setQuery] = useState("");
-  const shown = ranked(data, query, (c) => [c.title, `${c.id} ${c.shortcut ?? ""}`]);
-  const groups = pageKeys(text)
-    .map((group) => ({ ...group, keys: ranked(group.keys, query, (k) => [k.label, k.keys]) }))
+  const commands: ShortcutItem[] = matching(data ?? [], query, (c) => [c.title, c.id]).map((c) => ({
+    id: c.id,
+    title: c.title,
+    binding: c.binding,
+    defaultBinding: c.defaultBinding,
+  }));
+  const holders = (item: ShortcutItem, binding: string) =>
+    (data ?? []).filter((c) => c.id !== item.id && chordLabel(c.binding) === chordLabel(binding)).map((c) => ({ id: c.id, title: c.title }));
+  const fixed = pageKeys(text)
+    .map((group) => ({ ...group, keys: matching(group.keys, query, (k) => [k.label, k.keys]) }))
     .filter((group) => group.keys.length > 0);
   return (
     <>
-      <SettingsSearch label={text.search} query={query} onQuery={setQuery} />
-      <Group title={text.everyWindow} anchor="commands">
-        {shown.length === 0 && <Row label={text.noMatch(query)} />}
-        {shown.map((command) => (
-          <ShortcutRow key={command.id} command={command} />
-        ))}
-      </Group>
-      {groups.map((group) => (
+      <SettingsFilter value={query} onChange={setQuery} label={text.filter} placeholder={text.filterPlaceholder} />
+      {data && (
+        <BurrowShortcutsPage
+          groups={[{ id: "commands", title: text.everyWindow, rows: commands }]}
+          holders={holders}
+          refuse={refuse}
+          onChange={save}
+          onRecordingChange={pauseMenuKeys}
+          filter={false}
+          texts={{ ...text, noResults: text.noMatch(query) }}
+        />
+      )}
+      {fixed.map((group) => (
         <Group key={group.anchor} title={group.page} anchor={group.anchor}>
           {group.keys.map((k) => (
             <Row key={k.label} label={k.label}>

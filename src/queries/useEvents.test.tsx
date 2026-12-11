@@ -869,10 +869,10 @@ describe("useEvents", () => {
     }
 
     it("refetches the commands when commands_changed arrives", async () => {
-      mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: "⌘1", custom: false }]);
+      mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: "⌘1", binding: "Mod+1", defaultBinding: "Mod+1" }]);
       renderWithQuery(<CommandsProbe />);
       await screen.findByText("Shortcuts: ⌘1");
-      mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: "⌘⇧T", custom: true }]);
+      mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: "⌘⇧T", binding: "Mod+Shift+T", defaultBinding: "Mod+1" }]);
       await waitFor(() => expect(events.listening("commands_changed")).toBeGreaterThan(0));
 
       await act(async () => events.emit("commands_changed", null));

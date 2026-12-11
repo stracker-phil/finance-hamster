@@ -1,11 +1,10 @@
 import { useId, useState } from "react";
 import { api, toAppError, type VendorChange, type VendorView } from "../../api";
-import { matching, PopUpButton } from "@burrow/ui";
+import { Group, matching, PopUpButton, Row, SettingsFilter } from "@burrow/ui";
 import { Modal } from "../../components/Modal";
 import { t, useT } from "../../i18n";
 import { useVendors } from "../../queries/documents";
 import { undoToast } from "../../lib/undoToast";
-import { Group, Row, SettingsSearch } from "../controls";
 import { useOneAtATime } from "../../lib/oneAtATime";
 import { confirm } from "../../components/ConfirmSheet";
 
@@ -113,7 +112,7 @@ export function VendorsPage() {
   const shown = matching(data?.vendors ?? [], query, (v) => [v.name, v.detail]);
   return (
     <>
-      <SettingsSearch label={text.search} query={query} onQuery={setQuery} />
+      <SettingsFilter value={query} onChange={setQuery} label={text.search} placeholder={text.search} />
       <Group title={text.list} anchor="vendor-list">
         {data?.vendors.length === 0 && <Row label={text.none} description={text.noneDescription} />}
         {data && data.vendors.length > 0 && shown.length === 0 && <Row label={text.noMatch(query)} />}

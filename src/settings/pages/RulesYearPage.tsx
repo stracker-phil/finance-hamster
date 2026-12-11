@@ -1,50 +1,39 @@
 import { useEffect, useId, useState } from "react";
+import { Group, Row, useDraft } from "@burrow/ui";
 import { api, type JsonPreview, type RulesField } from "../../api";
 import { Modal } from "../../components/Modal";
 import { useT } from "../../i18n";
-import { useDraftText } from "../../components/SavedInput";
-import { useFieldSave } from "../../lib/fieldSave";
+import { commitField } from "../../lib/fieldSave";
 import { showError, undoToast } from "../../lib/undoToast";
 import { useRulesOverview, useRulesYear } from "../../queries/taxYears";
 import { CategorySwitches } from "../../year/CategorySwitches";
-import { Group, Row } from "../controls";
 import { describeYear } from "./TaxRulesPage";
 import { useOneAtATime } from "../../lib/oneAtATime";
 
-/** One value; saved when it loses focus or on Return, only when it changed; a refused value stays as typed. */
+/** One value; saved when it loses focus or on Return, only when it changed; a refused value stays as typed with
+ *  Rust's message, Escape brings the saved one back. */
 function FieldRow({ year, field, editable }: { year: number; field: RulesField; editable: boolean }) {
-  const path = `rules.${field.path}`;
-  const { errors, save } = useFieldSave((value: string) => api.rulesSetValue(year, field.path, value.trim()), [path]);
-  const { text, setText, commit } = useDraftText(field.value, save);
+  const draft = useDraft({ value: field.value, onCommit: (value) => commitField(api.rulesSetValue(year, field.path, value.trim()), `rules.${field.path}`) });
   const id = useId();
+  const error = draft.error && (
+    <span className="form-field__error" role="alert">
+      {draft.error}
+    </span>
+  );
   return (
-    <div className="settings-row">
-      <div className="settings-row__text">
-        <label htmlFor={id}>{field.label}</label>
-        {errors[path] && (
-          <div className="settings-row__desc form-field__error" role="alert">
-            {errors[path]}
-          </div>
-        )}
-      </div>
-      <div className="settings-row__control">
-        <input
-          id={id}
-          className="settings-number rules-field"
-          value={text}
-          readOnly={!editable}
-          inputMode={field.kind === "amount" ? "decimal" : "numeric"}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => {
-            if (text.trim() !== field.value) commit();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
-          }}
-        />
-        <span className="rules-unit">{field.unit ?? ""}</span>
-      </div>
-    </div>
+    <Row label={field.label} htmlFor={id} description={error}>
+      <input
+        id={id}
+        className="settings-number rules-field"
+        value={draft.text}
+        readOnly={!editable}
+        inputMode={field.kind === "amount" ? "decimal" : "numeric"}
+        onChange={draft.onChange}
+        onBlur={draft.onBlur}
+        onKeyDown={draft.onKeyDown}
+      />
+      <span className="rules-unit">{field.unit ?? ""}</span>
+    </Row>
   );
 }
 
@@ -137,7 +126,7 @@ export function RulesYearPage({ id }: { id: string }) {
   };
   return (
     <>
-      {data && <p className="settings-intro">{overview ? describeYear(overview) : data.source === "own" ? text.own(data.basedOn) : text.builtin(data.ruleset)}</p>}
+      {data && <p className="settings__intro">{overview ? describeYear(overview) : data.source === "own" ? text.own(data.basedOn) : text.builtin(data.ruleset)}</p>}
       {data?.editable && data.source === "own" && overview?.hasBuiltin && (
         <Group>
           <Row label={overview.builtinNewer ? text.useBuiltin(overview.builtinNewer) : text.backToBuiltin}>
@@ -153,7 +142,7 @@ export function RulesYearPage({ id }: { id: string }) {
             <FieldRow key={field.path} year={year} field={field} editable={data.editable} />
           ))}
           {group.facts.map((fact) => (
-            <div key={fact} className="settings-row settings-row__desc">
+            <div key={fact} className="settings-row settings-row__description">
               {fact}
             </div>
           ))}
@@ -162,7 +151,7 @@ export function RulesYearPage({ id }: { id: string }) {
       {data && <CategorySwitches year={year} />}
       {data && data.sources.length > 0 && (
         <section className="settings-group" aria-label={text.sources}>
-          <h3>{text.sources}</h3>
+          <h3 className="settings-group__title">{text.sources}</h3>
           <ul className="rules-sources">
             {data.sources.map((s) => (
               <li key={s}>{s}</li>

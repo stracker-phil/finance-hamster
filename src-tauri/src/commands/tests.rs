@@ -83,7 +83,7 @@ fn list_has_one_entry_per_command_with_its_shortcut_label() {
         assert_eq!(info.id, id);
         assert_eq!(info.title, command.title.en);
         assert_eq!(info.shortcut, defaults().of(id).map(binding_label), "{id}");
-        assert!(!info.custom, "{id}");
+        assert_eq!(info.binding, info.default_binding, "{id}");
     }
     let palette = listed.iter().find(|c| c.id == "palette:open").unwrap();
     assert_eq!(palette.shortcut.as_deref(), Some("⌘K"));
@@ -301,10 +301,17 @@ fn command_info_serializes_with_a_null_shortcut_when_there_is_none() {
         id: "x".into(),
         title: "X".into(),
         shortcut: None,
-        custom: false,
+        binding: None,
+        default_binding: Some("Mod+1".into()),
     };
     assert_eq!(
         serde_json::to_value(&info).unwrap(),
-        serde_json::json!({ "id": "x", "title": "X", "shortcut": null, "custom": false })
+        serde_json::json!({
+            "id": "x",
+            "title": "X",
+            "shortcut": null,
+            "binding": null,
+            "defaultBinding": "Mod+1"
+        })
     );
 }

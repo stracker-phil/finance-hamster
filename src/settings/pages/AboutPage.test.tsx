@@ -30,7 +30,16 @@ describe("AboutPage", () => {
     renderWithQuery(<AboutPage />);
     await screen.findByText("2.4.1");
 
-    expect(screen.getByRole("heading", { name: "Finance Hamster" })).toBeTruthy();
+    expect(screen.getByText("Finance Hamster")).toBeTruthy();
+  });
+
+  it("lists the purpose and what the log folder holds", async () => {
+    renderWithQuery(<AboutPage />);
+    await screen.findByText("2.4.1");
+
+    expect(screen.getByText("Purpose")).toBeTruthy();
+    expect(screen.getByText(/^Collects ANV documents/)).toBeTruthy();
+    expect(screen.getByText("What Hamster did and what went wrong, for a bug report.")).toBeTruthy();
   });
 
   it("has a row for every About entry of the Settings search index", async () => {
@@ -38,8 +47,8 @@ describe("AboutPage", () => {
     renderWithQuery(<AboutPage />);
     await screen.findByText("2.4.1");
 
-    expect(rows.map((r) => r.id)).toEqual(expect.arrayContaining(["about-data-folder", "about-log-folder"]));
-    for (const row of rows.filter((r) => r.id.startsWith("about-"))) expect(screen.getByText(row.title)).toBeTruthy();
+    expect(rows.map((r) => r.id)).toEqual(expect.arrayContaining(["about-version", "about-data-folder", "about-log-folder"]));
+    for (const row of rows) expect(screen.getByText(row.title)).toBeTruthy();
   });
 
   it.each([

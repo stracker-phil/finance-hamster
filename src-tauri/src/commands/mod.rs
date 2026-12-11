@@ -191,25 +191,32 @@ pub fn title(id: &str) -> Option<Text> {
 
 /// A command as the palette and the Shortcuts page list it.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 pub struct CommandInfo {
     pub id: String,
     pub title: String,
     /// The shortcut as macOS draws it (`⇧⌘K`).
     pub shortcut: Option<String>,
-    /// The owner changed this command's shortcut.
-    pub custom: bool,
+    /// The shortcut in stored form (`Mod+Shift+K`), the owner's own if they changed it.
+    pub binding: Option<String>,
+    /// The menu item's own shortcut in stored form.
+    pub default_binding: Option<String>,
 }
 
 /// Every command with its shortcut, the owner's own ones in `keys` applied.
 pub fn list_with(keys: &keys::Keybindings) -> Vec<CommandInfo> {
     bus()
         .infos()
-        .map(|(id, info)| CommandInfo {
-            id: id.to_string(),
-            title: info.title.get().to_string(),
-            shortcut: keys.effective(id).map(|binding| binding_label(&binding)),
-            custom: keys.is_custom(id),
+        .map(|(id, info)| {
+            let binding = keys.effective(id);
+            CommandInfo {
+                id: id.to_string(),
+                title: info.title.get().to_string(),
+                shortcut: binding.as_deref().map(binding_label),
+                binding,
+                default_binding: defaults().of(id).map(str::to_string),
+            }
         })
         .collect()
 }

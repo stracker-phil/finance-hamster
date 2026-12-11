@@ -1,16 +1,45 @@
+import { searchSettings } from "@burrow/ui";
 import { describe, expect, it } from "vitest";
-import { groupsOf, searchSettings } from "../registry";
+import { setLanguage } from "../../i18n";
 import { SETTINGS_PAGES } from "./index";
 
 const found = (query: string) => searchSettings(SETTINGS_PAGES, query).map((m) => (m.row ? `${m.page.id}/${m.row.id}` : m.page.id));
+const titled = (group: string) => SETTINGS_PAGES.filter((p) => p.group === group).map((p) => p.title);
 
 describe("SETTINGS_PAGES", () => {
   it("puts Rules, Vendors, Accounts and Tax Rules in the Finance group ahead of the App pages", () => {
-    const [finance, app] = groupsOf(SETTINGS_PAGES);
+    expect(SETTINGS_PAGES.slice(0, 4).map((p) => p.group)).toEqual(["Finance", "Finance", "Finance", "Finance"]);
+    expect(titled("Finance")).toEqual(["Rules", "Vendors", "Accounts", "Tax Rules"]);
+    expect(titled("App")).toEqual(["Reminders", "Privacy & Data", "Appearance", "Shortcuts", "Status", "About"]);
+  });
 
-    expect(finance.group).toBe("Finance");
-    expect(finance.pages.map((p) => p.label)).toEqual(["Rules", "Vendors", "Accounts", "Tax Rules"]);
-    expect(app.group).toBe("App");
+  it("titles pages and rows in the current language", () => {
+    setLanguage("de");
+
+    expect(SETTINGS_PAGES.map((p) => p.group)).toContain("Finanzen");
+    expect(SETTINGS_PAGES.find((p) => p.id === "appearance")?.title).toBe("Darstellung");
+  });
+
+  describe("in German", () => {
+    it.each([
+      ["Appearance", "appearance"],
+      ["Privacy & Data", "privacy"],
+      ["Finance", "rules"],
+    ])("still finds a page by its English title or group %s", (query, id) => {
+      setLanguage("de");
+
+      expect(found(query)).toContain(id);
+    });
+
+    it("still finds a row by its English title", () => {
+      setLanguage("de");
+
+      expect(found("Verify files")).toContain("privacy/verify-files");
+    });
+  });
+
+  it("finds the About version row", () => {
+    expect(found("Version")).toContain("about/about-version");
   });
 
   it.each([

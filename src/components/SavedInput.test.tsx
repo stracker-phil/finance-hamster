@@ -16,6 +16,27 @@ describe("SavedInput", () => {
     expect(field()).not.toHaveFocus();
   });
 
+  it("saves the typed text when the field is left", async () => {
+    const onSave = vi.fn();
+    render(<SavedInput id="name" aria-label="Name" value="Desk" onSave={onSave} />);
+
+    await userEvent.type(field(), " lamp");
+    await userEvent.tab();
+
+    expect(onSave).toHaveBeenCalledWith("Desk lamp");
+  });
+
+  it("brings the saved value back and saves nothing when Escape is pressed after editing", async () => {
+    const onSave = vi.fn();
+    render(<SavedInput id="name" aria-label="Name" value="Desk" onSave={onSave} />);
+
+    await userEvent.type(field(), " lamp{Escape}");
+    await userEvent.tab();
+
+    expect(field()).toHaveValue("Desk");
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("keeps the focus and saves nothing when Return confirms an input method's composition", async () => {
     const onSave = vi.fn();
     render(<SavedInput id="name" aria-label="Name" value="Desk" onSave={onSave} />);

@@ -59,7 +59,7 @@ CLI's Unix socket in the config dir. A new host or listener needs an ADR and a r
 | Goal | Start here |
 |---|---|
 | A new command or shortcut | `src-tauri/src/commands/`, the menu table in `src-tauri/src/menu/`, `docs/ux.md` → Keys |
-| A new setting | the `Settings` model in `src-tauri/src/settings/`, a page in `src/settings/pages/` (`src/settings/registry.ts`) |
+| A new setting | the `Settings` model in `src-tauri/src/settings/`, a page in `src/settings/pages/` (listed in `src/settings/pages/index.tsx`) |
 | A new Tauri command | the feature's `commands.rs`, `handlers.rs`, `src/api/index.ts`, `src/test/apiMock.ts` |
 | A new CLI subcommand | `src-tauri/src/cli/`, `src-tauri/src/remote/` |
 | A new color | a token in every palette under `src/styles/palettes/` |

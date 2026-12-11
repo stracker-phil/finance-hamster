@@ -1,27 +1,19 @@
-import { useEffect, useState } from "react";
+import { useDraft, type FieldCommit } from "@burrow/ui";
 
-/** Keeps typing local so each keystroke doesn't save; follows the stored value when it changes. */
-export function useDraftText(value: string, onSave: (text: string) => void) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const commit = () => {
-    if (text !== value) onSave(text);
-  };
-  return { text, setText, commit };
-}
-
-/** A text field that saves on leaving it or on Return. */
-export function SavedInput({ id, value, onSave, className, ...props }: { id: string; value: string; onSave: (text: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
-  const { text, setText, commit } = useDraftText(value, onSave);
+/** A text field that saves on leaving it or on Return, which leaves it; Escape brings the saved value back. */
+export function SavedInput({ id, value, onSave, className, ...props }: { id: string; value: string; onSave: FieldCommit<string> } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  const draft = useDraft({ value, onCommit: onSave });
   return (
     <input
       id={id}
       className={className ? `input ${className}` : "input"}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
+      value={draft.text}
+      onChange={draft.onChange}
+      onBlur={draft.onBlur}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+        // WebKit reports the key press that ends a composition with `isComposing` false and key code 229.
+        if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) e.currentTarget.blur();
+        else draft.onKeyDown(e);
       }}
       {...props}
     />

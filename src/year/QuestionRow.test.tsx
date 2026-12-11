@@ -81,6 +81,16 @@ describe("QuestionRow", () => {
     expect(mocked.yearAnswer).toHaveBeenNthCalledWith(2, 2026, "commute", "17");
   });
 
+  it("brings the saved answer back and saves nothing when Escape is pressed after editing", async () => {
+    show({ value: "42", answered: true });
+
+    await userEvent.type(input(), "5{Escape}");
+    await userEvent.tab();
+
+    expect(input().value).toBe("42");
+    expect(mocked.yearAnswer).not.toHaveBeenCalled();
+  });
+
   it("saves nothing when the answer is left unchanged", async () => {
     show({ value: "42", answered: true });
 
@@ -116,6 +126,20 @@ describe("QuestionRow", () => {
       expect(input().value).toBe("400");
       expect(input().getAttribute("aria-invalid")).toBe("true");
       expect(shownToasts()).toEqual([]);
+    });
+
+    it("brings the saved answer and the hint back when Escape is pressed", async () => {
+      show({ value: "42", answered: true });
+      await userEvent.clear(input());
+      await userEvent.type(input(), "400{Enter}");
+      await screen.findByRole("alert");
+
+      await userEvent.click(input());
+      await userEvent.keyboard("{Escape}");
+
+      expect(input().value).toBe("42");
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+      expect(screen.getByText("Count whole days")).toBeTruthy();
     });
 
     it("brings the hint back once a later save succeeds", async () => {

@@ -1,10 +1,10 @@
 import { useId } from "react";
+import { Group, Switch } from "@burrow/ui";
 import { api } from "../api";
 import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
 import { showError, undoToast } from "../lib/undoToast";
 import { useYearCategories } from "../queries/year";
-import { Group, Switch } from "../settings/controls";
 
 const setShown = (year: number, key: string, shown: boolean) => {
   api

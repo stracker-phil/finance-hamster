@@ -1,13 +1,12 @@
+import { Group, NumberField, Row, SegmentedControl, Switch } from "@burrow/ui";
 import { api, type Permission, type Reminder } from "../../api";
-import { SavedInput } from "../../components/SavedInput";
 import { useT } from "../../i18n";
+import { refusalOf } from "../../lib/fieldSave";
 import { showError } from "../../lib/undoToast";
 import { useNotificationPermission } from "../../queries/notifications";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
 import { useSubscriptions } from "../../queries/subscriptions";
-import { SegmentedControl } from "@burrow/ui";
 import { segmentsOf } from "../../lib/segments";
-import { Group, Row, Switch } from "../controls";
 
 /** A button only while a reminder could pass unseen (ADR 0093). */
 function NotificationsGroup() {
@@ -30,7 +29,7 @@ function NotificationsGroup() {
 export function RemindersPage() {
   const { data: settings } = useSettings();
   const { mutate } = useUpdateSettings();
-  const text = useT().settings.reminders;
+  const { reminders: text, fields } = useT().settings;
   // The same choices and words as the subscription sheet, from Rust.
   const reminders = useSubscriptions("").data?.reminders ?? [];
   return (
@@ -49,19 +48,16 @@ export function RemindersPage() {
         />
       </Group>
       <Group title={text.statements} anchor="reminders-statements">
-        <Row label={text.importAfter} description={text.importAfterDescription} htmlFor="import-after" anchor="import-after">
-          <SavedInput
-            id="import-after"
-            className="settings-number"
-            inputMode="numeric"
-            value={String(settings?.importAfterDays ?? 30)}
-            onSave={(text) => {
-              const days = Number(text.trim());
-              if (Number.isInteger(days) && days >= 1) mutate({ importAfterDays: days });
-            }}
-          />
-          <span className="settings-value">{text.days}</span>
-        </Row>
+        <NumberField
+          label={text.importAfter}
+          description={text.importAfterDescription}
+          anchor="import-after"
+          value={settings?.importAfterDays ?? 30}
+          min={1}
+          suffix={text.days}
+          onCommit={(importAfterDays) => refusalOf(api.updateSettings({ importAfterDays }))}
+          texts={fields}
+        />
         <Switch
           label={text.gaps}
           description={text.gapsDescription}

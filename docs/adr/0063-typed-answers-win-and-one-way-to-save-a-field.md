@@ -28,7 +28,9 @@ toast for a field error, one reset the typed text. A vendor's rename and default
   typed.
 - **One way to save a field** (`src/lib/fieldSave.tsx`, `useFieldSave`): a change shows its label with Undo;
   an error for a field the form renders waits under that field, and the text stays as typed; any other
-  error (also one for a field the form doesn't render) is a toast. The document, payslip, other document,
+  error (also one for a field the form doesn't render) is a toast. A single field (a year question, a tax rule
+  value) commits through Burrow's `useDraft` and `commitField`: a refused value stays with Rust's message and
+  Escape brings the saved one back; Settings fields are Burrow's `TextField`/`NumberField`. The document, payslip, other document,
   year question and tax rule fields use it, with one shared `NoteField`. Sheets that save on a button show
   the change's Undo toast when the write is undoable. A vendor's name and default item are saved as one op.
 - **Undo labels name the field**: "Change Payment Date of Pixelforge Ltd. invoice", like the payslips'.

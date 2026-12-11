@@ -1,14 +1,12 @@
+import { useDraft } from "@burrow/ui";
 import { api, type QuestionView } from "../api";
-import { useDraftText } from "../components/SavedInput";
-import { useFieldSave } from "../lib/fieldSave";
+import { commitField } from "../lib/fieldSave";
 
 /** One of the year's questions; a typed answer wins over what the monthly payslips give (ADR 0063), and only an
  *  answer from the annual payslip is read-only (ADR 0067). An error takes the hint's place, so nothing moves. */
 export function QuestionRow({ year, question }: { year: number; question: QuestionView }) {
-  const path = `answer.${question.id}`;
-  const { errors, save } = useFieldSave((value: string) => api.yearAnswer(year, question.id, value), [path]);
-  const { text, setText, commit } = useDraftText(question.value, save);
-  const error = errors[path];
+  const draft = useDraft({ value: question.value, onCommit: (value) => commitField(api.yearAnswer(year, question.id, value), `answer.${question.id}`) });
+  const error = draft.error;
   const hint = error ?? question.source ?? question.help;
   return (
     <div className="year-line">
@@ -23,17 +21,15 @@ export function QuestionRow({ year, question }: { year: number; question: Questi
       </span>
       <label className={question.answered ? "year-answer" : "year-answer year-answer--empty"}>
         <input
-          value={text}
+          value={draft.text}
           placeholder={question.placeholder}
           inputMode={question.wholeNumber ? "numeric" : "decimal"}
           aria-label={question.label}
           aria-invalid={!!error}
           readOnly={question.readOnly}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
-          }}
+          onChange={draft.onChange}
+          onBlur={draft.onBlur}
+          onKeyDown={draft.onKeyDown}
         />
         {question.unit && <span>{question.unit}</span>}
       </label>

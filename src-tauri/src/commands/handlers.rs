@@ -3,7 +3,7 @@
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::CommandInfo;
-use super::keys::{KeyConflict, Keybindings, keybindings};
+use super::keys::{Keybindings, keybindings};
 use crate::error::{AppError, AppResult};
 
 /// The commands for the palette and the Shortcuts page; the first call reads the keybindings file.
@@ -40,13 +40,18 @@ pub async fn keybinding_set(
     edit_keys(app, move |keys| keys.set(&id, accelerator.as_deref())).await
 }
 
-/// The command that already holds this shortcut, if any.
+/// Refuses a shortcut the command can never have (no ⌘, ⌃ or ⌥; not on a menu item).
 #[tauri::command]
-pub async fn keybinding_conflict(
-    id: String,
-    accelerator: String,
-) -> AppResult<Option<KeyConflict>> {
-    keybindings().conflict(&id, &accelerator)
+pub async fn keybinding_check(id: String, accelerator: String) -> AppResult<()> {
+    keybindings().check(&id, &accelerator)
+}
+
+/// Rests the menu bar's keys while Settings records a shortcut, so every key press reaches the page.
+#[tauri::command]
+pub async fn menu_keys_pause(app: AppHandle, paused: bool) -> AppResult<()> {
+    tauri::async_runtime::spawn_blocking(move || crate::menu::pause_keys(&app, paused))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))
 }
 
 /// Moves a shortcut from the command holding it to this one.

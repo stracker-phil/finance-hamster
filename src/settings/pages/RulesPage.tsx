@@ -2,8 +2,7 @@ import { useState } from "react";
 import { api, type RuleView } from "../../api";
 import { t, useT } from "../../i18n";
 import { useLineRules } from "../../queries/lineRules";
-import { matching, toast } from "@burrow/ui";
-import { Group, Row, SettingsSearch } from "../controls";
+import { Group, matching, Row, SettingsFilter, toast } from "@burrow/ui";
 import { RuleSheet } from "./RuleSheet";
 import { showError } from "../../lib/undoToast";
 import { confirm } from "../../components/ConfirmSheet";
@@ -29,7 +28,7 @@ export function RulesPage() {
     .filter((group) => group.rules.length > 0);
   return (
     <>
-      <SettingsSearch label={text.search} query={query} onQuery={setQuery} />
+      <SettingsFilter value={query} onChange={setQuery} label={text.search} placeholder={text.search} />
       {data && groups.length === 0 && query.trim() !== "" && (
         <Group title={text.label}>
           <Row label={text.noMatch(query)} />

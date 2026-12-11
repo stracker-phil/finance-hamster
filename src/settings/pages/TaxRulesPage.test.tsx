@@ -11,7 +11,6 @@ import { setLanguage } from "../../i18n";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { rulesOverview, rulesYear, rulesYearView } from "../../test/rules";
 import { settings } from "../../test/settings";
-import { SettingsOpen } from "../controls";
 import { TaxRulesPage, describeYear } from "./TaxRulesPage";
 
 const mocked = vi.mocked(api, true);
@@ -65,22 +64,6 @@ describe("TaxRulesPage", () => {
 
       expect(await screen.findByText("Built-in rules 2026 v1 · open")).toBeTruthy();
       expect(screen.getByText("Built-in rules 2025 v2 · closed, frozen")).toBeTruthy();
-    });
-
-    it.each([
-      ["an open year", /^2026.*Built-in rules 2026 v1 · open/, "taxrules/2026"],
-      ["a closed year", /^2025.*Built-in rules 2025 v2 · closed, frozen/, "taxrules/2025"],
-    ])("opens %s one level down when its row is clicked", async (_name, name, target) => {
-      const onOpen = vi.fn();
-      renderWithQuery(
-        <SettingsOpen.Provider value={onOpen}>
-          <TaxRulesPage />
-        </SettingsOpen.Provider>,
-      );
-
-      await userEvent.click(await screen.findByRole("button", { name }));
-
-      expect(onOpen).toHaveBeenCalledWith(target);
     });
 
     it("lists the years newest first as given", async () => {
@@ -261,6 +244,33 @@ describe("TaxRulesPage", () => {
       await userEvent.click(name());
       await userEvent.tab();
 
+      expect(mocked.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["name", name, "Alex Example"],
+      ["tax number", taxNumber, "12 345/6789"],
+      ["social security number", svNumber, "1234 010180"],
+    ])("keeps the typed %s under Rust's message when it is refused", async (_label, field, text) => {
+      mocked.updateSettings.mockRejectedValue({ kind: "invalid_input", message: "That value is not valid", code: null });
+      renderPage();
+
+      await userEvent.type(field(), `${text}{Enter}`);
+
+      expect((await screen.findByRole("alert")).textContent).toBe("That value is not valid");
+      expect(field().value).toBe(text);
+      expect(toasts()).toEqual([]);
+    });
+
+    it("brings the saved value back on Escape", async () => {
+      mocked.getSettings.mockResolvedValue(settings({ reportName: "Alex Example" }));
+      renderPage();
+      await waitFor(() => expect(name().value).toBe("Alex Example"));
+
+      await userEvent.type(name(), " Jr");
+      await userEvent.keyboard("{Escape}");
+
+      expect(name().value).toBe("Alex Example");
       expect(mocked.updateSettings).not.toHaveBeenCalled();
     });
   });

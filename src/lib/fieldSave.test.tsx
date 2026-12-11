@@ -3,9 +3,13 @@ import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SavedInput } from "../components/SavedInput";
-import { FieldError, NoteField, useFieldSave } from "./fieldSave";
+import { commitField, FieldError, NoteField, refusalOf, useFieldSave } from "./fieldSave";
 
-const fieldError = (path: string, message: string) => ({ kind: "invalid_input", message: `${path}: ${message}`, code: null, field: { path, message } });
+/** A call Rust rejects: with an `AppError` object, not an `Error`. */
+// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+const rejected = (error: unknown) => Promise.reject<never>(error);
+
+const fieldError =(path: string, message: string) => ({ kind: "invalid_input", message: `${path}: ${message}`, code: null, field: { path, message } });
 
 function Form({ send, shown, onNote = () => {} }: { send: (change: string) => Promise<string | null>; shown: string[]; onNote?: (text: string) => void }) {
   const { errors, save } = useFieldSave(send, shown);
@@ -89,7 +93,56 @@ describe("useFieldSave", () => {
   });
 });
 
+describe("commitField", () => {
+  it("resolves with Rust's message, and no toast, when it refuses the field", async () => {
+    const refusal = await commitField(rejected(fieldError("demo.title", "A title is needed")), "demo.title");
+
+    expect(refusal).toBe("A title is needed");
+    expect(toasts()).toEqual([]);
+  });
+
+  it("resolves with nothing and shows an Undo toast when the save returns a label", async () => {
+    const refusal = await commitField(Promise.resolve("Rename Demo Lease"), "demo.title");
+
+    expect(refusal).toBeNull();
+    expect(toasts()[0]).toMatchObject({ kind: "success", message: "Rename Demo Lease", action: { label: "Undo" } });
+  });
+
+  it("resolves with nothing and shows no toast when the save returns no label", async () => {
+    expect(await commitField(Promise.resolve(null), "demo.title")).toBeNull();
+    expect(toasts()).toEqual([]);
+  });
+
+  it.each([
+    ["a refusal of another field", fieldError("demo.other", "Not allowed"), "demo.other: Not allowed"],
+    ["an error that names no field", { kind: "io", message: "Disk full", code: null }, "Disk full"],
+  ])("resolves with nothing and shows an error toast for %s", async (_name, error, message) => {
+    const refusal = await commitField(rejected(error), "demo.title");
+
+    expect(refusal).toBeNull();
+    expect(toasts().map((t) => [t.kind, t.message])).toEqual([["error", message]]);
+  });
+});
+
+describe("refusalOf", () => {
+  it("resolves with nothing when the call succeeds", async () => {
+    expect(await refusalOf(Promise.resolve({ accent: "blue" }))).toBeNull();
+  });
+
+  it("resolves with the rejection's message when the call fails", async () => {
+    expect(await refusalOf(rejected({ kind: "invalid_input", message: "Not a valid hour", code: null }))).toBe("Not a valid hour");
+  });
+});
+
 describe("NoteField", () => {
+  it("follows the stored value when it changes", () => {
+    const { rerender } = render(<NoteField value="Old" label="Note" onSave={() => {}} />);
+
+    rerender(<NoteField value="New" label="Note" onSave={() => {}} />);
+
+    expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("New");
+  });
+
   describe("height", () => {
     const LINE = 20;
 

@@ -5,7 +5,7 @@ import { useT } from "../../i18n";
 import { useAccounts } from "../../queries/accounts";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
 import { useCoverage } from "../../queries/statements";
-import { Group, Row, Switch } from "../controls";
+import { Group, Row, Switch } from "@burrow/ui";
 
 /** Settings → Accounts (mockup Settings, page accounts). */
 export function AccountsPage() {

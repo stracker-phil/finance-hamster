@@ -582,7 +582,7 @@ describe("command palette", () => {
   });
 
   it("shows over the window once opened", async () => {
-    mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: null, custom: false }]);
+    mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: null, binding: null, defaultBinding: null }]);
     useStore.setState({ paletteOpen: true });
 
     render(<Window />);
@@ -736,11 +736,11 @@ describe("New menu", () => {
 
   beforeEach(() => {
     mocked.listCommands.mockResolvedValue([
-      { id: "statement:import", title: "Import Statement…", shortcut: "⌘I", custom: false },
-      { id: "document:add", title: "Add Invoice PDF…", shortcut: "⌥⌘O", custom: true },
-      { id: "payslip:add", title: "Add Payslip…", shortcut: null, custom: false },
-      { id: "other:add", title: "Add Other Document…", shortcut: null, custom: false },
-      { id: "subscription:new", title: "New Subscription", shortcut: null, custom: false },
+      { id: "statement:import", title: "Import Statement…", shortcut: "⌘I", binding: "Mod+I", defaultBinding: "Mod+I" },
+      { id: "document:add", title: "Add Invoice PDF…", shortcut: "⌥⌘O", binding: "Mod+Alt+O", defaultBinding: null },
+      { id: "payslip:add", title: "Add Payslip…", shortcut: null, binding: null, defaultBinding: null },
+      { id: "other:add", title: "Add Other Document…", shortcut: null, binding: null, defaultBinding: null },
+      { id: "subscription:new", title: "New Subscription", shortcut: null, binding: null, defaultBinding: null },
     ]);
   });
 

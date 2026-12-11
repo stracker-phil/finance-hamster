@@ -166,7 +166,7 @@ describe("App", () => {
     });
 
     it("opens the command palette for palette:open", async () => {
-      mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: "⌘1", custom: false }]);
+      mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: "⌘1", binding: "Mod+1", defaultBinding: "Mod+1" }]);
       renderApp();
 
       await emit("run_command", "palette:open");

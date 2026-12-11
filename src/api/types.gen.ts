@@ -236,9 +236,13 @@ export type CommandInfo = { id: string, title: string,
  */
 shortcut: string | null, 
 /**
- * The owner changed this command's shortcut.
+ * The shortcut in stored form (`Mod+Shift+K`), the owner's own if they changed it.
  */
-custom: boolean, };
+binding: string | null, 
+/**
+ * The menu item's own shortcut in stored form.
+ */
+defaultBinding: string | null, };
 
 /**
  * A standing invoice's draft for the next tax year: the change's label and the draft to open.
@@ -675,19 +679,6 @@ reported: boolean,
  * Waits behind "Show" in the Categories view: the owner hid it (ADR 0053) and it has no rows.
  */
 hidden: boolean, };
-
-/**
- * A shortcut another command already holds.
- */
-export type KeyConflict = { 
-/**
- * The shortcut as macOS draws it (`⇧⌘K`).
- */
-shortcut: string, 
-/**
- * The title of the command holding it.
- */
-holder: string, };
 
 /**
  * The language of the window, the menu and the notifications (ADR 0050).

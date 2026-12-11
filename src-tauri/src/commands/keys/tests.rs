@@ -11,10 +11,6 @@ fn set(dir: &Path, id: &str, binding: Option<&str>) -> AppResult<()> {
     keys(dir).set(id, binding)
 }
 
-fn conflict(dir: &Path, id: &str, binding: &str) -> AppResult<Option<KeyConflict>> {
-    keys(dir).conflict(id, binding)
-}
-
 fn reassign(dir: &Path, id: &str, binding: &str) -> AppResult<()> {
     keys(dir).reassign(id, binding)
 }
@@ -170,57 +166,6 @@ fn every_old_id_leads_to_a_command_and_none_is_still_a_command() {
 }
 
 #[test]
-fn conflict_names_the_holder_of_a_taken_shortcut() {
-    let dir = temp_config_dir();
-
-    assert_eq!(
-        conflict(dir.path(), "go:review", "CmdOrCtrl+K").unwrap(),
-        Some(KeyConflict {
-            shortcut: "⌘K".into(),
-            holder: "Command Palette…".into()
-        })
-    );
-    assert_eq!(
-        conflict(dir.path(), "go:review", "Shift+CmdOrCtrl+Z")
-            .unwrap()
-            .map(|c| (c.shortcut, c.holder)),
-        Some(("⇧⌘Z".into(), "Redo".into()))
-    );
-}
-
-#[test]
-fn conflict_is_none_for_a_free_shortcut_and_for_the_commands_own() {
-    let dir = temp_config_dir();
-
-    assert_eq!(
-        conflict(dir.path(), "go:review", "CmdOrCtrl+Alt+Q").unwrap(),
-        None
-    );
-    assert_eq!(
-        conflict(dir.path(), "palette:open", "CmdOrCtrl+K").unwrap(),
-        None
-    );
-}
-
-#[test]
-fn conflict_follows_the_owners_own_shortcuts() {
-    let dir = temp_config_dir();
-    set(dir.path(), "palette:open", None).unwrap();
-    set(dir.path(), "go:review", Some("CmdOrCtrl+Alt+R")).unwrap();
-
-    assert_eq!(
-        conflict(dir.path(), "go:today", "CmdOrCtrl+K").unwrap(),
-        None
-    );
-    assert_eq!(
-        conflict(dir.path(), "go:today", "CmdOrCtrl+Alt+R")
-            .unwrap()
-            .map(|c| c.holder),
-        Some("Review Lines".to_string())
-    );
-}
-
-#[test]
 fn reassigning_a_taken_shortcut_moves_it_in_one_save() {
     let dir = temp_config_dir();
 
@@ -274,10 +219,6 @@ fn reassigning_an_unknown_command_is_not_found() {
     let dir = temp_config_dir();
     assert!(matches!(
         reassign(dir.path(), "no.such.command", "CmdOrCtrl+Alt+Q"),
-        Err(AppError::NotFound(_))
-    ));
-    assert!(matches!(
-        conflict(dir.path(), "no.such.command", "CmdOrCtrl+Alt+Q"),
         Err(AppError::NotFound(_))
     ));
 }
@@ -407,50 +348,115 @@ fn an_old_file_in_cmd_or_ctrl_spelling_loads_and_the_first_edit_rewrites_every_e
     );
 }
 
-#[test]
-fn a_command_is_custom_after_set_and_not_after_reset() {
-    let dir = temp_config_dir();
-    let keys = keys(dir.path());
-    assert!(!keys.is_custom("go:today"));
-
-    keys.set("go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
-    assert!(keys.is_custom("go:today"));
-    assert!(
-        crate::commands::list_with(&keys)
-            .iter()
-            .find(|c| c.id == "go:today")
-            .unwrap()
-            .custom
-    );
-
-    keys.reset("go:today").unwrap();
-    assert!(!keys.is_custom("go:today"));
-    assert!(
-        !crate::commands::list_with(&keys)
-            .iter()
-            .find(|c| c.id == "go:today")
-            .unwrap()
-            .custom
-    );
+fn listed(keys: &Keybindings, id: &str) -> crate::commands::CommandInfo {
+    crate::commands::list_with(keys)
+        .into_iter()
+        .find(|c| c.id == id)
+        .unwrap()
 }
 
 #[test]
-fn named_keys_are_drawn_as_their_symbol_in_the_list_and_in_conflicts() {
+fn the_list_shows_a_changed_binding_next_to_the_default_until_reset() {
+    let dir = temp_config_dir();
+    let keys = keys(dir.path());
+    let fresh = listed(&keys, "go:today");
+    assert_eq!(fresh.binding.as_deref(), Some("Mod+1"));
+    assert_eq!(fresh.binding, fresh.default_binding);
+
+    keys.set("go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    let changed = listed(&keys, "go:today");
+    assert_eq!(changed.binding.as_deref(), Some("Mod+Alt+T"));
+    assert_eq!(changed.default_binding.as_deref(), Some("Mod+1"));
+    assert_eq!(changed.shortcut.as_deref(), Some("⌥⌘T"));
+
+    keys.reset("go:today").unwrap();
+    let back = listed(&keys, "go:today");
+    assert_eq!(back.binding, back.default_binding);
+}
+
+#[test]
+fn the_list_shows_no_binding_for_a_cleared_command_and_keeps_its_default() {
+    let dir = temp_config_dir();
+    let keys = keys(dir.path());
+    keys.set("go:today", None).unwrap();
+
+    let info = listed(&keys, "go:today");
+
+    assert_eq!(info.binding, None);
+    assert_eq!(info.shortcut, None);
+    assert_eq!(info.default_binding.as_deref(), Some("Mod+1"));
+}
+
+#[test]
+fn a_command_without_a_default_lists_no_default_binding() {
+    let dir = temp_config_dir();
+    let keys = keys(dir.path());
+    keys.set("go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
+
+    let info = listed(&keys, "go:review");
+
+    assert_eq!(info.binding.as_deref(), Some("Mod+Shift+R"));
+    assert_eq!(info.default_binding, None);
+}
+
+#[test]
+fn named_keys_are_drawn_as_their_symbol_in_the_list() {
     let dir = temp_config_dir();
     let keys = keys(dir.path());
     keys.set("go:review", Some("CmdOrCtrl+Enter")).unwrap();
 
-    let listed = crate::commands::list_with(&keys);
-    let review = listed.iter().find(|c| c.id == "go:review").unwrap();
-    assert_eq!(review.shortcut.as_deref(), Some("⌘↩"));
+    assert_eq!(listed(&keys, "go:review").shortcut.as_deref(), Some("⌘↩"));
+}
 
+#[test]
+fn check_accepts_a_valid_shortcut_even_when_another_command_holds_it() {
+    let dir = temp_config_dir();
+    let keys = keys(dir.path());
+
+    for binding in ["CmdOrCtrl+Alt+Q", "CmdOrCtrl+K", "Shift+CmdOrCtrl+Z"] {
+        keys.check("go:review", binding)
+            .unwrap_or_else(|e| panic!("{binding}: {e:?}"));
+    }
+    assert!(!dir.path().join(FILE_NAME).exists());
+}
+
+#[test]
+fn check_refuses_a_shortcut_without_command_control_or_option() {
+    let dir = temp_config_dir();
+    for (binding, label) in [("K", "K"), ("Shift+K", "⇧K")] {
+        assert_eq!(
+            refusal(keys(dir.path()).check("go:review", binding)),
+            format!("{label} needs ⌘, ⌃ or ⌥ and one key"),
+            "{binding:?}"
+        );
+    }
+}
+
+#[test]
+fn check_refuses_text_that_is_not_a_key_and_keys_a_menu_cannot_show() {
+    let dir = temp_config_dir();
     assert_eq!(
-        keys.conflict("go:today", "CmdOrCtrl+Enter").unwrap(),
-        Some(KeyConflict {
-            shortcut: "⌘↩".into(),
-            holder: "Review Lines".into()
-        })
+        refusal(keys(dir.path()).check("go:review", "CmdOrCtrl+Shift")),
+        "This is not a key"
     );
+    for binding in ["Alt+R", "CmdOrCtrl+Ü"] {
+        assert!(
+            matches!(
+                keys(dir.path()).check("go:review", binding),
+                Err(AppError::InvalidInput(_))
+            ),
+            "{binding}"
+        );
+    }
+}
+
+#[test]
+fn check_of_an_unknown_command_is_not_found() {
+    let dir = temp_config_dir();
+    assert!(matches!(
+        keys(dir.path()).check("no.such.command", "CmdOrCtrl+Alt+Q"),
+        Err(AppError::NotFound(_))
+    ));
 }
 
 #[test]

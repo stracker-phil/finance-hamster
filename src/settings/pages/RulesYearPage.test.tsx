@@ -159,6 +159,32 @@ describe("RulesYearPage", () => {
       expect(field.value).toBe("abc");
       expect(toasts()).toEqual([]);
     });
+
+    it("brings the saved value back on Escape without saving", async () => {
+      await renderSheet();
+      const field = await limit();
+
+      await userEvent.clear(field);
+      await userEvent.type(field, "350");
+      await userEvent.keyboard("{Escape}");
+
+      expect(field.value).toBe("300");
+      expect(mocked.rulesSetValue).not.toHaveBeenCalled();
+    });
+
+    it("clears the refusal once Escape brings the saved value back", async () => {
+      mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "Invalid input", code: null, field: { path: "rules.homeOffice/limit", message: "Enter a whole amount" } });
+      await renderSheet();
+      const field = await limit();
+      await userEvent.clear(field);
+      await userEvent.type(field, "abc{Enter}");
+      await screen.findByRole("alert");
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(field.value).toBe("300");
+    });
   });
 
   describe("of a closed year", () => {

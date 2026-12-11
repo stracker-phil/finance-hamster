@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
-import { RevealTarget } from "../controls";
 import { statusGroup, statusRow } from "../../test/integrity";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { StatusPage } from "./StatusPage";
@@ -35,20 +34,13 @@ describe("StatusPage", () => {
     expect(screen.getByText("41 of 41")).toBeTruthy();
   });
 
-  it("anchors a group by its id, not its shown title", async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it("anchors a group by its id, not its shown title, so the Settings search finds it", async () => {
     mocked.statusView.mockResolvedValue([statusGroup({ id: "statements", title: "Kontoauszüge" })]);
-    renderWithQuery(
-      <RevealTarget.Provider value={{ id: "status-statements" }}>
-        <StatusPage />
-      </RevealTarget.Provider>,
-    );
+    renderWithQuery(<StatusPage />);
 
     const region = await screen.findByRole("region", { name: "Kontoauszüge" });
 
-    await waitFor(() => expect(scroll.mock.contexts).toContain(region));
-    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    expect(region.getAttribute("data-anchor")).toBe("status-statements");
   });
 
   it("says a group has nothing to check when it has no rows", async () => {
@@ -105,15 +97,14 @@ describe("StatusPage", () => {
       await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Copied Data folder"]));
     });
 
-    it("shows no toast when the clipboard refuses the value", async () => {
+    it("says it could not copy when the clipboard refuses the value", async () => {
       mocked.statusView.mockResolvedValue([statusGroup({ rows: [statusRow({ value: "Fine" })] })]);
       vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error("denied"));
       renderWithQuery(<StatusPage />);
 
       await userEvent.click(await screen.findByRole("button", { name: /Fine/ }));
 
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Fine");
-      expect(shownToasts()).toEqual([]);
+      await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Couldn't copy"]]));
     });
   });
 });

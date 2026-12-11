@@ -1,12 +1,11 @@
+import { DrillRow, Group, Row, Switch, TextField, toast } from "@burrow/ui";
 import { api, type RulesYear } from "../../api";
 import { t, useT } from "../../i18n";
 import { showError, undoToast } from "../../lib/undoToast";
 import { useRulesOverview } from "../../queries/taxYears";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
-import { SavedInput } from "../../components/SavedInput";
-import { DrillRow, Group, Row, Switch } from "../controls";
+import { refusalOf } from "../../lib/fieldSave";
 import { confirm } from "../../components/ConfirmSheet";
-import { toast } from "@burrow/ui";
 
 /** The line under a year: where its rules come from, its state, and anything built-in it doesn't use. */
 export function describeYear(year: RulesYear): string {
@@ -44,19 +43,29 @@ async function importRules() {
 /** The owner's name and tax number for the report's cover; profile settings, empty by default. */
 function ReportIdentity() {
   const { data: settings } = useSettings();
-  const { mutate } = useUpdateSettings();
   const text = useT().settings.taxRules;
   return (
     <Group title={text.report} anchor="report-identity">
-      <Row label={text.reportName} description={text.reportNameDescription} htmlFor="report-name">
-        <SavedInput id="report-name" className="settings-text" value={settings?.reportName ?? ""} onSave={(reportName) => mutate({ reportName })} />
-      </Row>
-      <Row label={text.taxNumber} description={text.taxNumberDescription} htmlFor="tax-number">
-        <SavedInput id="tax-number" className="settings-text" value={settings?.taxNumber ?? ""} placeholder="12 345/6789" onSave={(taxNumber) => mutate({ taxNumber })} />
-      </Row>
-      <Row label={text.svNumber} description={text.svNumberDescription} htmlFor="sv-number">
-        <SavedInput id="sv-number" className="settings-text" value={settings?.svNumber ?? ""} placeholder="1234 010180" onSave={(svNumber) => mutate({ svNumber })} />
-      </Row>
+      <TextField
+        label={text.reportName}
+        description={text.reportNameDescription}
+        value={settings?.reportName ?? ""}
+        onCommit={(reportName) => refusalOf(api.updateSettings({ reportName }))}
+      />
+      <TextField
+        label={text.taxNumber}
+        description={text.taxNumberDescription}
+        value={settings?.taxNumber ?? ""}
+        placeholder="12 345/6789"
+        onCommit={(taxNumber) => refusalOf(api.updateSettings({ taxNumber }))}
+      />
+      <TextField
+        label={text.svNumber}
+        description={text.svNumberDescription}
+        value={settings?.svNumber ?? ""}
+        placeholder="1234 010180"
+        onCommit={(svNumber) => refusalOf(api.updateSettings({ svNumber }))}
+      />
     </Group>
   );
 }

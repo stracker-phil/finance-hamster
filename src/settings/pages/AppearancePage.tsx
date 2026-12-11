@@ -1,10 +1,7 @@
-import type { Accent, Appearance, Language } from "../../api";
+import { AccentRow, AppearanceRow, Group, SegmentedRow, Switch } from "@burrow/ui";
+import type { Accent, Language } from "../../api";
 import { useT } from "../../i18n";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
-import { SegmentedControl } from "@burrow/ui";
-import { Group, Row, Switch } from "../controls";
-
-const ACCENTS: Accent[] = ["system", "orange", "gold", "red", "magenta", "purple", "indigo", "blue", "teal", "graphite"];
 
 export function AppearancePage() {
   const { data: settings } = useSettings();
@@ -13,42 +10,26 @@ export function AppearancePage() {
   return (
     <>
       <Group title={text.languageGroup} anchor="language-group">
-        <Row label={text.language} description={text.languageDescription} anchor="language">
-          <SegmentedControl<Language>
-            label={text.language}
-            options={["en", "de"]}
-            labels={{ en: "English", de: "Deutsch" }}
-            value={settings?.language ?? null}
-            onChange={(language) => mutate({ language })}
-          />
-        </Row>
+        <SegmentedRow<Language>
+          label={text.language}
+          description={text.languageDescription}
+          anchor="language"
+          options={["en", "de"]}
+          labels={{ en: "English", de: "Deutsch" }}
+          value={settings?.language ?? null}
+          onChange={(language) => mutate({ language })}
+        />
       </Group>
       <Group title={text.theme} anchor="theme">
-        <Row label={text.mode} anchor="mode">
-          <SegmentedControl<Appearance>
-            label={text.mode}
-            options={["system", "light", "dark"]}
-            labels={{ system: text.automatic, light: text.light, dark: text.dark }}
-            value={settings?.appearance ?? null}
-            onChange={(appearance) => mutate({ appearance })}
-          />
-        </Row>
-        <Row label={text.accent} description={text.accentDescription} anchor="accent">
-          <div className="accent-dots" role="radiogroup" aria-label={text.accent}>
-            {ACCENTS.map((accent) => (
-              <button
-                key={accent}
-                type="button"
-                role="radio"
-                aria-checked={settings?.accent === accent}
-                aria-label={text.accents[accent]}
-                title={text.accents[accent]}
-                className={`accent-dot accent-dot--${accent}`}
-                onClick={() => mutate({ accent })}
-              />
-            ))}
-          </div>
-        </Row>
+        <AppearanceRow anchor="mode" value={settings?.appearance ?? null} onChange={(appearance) => mutate({ appearance })} texts={text} />
+        <AccentRow
+          anchor="accent"
+          description={text.accentDescription}
+          names={text.accents}
+          value={settings?.accent ?? null}
+          onChange={(accent) => mutate({ accent: accent as Accent })}
+          texts={text}
+        />
       </Group>
       <Group title={text.amounts} anchor="amounts">
         <Switch

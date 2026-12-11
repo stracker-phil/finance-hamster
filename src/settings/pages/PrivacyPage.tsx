@@ -1,12 +1,13 @@
 import { useState } from "react";
+import { Group, NumberField, Row } from "@burrow/ui";
 import { api } from "../../api";
 import { Icon } from "../../components/icons";
 import { useT } from "../../i18n";
 import { useBackupIncluded } from "../../queries/app";
 import { useDeletions } from "../../queries/documents";
 import { useLastFileCheck } from "../../queries/integrity";
-import { useDataFolder, useSettings, useUpdateSettings } from "../../queries/settings";
-import { Group, Row } from "../controls";
+import { useDataFolder, useSettings } from "../../queries/settings";
+import { refusalOf } from "../../lib/fieldSave";
 import { showError } from "../../lib/undoToast";
 
 const showDataFolder = () => {
@@ -49,10 +50,9 @@ function VerifyFiles() {
 export function PrivacyPage() {
   const { data: folder } = useDataFolder();
   const { data: settings } = useSettings();
-  const { mutate } = useUpdateSettings();
   const { data: deletions } = useDeletions();
   const { data: backup } = useBackupIncluded();
-  const { privacy: text, common } = useT().settings;
+  const { privacy: text, common, fields } = useT().settings;
   return (
     <>
       <Group title={text.dataFolder} anchor="data-folder">
@@ -67,19 +67,14 @@ export function PrivacyPage() {
       </Group>
       <VerifyFiles />
       <Group title={text.archive} anchor="archive">
-        <Row label={text.archiveDays} description={text.archiveDaysDescription} htmlFor="archive-days">
-          <input
-            id="archive-days"
-            className="input settings-number"
-            type="number"
-            min={1}
-            value={settings?.archiveDays ?? 7}
-            onChange={(e) => {
-              const days = Number(e.target.value);
-              if (days >= 1) mutate({ archiveDays: days });
-            }}
-          />
-        </Row>
+        <NumberField
+          label={text.archiveDays}
+          description={text.archiveDaysDescription}
+          value={settings?.archiveDays ?? 7}
+          min={1}
+          onCommit={(archiveDays) => refusalOf(api.updateSettings({ archiveDays }))}
+          texts={fields}
+        />
       </Group>
       <Group title={text.deletionLog} anchor="deletion-log">
         {deletions?.length === 0 && <Row label={text.nothingDeleted} description={text.nothingDeletedDescription} />}

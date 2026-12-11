@@ -13,6 +13,7 @@ import { settings } from "../../test/settings";
 import { PrivacyPage } from "./PrivacyPage";
 
 const mocked = vi.mocked(api, true);
+const renderPage = () => renderWithQuery(<PrivacyPage />);
 
 describe("PrivacyPage", () => {
   beforeEach(() => {
@@ -121,22 +122,60 @@ describe("PrivacyPage", () => {
       await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Days in Archive before delete").value).toBe("14"));
     });
 
-    it("saves a valid number of days", async () => {
-      renderWithQuery(<PrivacyPage />);
+    it("saves a valid number of days on Return", async () => {
+      renderPage();
+      const field = screen.getByLabelText("Days in Archive before delete");
 
-      fireEvent.change(screen.getByLabelText("Days in Archive before delete"), { target: { value: "30" } });
+      await userEvent.clear(field);
+      await userEvent.type(field, "30{Enter}");
 
       await waitFor(() => expect(mocked.updateSettings).toHaveBeenCalledWith({ archiveDays: 30 }));
     });
 
-    it.each(["0", "-3", ""])("ignores %j", (value) => {
-      renderWithQuery(<PrivacyPage />);
+    it("saves a valid number of days on leaving the field", async () => {
+      renderPage();
+      const field = screen.getByLabelText("Days in Archive before delete");
 
-      fireEvent.change(screen.getByLabelText("Days in Archive before delete"), { target: { value: "5" } });
-      mocked.updateSettings.mockClear();
-      fireEvent.change(screen.getByLabelText("Days in Archive before delete"), { target: { value } });
+      await userEvent.clear(field);
+      await userEvent.type(field, "21");
+      await userEvent.tab();
+
+      await waitFor(() => expect(mocked.updateSettings).toHaveBeenCalledWith({ archiveDays: 21 }));
+    });
+
+    it("saves nothing while the number is still being typed", async () => {
+      renderPage();
+      const field = screen.getByLabelText("Days in Archive before delete");
+
+      await userEvent.clear(field);
+      await userEvent.type(field, "30");
 
       expect(mocked.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it.each(["0", "-3", "2.5"])("asks for a whole number and saves nothing for %j", async (value) => {
+      renderPage();
+      const field = screen.getByLabelText("Days in Archive before delete");
+
+      fireEvent.change(field, { target: { value } });
+      await userEvent.click(field);
+      await userEvent.tab();
+
+      expect((await screen.findByRole("alert")).textContent).toBe("Enter a whole number.");
+      expect(mocked.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it("keeps the typed text under Rust's message when the setting is refused", async () => {
+      mocked.updateSettings.mockRejectedValue({ kind: "invalid_input", message: "Archive days can't exceed 3650", code: null });
+      renderPage();
+      const field = screen.getByLabelText<HTMLInputElement>("Days in Archive before delete");
+
+      await userEvent.clear(field);
+      await userEvent.type(field, "9999{Enter}");
+
+      expect((await screen.findByRole("alert")).textContent).toBe("Archive days can't exceed 3650");
+      expect(field.value).toBe("9999");
+      expect(shownToasts()).toEqual([]);
     });
   });
 

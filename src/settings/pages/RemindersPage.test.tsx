@@ -188,14 +188,47 @@ describe("RemindersPage", () => {
       expect(mocked.updateSettings).not.toHaveBeenCalled();
     });
 
-    it.each(["0", "-3", ""])("ignores %j on leaving the field", async (value) => {
+    it("saves a valid number of days on Return", async () => {
+      renderWithQuery(<RemindersPage />);
+
+      await userEvent.clear(screen.getByLabelText("Remind me to import after"));
+      await userEvent.type(screen.getByLabelText("Remind me to import after"), "14{Enter}");
+
+      await waitFor(() => expect(mocked.updateSettings).toHaveBeenCalledWith({ importAfterDays: 14 }));
+    });
+
+    it.each(["0", "-3", "2.5"])("asks for a whole number and saves nothing for %j", async (value) => {
       renderWithQuery(<RemindersPage />);
 
       fireEvent.change(screen.getByLabelText("Remind me to import after"), { target: { value } });
       await userEvent.click(screen.getByLabelText("Remind me to import after"));
       await userEvent.tab();
 
+      expect((await screen.findByRole("alert")).textContent).toBe("Enter a whole number.");
       expect(mocked.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it("brings the saved days back when the field is emptied and left", async () => {
+      renderWithQuery(<RemindersPage />);
+      const field = screen.getByLabelText<HTMLInputElement>("Remind me to import after");
+
+      await userEvent.clear(field);
+      await userEvent.tab();
+
+      expect(field.value).toBe("30");
+      expect(mocked.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it("keeps the typed text under Rust's message when the setting is refused", async () => {
+      mocked.updateSettings.mockRejectedValue({ kind: "invalid_input", message: "Import reminder can't exceed 365 days", code: null });
+      renderWithQuery(<RemindersPage />);
+      const field = screen.getByLabelText<HTMLInputElement>("Remind me to import after");
+
+      await userEvent.clear(field);
+      await userEvent.type(field, "999{Enter}");
+
+      expect((await screen.findByRole("alert")).textContent).toBe("Import reminder can't exceed 365 days");
+      expect(field.value).toBe("999");
     });
   });
 });

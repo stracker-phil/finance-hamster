@@ -132,21 +132,21 @@ describe("Header New menu", () => {
 
   beforeEach(() => {
     mocked.listCommands.mockResolvedValue([
-      { id: "statement:import", title: "Import Statement…", shortcut: null, custom: false },
-      { id: "document:add", title: "Add Invoice PDF…", shortcut: null, custom: false },
-      { id: "payslip:add", title: "Add Payslip…", shortcut: null, custom: false },
-      { id: "other:add", title: "Add Other Document…", shortcut: null, custom: false },
-      { id: "subscription:new", title: "New Subscription", shortcut: null, custom: false },
+      { id: "statement:import", title: "Import Statement…", shortcut: null, binding: null, defaultBinding: null },
+      { id: "document:add", title: "Add Invoice PDF…", shortcut: null, binding: null, defaultBinding: null },
+      { id: "payslip:add", title: "Add Payslip…", shortcut: null, binding: null, defaultBinding: null },
+      { id: "other:add", title: "Add Other Document…", shortcut: null, binding: null, defaultBinding: null },
+      { id: "subscription:new", title: "New Subscription", shortcut: null, binding: null, defaultBinding: null },
     ]);
   });
 
   it("lists the creation commands with the shortcut the command has now", async () => {
     mocked.listCommands.mockResolvedValue([
-      { id: "statement:import", title: "Import Statement…", shortcut: "⌘I", custom: false },
-      { id: "document:add", title: "Add Invoice PDF…", shortcut: "⌥⌘O", custom: true },
-      { id: "payslip:add", title: "Add Payslip…", shortcut: "⌥⌘P", custom: true },
-      { id: "other:add", title: "Add Other Document…", shortcut: null, custom: false },
-      { id: "subscription:new", title: "New Subscription", shortcut: null, custom: false },
+      { id: "statement:import", title: "Import Statement…", shortcut: "⌘I", binding: "Mod+I", defaultBinding: "Mod+I" },
+      { id: "document:add", title: "Add Invoice PDF…", shortcut: "⌥⌘O", binding: "Mod+Alt+O", defaultBinding: null },
+      { id: "payslip:add", title: "Add Payslip…", shortcut: "⌥⌘P", binding: "Mod+Alt+P", defaultBinding: null },
+      { id: "other:add", title: "Add Other Document…", shortcut: null, binding: null, defaultBinding: null },
+      { id: "subscription:new", title: "New Subscription", shortcut: null, binding: null, defaultBinding: null },
     ]);
     renderHeader();
 
@@ -159,8 +159,8 @@ describe("Header New menu", () => {
 
   it("lists only the creation commands Rust knows, in its own titles", async () => {
     mocked.listCommands.mockResolvedValue([
-      { id: "payslip:add", title: "Add Gehaltszettel…", shortcut: null, custom: false },
-      { id: "go:today", title: "Go to Today", shortcut: "⌘1", custom: false },
+      { id: "payslip:add", title: "Add Gehaltszettel…", shortcut: null, binding: null, defaultBinding: null },
+      { id: "go:today", title: "Go to Today", shortcut: "⌘1", binding: "Mod+1", defaultBinding: "Mod+1" },
     ]);
     renderHeader();
 

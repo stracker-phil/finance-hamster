@@ -1,7 +1,7 @@
+import { AboutPage as BurrowAboutPage, DataFolderRow, LogFolderRow, Row } from "@burrow/ui";
 import { api } from "../../api";
 import { useT } from "../../i18n";
 import { useAppInfo } from "../../queries/app";
-import { Group, Row } from "../controls";
 import { showError } from "../../lib/undoToast";
 
 const run = (id: string) => () => void api.runCommand(id).catch(showError);
@@ -11,23 +11,12 @@ const FULL_NAME = "Finance Hamster";
 
 export function AboutPage() {
   const { data } = useAppInfo();
-  const { about: text, common } = useT().settings;
+  const text = useT().settings.about;
   return (
-    <Group title={FULL_NAME} anchor="version">
-      <Row label={text.version}>
-        <span className="settings-value">{data?.version ?? ""}</span>
-      </Row>
+    <BurrowAboutPage name={FULL_NAME} version={data?.version ?? ""} texts={text}>
       <Row label={text.purpose} description={text.purposeDescription} />
-      <Row label={text.dataFolder} anchor="about-data-folder" description={text.dataFolderDescription}>
-        <button type="button" className="btn" onClick={run("app:data")}>
-          {common.showInFinder}
-        </button>
-      </Row>
-      <Row label={text.logFolder} anchor="about-log-folder">
-        <button type="button" className="btn" onClick={run("app:logs")}>
-          {text.open}
-        </button>
-      </Row>
-    </Group>
+      <DataFolderRow anchor="about-data-folder" description={text.dataDescription} onShow={run("app:data")} texts={text} />
+      <LogFolderRow anchor="about-log-folder" appName="Hamster" onOpen={run("app:logs")} texts={text} />
+    </BurrowAboutPage>
   );
 }

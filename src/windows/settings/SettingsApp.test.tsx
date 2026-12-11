@@ -1,7 +1,7 @@
 import { toast } from "@burrow/ui";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
@@ -11,11 +11,12 @@ import { createQueryClient } from "../../queries/queryClient";
 import { SETTINGS_PAGES } from "../../settings/pages";
 import { account } from "../../test/accounts";
 import { events } from "../../test/apiMock";
+import { rulesOverview, rulesYear, rulesYearView } from "../../test/rules";
 import { settings } from "../../test/settings";
 import { SettingsApp } from "./SettingsApp";
 
 const mocked = vi.mocked(api, true);
-const FIRST_PAGE = SETTINGS_PAGES[0].label;
+const FIRST_PAGE = SETTINGS_PAGES[0].title;
 
 const renderSettings = () => render(<SettingsApp client={createQueryClient()} />);
 const pageTitle = () => screen.getByRole("heading", { level: 2 }).textContent;
@@ -35,6 +36,9 @@ describe("SettingsApp", () => {
     mocked.getSettings.mockResolvedValue(settings());
     mocked.listAccounts.mockResolvedValue([account()]);
     mocked.listCommands.mockResolvedValue([]);
+    mocked.rulesOverview.mockResolvedValue(rulesOverview([rulesYear()]));
+    mocked.rulesYear.mockResolvedValue(rulesYearView());
+    mocked.yearCategories.mockResolvedValue([]);
     delete document.documentElement.dataset.scheme;
     delete document.documentElement.dataset.accent;
   });
@@ -87,6 +91,93 @@ describe("SettingsApp", () => {
       expect(pageTitle()).toBe("Appearance");
     });
 
+    it.each([
+      ["status-files", "Status"],
+      ["verify-files", "Privacy & Data"],
+      ["about-version", "About"],
+    ])("opens the page of the row id %s named by ?page=", (row, title) => {
+      window.history.replaceState(null, "", `/?page=${row}`);
+
+      renderSettings();
+
+      expect(pageTitle()).toBe(title);
+    });
+
+    it("opens the page of a row id that an open_settings event names", async () => {
+      renderSettings();
+
+      await emitOpenSettings("status-files");
+
+      expect(pageTitle()).toBe("Status");
+    });
+
+    it("shows the first page for an unknown ?page=", () => {
+      window.history.replaceState(null, "", "/?page=nowhere");
+
+      renderSettings();
+
+      expect(pageTitle()).toBe(FIRST_PAGE);
+    });
+
+    describe("a tax year", () => {
+      it("opens its rules one level down with a back button when ?page= names taxrules/<year>", async () => {
+        window.history.replaceState(null, "", "/?page=taxrules/2026");
+
+        renderSettings();
+
+        expect(pageTitle()).toBe("Tax Rules 2026");
+        expect(screen.getByRole("button", { name: "Back to Tax Rules" })).toBeTruthy();
+        expect(nav().getByRole("button", { name: "Tax Rules" }).getAttribute("aria-current")).toBe("page");
+        expect(await screen.findByLabelText("Home office limit")).toBeTruthy();
+        expect(mocked.rulesYear).toHaveBeenCalledWith(2026);
+      });
+
+      it("opens it when its row on the Tax Rules page is clicked, and the back button returns to the page", async () => {
+        renderSettings();
+        await userEvent.click(nav().getByRole("button", { name: "Tax Rules" }));
+
+        await userEvent.click(await screen.findByRole("button", { name: /^2026/ }));
+
+        expect(pageTitle()).toBe("Tax Rules 2026");
+        await userEvent.click(screen.getByRole("button", { name: "Back to Tax Rules" }));
+        expect(pageTitle()).toBe("Tax Rules");
+        expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
+      });
+
+      it("opens it when an open_settings event names taxrules/<year>", async () => {
+        renderSettings();
+
+        await emitOpenSettings("taxrules/2026");
+
+        expect(pageTitle()).toBe("Tax Rules 2026");
+      });
+    });
+
+    describe("the row an id names", () => {
+      beforeEach(() => {
+        Element.prototype.scrollIntoView = vi.fn();
+      });
+      afterEach(() => {
+        Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      });
+
+      it("is washed on its page when ?page= names it", async () => {
+        window.history.replaceState(null, "", "/?page=verify-files");
+
+        renderSettings();
+
+        await waitFor(() => expect(document.querySelector('[data-anchor="verify-files"]')?.hasAttribute("data-found")).toBe(true));
+      });
+
+      it("is washed again when an open_settings event names it", async () => {
+        renderSettings();
+
+        await emitOpenSettings("about-data-folder");
+
+        await waitFor(() => expect(document.querySelector('[data-anchor="about-data-folder"]')?.hasAttribute("data-found")).toBe(true));
+      });
+    });
+
     it("opens a page when its nav row is clicked", async () => {
       renderSettings();
 
@@ -105,7 +196,53 @@ describe("SettingsApp", () => {
     });
   });
 
+  describe("profile", () => {
+    it("names the active profile in the foot of the page list", async () => {
+      mocked.profilesList.mockResolvedValue({ active: "p2", profiles: [{ id: "p1", name: "Private" }, { id: "p2", name: "Side Business" }] });
+
+      renderSettings();
+
+      const status = await screen.findByRole("status", { name: "Settings of the profile Side Business" });
+      expect(status.textContent).toBe("Side Business");
+    });
+
+    it("stays after the hits while searching", async () => {
+      mocked.profilesList.mockResolvedValue({ active: "p2", profiles: [{ id: "p1", name: "Private" }, { id: "p2", name: "Side Business" }] });
+      renderSettings();
+      await screen.findByRole("status", { name: "Settings of the profile Side Business" });
+
+      await userEvent.type(search(), "dark");
+
+      expect(nav().getByRole("status", { name: "Settings of the profile Side Business" })).toBeTruthy();
+    });
+  });
+
   describe("search", () => {
+    it("finds a row by its title in the other language and opens its page", async () => {
+      renderSettings();
+
+      await userEvent.type(search(), "Sprache");
+      await userEvent.click(nav().getByRole("button", { name: "Language, Appearance" }));
+
+      expect(pageTitle()).toBe("Appearance");
+    });
+
+    it("finds a page by its title in the other language", async () => {
+      renderSettings();
+
+      await userEvent.type(search(), "Erinnerungen");
+
+      expect(nav().getByRole("button", { name: "Reminders" })).toBeTruthy();
+    });
+
+    it("finds a row by one of its keywords", async () => {
+      renderSettings();
+
+      await userEvent.type(search(), "kennzahl");
+
+      expect(nav().getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toContain("Tax years, Tax Rules");
+    });
+
     it("lists the pages and rows that match, naming a row with its page", async () => {
       renderSettings();
 

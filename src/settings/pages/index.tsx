@@ -1,7 +1,8 @@
+import type { SettingsPage, SettingsRow } from "@burrow/ui";
+import { Icon, type IconName } from "../../components/icons";
 import { useLanguage, t } from "../../i18n";
 import { de } from "../../i18n/de";
 import { en, type Messages } from "../../i18n/en";
-import type { SettingsPage, SettingsRow } from "../registry";
 import { AboutPage } from "./AboutPage";
 import { AccountsPage } from "./AccountsPage";
 import { AppearancePage } from "./AppearancePage";
@@ -33,20 +34,24 @@ function row(id: string, title: Pick, keywords: string[] = []): SettingsRow {
   };
 }
 
-function page(fields: Omit<SettingsPage, "label" | "group" | "intro" | "aliases">, texts: { group: Pick; label: Pick; intro?: Pick }): SettingsPage {
+type Fields = Omit<SettingsPage, "title" | "group" | "intro" | "keywords" | "icon"> & { icon: IconName };
+
+/** A page titled in the current language; the search also finds it by its title and group in the other one. */
+function page({ icon, ...fields }: Fields, texts: { group: Pick; title: Pick; intro?: Pick }): SettingsPage {
   return {
     ...fields,
+    icon: <Icon name={icon} size={15} />,
     get group() {
       return texts.group(t().settings);
     },
-    get label() {
-      return texts.label(t().settings);
+    get title() {
+      return texts.title(t().settings);
     },
     get intro() {
       return texts.intro?.(t().settings);
     },
-    get aliases() {
-      return [texts.label(other()), texts.group(other())];
+    get keywords() {
+      return [texts.title(other()), texts.group(other())];
     },
   };
 }
@@ -60,25 +65,25 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     {
       id: "rules",
       icon: "rules",
-      Body: RulesPage,
+      component: RulesPage,
       rows: [row("add-rule", (s) => s.rules.newRule, ["ignore", "assign", "item", "bank text", "banktext", "ignorieren"]), row("rerun", (s) => s.rules.rerun, ["re-run", "rerun"])],
     },
-    { group: finance, label: (s) => s.rules.label, intro: (s) => s.rules.intro },
+    { group: finance, title: (s) => s.rules.label, intro: (s) => s.rules.intro },
   ),
   page(
     {
       id: "vendors",
       icon: "vendors",
-      Body: VendorsPage,
+      component: VendorsPage,
       rows: [row("vendor-list", (s) => s.vendors.list, ["rename", "merge", "default item", "umbenennen", "zusammenführen"]), row("vendor-rules", (s) => s.vendors.rules, ["delete", "löschen"])],
     },
-    { group: finance, label: (s) => s.vendors.label, intro: (s) => s.vendors.intro },
+    { group: finance, title: (s) => s.vendors.label, intro: (s) => s.vendors.intro },
   ),
   page(
     {
       id: "accounts",
       icon: "accounts",
-      Body: AccountsPage,
+      component: AccountsPage,
       rows: [
         row("transactions", (s) => s.accounts.transactionsLabel, ["transaktionen", "kontoauszüge", "abos", "statements", "subscriptions"]),
         row("bank-accounts", (s) => s.accounts.bankAccounts, ["iban", "bank"]),
@@ -86,14 +91,14 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("add-account", (s) => s.accounts.add, ["new", "bank", "neu"]),
       ],
     },
-    { group: finance, label: (s) => s.accounts.label },
+    { group: finance, title: (s) => s.accounts.label },
   ),
   page(
     {
       id: "taxrules",
       icon: "taxRules",
-      Body: TaxRulesPage,
-      detail: { title: (year) => t().settings.taxRules.yearTitle(year), Body: RulesYearPage },
+      component: TaxRulesPage,
+      detail: { title: (year) => t().settings.taxRules.yearTitle(year), component: RulesYearPage },
       rows: [
         row("tax-years", (s) => s.taxRules.years, ["rules", "regeln", "kilometergeld", "kennzahl", "json", "pauschale", "gwg"]),
         row("start-year", (s) => s.taxRules.startButton.replace("…", "").trim(), ["next year", "new year", "nächstes jahr", "neues jahr"]),
@@ -102,13 +107,13 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("report-identity", (s) => s.taxRules.report, ["name", "steuernummer", "tax number", "sv-nummer", "sozialversicherung", "social security", "export", "pdf", "deckblatt", "cover"]),
       ],
     },
-    { group: finance, label: (s) => s.taxRules.label, intro: (s) => s.taxRules.intro },
+    { group: finance, title: (s) => s.taxRules.label, intro: (s) => s.taxRules.intro },
   ),
   page(
     {
       id: "reminders",
       icon: "reminders",
-      Body: RemindersPage,
+      component: RemindersPage,
       rows: [
         row("notifications", (s) => s.reminders.notifications, ["persistent", "alert", "banner", "system settings", "dauerhaft", "mitteilungen", "systemeinstellungen"]),
         row("default-reminder", (s) => s.reminders.defaultReminder, ["renewal", "notification", "mitteilung"]),
@@ -120,13 +125,13 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("year-end", (s) => s.reminders.yearEnd, ["december", "dezember", "year end", "jahresende"]),
       ],
     },
-    { group: app, label: (s) => s.reminders.label, intro: (s) => s.reminders.intro },
+    { group: app, title: (s) => s.reminders.label, intro: (s) => s.reminders.intro },
   ),
   page(
     {
       id: "privacy",
       icon: "privacy",
-      Body: PrivacyPage,
+      component: PrivacyPage,
       rows: [
         row("data-folder", (s) => s.privacy.dataFolder, ["location", "finder", "ort"]),
         row("verify-files", (s) => s.privacy.verify, ["checksum", "integrity", "missing", "prüfsumme"]),
@@ -136,13 +141,13 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("network", (s) => s.privacy.internet, ["network", "offline", "netzwerk"]),
       ],
     },
-    { group: app, label: (s) => s.privacy.label, intro: (s) => s.privacy.intro },
+    { group: app, title: (s) => s.privacy.label, intro: (s) => s.privacy.intro },
   ),
   page(
     {
       id: "appearance",
       icon: "appearance",
-      Body: AppearancePage,
+      component: AppearancePage,
       rows: [
         row("language", (s) => s.appearance.language, ["sprache", "deutsch", "german", "english", "englisch"]),
         row("mode", (s) => s.appearance.mode, ["dark", "light", "automatic", "theme", "dunkel", "hell"]),
@@ -150,45 +155,45 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("original-currency", (s) => s.appearance.originalCurrency, ["usd", "currency", "währung"]),
       ],
     },
-    { group: app, label: (s) => s.appearance.label },
+    { group: app, title: (s) => s.appearance.label },
   ),
   page(
     {
       id: "shortcuts",
       icon: "shortcuts",
-      Body: ShortcutsPage,
+      component: ShortcutsPage,
       rows: [
         row("commands", (s) => s.shortcuts.everyWindow, ["commands", "keys", "rebind", "keyboard", "reassign", "befehle", "tasten"]),
         row("page-keys", (s) => s.shortcuts.everyPage, ["esc", "rows", "step", "arrows", "zeilen", "pfeile"]),
         row("review-keys", (s) => s.shortcuts.reviewPage, ["review keys", "anv", "skip"]),
       ],
     },
-    { group: app, label: (s) => s.shortcuts.label, intro: (s) => s.shortcuts.intro },
+    { group: app, title: (s) => s.shortcuts.label, intro: (s) => s.shortcuts.intro },
   ),
   page(
     {
       id: "status",
       icon: "status",
-      Body: StatusPage,
+      component: StatusPage,
       rows: [
         row("status-statements", (s) => s.status.statements, ["balance", "gap", "saldo", "lücke"]),
         row("status-files", (s) => s.status.files, ["checksum", "journal", "inbox"]),
         row("status-rules", (s) => s.status.rulesFiles, ["json", "unverified", "ungeprüft"]),
       ],
     },
-    { group: app, label: (s) => s.status.label, intro: (s) => s.status.intro },
+    { group: app, title: (s) => s.status.label, intro: (s) => s.status.intro },
   ),
   page(
     {
       id: "about",
       icon: "about",
-      Body: AboutPage,
+      component: AboutPage,
       rows: [
-        row("version", (s) => s.about.version),
-        row("about-data-folder", (s) => s.about.dataFolder, ["finder", "show"]),
-        row("about-log-folder", (s) => s.about.logFolder, ["logs", "diagnostics"]),
+        row("about-version", (s) => s.about.version),
+        row("about-data-folder", (s) => s.about.data, ["finder", "show"]),
+        row("about-log-folder", (s) => s.about.logs, ["logs", "diagnostics"]),
       ],
     },
-    { group: app, label: (s) => s.about.label },
+    { group: app, title: (s) => s.about.label },
   ),
 ];

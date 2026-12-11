@@ -9,8 +9,6 @@ use std::sync::{LazyLock, Mutex};
 use burrow_core::keybindings::{KeyEdit, KeybindingsStore};
 use burrow_core::keys::{Chord, KeyOverrides, binding_label};
 use burrow_tauri::menu::{KeyRefusal, menu_accelerator};
-use serde::Serialize;
-use ts_rs::TS;
 
 use super::{defaults, title};
 use crate::error::{AppError, AppResult};
@@ -35,16 +33,6 @@ const RENAMED: &[(&str, &str)] = &[
     ("filter.focus", "filter:focus"),
     ("settings.open", "app:settings"),
 ];
-
-/// A shortcut another command already holds.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq, TS)]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-pub struct KeyConflict {
-    /// The shortcut as macOS draws it (`⇧⌘K`).
-    pub shortcut: String,
-    /// The title of the command holding it.
-    pub holder: String,
-}
 
 /// The owner's shortcuts, on disk and in memory.
 pub struct Keybindings {
@@ -110,10 +98,6 @@ impl Keybindings {
         self.store.overrides()
     }
 
-    pub fn is_custom(&self, id: &str) -> bool {
-        self.store.overrides().contains_key(id)
-    }
-
     fn holder(&self, id: &str, binding: &str) -> Option<String> {
         self.store
             .holders(id, binding, defaults())
@@ -159,13 +143,10 @@ impl Keybindings {
         self.apply(&edit)
     }
 
-    /// The other command that holds `binding`, if any, so the page can ask before taking it.
-    pub fn conflict(&self, id: &str, binding: &str) -> AppResult<Option<KeyConflict>> {
+    /// Refuses a shortcut `id` can never have, before the page asks whether to take it from another command.
+    pub fn check(&self, id: &str, binding: &str) -> AppResult<()> {
         known(id)?;
-        Ok(self.holder(id, binding).map(|other| KeyConflict {
-            shortcut: binding_label(binding),
-            holder: title(&other).map_or(other, |t| t.get().to_string()),
-        }))
+        ensure_valid(binding).map(drop)
     }
 
     /// Takes `binding` from the command that holds it and gives it to `id`, in one save.

@@ -1,52 +1,19 @@
-import { CircleAlert, CircleCheck, CircleX, Copy, type LucideIcon } from "lucide-react";
-import type { StatusRow, Tone } from "../../api";
-import { copyText } from "../../lib/clipboard";
+import { Group, Row, StatusValue } from "@burrow/ui";
 import { useStatus } from "../../queries/integrity";
-import { t, useT } from "../../i18n";
-import { Group, Row } from "../controls";
-import { toast } from "@burrow/ui";
+import { useT } from "../../i18n";
 
-/** Only tones that tell something get an icon; an info value has none. */
-const TONES: Partial<Record<Tone, { icon: LucideIcon; label: "ok" | "warning" | "error" }>> = {
-  ok: { icon: CircleCheck, label: "ok" },
-  warning: { icon: CircleAlert, label: "warning" },
-  error: { icon: CircleX, label: "error" },
-};
-
-const copy = (row: StatusRow) =>
-  copyText(row.copyText ?? row.value)
-    .then(() => toast("success", t().settings.status.copied(row.label)))
-    .catch(() => {});
-
-/** A click copies the value; the clipboard icon shows on hover or focus, in the tone icon's place. */
-function StatusValue({ row }: { row: StatusRow }) {
-  const text = useT().settings.status;
-  const tone = TONES[row.tone];
-  return (
-    <button type="button" className="status-value" data-tone={row.tone} title={text.clickToCopy} onClick={() => void copy(row)}>
-      {tone && <tone.icon className="status-value__tone" size={14} role="img" aria-label={text[tone.label]} />}
-      <Copy className="status-value__copy" size={14} aria-hidden="true" />
-      <span className="settings-value">{row.value}</span>
-    </button>
-  );
-}
-
-/** A health check computed on this Mac. */
+/** A health check computed on this Mac; a group still empty says so (Burrow's `DiagnosticsGroups` has no such row). */
 export function StatusPage() {
   const { data: groups } = useStatus();
   const text = useT().settings.status;
-  return (
-    <>
-      {groups?.map((group) => (
-        <Group key={group.id} title={group.title} anchor={`status-${group.id}`}>
-          {group.rows.length === 0 && <Row label={text.nothing} />}
-          {group.rows.map((row) => (
-            <Row key={row.label} label={row.label} description={row.detail}>
-              <StatusValue row={row} />
-            </Row>
-          ))}
-        </Group>
+  return groups?.map((group) => (
+    <Group key={group.id} title={group.title} anchor={`status-${group.id}`} list>
+      {group.rows.length === 0 && <Row label={text.nothing} />}
+      {group.rows.map((row) => (
+        <Row key={row.label} label={row.label} description={row.detail}>
+          <StatusValue label={row.label} value={row.value} tone={row.tone} copyText={row.copyText ?? undefined} texts={text} />
+        </Row>
       ))}
-    </>
-  );
+    </Group>
+  ));
 }

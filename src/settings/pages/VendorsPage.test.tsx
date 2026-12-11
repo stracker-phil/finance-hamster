@@ -86,6 +86,16 @@ describe("VendorsPage", () => {
       expect(screen.queryByText("Demo Cloud Ltd")).toBeNull();
     });
 
+    it("clears the query on Escape", async () => {
+      renderPage();
+      await search("market");
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.getByRole("searchbox", { name: "Search vendors" })).toHaveValue("");
+      expect(screen.getAllByRole("button", { name: "Edit…" })).toHaveLength(2);
+    });
+
     it("says so when no vendor matches", async () => {
       renderPage();
 
