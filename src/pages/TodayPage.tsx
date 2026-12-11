@@ -127,7 +127,7 @@ export function TodayPage() {
   const text = useT().pages.today;
   if (!data) return null;
   return (
-    <div className="page-scroll">
+    <div className="page-scroll scroller">
       <div className="today">
         <div className="today__date">{data.date}</div>
         <NextStep next={data.next} />

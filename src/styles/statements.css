@@ -1,5 +1,5 @@
 /* Statements, Account page and the Import sheet (frames 3, 4, 11). */
-.page-scroll { position: absolute; inset: 0; overflow-y: auto; }
+.page-scroll { position: absolute; inset: 0; }
 .statements { padding: 22px 28px 32px; }
 
 .acct-0 { --acct: var(--accent-hue-blue); }

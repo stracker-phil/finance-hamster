@@ -132,8 +132,9 @@ durations elsewhere; `prefers-reduced-motion` makes movement instant. A page swi
 card fades in.
 
 ## Scrollbars
-None are styled; every scroll box has `.scroller` and starts below its title row; menus and modals portal to
-`<body>` (ADR 0027).
+None are styled; every scroll box carries Burrow's `.scroller` (`.scroller--x` sideways only, `.scroller--bare`
+for a strip without a bar) and starts below its title row; no Hamster selector sets `overflow: auto` or
+`scroll` (`scrollRuleProblems`). Menus and modals portal to `<body>` (ADR 0027).
 
 ## Menus (ADR 0030)
 12px radius, `--border`, `--shadow-popover`, 6px padding; rows 30px, 7px radius, 13px text; optional icon,

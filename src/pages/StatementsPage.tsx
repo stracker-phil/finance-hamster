@@ -73,7 +73,7 @@ export function StatementsPage({ year }: { year?: number }) {
     );
   const toReview = data?.toReview ?? 0;
   return (
-    <div className="page-scroll">
+    <div className="page-scroll scroller">
       <div className="statements">
         {toReview > 0 && (
           <div className="review-banner">

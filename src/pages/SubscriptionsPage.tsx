@@ -100,7 +100,7 @@ export function SubscriptionsPage({ selected = null }: { selected?: string | nul
   const nothingShown = view.groups.length === 0 && view.ended.length === 0;
   return (
     <div className="subs">
-      <div className="page-scroll">
+      <div className="page-scroll scroller">
         <Overview overview={data.overview} />
         {nothingShown && <p className="subs__none">{text.noMatch(filter)}</p>}
         {view.groups.map((group) => (

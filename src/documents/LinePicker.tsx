@@ -77,7 +77,7 @@ export function LinePicker({
           if (e.key === "Escape" || (e.key === "Enter" && !e.nativeEvent.isComposing)) onClose();
         }}
       />
-      <div className="line-picker__list" role="listbox" aria-label={text.lines} aria-multiselectable>
+      <div className="line-picker__list scroller" role="listbox" aria-label={text.lines} aria-multiselectable>
         {rows.map((o) => {
           const on = picked.has(o.id);
           return (

@@ -33,7 +33,7 @@ function ToastItem({ toast, gone }: Slot) {
   return (
     <div ref={ref} data-glide={toast.id} className={`toast toast--${toast.kind}${gone ? " toast--gone" : ""}`} role={role} aria-hidden={gone || undefined}>
       {/* Above the message, so opening it moves nothing on the toast's line. */}
-      {details && <pre className="toast__details">{rest.join("\n")}</pre>}
+      {details && <pre className="toast__details scroller">{rest.join("\n")}</pre>}
       <div className="toast__line">
         <Icon size={16} />
         <span className="toast__text">

@@ -34,7 +34,7 @@ export function CategoriesSheet({ year, onClose }: { year: number; onClose: () =
     <Modal labelledBy={id} className="sheet categories-sheet" onClose={onClose}>
       <h2 id={id}>{text.title(year)}</h2>
       <p>{text.intro}</p>
-      <div className="categories-sheet__body">
+      <div className="categories-sheet__body scroller">
         <CategorySwitches year={year} />
       </div>
       <div className="actions">

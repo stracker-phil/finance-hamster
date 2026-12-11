@@ -10,7 +10,7 @@ export function PayslipPanel({ year }: { year: number }) {
   const text = useT().payslips;
   const navigate = useStore((s) => s.navigate);
   return (
-    <aside className="year-inspector" aria-label={text.yourYear}>
+    <aside className="year-inspector scroller" aria-label={text.yourYear}>
       <h3 className="year-inspector__title">{text.yourYear}</h3>
       {data && (
         <>

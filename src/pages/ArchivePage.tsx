@@ -18,7 +18,7 @@ export function ArchivePage({ year }: { year: number }) {
   const days = settings.archiveDays;
   if (docs?.length === 0) return <EmptyPage title={text.emptyTitle} text={text.emptyText(year)} />;
   return (
-    <div className="page-scroll">
+    <div className="page-scroll scroller">
       <p className="archive-page__intro">{text.intro(days)}</p>
       {docs?.map((doc) => (
         <div key={doc.id} className="archive-row">

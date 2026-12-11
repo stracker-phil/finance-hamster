@@ -184,7 +184,7 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
   if (!current) return <AllReviewed decided={session.decided} rules={session.rules} account={accountName} batched={batch !== undefined} elsewhere={data.elsewhere} />;
   const total = session.decided + lines.length;
   return (
-    <div className="page-scroll review">
+    <div className="page-scroll scroller review">
       <div className="review__progress" role="progressbar" aria-label={text.reviewed} aria-valuenow={session.decided} aria-valuemax={total}>
         <div className="review__bar" style={{ width: `${(session.decided / total) * 100}%` }} />
       </div>

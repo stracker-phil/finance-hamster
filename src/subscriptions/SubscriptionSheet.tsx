@@ -73,7 +73,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
             <span className="add-doc__hint">{editing ? text.editHint : text.newHint}</span>
           </div>
         </div>
-        <div className="sub-sheet__body">
+        <div className="sub-sheet__body scroller">
           {source && <SourceLine line={source} onSelect={(matchText) => set({ matchText })} />}
           <div className="sub-grid">
             <label htmlFor={field("name")}>{text.name}</label>

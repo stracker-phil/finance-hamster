@@ -11,7 +11,7 @@ export function DetailLayout({ source, version, empty, banners, label, fileTitle
     <div className="detail">
       <div className="detail__body">
         <div className="detail__pdf" title={fileTitle}>{source ? <PdfPreview key={version} source={source} /> : <div className="detail__empty">{empty}</div>}</div>
-        <aside className="detail__side" aria-label={label}>
+        <aside className="detail__side scroller" aria-label={label}>
           {banners}
           {children}
         </aside>

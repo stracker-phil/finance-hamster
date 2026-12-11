@@ -47,7 +47,7 @@ export function SubscriptionPanel({ id, onClose }: { id: string; onClose: () => 
         </button>
       </div>
       {detail && (
-        <div className="sub-panel__body">
+        <div className="sub-panel__body scroller">
           <div className="sub-panel__head">
             <span className={`tile sub-panel__tile ${accountTone(detail.tone)}`}>{detail.letter}</span>
             <div>

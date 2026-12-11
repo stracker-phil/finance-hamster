@@ -46,7 +46,7 @@ export function AccountPage({ accountId, statementId, lineId, edit }: { accountI
   if (error) return <EmptyPage title={text.missingTitle} text={text.missingText} />;
   if (data && data.groups.length === 0) return narrowed ? <EmptyPage title={text.noMatchTitle} text={text.noMatchText} /> : <EmptyPage title={text.emptyTitle} text={text.emptyText} />;
   return (
-    <div className="page-scroll">
+    <div className="page-scroll scroller">
       {data?.summary && (
         <div className="line-summary" role="status">
           <span>{data.summary.count}</span>

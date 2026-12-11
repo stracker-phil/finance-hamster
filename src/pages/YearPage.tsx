@@ -344,7 +344,7 @@ export function YearPage({ year, attention, view: chosen }: { year: number; atte
   return (
     <div className="year-layout">
       {/* A closed year's notes are a PDF view that takes the height left below the hero. */}
-      <div className={view === "notes" && !open ? "year-layout__main year-layout__main--fill" : "year-layout__main"}>
+      <div className={view === "notes" && !open ? "year-layout__main year-layout__main--fill scroller" : "year-layout__main scroller"}>
       <div className="year-page">
         <div className="year-hero">
           <div className="year-hero__main">

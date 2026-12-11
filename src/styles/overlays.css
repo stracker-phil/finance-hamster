@@ -1,13 +1,10 @@
 /* Sheets, toasts and the crash screen: where Hamster's look differs from Burrow's. Sheets sit below the
    toolbar, whose strip stays a drag region (the --sheet-* tokens in base.css). */
-.dialog.sheet { overflow: auto; }
 .dialog.sheet > .categories-sheet__body { flex-shrink: 1; }
 .dialog.sheet h2 { font-size: 15px; color: inherit; }
 .dialog.sheet p { color: var(--text-tertiary); }
 .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .dialog .actions .btn { min-width: 76px; }
-
-.toast__details { overflow: auto; }
 
 .crash h2 { color: inherit; }
 

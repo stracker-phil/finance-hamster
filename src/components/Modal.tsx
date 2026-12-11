@@ -88,7 +88,7 @@ export function Modal({ onClose, role = "dialog", labelledBy, describedBy, class
       <div className="overlay__drag" data-tauri-drag-region />
       <div
         ref={sheetRef}
-        className={className ? `dialog sheet ${className}` : "dialog sheet"}
+        className={className ? `dialog sheet scroller ${className}` : "dialog sheet scroller"}
         role={role}
         aria-modal="true"
         aria-labelledby={labelledBy}

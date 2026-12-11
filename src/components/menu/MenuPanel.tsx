@@ -82,7 +82,7 @@ export function MenuPanel({ entries, label, placement, initial, onChoose }: Prop
   return (
     <div
       ref={ref}
-      className={checks ? "menu menu--floating menu--checks" : "menu menu--floating"}
+      className={checks ? "menu menu--floating menu--checks scroller" : "menu menu--floating scroller"}
       role="menu"
       aria-label={label}
       tabIndex={-1}

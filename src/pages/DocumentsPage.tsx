@@ -30,7 +30,7 @@ export function DocumentsPage({ tab: asked }: { tab?: DocumentsTab }) {
       </EmptyPage>
     );
   return (
-    <div className="page-scroll">
+    <div className="page-scroll scroller">
       <div className="docs-page">
         <label className="big-search">
           <Search size={17} />

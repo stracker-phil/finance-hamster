@@ -51,7 +51,7 @@
 .anv-result__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
 .anv-result__custom { animation: fade-in var(--motion-base) var(--ease-out); }
 .line-picker { position: absolute; top: 34px; left: 0; z-index: 20; width: 420px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.line-picker__list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; }
+.line-picker__list { max-height: 260px; display: flex; flex-direction: column; }
 .line-picker__row { flex: none; display: flex; align-items: center; gap: 10px; height: auto; min-height: 30px; padding: 6px 8px; text-align: left; }
 .line-picker__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; color: var(--text); }
 .line-picker__text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -126,7 +126,7 @@
 .detail__pdf { flex: 1; min-width: 420px; display: flex; padding: 16px 0 16px 20px; }
 .detail__pdf .pdf-preview { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .detail__empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px dashed var(--border-strong); border-radius: 6px; text-align: center; }
-.detail__side { width: 360px; flex: none; overflow-y: auto; padding: 18px 22px 28px; border-left: 1px solid var(--hairline); }
+.detail__side { width: 360px; flex: none; padding: 18px 22px 28px; border-left: 1px solid var(--hairline); }
 .detail__side .doc-form { max-width: none; position: relative; }
 /* The side column is too narrow for the picker beside its label: it spans the form, below its button. */
 .detail__side .doc-form__picker { position: static; }

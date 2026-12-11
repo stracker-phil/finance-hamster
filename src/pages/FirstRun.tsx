@@ -20,7 +20,7 @@ export function FirstRun({ onAccountAdded, onDone }: Props) {
   const text = useT().pages.firstRun;
   const { mutate } = useUpdateSettings();
   return (
-    <div className="first-run">
+    <div className="first-run scroller">
       <div className="first-run__titlebar" data-tauri-drag-region>
         <ProfileSwitcher />
       </div>
