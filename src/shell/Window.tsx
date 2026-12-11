@@ -27,6 +27,7 @@ import { pdfSourceOf, type Route } from "../state/route";
 import { Sidebar } from "./Sidebar";
 import { usePageScroll } from "./usePageScroll";
 import { useWindowKeys } from "./useWindowKeys";
+import { useCommandHandlers } from "../commands/pageCommands";
 import { titleFor } from "./titles";
 import { useT } from "../i18n";
 import { LineFilterBar } from "../statements/filter/LineFilterBar";
@@ -68,6 +69,7 @@ export function Window() {
   const [finishingFirstRun, setFinishingFirstRun] = useState(false);
   const page = useRef<HTMLElement>(null);
   usePageScroll(page);
+  useCommandHandlers();
   useWindowKeys();
   const importSheet = importPreview && <ImportSheet preview={importPreview} onImported={() => setFinishingFirstRun(false)} />;
   // A profile set up without transactions (ADR 0109) never needs an account.

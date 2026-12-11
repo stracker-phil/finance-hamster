@@ -184,14 +184,15 @@ About has Show Data Folder and Open Log Folder. Shortcuts groups rows by where t
 window", then each page's fixed keys) and asks before taking a key another command holds (Reassign).
 
 ## Keys
-App actions are Rust commands with colon ids (ADR 0046); page keys (Review's A, S, I, J) are fixed, printed on their buttons and never fire in text fields. Settings → Shortcuts lists every fixed key from the code that answers it (`review/choices.ts`, `components/Stepper`, `shell/useWindowKeys`, `commands/pageKeys`), so the list can't fall behind; its search ranks like the palette (Burrow's `ranked`). Menus in Mac order; Edit ends with Copy Link to This Page (⌥⌘C, ADR 0087); File holds Import Statement, Add Invoice, Add Payslip, Add Other Document and New Subscription; View holds the palette, the filter field and Show/Hide Payslips; Go holds the sidebar's pages (⌘1–⌘4), Review Lines and
+App actions are Rust commands with colon ids (ADR 0046); page keys (Review's A, S, I, J) are fixed, printed on their buttons and never fire in text fields. They are Burrow page commands with a fixed `defaultBinding`, offered while their page shows (`usePageKeys`) and run by Burrow's page keys under `keyVerdict`; Review's keys lie in the `review` scope, so its J wins over the window's. The menu bar's commands are page commands too, without a key: Rust's menu holds their bindings. Settings → Shortcuts lists every fixed key from the code that answers it (`review/choices.ts`, `components/Stepper`, `shell/useWindowKeys`, `commands/pageKeys`), labelled by Burrow's `chordLabel`, so the list can't fall behind; its search ranks like the palette (Burrow's `ranked`). Menus in Mac order; Edit ends with Copy Link to This Page (⌥⌘C, ADR 0087); File holds Import Statement, Add Invoice, Add Payslip, Add Other Document and New Subscription; View holds the palette, the filter field and Show/Hide Payslips; Go holds the sidebar's pages (⌘1–⌘4), Review Lines and
 its tax years, newest first (⌘5–⌘9); Tax Year holds the year menu's commands (Export Tax Year ⌘E, Choose Categories, Tax Rules, Log, Archive, Open Snapshot PDF, Close and Reopen), which act on the tax year shown, else the newest one, and say so when the year's state doesn't allow them; Help holds Open Log Folder and Show Data Folder. One binding per command.
 
 Every way to do one thing runs the same function, so a click, a key, a menu item and the palette have the same
 effect: the menu bar, the palette, the CLI, the + New menu and the sidebar's pages run the command by id
-(`runPageCommand`); a key only calls what the matching control calls. Return and Space on a focused button press
-that button, never a page key. A sheet, a menu or the palette takes the keys first (`keysCovered`), and Go commands
-wait while a sheet is open (`sheetOpen`).
+(Burrow's `runPageCommand`); a key only calls what the matching control calls. Return and Space on a focused button
+press that button, never a page key. While a sheet, a menu or the palette is open (Burrow's `overlayTakesKeys`), page
+keys and every command Rust sends wait, so nothing acts behind the cover; only undo and redo still edit a focused
+text field. The + New menu runs its rows `fromOverlay`.
 
 Navigation never loses the place. Every history entry names exactly what it shows: a sidebar row or Go command
 fills in the Documents tab and Accounts year shown last, and the current year page's view, so clicking the row of the
@@ -207,7 +208,8 @@ Window keys, fixed like page keys and never in text fields:
 - **Esc** leaves a nested page (a document, payslip, statement, account, Review, Log, Archive) exactly like the
   header's crumb: both run the store's `leave`, which goes back to the page it was opened from, with that page's
   filter and scroll, else to the page it belongs to (`parentOf` in `state/route.ts`). The crumb names that page.
-  In a field, Esc first leaves the field. The native PDF preview passes Esc and the page's letter keys (H J K L N P,
+  In a field, the field's own Esc goes first (the filter field clears its text); then Esc leaves the field
+  (`useWindowKeys`), and the page's Esc commands skip text fields. The native PDF preview passes Esc and the page's letter keys (H J K L N P,
   without a modifier) on to the page; the arrows stay with the PDF. After a delete, the page
   leaves the same way and drops out of the history.
 - **⌥1–⌥9** pick that option of the page's main switch (`useOptionDigits` beside Burrow's `SegmentedControl`:

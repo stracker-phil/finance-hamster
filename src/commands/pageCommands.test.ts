@@ -1,33 +1,54 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { shownToasts } from "@burrow/ui";
-import { waitFor } from "@testing-library/react";
+import { openMenu, runPageCommand, shownToasts } from "@burrow/ui";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { createElement, Fragment, type ReactNode } from "react";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { MenuHost } from "../components/MenuHost";
+import { Modal } from "../components/Modal";
 import { queryClient } from "../queries/queryClient";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
+import { events } from "../test/apiMock";
 import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { addPreview } from "../test/documents";
 import { settings } from "../test/settings";
-import { runPageCommand } from "./pageCommands";
+import { mountCommandHandlers } from "../test/commandHandlers";
 
 const mocked = vi.mocked(api, true);
 
+/** Sends a command the way Rust does: a menu, a shortcut, the palette or the CLI. */
+async function send(id: string) {
+  await waitFor(() => expect(events.listening("run_command")).toBeGreaterThan(0));
+  events.emit("run_command", id);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  mocked.listen.mockImplementation(events.listen);
   useStore.setState({ route: HOME, back: [], forward: [], addPreview: null, addKind: "invoice", documentsTab: "invoices", statementsYear: null, paletteOpen: false });
   mocked.updateSettings.mockResolvedValue(settings());
+  mountCommandHandlers();
 });
 
 afterEach(() => {
-  document.body.innerHTML = "";
+  Reflect.deleteProperty(document, "execCommand");
 });
 
-describe("runPageCommand", () => {
+const openSheet = (control: ReactNode) =>
+  render(createElement(Modal, { onClose: () => {}, labelledBy: "sheet-title", children: createElement(Fragment, null, createElement("h2", { id: "sheet-title" }, "Sheet"), control) }));
+
+describe("the page commands", () => {
   it("opens the Review page for go:review", () => {
     runPageCommand("go:review");
+
+    expect(useStore.getState().route).toEqual({ page: "review" });
+  });
+
+  it("carries out the command Rust sends by its id", async () => {
+    await send("go:review");
 
     expect(useStore.getState().route).toEqual({ page: "review" });
   });
@@ -54,78 +75,68 @@ describe("runPageCommand", () => {
   });
 
   describe("a command without a page handler", () => {
-    it("is logged through the API and changes nothing", () => {
-      runPageCommand("view:unknown");
-
-      expect(mocked.logFrontendError).toHaveBeenCalledWith("No page handler for command view:unknown");
-      expect(useStore.getState().route).toEqual(HOME);
-    });
-
-    it("does not throw when the log call fails", async () => {
+    it("changes nothing, and a failing log call is no error", async () => {
       mocked.logFrontendError.mockRejectedValueOnce({ kind: "io", message: "No log", code: null });
 
-      expect(() => runPageCommand("view:unknown")).not.toThrow();
-      await vi.waitFor(() => expect(mocked.logFrontendError).toHaveBeenCalled());
-    });
+      await send("view:unknown");
 
-    it("is not logged for a command with a handler", () => {
-      runPageCommand("go:review");
-
-      expect(mocked.logFrontendError).not.toHaveBeenCalled();
+      expect(useStore.getState().route).toEqual(HOME);
     });
   });
 
   describe("while a sheet is open", () => {
     beforeEach(() => {
-      document.body.innerHTML = `<div class="overlay"></div>`;
       useStore.setState({ route: { page: "review" } });
     });
 
-    it("does nothing for go:today", () => {
-      runPageCommand("go:today");
+    it("holds back go:today sent by Rust", async () => {
+      openSheet(createElement("button", null, "Cancel"));
+
+      await send("go:today");
 
       expect(useStore.getState().route).toEqual({ page: "review" });
     });
 
-    it("does nothing for commands that are not Go commands", () => {
-      runPageCommand("palette:open");
+    it("holds back commands that are not Go commands", async () => {
+      openSheet(createElement("button", null, "Cancel"));
+
+      await send("palette:open");
 
       expect(useStore.getState().paletteOpen).toBe(false);
     });
 
     it("does not undo the newest change while focus is on a button", async () => {
-      document.body.innerHTML = `<div class="overlay"><button>Cancel</button></div>`;
-      document.querySelector("button")?.focus();
+      openSheet(createElement("button", null, "Cancel"));
+      screen.getByRole("button", { name: "Cancel" }).focus();
       mocked.undo.mockResolvedValue("Added invoice");
 
-      runPageCommand("edit:undo");
+      await send("edit:undo");
 
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(mocked.undo).not.toHaveBeenCalled();
       expect(shownToasts()).toEqual([]);
     });
 
-    it("undoes the typing, not the newest change, while focus is in a text field", () => {
+    it("undoes the typing, not the newest change, while focus is in a text field", async () => {
       const execCommand = vi.fn();
       Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
-      document.body.innerHTML = `<div class="overlay"><input aria-label="Name" /></div>`;
-      document.querySelector("input")?.focus();
+      openSheet(createElement("input", { "aria-label": "Name" }));
+      screen.getByRole("textbox", { name: "Name" }).focus();
 
-      runPageCommand("edit:undo");
+      await send("edit:undo");
 
       expect(execCommand).toHaveBeenCalledWith("undo");
       expect(mocked.undo).not.toHaveBeenCalled();
-      Reflect.deleteProperty(document, "execCommand");
     });
   });
 
-  describe("while the palette is open", () => {
-    beforeEach(() => {
-      useStore.setState({ route: { page: "review" }, paletteOpen: true });
-    });
+  describe("while a menu is open", () => {
+    it("holds back go:today", async () => {
+      useStore.setState({ route: { page: "review" } });
+      render(createElement(MenuHost));
+      act(() => openMenu([{ text: "Row" }], { x: 0, y: 0 }));
 
-    it("does nothing for go:today", () => {
-      runPageCommand("go:today");
+      await send("go:today");
 
       expect(useStore.getState().route).toEqual({ page: "review" });
     });

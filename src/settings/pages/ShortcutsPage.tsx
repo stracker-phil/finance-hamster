@@ -2,17 +2,16 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { api, toAppError, type CommandInfo } from "../../api";
 import { OPTION_KEYS_LABEL } from "../../commands/pageKeys";
 import { STEP_KEYS } from "../../components/Stepper";
-import { ranked } from "@burrow/ui";
+import { chordLabel, chordOfEvent, formatBinding, ranked } from "@burrow/ui";
 import { useCommands } from "../../queries/commands";
-import { KEYS, PLAN_KEYS, SKIP_KEY } from "../../review/choices";
+import { CONFIRM_KEY, KEYS, PLAN_KEYS, SKIP_KEY } from "../../review/choices";
 import { LEAVE_KEY, ROW_KEYS } from "../../shell/useWindowKeys";
-import { acceleratorOf } from "../shortcutKeys";
 import { ConfirmSheet } from "../../components/ConfirmSheet";
 import { useT, type Messages } from "../../i18n";
 import { Group, Row, SettingsSearch } from "../controls";
 
-const labels = (keys: Record<string, string>) => Object.values(keys).join(" ");
-const pair = (a: Record<string, string>, b: Record<string, string>) => `${labels(a)} / ${labels(b)}`;
+const labels = (keys: readonly string[]) => keys.map(chordLabel).join(" ");
+const pair = (a: readonly string[], b: readonly string[]) => `${labels(a)} / ${labels(b)}`;
 
 /** Single keys that work without a modifier, from the code that answers them; they are printed on the controls
  *  they press, so they stay fixed (ADR 0046). */
@@ -21,7 +20,7 @@ const pageKeys = (text: Messages["settings"]["shortcuts"]) => [
     page: text.everyPage,
     anchor: "page-keys",
     keys: [
-      { label: text.leave, keys: LEAVE_KEY.label },
+      { label: text.leave, keys: chordLabel(LEAVE_KEY) },
       { label: text.rows, keys: pair(ROW_KEYS.next, ROW_KEYS.previous) },
       { label: text.step, keys: pair(STEP_KEYS.previous, STEP_KEYS.next) },
       { label: text.options, keys: OPTION_KEYS_LABEL },
@@ -31,9 +30,9 @@ const pageKeys = (text: Messages["settings"]["shortcuts"]) => [
     page: text.reviewPage,
     anchor: "review-keys",
     keys: [
-      { label: text.reviewChoices, keys: labels(KEYS) },
-      { label: text.planChoices, keys: labels(PLAN_KEYS) },
-      { label: text.confirm, keys: "↩" },
+      { label: text.reviewChoices, keys: labels(Object.values(KEYS)) },
+      { label: text.planChoices, keys: labels(Object.values(PLAN_KEYS)) },
+      { label: text.confirm, keys: chordLabel(CONFIRM_KEY) },
       { label: text.skip, keys: SKIP_KEY },
     ],
   },
@@ -69,8 +68,8 @@ function ShortcutRow({ command }: { command: CommandInfo }) {
       run(api.keybindingSet(command.id, null));
       return;
     }
-    const accelerator = acceleratorOf(e);
-    if (accelerator) take(accelerator);
+    const chord = chordOfEvent(e);
+    if (chord) take(formatBinding(chord));
   };
   let description: ReactNode = undefined;
   if (recording) description = text.recording;

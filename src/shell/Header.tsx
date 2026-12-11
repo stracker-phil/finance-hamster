@@ -1,12 +1,11 @@
 import { useRef, useState, type ReactNode } from "react";
-import { openMenu, useMenuOpenOn, useOverlay } from "@burrow/ui";
+import { openMenu, runPageCommand, useMenuOpenOn, useOverlay } from "@burrow/ui";
 import { useCommands } from "../queries/commands";
 import { ChevronDown, ChevronLeft, Plus, Search, X } from "lucide-react";
 import { FILTER_FIELD_ID, FILTER_PLACEHOLDER } from "../pages/pages";
 import { useT } from "../i18n";
 import type { Route } from "../state/route";
 import { leaveTarget, useStore } from "../state/store";
-import { runPageCommand } from "../commands/pageCommands";
 import { titleFor, type HeaderTitle } from "./titles";
 import { routeOf } from "../lib/targets";
 import { useElsewhere } from "../queries/year";
@@ -91,7 +90,7 @@ function NewMenu() {
     if (!button) return;
     const entries = NEW_ITEMS.flatMap((id) => {
       const command = commands.find((c) => c.id === id);
-      return command ? [{ text: command.title, hint: command.shortcut ?? undefined, run: () => runPageCommand(id) }] : [];
+      return command ? [{ text: command.title, hint: command.shortcut ?? undefined, run: () => runPageCommand(id, { fromOverlay: true }) }] : [];
     });
     openMenu(entries, button, text.newMenu);
   };

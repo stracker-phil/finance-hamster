@@ -1,5 +1,5 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { shownToasts } from "@burrow/ui";
+import { installPageKeys, shownToasts } from "@burrow/ui";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
@@ -34,6 +34,7 @@ beforeEach(() => {
   mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail());
   mocked.subscriptionSetEnded.mockResolvedValue("Resume Old Streaming");
+  return installPageKeys();
 });
 
 describe("SubscriptionsPage", () => {

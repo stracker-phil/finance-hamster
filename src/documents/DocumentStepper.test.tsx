@@ -1,3 +1,4 @@
+import { installPageKeys } from "@burrow/ui";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +29,7 @@ beforeEach(() => {
   useStore.setState({ route: current, back: [list], forward: [] });
   mocked.pdfSequence.mockResolvedValue(docs("doc-1", "doc-2", "doc-3"));
   mocked.documentView.mockImplementation(async (id) => documentView({ id, title: `Title of ${id}` }));
+  return installPageKeys();
 });
 
 const previous = () => screen.getByRole<HTMLButtonElement>("button", { name: "Previous Document" });

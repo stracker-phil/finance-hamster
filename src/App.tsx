@@ -1,5 +1,4 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { usePageCommands } from "./commands/pageCommands";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { queryClient as defaultClient } from "./queries/queryClient";
 import { useEvents } from "./queries/useEvents";
@@ -14,7 +13,6 @@ function MainWindow() {
   useAppEvents();
   useEvents();
   useLook();
-  usePageCommands();
   usePdfCovers();
   useDroppedStatements();
   useDroppedDocuments();

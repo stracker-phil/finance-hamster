@@ -1,6 +1,6 @@
 import { useEffect } from "react";
+import { getPageCommand, isTextInput, overlayTakesKeys, registerPageCommands, runPageCommand, type PageCommand } from "@burrow/ui";
 import { api } from "../api";
-import { isTypingTarget, keysCovered } from "./pageKeys";
 import { FILTER_FIELD_ID } from "../pages/pages";
 import { SIDEBAR_PAGES } from "../state/route";
 import { startAddDocument, startAddOther, startAddPayslip } from "../documents/addFlow";
@@ -9,6 +9,7 @@ import { newSubscription } from "../subscriptions/flow";
 import { togglePayslipPanel } from "../payslips/flow";
 import { queryClient } from "../queries/queryClient";
 import { TAX_YEARS_KEY } from "../queries/taxYears";
+import { useCommands } from "../queries/commands";
 import { useStore } from "../state/store";
 import { undoChange } from "../lib/undoToast";
 import { YEAR_HANDLERS } from "../year/yearActions";
@@ -16,9 +17,11 @@ import { copyLink } from "../links/copyLink";
 
 type Handler = () => void;
 
+const typing = () => isTextInput(document.activeElement);
+
 /** ⌘Z in a text field undoes the typing; elsewhere the newest change. */
 function undoOrRedo(which: "undo" | "redo") {
-  if (isTypingTarget(document.activeElement)) document.execCommand(which);
+  if (typing()) document.execCommand(which);
   else undoChange(which);
 }
 
@@ -33,7 +36,7 @@ function goToYear(nth: number) {
     .catch(() => undefined);
 }
 
-/** What the main window does for each page command (`commands::COMMANDS` in Rust). */
+/** What the main window does for each page command Rust registers; their keys live in the menu bar. */
 const HANDLERS: Record<string, Handler> = {
   "edit:undo": () => undoOrRedo("undo"),
   "edit:redo": () => undoOrRedo("redo"),
@@ -61,21 +64,25 @@ const HANDLERS: Record<string, Handler> = {
   ...YEAR_HANDLERS,
 };
 
-const isTextUndo = (id: string) => (id === "edit:undo" || id === "edit:redo") && isTypingTarget(document.activeElement);
+/** A sheet, a menu or the palette holds every command back, as it would act behind the cover; undo in a text field
+ *  still edits its text. */
+const TEXT_UNDO = { aboveOverlays: true, when: () => typing() || !overlayTakesKeys() };
 
-/** Runs a page command; a covered page takes none, as it would act behind the cover, but undo in a field still
- *  edits its text. */
-export function runPageCommand(id: string) {
-  if (keysCovered() && !isTextUndo(id)) return;
-  const handler: Handler | undefined = HANDLERS[id];
-  if (handler) handler();
+const pageCommands = (titles: ReadonlyMap<string, string>): PageCommand[] =>
+  Object.entries(HANDLERS).map(([id, run]) => ({ id, title: titles.get(id) ?? id, run, ...((id === "edit:undo" || id === "edit:redo") && TEXT_UNDO) }));
+
+function runSent(id: string) {
+  if (getPageCommand(id)) runPageCommand(id);
   else void api.logFrontendError(`No page handler for command ${id}`).catch(() => {});
 }
 
-/** Carries out the page commands Rust sends (menus, shortcuts, the palette, the CLI). */
-export function usePageCommands() {
+/** Registers the page commands under the titles Rust gives them and carries out the ones Rust sends (menus,
+ *  shortcuts, the palette, the CLI). */
+export function useCommandHandlers() {
+  const { data: commands } = useCommands();
+  useEffect(() => registerPageCommands(pageCommands(new Map(commands?.map((c) => [c.id, c.title])))), [commands]);
   useEffect(() => {
-    const unlisten = api.listen("run_command", runPageCommand);
+    const unlisten = api.listen("run_command", runSent);
     return () => void unlisten.then((stop) => stop()).catch(() => {});
   }, []);
 }

@@ -1,7 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { installPageKeys } from "@burrow/ui";
 import { Stepper } from "./Stepper";
+
+beforeEach(() => installPageKeys());
 
 function stepper(handlers: { onPrevious?: () => void; onNext?: () => void }) {
   render(<Stepper label="Pages" text="3 of 12" width={10} previousLabel="Previous Page" nextLabel="Next Page" {...handlers} />);

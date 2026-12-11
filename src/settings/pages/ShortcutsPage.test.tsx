@@ -72,7 +72,7 @@ describe("ShortcutsPage", () => {
     await screen.findByRole("heading", { name: "On every page" });
 
     expect(screen.getByText("Leave a nested page or a field")).toBeTruthy();
-    expect(screen.getByText("esc")).toBeTruthy();
+    expect(screen.getByText("⎋")).toBeTruthy();
     expect(screen.getByText("Next / previous row")).toBeTruthy();
     expect(screen.getByText("↓ J / ↑ K")).toBeTruthy();
     expect(screen.getByText("Previous / next item of the stepper")).toBeTruthy();
@@ -173,8 +173,26 @@ describe("ShortcutsPage", () => {
 
       await userEvent.keyboard("{Meta>}{Shift>}k{/Shift}{/Meta}");
 
-      expect(mocked.keybindingSet).toHaveBeenCalledWith("go:today", "CmdOrCtrl+Shift+K");
+      expect(mocked.keybindingSet).toHaveBeenCalledWith("go:today", "Mod+Shift+K");
       expect(shortcutButton("Go to Today").getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("sends ⌘Space as Mod+Space", async () => {
+      renderWithQuery(<ShortcutsPage />);
+      await startRecording("Go to Today");
+
+      await userEvent.keyboard("{Meta>} {/Meta}");
+
+      expect(mocked.keybindingSet).toHaveBeenCalledWith("go:today", "Mod+Space");
+    });
+
+    it("sends ⌘⌥K by the key, not by the character ⌥ composes", async () => {
+      renderWithQuery(<ShortcutsPage />);
+      await startRecording("Go to Today");
+
+      await userEvent.keyboard("{Meta>}{Alt>}k{/Alt}{/Meta}");
+
+      expect(mocked.keybindingSet).toHaveBeenCalledWith("go:today", "Mod+Alt+K");
     });
 
     it("reads a digit from its key, not from the character the modifiers produce", async () => {
@@ -253,7 +271,7 @@ describe("ShortcutsPage", () => {
       const dialog = await recordTaken();
 
       expect(within(dialog).getByText(/Command Palette…/)).toBeTruthy();
-      expect(mocked.keybindingConflict).toHaveBeenCalledWith("go:today", "CmdOrCtrl+K");
+      expect(mocked.keybindingConflict).toHaveBeenCalledWith("go:today", "Mod+K");
       expect(mocked.keybindingSet).not.toHaveBeenCalled();
       expect(mocked.keybindingReassign).not.toHaveBeenCalled();
     });
@@ -263,7 +281,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(within(dialog).getByRole("button", { name: "Reassign" }));
 
-      expect(mocked.keybindingReassign).toHaveBeenCalledWith("go:today", "CmdOrCtrl+K");
+      expect(mocked.keybindingReassign).toHaveBeenCalledWith("go:today", "Mod+K");
       expect(mocked.keybindingSet).not.toHaveBeenCalled();
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     });

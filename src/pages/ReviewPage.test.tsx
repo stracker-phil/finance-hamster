@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { shownToasts } from "@burrow/ui";
+import { installPageKeys, shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +15,7 @@ import { choose as choosePopUp, popUpOptions, popUpValue, withMenus } from "../t
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ACTIONS, reviewLine, reviewQueue } from "../test/review";
 import { planChanged, planForm, subscriptionDetail, subscriptionForm } from "../test/subscriptions";
+import { useWindowKeys } from "../shell/useWindowKeys";
 import { ReviewPage } from "./ReviewPage";
 
 const mocked = vi.mocked(api, true);
@@ -28,6 +29,17 @@ function Page() {
 }
 
 const render = () => renderWithQuery(withMenus(<Page />));
+
+/** The page inside the window's own keys, beside a row of the page's list. */
+function PageInWindow() {
+  useWindowKeys();
+  return (
+    <section className="page" aria-label="Page">
+      <button data-row="">Other row</button>
+      <Page />
+    </section>
+  );
+}
 
 async function emitDataChanged(tables: string[]) {
   await waitFor(() => expect(events.listening("data_changed")).toBeGreaterThan(0));
@@ -51,6 +63,7 @@ beforeEach(() => {
   useStore.setState({ route: { page: "review" }, back: [], forward: [], subscriptionSheet: null });
   mocked.reviewQueue.mockResolvedValue(reviewQueue());
   mocked.reviewDecide.mockResolvedValue("ANV: Example Bookshop");
+  return installPageKeys();
 });
 
 describe("ReviewPage", () => {
@@ -941,6 +954,16 @@ describe("ReviewPage", () => {
       await userEvent.keyboard("j");
 
       expect(await screen.findByRole("heading", { name: "Example Cinema" })).toBeTruthy();
+    });
+
+    it("skips on J instead of moving the focus to a row of the window's list", async () => {
+      renderWithQuery(withMenus(<PageInWindow />));
+      await waitForLine();
+
+      await userEvent.keyboard("j");
+
+      expect(await screen.findByRole("heading", { name: "Example Cinema" })).toBeTruthy();
+      expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Other row" }));
     });
 
     it("decides the line that is showing after a skip", async () => {

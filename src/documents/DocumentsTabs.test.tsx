@@ -1,6 +1,7 @@
 import { render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+import { installPageKeys } from "@burrow/ui";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { DocumentsTabs, useDocumentsTab } from "./DocumentsTabs";
@@ -9,6 +10,7 @@ const tabButton = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
   useStore.setState({ route: HOME, back: [], forward: [], filter: "", documentsTab: "invoices" });
+  return installPageKeys();
 });
 
 describe("DocumentsTabs", () => {

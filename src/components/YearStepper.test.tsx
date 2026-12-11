@@ -1,7 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { installPageKeys } from "@burrow/ui";
 import { YearStepper } from "./YearStepper";
+
+beforeEach(() => installPageKeys());
 
 function stepper(year: number, years: number[], onChange = vi.fn()) {
   render(<YearStepper year={year} years={years} label="Year" previousLabel="Previous Year" nextLabel="Next Year" onChange={onChange} />);

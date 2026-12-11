@@ -1,5 +1,5 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { shownToasts } from "@burrow/ui";
+import { installPageKeys, shownToasts } from "@burrow/ui";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,6 +81,7 @@ beforeEach(() => {
   mocked.getSettings.mockResolvedValue(settings());
   mocked.updateSettings.mockResolvedValue(settings());
   mocked.payslipsYear.mockResolvedValue(payslipsYear());
+  return installPageKeys();
 });
 
 describe("YearPage", () => {

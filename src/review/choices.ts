@@ -20,9 +20,10 @@ export interface Choice {
   run: () => void;
 }
 
-/** The keys that pick a line's choices, a "Plan changed?" card's choices, and the one that skips a line. */
+/** The keys that pick a line's choices, a "Plan changed?" card's choices, confirm the choice and skip a line. */
 export const KEYS: Record<Action, string> = { anv: "A", subscription: "S", ignore: "I" };
 export const PLAN_KEYS = { updatePlan: "U", once: "O", no: "N" } as const;
+export const CONFIRM_KEY = "Enter";
 export const SKIP_KEY = "J";
 
 /** What confirming runs; the page owns the writes. */

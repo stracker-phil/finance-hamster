@@ -1,3 +1,4 @@
+import { runPageCommand } from "@burrow/ui";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,9 +7,9 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { setLanguage } from "../i18n";
-import { runPageCommand } from "../commands/pageCommands";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
+import { mountCommandHandlers } from "../test/commandHandlers";
 import { renderWithQuery as render } from "../test/renderWithQuery";
 import { events } from "../test/apiMock";
 import { addPreview } from "../test/documents";
@@ -23,6 +24,7 @@ beforeEach(() => {
   useStore.setState({ route: HOME, back: [], forward: [], filter: "", addPreview: null, documentsTab: "invoices", statementsYear: null });
   mocked.statementsCoverage.mockResolvedValue(coverage());
   mocked.getSettings.mockResolvedValue(settings());
+  mountCommandHandlers();
 });
 
 describe("Sidebar", () => {

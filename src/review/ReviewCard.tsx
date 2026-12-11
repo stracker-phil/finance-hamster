@@ -1,4 +1,4 @@
-import { PopUpButton } from "@burrow/ui";
+import { chordLabel, PopUpButton } from "@burrow/ui";
 import type { RefObject } from "react";
 import { Info } from "lucide-react";
 import { type ItemOption, type ReviewLine, type SubscriptionOption } from "../api";
@@ -6,7 +6,7 @@ import { useT } from "../i18n";
 import { useRulePreview } from "../queries/lineRules";
 import { accountTone } from "../lib/accountTone";
 import { selectedIn } from "../lib/selection";
-import type { Choice } from "./choices";
+import { CONFIRM_KEY, type Choice } from "./choices";
 
 /** The value of the subscription picker that creates a new one from the line. */
 export const NEW_SUBSCRIPTION = "";
@@ -181,7 +181,7 @@ export function ReviewCard(props: Props) {
         </div>
         <button type="button" className="btn btn--primary review-card__go" disabled={!choice || !!choice.blocked || busy} onClick={onConfirm}>
           {choice?.confirm ?? text.decide}
-          <span className="keycap keycap--on-accent">↩</span>
+          <span className="keycap keycap--on-accent">{chordLabel(CONFIRM_KEY)}</span>
         </button>
       </div>
     </article>

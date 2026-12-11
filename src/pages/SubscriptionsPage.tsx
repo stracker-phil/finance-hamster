@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { usePageKeys } from "../commands/pageKeys";
+import { LEAVE_KEY } from "../shell/useWindowKeys";
 import { accountTone } from "../lib/accountTone";
 import { useSubscriptions } from "../queries/subscriptions";
 import { useStore } from "../state/store";
@@ -81,7 +82,8 @@ export function SubscriptionsPage({ selected = null }: { selected?: string | nul
   const endedOpen = useStore((s) => s.endedOpen);
   const setEndedOpen = useStore((s) => s.setEndedOpen);
   const text = useT().pages.subscriptions;
-  usePageKeys(selected ? { escape: () => select(null) } : {});
+  const closeTitle = useT().subscriptions.panel.close;
+  usePageKeys(selected ? [{ id: "subscription:deselect", title: closeTitle, defaultBinding: LEAVE_KEY, skipInText: true, run: () => select(null) }] : []);
   // A selected ended subscription shows its row beside its panel.
   const selectedEnded = !!selected && !!data?.ended.some((row) => row.id === selected);
   useEffect(() => {

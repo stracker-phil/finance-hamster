@@ -4,7 +4,7 @@ import { api, toAppError, type Action, type ReviewAccount, type ReviewLine } fro
 import { PopUpButton } from "@burrow/ui";
 import { usePageKeys } from "../commands/pageKeys";
 import { useReviewQueue } from "../queries/review";
-import { lineChoices, planChoices, SKIP_KEY, type Choice } from "../review/choices";
+import { CONFIRM_KEY, lineChoices, planChoices, SKIP_KEY, type Choice } from "../review/choices";
 import { decideError, decideLine } from "../review/decide";
 import { NEW_SUBSCRIPTION, ReviewCard } from "../review/ReviewCard";
 import type { ReviewBatch, Route } from "../state/route";
@@ -83,6 +83,7 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
   const sent = useRef(new Set<string>());
   const itemSelect = useRef<HTMLButtonElement>(null);
   const text = useT().pages.review;
+  const keyTitles = useT().settings.shortcuts;
   const lines = data?.lines ?? [];
   const found = lines.findIndex((l) => l.id === lineId);
   const index = found >= 0 ? found : Math.min(lastIndex.current, Math.max(lines.length - 1, 0));
@@ -176,7 +177,14 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
     if (index > 0) show(lines[index - 1].id, accountId, batch);
   };
 
-  usePageKeys({ ...Object.fromEntries(shown.map((c) => [c.key.toLowerCase(), () => pick(c.key)])), enter: confirm, [SKIP_KEY.toLowerCase()]: skip });
+  usePageKeys(
+    [
+      ...shown.map((c) => ({ id: `review:pick:${c.key}`, title: c.label, defaultBinding: c.key, run: () => pick(c.key) })),
+      { id: "review:confirm", title: keyTitles.confirm, defaultBinding: CONFIRM_KEY, run: confirm },
+      { id: "review:skip", title: keyTitles.skip, defaultBinding: SKIP_KEY, run: skip },
+    ],
+    { id: "review", label: keyTitles.reviewPage, isActive: () => useStore.getState().route.page === "review" },
+  );
 
   if (!data) return null;
   const accountName = data.accounts.find((a) => a.id === accountId)?.name;

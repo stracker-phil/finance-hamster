@@ -10,6 +10,7 @@ import { Modal } from "../components/Modal";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { addPreview } from "../test/documents";
+import { mountCommandHandlers } from "../test/commandHandlers";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { subscriptionForm } from "../test/subscriptions";
@@ -38,6 +39,7 @@ beforeEach(() => {
   mocked.searchElsewhere.mockResolvedValue([]);
   mocked.listCommands.mockResolvedValue([]);
   useStore.setState({ addPreview: null, addKind: "invoice" });
+  mountCommandHandlers();
 });
 
 describe("Header crumb", () => {

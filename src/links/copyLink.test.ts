@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { shownToasts } from "@burrow/ui";
+import { runPageCommand, shownToasts } from "@burrow/ui";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { runPageCommand } from "../commands/pageCommands";
+import { mountCommandHandlers } from "../test/commandHandlers";
 
 const mocked = vi.mocked(api, true);
 const toasts = () => shownToasts().map((t) => ({ kind: t.kind, message: t.message }));
@@ -12,6 +12,7 @@ const toasts = () => shownToasts().map((t) => ({ kind: t.kind, message: t.messag
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.linkCurrent.mockResolvedValue(null);
+  mountCommandHandlers();
 });
 
 describe("the edit:copy-link command", () => {

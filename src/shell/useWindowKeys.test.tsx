@@ -3,8 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { openMenu } from "@burrow/ui";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
+
+import { MenuHost } from "../components/MenuHost";
+import { Modal } from "../components/Modal";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
+import { renderWithQuery } from "../test/renderWithQuery";
+import { Header } from "./Header";
 import { useWindowKeys } from "./useWindowKeys";
 
 function Harness({ children }: { children?: ReactNode }) {
@@ -14,6 +21,17 @@ function Harness({ children }: { children?: ReactNode }) {
       {children}
       <section className="page" aria-label="Page" />
     </div>
+  );
+}
+
+/** The window's keys beside the real header, whose filter field has an Esc handler of its own. */
+function HeaderHarness() {
+  useWindowKeys();
+  return (
+    <>
+      <Header route={payslip} title={{ title: "Header" }} />
+      <section className="page" aria-label="Page" />
+    </>
   );
 }
 
@@ -102,10 +120,52 @@ describe("Esc", () => {
     expect(route()).toEqual({ page: "documents", tab: "payslips" });
   });
 
+  it("leaves the page again on a third press once the field is left", async () => {
+    useStore.setState({ route: payslip });
+    renderWithQuery(
+      <>
+        <HeaderHarness />
+        <MenuHost />
+      </>,
+    );
+    const field = screen.getByRole<HTMLInputElement>("textbox");
+    await userEvent.type(field, "pixel");
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(field.value).toBe("");
+    expect(document.activeElement).toBe(field);
+    expect(route()).toEqual(payslip);
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(document.activeElement).not.toBe(field);
+    expect(route()).toEqual(payslip);
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(route()).toEqual({ page: "documents", tab: "payslips" });
+  });
+
+  it("does not blur a field whose own Esc handler took the key", async () => {
+    useStore.setState({ route: payslip });
+    render(
+      <Harness>
+        <input aria-label="Note" onKeyDown={(e) => e.stopPropagation()} />
+      </Harness>,
+    );
+    const field = screen.getByRole("textbox", { name: "Note" });
+    field.focus();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(document.activeElement).toBe(field);
+    expect(route()).toEqual(payslip);
+  });
+
   it.each([
-    ["a sheet", () => <div className="overlay" />, () => {}],
-    ["the palette", () => null, () => useStore.setState({ paletteOpen: true })],
-    ["a menu", () => null, () => openMenu([{ text: "Row" }], { x: 0, y: 0 })],
+    ["a sheet", () => <Modal onClose={() => {}} labelledBy="sheet"><h2 id="sheet">Sheet</h2></Modal>, () => {}],
+    ["a menu", () => <MenuHost />, () => openMenu([{ text: "Row" }], { x: 0, y: 0 })],
   ])("does nothing while %s is open", async (_name, cover, open) => {
     useStore.setState({ route: payslip });
     open();
