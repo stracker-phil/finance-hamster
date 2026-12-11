@@ -1,4 +1,4 @@
-import { MenuHost } from "../components/menu";
+import { MenuHost } from "../components/MenuHost";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ConfirmHost } from "../components/ConfirmSheet";

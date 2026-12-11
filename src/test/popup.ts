@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { createElement, Fragment, type ReactElement } from "react";
-import { MenuHost } from "../components/menu";
+import { MenuHost } from "../components/MenuHost";
 
 /** `ui` next to the `<MenuHost />` that shows the menus of its pop-up buttons. */
 export function withMenus(ui: ReactElement): ReactElement {

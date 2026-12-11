@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type AttentionView, type KennzahlView } from "../api";
-import { MenuHost } from "../components/menu";
+import { MenuHost } from "../components/MenuHost";
 import { createQueryClient } from "../queries/queryClient";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
@@ -67,7 +67,7 @@ const showView = (name: "Categories" | "Months" | "FinanzOnline") => userEvent.c
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", addPreview: null, menu: null, yearSheet: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", addPreview: null, yearSheet: null });
   mocked.yearPage.mockRejectedValue({ kind: "not_found", message: "No tax year", code: null });
   mocked.documentAddChoose.mockResolvedValue(null);
   mocked.yearAnswer.mockResolvedValue(null);

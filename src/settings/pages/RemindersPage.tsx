@@ -5,7 +5,9 @@ import { showError } from "../../lib/undoToast";
 import { useNotificationPermission } from "../../queries/notifications";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
 import { useSubscriptions } from "../../queries/subscriptions";
-import { Group, Row, Segmented, Switch } from "../controls";
+import { SegmentedControl } from "@burrow/ui";
+import { segmentsOf } from "../../lib/segments";
+import { Group, Row, Switch } from "../controls";
 
 /** A button only while a reminder could pass unseen (ADR 0093). */
 function NotificationsGroup() {
@@ -36,7 +38,7 @@ export function RemindersPage() {
       <NotificationsGroup />
       <Group title={text.subscriptions} anchor="reminders-subscriptions">
         <Row label={text.defaultReminder} description={text.defaultReminderDescription} anchor="default-reminder">
-          <Segmented<Reminder> label={text.defaultReminderLabel} options={reminders} value={settings?.defaultReminder} onChange={(defaultReminder) => mutate({ defaultReminder })} />
+          <SegmentedControl<Reminder> label={text.defaultReminderLabel} {...segmentsOf(reminders)} value={settings?.defaultReminder ?? null} onChange={(defaultReminder) => mutate({ defaultReminder })} />
         </Row>
         <Switch
           label={text.priceChanges}

@@ -70,6 +70,15 @@ describe("DocumentsTabs", () => {
     expect(useStore.getState().route).toEqual({ page: "documents", tab });
     expect(useStore.getState().documentsTab).toBe(tab);
   });
+
+  it("ignores a ⌥ digit beyond the last tab", async () => {
+    render(<DocumentsTabs />);
+
+    await userEvent.keyboard("{Alt>}9{/Alt}");
+
+    expect(useStore.getState().route).toEqual(HOME);
+    expect(tabButton("Invoices").getAttribute("aria-pressed")).toBe("true");
+  });
 });
 
 describe("useDocumentsTab", () => {

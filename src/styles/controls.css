@@ -76,19 +76,19 @@
 .menu__caption { padding: 6px 8px 3px; letter-spacing: 0.04em; text-transform: uppercase; }
 .menu__separator { margin: 5px 4px; }
 .menu__label { flex: 1; min-width: 0; white-space: nowrap; }
-/* The shared menu (components/menu): fixed over everything, rows highlighted by keys and pointer alike. */
-.menu--floating { position: fixed; z-index: 60; min-width: 180px; max-width: 420px; max-height: calc(100vh - 8px); outline: none; animation: rise-in var(--motion-slow) var(--ease-out); }
-.menu--floating .menu__item:hover:not(:disabled) { background: transparent; }
-.menu--floating .menu__item[data-active],
-.menu--floating .menu__item[data-active]:hover:not(:disabled) { background: var(--accent); color: var(--text-on-accent); }
+/* Burrow's menu (`MenuHost`): fixed over everything, rows highlighted by keys and pointer alike. */
+.menu-layer .menu { position: fixed; z-index: 60; min-width: 180px; max-width: 420px; max-height: calc(100vh - 8px); outline: none; animation: rise-in var(--motion-slow) var(--ease-out); }
+.menu-layer .menu__item:hover:not(:disabled) { background: transparent; }
+.menu-layer .menu__item[data-active],
+.menu-layer .menu__item[data-active]:hover:not(:disabled) { background: var(--accent); color: var(--text-on-accent); }
 
 /* A pop-up button keeps the width of its widest choice: every label sits in the same grid cell, only the current
    one visible. */
 .popup-button { justify-content: normal; gap: 6px; min-width: auto; max-width: none; transition: none; }
 
-.input { width: auto; height: 30px; padding: 0 8px; outline: 0; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); box-shadow: none; color: var(--text); }
+.input, .popup-button { width: auto; height: 30px; padding: 0 8px; outline: 0; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); box-shadow: none; color: var(--text); }
 .input::placeholder { color: revert; }
-.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.input:focus, .popup-button:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 
 /* Forms: a label over its field, a reserved line for the field's error, so nothing moves when one appears. */
 .form-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }

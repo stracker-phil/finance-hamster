@@ -1,5 +1,4 @@
 import { ChevronRight } from "lucide-react";
-import { useOptionDigits } from "../commands/pageKeys";
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from "react";
 
 /** The row Settings opens at; a new object per request, so asking again reveals it again. */
@@ -78,21 +77,6 @@ export function Switch({ label, description, anchor, checked, disabled = false, 
     <Row label={label} description={description} anchor={anchor} htmlFor={id}>
       <input id={id} className="switch" type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </Row>
-  );
-}
-
-/** Mutually exclusive buttons; the pressed one is raised. */
-/** `keyHints` shows ⌥1, ⌥2, … in the tooltips: the page's main control, which those keys pick (`useWindowKeys`). */
-export function Segmented<T extends string>({ label, options, value, onChange, optionKeys = false, className }: { label: string; options: { value: T; label: string }[]; value: T | undefined; onChange: (v: T) => void; optionKeys?: boolean; className?: string }) {
-  useOptionDigits(options.length, (i) => onChange(options[i].value), optionKeys);
-  return (
-    <div className={className ? `segmented ${className}` : "segmented"} role="group" aria-label={label}>
-      {options.map((o, i) => (
-        <button key={o.value} type="button" className="segmented__btn" aria-pressed={value === o.value} title={optionKeys ? `${o.label} (⌥${i + 1})` : undefined} onClick={() => onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
   );
 }
 

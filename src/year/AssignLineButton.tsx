@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { api } from "../api";
-import { openMenu, useMenuOpenOn, type MenuEntry } from "../components/menu";
+import { openMenu, useMenuOpenOn, type MenuEntry } from "@burrow/ui";
 import { attachInvoiceTo } from "../documents/addFlow";
 import { useT } from "../i18n";
 import { showError, undoToast } from "../lib/undoToast";

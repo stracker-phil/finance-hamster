@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { api, type OtherEdit } from "../api";
 import { SavedInput } from "../components/SavedInput";
-import { PopUpButton } from "../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import { DetailLayout } from "../documents/DetailLayout";
 import { useT } from "../i18n";
 import { FieldError, NoteField, useFieldSave } from "../lib/fieldSave";

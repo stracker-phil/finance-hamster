@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { openMenu, useMenuOpenOn } from "../components/menu";
+import { openMenu, useMenuOpenOn, useOverlay } from "@burrow/ui";
 import { useCommands } from "../queries/commands";
 import { ChevronDown, ChevronLeft, Plus, Search, X } from "lucide-react";
 import { FILTER_FIELD_ID, FILTER_PLACEHOLDER } from "../pages/pages";
@@ -8,7 +8,6 @@ import type { Route } from "../state/route";
 import { leaveTarget, useStore } from "../state/store";
 import { runPageCommand } from "../commands/pageCommands";
 import { titleFor, type HeaderTitle } from "./titles";
-import { useOverlay } from "@burrow/ui";
 import { routeOf } from "../lib/targets";
 import { useElsewhere } from "../queries/year";
 

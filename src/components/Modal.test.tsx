@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useStore } from "../state/store";
-import { MenuHost, PopUpButton } from "./menu";
+import { describe, expect, it, vi } from "vitest";
+import { PopUpButton } from "@burrow/ui";
+import { MenuHost } from "./MenuHost";
 import { Modal } from "./Modal";
 
 function SheetWithPopUp() {
@@ -30,10 +30,6 @@ function SheetWithPopUp() {
     </>
   );
 }
-
-beforeEach(() => {
-  useStore.setState({ menu: null });
-});
 
 function renderModal(props: { dismissOnScrim?: boolean } = {}) {
   const onClose = vi.fn();

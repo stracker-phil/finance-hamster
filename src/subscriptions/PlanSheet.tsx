@@ -3,7 +3,8 @@ import { api, toAppError, type Interval, type PlanForm, type ReviewLine } from "
 import { Modal } from "../components/Modal";
 import { undoToast } from "../lib/undoToast";
 import { usePlanEnds, useSubscriptions } from "../queries/subscriptions";
-import { Segmented } from "../settings/controls";
+import { SegmentedControl } from "@burrow/ui";
+import { segmentsOf } from "../lib/segments";
 import { useStore } from "../state/store";
 import { SourceLine } from "./SourceLine";
 import { useT } from "../i18n";
@@ -68,7 +69,7 @@ export function PlanSheet({ id, name, currentPlan, initial, source, onClose }: {
           </div>
           <span>{text.repeats}</span>
           <div>
-              <Segmented<Interval> label={text.repeats} options={view?.intervals ?? []} value={form.interval} onChange={(interval) => set({ interval })} />
+              <SegmentedControl<Interval> label={text.repeats} {...segmentsOf(view?.intervals ?? [])} value={form.interval} onChange={(interval) => set({ interval })} />
               <div className="form-field__error" />
             </div>
           <label htmlFor={field("start")}>{text.starts}</label>

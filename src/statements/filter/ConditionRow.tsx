@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useId } from "react";
 import type { Account, FilterChoice, LineCondition } from "../../api";
-import { PopUpButton } from "../../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import { useT } from "../../i18n";
 import { AMOUNT_OPS, DATE_OPS, DIRECTIONS, newCondition, withDateOp, type ConditionField } from "./conditions";
 

@@ -24,7 +24,7 @@ const openMenu = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], addPreview: null, menu: null });
+  useStore.setState({ route: HOME, back: [], forward: [], addPreview: null });
   mocked.documentsOpen.mockResolvedValue([]);
   mocked.documentAddChoose.mockResolvedValue(null);
 });

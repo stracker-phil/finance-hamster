@@ -16,11 +16,11 @@ import { PayslipPanel } from "../year/PayslipPanel";
 import { QuestionRow } from "../year/QuestionRow";
 import { YearMenu } from "../year/YearMenu";
 import { YearNotesView } from "../year/notes/YearNotesView";
-import { Segmented } from "../settings/controls";
+import { optionKeyTitles, useOptionDigits } from "../commands/pageKeys";
 import { attachEvidence, deleteEntry, openEvidence } from "../year/entryActions";
 import { EmptyPage } from "./EmptyPage";
 import { t, useT } from "../i18n";
-import { toast } from "@burrow/ui";
+import { SegmentedControl, toast } from "@burrow/ui";
 
 
 const ROW_ICONS = { document: FileText, line: Landmark, amount: Euro, trip: Car };
@@ -318,6 +318,8 @@ function FinanzOnline({ year, items, filing, pauschaleNote }: { year: number; it
   );
 }
 
+const YEAR_VIEWS: YearView[] = ["categories", "months", "finanzonline", "notes"];
+
 export function YearPage({ year, attention, view: chosen }: { year: number; attention?: AttentionKind; view?: YearView }) {
   const filter = useStore((s) => s.filter);
   // A choice within the page: the route keeps it for Back and for returning from a document.
@@ -332,16 +334,12 @@ export function YearPage({ year, attention, view: chosen }: { year: number; atte
     taxYears.map((y) => y.year),
     (to) => navigate({ page: "year", year: to }),
   );
+  useOptionDigits(YEAR_VIEWS.length, (i) => choose(YEAR_VIEWS[i]), !isError && data !== undefined);
   if (isError) return <EmptyPage title={text.missingTitle(year)} text={text.missingText} />;
   if (!data) return null;
   const open = data.state === "open";
   const view = chosen ?? (open ? "categories" : "finanzonline");
-  const views: { value: YearView; label: string }[] = [
-    { value: "categories", label: text.categories },
-    { value: "months", label: text.months },
-    { value: "finanzonline", label: text.finanzOnline },
-    { value: "notes", label: text.notes },
-  ];
+  const viewLabels = { categories: text.categories, months: text.months, finanzonline: text.finanzOnline, notes: text.notes };
   return (
     <div className="year-layout">
       {/* A closed year's notes are a PDF view that takes the height left below the hero. */}
@@ -380,7 +378,7 @@ export function YearPage({ year, attention, view: chosen }: { year: number; atte
 
         <AttentionList key={attention ?? "all"} year={data.year} items={data.attention} focus={attention} />
 
-        <Segmented label={text.show} options={views} value={view} onChange={choose} optionKeys className="year-switch" />
+        <SegmentedControl label={text.show} options={YEAR_VIEWS} labels={viewLabels} titles={optionKeyTitles(YEAR_VIEWS, viewLabels)} value={view} onChange={choose} className="year-switch" />
 
         {view === "categories" && <Categories year={data.year} items={data.kennzahlen} open={open} />}
         {view === "months" && <MonthList year={data.year} months={data.months} open={open} />}

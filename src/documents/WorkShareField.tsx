@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { PopUpButton } from "../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import { useT } from "../i18n";
 
 /** 10 % to 100 % in steps of ten, plus an older value between them. */

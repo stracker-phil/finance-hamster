@@ -1,4 +1,4 @@
-import { PopUpButton } from "../../components/menu";
+import { PopUpButton, SegmentedControl } from "@burrow/ui";
 import { useId, useState, type FormEvent } from "react";
 import { api, toAppError, type ItemOption, type RuleForm, type RuleView } from "../../api";
 import { Modal } from "../../components/Modal";
@@ -6,7 +6,6 @@ import { t, useT } from "../../i18n";
 import { useAccounts } from "../../queries/accounts";
 import { useRulePreview } from "../../queries/lineRules";
 import { undoToast } from "../../lib/undoToast";
-import { Segmented } from "../controls";
 import { confirm } from "../../components/ConfirmSheet";
 
 const EMPTY: RuleForm = { contains: [], amount: null, tolerance: null, accountId: null, ownCounterparty: false, action: "ignore", itemKey: null };
@@ -15,10 +14,6 @@ const EMPTY: RuleForm = { contains: [], amount: null, tolerance: null, accountId
 export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: ItemOption[]; onClose: () => void }) {
   const id = useId();
   const { ruleSheet: s, common } = useT().settings;
-  const actions = [
-    { value: "ignore" as const, label: s.ignore },
-    { value: "anv" as const, label: s.assign },
-  ];
   const { data: accounts = [] } = useAccounts();
   const [form, setForm] = useState<RuleForm>(rule?.form ?? EMPTY);
   const [contains, setContains] = useState((rule?.form.contains ?? []).join(", "));
@@ -117,7 +112,7 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
         </div>
         <div className="form-field">
           <span className="form-field__label">{s.then}</span>
-          <Segmented label={s.then} options={actions} value={form.action === "subscription" ? undefined : form.action} onChange={(action) => set({ action })} />
+          <SegmentedControl label={s.then} options={["ignore", "anv"] as const} labels={{ ignore: s.ignore, anv: s.assign }} value={form.action === "subscription" ? null : form.action} onChange={(action) => set({ action })} />
         </div>
         <span className="form-check__desc">{s.subscriptionHelp}</span>
         {form.action === "anv" && (

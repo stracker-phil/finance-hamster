@@ -1,4 +1,4 @@
-import { PopUpButton } from "../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import { useId, useState } from "react";
 import { Link2, X } from "lucide-react";
 import { api, type DocumentEdit, type DocumentView } from "../api";

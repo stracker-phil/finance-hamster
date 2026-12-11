@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { shownToasts, toast } from "@burrow/ui";
+import { isMenuOpen, openMenu, shownToasts, toast } from "@burrow/ui";
 import { confirm } from "../components/ConfirmSheet";
 import { HOME, sidebarKey, type Route } from "./route";
 import { leaveTarget, useStore, type AppStore } from "./store";
@@ -521,8 +521,8 @@ describe("leaveProfile", () => {
       statementsYear: 2024,
       endedOpen: true,
       subscriptionSheet: { kind: "edit", id: "s1", form: {} as never },
-      menu: { id: 1, entries: [], at: { x: 0, y: 0 }, label: "Menu", opener: null },
     });
+    openMenu([{ text: "Row" }], { x: 0, y: 0 });
 
     toast("info", "Added Demo Cloud Ltd");
 
@@ -542,9 +542,9 @@ describe("leaveProfile", () => {
     expect(s.documentsTab).toBe("invoices");
     expect(s.statementsYear).toBeNull();
     expect(s.endedOpen).toBe(false);
+    expect(isMenuOpen()).toBe(false);
     expect(shownToasts()).toEqual([]);
     expect(s.subscriptionSheet).toBeNull();
-    expect(s.menu).toBeNull();
   });
 
   it("answers an open question false", async () => {

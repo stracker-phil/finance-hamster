@@ -1,4 +1,4 @@
-import { PopUpButton } from "../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import { useId } from "react";
 import type { DepreciationView } from "../api";
 import { useT } from "../i18n";

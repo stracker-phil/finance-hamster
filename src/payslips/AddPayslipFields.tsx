@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { api } from "../api";
-import { PopUpButton } from "../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import { useT } from "../i18n";
 import { showError } from "../lib/undoToast";
 import { usePayslipsYear } from "../queries/payslips";

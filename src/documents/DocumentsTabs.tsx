@@ -1,6 +1,7 @@
 import type { DocumentsTab } from "../api";
 import { useT } from "../i18n";
-import { Segmented } from "../settings/controls";
+import { SegmentedControl } from "@burrow/ui";
+import { optionKeyTitles, useOptionDigits } from "../commands/pageKeys";
 import { useStore } from "../state/store";
 
 const DOCUMENTS_TABS: DocumentsTab[] = ["invoices", "statements", "payslips", "other"];
@@ -17,5 +18,7 @@ export function DocumentsTabs({ tab: asked }: { tab?: DocumentsTab }) {
   const text = useT().pages.documents;
   // A choice within the page: the search stays, so "Is it already here?" asks every kind.
   const choose = (next: DocumentsTab) => useStore.getState().replaceRoute({ page: "documents", tab: next }, { top: true });
-  return <Segmented label={text.tabs} options={DOCUMENTS_TABS.map((t) => ({ value: t, label: text[t] }))} value={tab} onChange={choose} optionKeys />;
+  useOptionDigits(DOCUMENTS_TABS.length, (i) => choose(DOCUMENTS_TABS[i]));
+  const labels = { invoices: text.invoices, statements: text.statements, payslips: text.payslips, other: text.other };
+  return <SegmentedControl label={text.tabs} options={DOCUMENTS_TABS} labels={labels} titles={optionKeyTitles(DOCUMENTS_TABS, labels)} value={tab} onChange={choose} />;
 }

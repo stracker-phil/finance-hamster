@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { openMenu } from "@burrow/ui";
 import { useStore } from "../state/store";
-import { isTypingTarget, keysCovered, useOptionDigits, usePageKeys } from "./pageKeys";
+import { isTypingTarget, keysCovered, optionKeyTitles, useOptionDigits, usePageKeys } from "./pageKeys";
 
 function Page({ keys }: { keys: Record<string, () => void> }) {
   usePageKeys(keys);
@@ -139,7 +140,7 @@ describe("usePageKeys on Enter and Space", () => {
 
 describe("keysCovered", () => {
   beforeEach(() => {
-    useStore.setState({ menu: null, paletteOpen: false });
+    useStore.setState({ paletteOpen: false });
   });
 
   it("is false with nothing over the page", () => {
@@ -156,7 +157,7 @@ describe("keysCovered", () => {
   });
 
   it("is true with a menu open", () => {
-    useStore.setState({ menu: { id: 1, entries: [], at: { x: 0, y: 0 }, label: "Menu", opener: null } });
+    openMenu([{ text: "Row" }], { x: 0, y: 0 });
 
     expect(keysCovered()).toBe(true);
   });
@@ -175,7 +176,7 @@ describe("useOptionDigits", () => {
   }
 
   beforeEach(() => {
-    useStore.setState({ menu: null, paletteOpen: false });
+    useStore.setState({ paletteOpen: false });
   });
 
   it.each([
@@ -271,6 +272,12 @@ describe("useOptionDigits", () => {
 
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("optionKeyTitles", () => {
+  it("names each option's label with the ⌥ digit of its position", () => {
+    expect(optionKeyTitles(["a", "b", "c"], { a: "Alpha", b: "Beta", c: "Gamma" })).toEqual({ a: "Alpha (⌥1)", b: "Beta (⌥2)", c: "Gamma (⌥3)" });
   });
 });
 

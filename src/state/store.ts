@@ -1,9 +1,7 @@
 import type { AddPreview, DocumentsTab, ImportPreview, LineFilter, PlanForm, ReviewLine, SubscriptionForm } from "../api";
 import { EMPTY_FILTER } from "../statements/filter/conditions";
 import { create } from "zustand";
-import { resetConfirm, resetToasts } from "@burrow/ui";
-import type { MenuAt, MenuEntry, OpenMenu } from "../components/menu/types";
-import { t } from "../i18n";
+import { closeMenu, resetConfirm, resetToasts } from "@burrow/ui";
 import { HOME, parentOf, sameRoute, type Route } from "./route";
 
 /** What a PDF in the Add sheet becomes. */
@@ -76,12 +74,6 @@ export interface AppStore {
   setYearSheet: (sheet: YearSheet | null) => void;
   setImportPreview: (preview: ImportPreview | null) => void;
 
-  /** The one open menu (ADR 0030). */
-  menu: OpenMenu | null;
-  /** Shows a menu, replacing an open one; opening it again on the same element closes it. */
-  openMenu: (entries: MenuEntry[], at: MenuAt, label?: string) => void;
-  closeMenu: () => void;
-
   /** Back to Today with nothing open and nothing remembered from the profile before (ADR 0061). */
   leaveProfile: () => void;
 }
@@ -150,8 +142,6 @@ const returnTo = ({ route, filter, scroll, focus }: Visit) => {
   return { route, filter, scroll, focusRow: focus ?? null, ...remembered(route) };
 };
 
-let nextMenuId = 1;
-
 /** Where a session starts, and where a profile switch returns to (`leaveProfile`). */
 const SESSION_START = {
   route: HOME,
@@ -172,7 +162,6 @@ const SESSION_START = {
   subsCategory: null,
   subscriptionSheet: null,
   yearSheet: null,
-  menu: null,
 } satisfies Partial<AppStore>;
 
 export const useStore = create<AppStore>((set, get) => ({
@@ -232,15 +221,8 @@ export const useStore = create<AppStore>((set, get) => ({
   setYearSheet: (yearSheet) => set({ yearSheet }),
   setImportPreview: (importPreview) => set({ importPreview }),
 
-  openMenu: (entries, at, label = t().components.menu) => {
-    if (at instanceof HTMLElement && get().menu?.at === at) return set({ menu: null });
-    const focused = document.activeElement;
-    const opener = at instanceof HTMLElement ? at : focused instanceof HTMLElement && focused !== document.body ? focused : null;
-    set({ menu: { id: nextMenuId++, entries, at, label, opener } });
-  },
-  closeMenu: () => set({ menu: null }),
-
   leaveProfile: () => {
+    closeMenu();
     resetConfirm();
     resetToasts();
     scrolledTo = 0;

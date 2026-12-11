@@ -5,9 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { MenuHost } from "../components/menu";
+import { MenuHost } from "../components/MenuHost";
 import { Toasts } from "../components/Toasts";
-import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ProfileSwitcher } from "./ProfileSwitcher";
 
@@ -33,7 +32,6 @@ const chooseItem = async (name: string | RegExp) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ menu: null });
   mocked.profilesList.mockResolvedValue(TWO);
   mocked.profileCreate.mockResolvedValue(undefined);
   mocked.profileRename.mockResolvedValue(undefined);

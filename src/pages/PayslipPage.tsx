@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import { api, type PayslipView } from "../api";
-import { PopUpButton } from "../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import { DetailLayout } from "../documents/DetailLayout";
 import { useT } from "../i18n";
 import { showError, undoToast } from "../lib/undoToast";

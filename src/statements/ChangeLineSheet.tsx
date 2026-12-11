@@ -1,14 +1,14 @@
 import { useId, useState } from "react";
 import type { Action, LineView } from "../api";
 import { Modal } from "../components/Modal";
-import { PopUpButton } from "../components/menu";
+import { PopUpButton, SegmentedControl } from "@burrow/ui";
 import { useT } from "../i18n";
 import { FieldError } from "../lib/fieldSave";
 import { undoToast } from "../lib/undoToast";
 import { useLineDetails, useReviewQueue } from "../queries/review";
 import { accountTone } from "../lib/accountTone";
 import { decideError, decideLine } from "../review/decide";
-import { Segmented } from "../settings/controls";
+import { segmentsOf } from "../lib/segments";
 import { useStore } from "../state/store";
 import { useOneAtATime } from "../lib/oneAtATime";
 
@@ -78,7 +78,7 @@ export function ChangeLineSheet({ line, onClose }: { line: LineView; onClose: ()
           </button>
         </p>
       ))}
-      <Segmented label={text.changeTitle} options={actions.map((a) => ({ value: a.action, label: a.label }))} value={action}
+      <SegmentedControl label={text.changeTitle} {...segmentsOf(actions.map((a) => ({ value: a.action, label: a.label })))} value={action}
         onChange={(next) => {
           setAction(next);
           setError(undefined);

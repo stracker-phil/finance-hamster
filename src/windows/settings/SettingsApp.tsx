@@ -1,4 +1,4 @@
-import { MenuHost } from "../../components/menu";
+import { MenuHost } from "../../components/MenuHost";
 import { useCallback, useEffect, useState } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../api";

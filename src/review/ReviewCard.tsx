@@ -1,4 +1,4 @@
-import { PopUpButton } from "../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import type { RefObject } from "react";
 import { Info } from "lucide-react";
 import { type ItemOption, type ReviewLine, type SubscriptionOption } from "../api";

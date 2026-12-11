@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { openMenu, useMenuOpenOn, type MenuEntry } from "../components/menu";
+import { openMenu, useMenuOpenOn, type MenuEntry } from "@burrow/ui";
 import { useT } from "../i18n";
 import { chooseCategories, exportYear, openArchive, openLog, openRuleset, openSnapshot, reopen, startClose } from "./yearActions";
 

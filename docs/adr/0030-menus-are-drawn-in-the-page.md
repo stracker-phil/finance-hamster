@@ -10,7 +10,7 @@ The + New menu, the tax year's … menu, pickers (bank line, vendor, subscriptio
 
 ## Decision
 
-One in-app menu component: a store slice holds the open menu, `MenuHost` draws it, `openMenu`/`openContextMenu` open it; macOS behavior and ARIA roles; a `PopUpButton` replaces `<select>`. The menu bar stays native.
+One in-app menu component, Burrow's: its menu state holds the open menu, `MenuHost` draws it, `openMenu`/`openContextMenu` open it; macOS behavior and ARIA roles; a `PopUpButton` replaces `<select>`. The menu bar stays native.
 
 - Rejected: Native context menus.
 

@@ -96,14 +96,14 @@ button.sub-row:hover { background: var(--fill-hover); }
 .sub-sheet__delete { margin-right: auto; color: var(--danger-text); }
 .sub-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: start; gap: 6px 16px; font-size: 13px; }
 .sub-grid > label, .sub-grid > span { padding-top: 7px; color: var(--text-muted); }
-.sub-grid .input { width: 100%; }
+.sub-grid :is(.input, .popup-button) { width: 100%; }
 .sub-grid__pair { display: flex; gap: 8px; }
-.sub-grid__pair .input { width: auto; }
+.sub-grid__pair :is(.input, .popup-button) { width: auto; }
 .sub-group { border-radius: 12px; background: var(--fill-subtle); overflow: hidden; }
 .sub-group__row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; }
 .sub-group__row:first-child { border-top: 0; }
 .sub-group__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sub-group__row .input { width: auto; max-width: 60%; }
+.sub-group__row :is(.input, .popup-button) { width: auto; max-width: 60%; }
 .sub-group__row .sub-sheet__match { flex: none; width: 45%; }
 
 .plan-sheet { display: flex; flex-direction: column; gap: 14px; }

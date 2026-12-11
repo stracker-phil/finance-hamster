@@ -24,7 +24,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", paletteOpen: false, menu: null, importPreview: null, addPreview: null, subscriptionSheet: null, statementsYear: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", paletteOpen: false,importPreview: null, addPreview: null, subscriptionSheet: null, statementsYear: null });
   mocked.getSettings.mockResolvedValue(settings());
   mocked.runCommand.mockResolvedValue(undefined);
   mocked.listCommands.mockResolvedValue([]);

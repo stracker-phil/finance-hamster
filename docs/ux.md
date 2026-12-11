@@ -142,7 +142,8 @@ hint or key (muted), check or ›; caps caption; hairline between groups; destru
 Opens at the mouse or under its button, flips, then shifts inside the window; closes on Esc, outside press,
 scroll, blur, resize or a choice; focus returns to its button; ↑↓ wrapping, Home/End, ↩/Space, letters jump.
 A button's menu starts on its checked row. Every menu (+ New, the tax year's …, pop-up buttons) is the one
-`MenuHost`; a `PopUpButton` replaces `<select>` and keeps the width of its widest choice. Pickers with long
+`MenuHost` (Burrow's, wrapped in `components/MenuHost` for its name in the window's language); Burrow's
+`PopUpButton` replaces `<select>` and keeps the width of its widest choice. Pickers with long
 lists (bank line, vendor, subscription) get a search field.
 
 ## Tooltips (ADR 0029)
@@ -209,8 +210,9 @@ Window keys, fixed like page keys and never in text fields:
   In a field, Esc first leaves the field. The native PDF preview passes Esc and the page's letter keys (H J K L N P,
   without a modifier) on to the page; the arrows stay with the PDF. After a delete, the page
   leaves the same way and drops out of the history.
-- **⌥1–⌥9** pick that option of the page's main switch (`Segmented` with `optionKeys`: Documents' tabs, the tax
-  year's views), through the same `onChange` as a click. Their tooltips name the key.
+- **⌥1–⌥9** pick that option of the page's main switch (`useOptionDigits` beside Burrow's `SegmentedControl`:
+  Documents' tabs, the tax year's views), through the same `onChange` as a click. Their tooltips name the key
+  (`optionKeyTitles`).
 - **↓/J** and **↑/K** walk the rows of the page's list (buttons marked `data-row`); the first press takes the first
   row in view, so the list keeps its place. Return opens the focused row.
 - **←/H/P** and **→/L/N** step to the previous or next item of the page's stepper (`components/Stepper`): the year on

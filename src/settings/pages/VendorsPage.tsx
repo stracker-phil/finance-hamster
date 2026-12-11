@@ -1,11 +1,10 @@
 import { useId, useState } from "react";
 import { api, toAppError, type VendorChange, type VendorView } from "../../api";
-import { PopUpButton } from "../../components/menu";
+import { matching, PopUpButton } from "@burrow/ui";
 import { Modal } from "../../components/Modal";
 import { t, useT } from "../../i18n";
 import { useVendors } from "../../queries/documents";
 import { undoToast } from "../../lib/undoToast";
-import { matching } from "@burrow/ui";
 import { Group, Row, SettingsSearch } from "../controls";
 import { useOneAtATime } from "../../lib/oneAtATime";
 import { confirm } from "../../components/ConfirmSheet";

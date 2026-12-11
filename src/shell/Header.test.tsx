@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { MenuHost } from "../components/menu";
+import { MenuHost } from "../components/MenuHost";
 import { Modal } from "../components/Modal";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
@@ -34,7 +34,7 @@ function renderHeader(route: Route = YEAR) {
 beforeEach(() => {
   vi.clearAllMocks();
   useStore.getState().noteScroll(0);
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, paletteOpen: false, paletteQuery: "", menu: null, subscriptionSheet: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, paletteOpen: false, paletteQuery: "",subscriptionSheet: null });
   mocked.searchElsewhere.mockResolvedValue([]);
   mocked.listCommands.mockResolvedValue([]);
   useStore.setState({ addPreview: null, addKind: "invoice" });

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { MenuHost } from "../components/menu";
+import { MenuHost } from "../components/MenuHost";
 import { useStore } from "../state/store";
 import { account } from "../test/accounts";
 import { settings } from "../test/settings";
@@ -31,7 +31,7 @@ async function addAccount() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ importPreview: null, menu: null });
+  useStore.setState({ importPreview: null });
   mocked.addAccount.mockResolvedValue(account());
   mocked.updateSettings.mockResolvedValue(settings());
 });

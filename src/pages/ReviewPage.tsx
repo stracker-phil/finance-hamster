@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { api, toAppError, type Action, type ReviewAccount, type ReviewLine } from "../api";
-import { PopUpButton } from "../components/menu";
+import { PopUpButton } from "@burrow/ui";
 import { usePageKeys } from "../commands/pageKeys";
 import { useReviewQueue } from "../queries/review";
 import { lineChoices, planChoices, SKIP_KEY, type Choice } from "../review/choices";

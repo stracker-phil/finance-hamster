@@ -1,7 +1,8 @@
 import type { Accent, Appearance, Language } from "../../api";
 import { useT } from "../../i18n";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
-import { Group, Row, Segmented, Switch } from "../controls";
+import { SegmentedControl } from "@burrow/ui";
+import { Group, Row, Switch } from "../controls";
 
 const ACCENTS: Accent[] = ["system", "orange", "gold", "red", "magenta", "purple", "indigo", "blue", "teal", "graphite"];
 
@@ -13,27 +14,22 @@ export function AppearancePage() {
     <>
       <Group title={text.languageGroup} anchor="language-group">
         <Row label={text.language} description={text.languageDescription} anchor="language">
-          <Segmented<Language>
+          <SegmentedControl<Language>
             label={text.language}
-            options={[
-              { value: "en", label: "English" },
-              { value: "de", label: "Deutsch" },
-            ]}
-            value={settings?.language}
+            options={["en", "de"]}
+            labels={{ en: "English", de: "Deutsch" }}
+            value={settings?.language ?? null}
             onChange={(language) => mutate({ language })}
           />
         </Row>
       </Group>
       <Group title={text.theme} anchor="theme">
         <Row label={text.mode} anchor="mode">
-          <Segmented<Appearance>
+          <SegmentedControl<Appearance>
             label={text.mode}
-            options={[
-              { value: "system", label: text.automatic },
-              { value: "light", label: text.light },
-              { value: "dark", label: text.dark },
-            ]}
-            value={settings?.appearance}
+            options={["system", "light", "dark"]}
+            labels={{ system: text.automatic, light: text.light, dark: text.dark }}
+            value={settings?.appearance ?? null}
             onChange={(appearance) => mutate({ appearance })}
           />
         </Row>

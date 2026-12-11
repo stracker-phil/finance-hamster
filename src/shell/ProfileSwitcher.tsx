@@ -4,7 +4,7 @@ import { api, toAppError, type Profile } from "../api";
 import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
 import { useProfiles } from "../queries/profiles";
-import { useStore } from "../state/store";
+import { openMenu } from "@burrow/ui";
 import { showError } from "../lib/undoToast";
 
 type NameSheet = { kind: "new" } | { kind: "rename"; profile: Profile };
@@ -73,7 +73,7 @@ export function ProfileSwitcher() {
     if (profile.id !== active.id) api.profileSwitch(profile.id).catch(showError);
   };
   const open = (at: HTMLElement) =>
-    useStore.getState().openMenu(
+    openMenu(
       [
         { caption: text.caption },
         ...data.profiles.map((p) => ({ text: p.name, checked: p.id === active.id, run: () => switchTo(p) })),

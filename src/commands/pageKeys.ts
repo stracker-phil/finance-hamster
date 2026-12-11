@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isMenuOpen } from "@burrow/ui";
 import { useStore } from "../state/store";
 
 /** Typing in a field never triggers a page key. */
@@ -12,8 +13,7 @@ const sheetOpen = () => document.querySelector(".overlay") !== null;
 
 /** A sheet, a menu or the palette over the page takes the keys first. */
 export function keysCovered() {
-  const { menu, paletteOpen } = useStore.getState();
-  return menu !== null || paletteOpen || sheetOpen();
+  return isMenuOpen() || useStore.getState().paletteOpen || sheetOpen();
 }
 
 /** Return and Space on a focused control press that control, never a page key. */
@@ -52,6 +52,11 @@ export function usePageKeys(keys: Record<string, () => void>) {
 
 /** How Settings → Shortcuts shows the option keys. */
 export const OPTION_KEYS_LABEL = "⌥1–⌥9";
+
+/** A segmented control's tooltips naming the ⌥1–⌥9 key that picks each option. */
+export function optionKeyTitles<T extends string>(options: readonly T[], labels: Record<T, string>): Record<T, string> {
+  return Object.fromEntries(options.map((option, i) => [option, `${labels[option]} (⌥${i + 1})`])) as Record<T, string>;
+}
 
 /** ⌥1 to ⌥9 pick an option of the page's main choice by its position, through the same `choose` a click runs. */
 export function useOptionDigits(count: number, choose: (index: number) => void, active = true) {

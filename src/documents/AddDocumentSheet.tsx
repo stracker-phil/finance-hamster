@@ -1,4 +1,4 @@
-import { PopUpButton } from "../components/menu";
+import { PopUpButton, SegmentedControl } from "@burrow/ui";
 import { useId, useState } from "react";
 import { Check, FileText, TriangleAlert } from "lucide-react";
 import { api, toAppError, type AddPreview, type LineChoice } from "../api";
@@ -6,7 +6,6 @@ import { Modal } from "../components/Modal";
 import { useStore, type AddKind } from "../state/store";
 import { useT } from "../i18n";
 import { AddOtherFields, AddPayslipFields } from "../payslips/AddPayslipFields";
-import { Segmented } from "../settings/controls";
 import { undoToast } from "../lib/undoToast";
 import { useDocumentEstimate } from "../queries/documents";
 
@@ -98,13 +97,10 @@ export function AddDocumentSheet({ preview }: { preview: AddPreview }) {
       <h2 id={id}>{text.title}</h2>
       <AddDocumentFile preview={preview} />
       <div className="add-doc__kind">
-        <Segmented
+        <SegmentedControl<AddKind>
           label={payslipText.kind}
-          options={[
-            { value: "invoice", label: payslipText.invoice },
-            { value: "payslip", label: payslipText.payslip },
-            { value: "other", label: payslipText.otherKind },
-          ]}
+          options={["invoice", "payslip", "other"]}
+          labels={{ invoice: payslipText.invoice, payslip: payslipText.payslip, other: payslipText.otherKind }}
           value={kind}
           onChange={setKind}
         />

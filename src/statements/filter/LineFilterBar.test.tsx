@@ -35,7 +35,7 @@ const openFilter = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, menu: null, lineFilter: EMPTY_FILTER });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0,lineFilter: EMPTY_FILTER });
   mocked.accountLines.mockResolvedValue(accountLines());
   mocked.listAccounts.mockResolvedValue([account(), account({ id: "acc-2", name: "Savings" })]);
   mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [] }));

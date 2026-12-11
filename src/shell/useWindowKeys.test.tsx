@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { openMenu } from "@burrow/ui";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HOME, type Route } from "../state/route";
@@ -37,7 +38,7 @@ const route = () => useStore.getState().route;
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   useStore.getState().noteScroll(0);
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, documentsTab: "invoices", paletteOpen: false, menu: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, documentsTab: "invoices", paletteOpen: false });
 });
 
 describe("Esc", () => {
@@ -104,7 +105,7 @@ describe("Esc", () => {
   it.each([
     ["a sheet", () => <div className="overlay" />, () => {}],
     ["the palette", () => null, () => useStore.setState({ paletteOpen: true })],
-    ["a menu", () => null, () => useStore.setState({ menu: { id: 1, entries: [], at: { x: 0, y: 0 }, label: "Menu", opener: null } })],
+    ["a menu", () => null, () => openMenu([{ text: "Row" }], { x: 0, y: 0 })],
   ])("does nothing while %s is open", async (_name, cover, open) => {
     useStore.setState({ route: payslip });
     open();

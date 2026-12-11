@@ -1,22 +1,15 @@
-import { PopUpButton } from "../components/menu";
+import { PopUpButton, SegmentedControl } from "@burrow/ui";
 import { useId, useState, type FormEvent } from "react";
 import { api, toAppError, type Interval, type Reminder, type ReviewLine, type SubscriptionForm } from "../api";
 import { Modal } from "../components/Modal";
 import { undoToast } from "../lib/undoToast";
 import { useMatchCount, useSubscriptions } from "../queries/subscriptions";
-import { Segmented } from "../settings/controls";
+import { segmentsOf } from "../lib/segments";
 import { useStore } from "../state/store";
 import { accountTone } from "../lib/accountTone";
 import { deleteSubscription } from "./flow";
 import { SourceLine } from "./SourceLine";
-import { useT, type Messages } from "../i18n";
-
-type SheetText = Messages["subscriptions"]["sheet"];
-
-const otherAmounts = (text: SheetText) => [
-  { value: "ask" as const, label: text.ask },
-  { value: "exact" as const, label: text.exact },
-];
+import { useT } from "../i18n";
 
 /** New and Edit share this sheet; Edit fixes mistakes in place, without plan history. */
 export function SubscriptionSheet({ id, initial, source, onClose }: { id: string | null; initial: SubscriptionForm; source?: ReviewLine; onClose: () => void }) {
@@ -91,7 +84,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
             </div>
             <span>{text.repeats}</span>
             <div>
-              <Segmented<Interval> label={text.repeats} options={view?.intervals ?? []} value={form.interval} onChange={(interval) => set({ interval })} />
+              <SegmentedControl<Interval> label={text.repeats} {...segmentsOf(view?.intervals ?? [])} value={form.interval} onChange={(interval) => set({ interval })} />
               <div className="form-field__error" />
             </div>
             {!editing && (
@@ -165,7 +158,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
                 {text.another}
                 <span className="add-doc__hint">{form.exactOnly ? text.exactHint : text.askHint}</span>
               </span>
-              <Segmented label={text.another} options={otherAmounts(text)} value={form.exactOnly ? "exact" : "ask"} onChange={(v) => set({ exactOnly: v === "exact" })} />
+              <SegmentedControl label={text.another} options={["ask", "exact"] as const} labels={{ ask: text.ask, exact: text.exact }} value={form.exactOnly ? "exact" : "ask"} onChange={(v) => set({ exactOnly: v === "exact" })} />
             </div>
           </div>
           {fieldError("match")}
