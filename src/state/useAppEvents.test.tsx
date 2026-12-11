@@ -4,11 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api } from "../api";
+import { api, type LaunchEvent } from "../api";
+import { events } from "../test/apiMock";
 import { useStore } from "./store";
 import { useAppEvents } from "./useAppEvents";
 
 const mocked = vi.mocked(api, true);
+
+/** Rust delivers what it held once the page says it listens. */
+function holdForPage(...held: LaunchEvent[]) {
+  mocked.launchListen.mockImplementation(async () => {
+    for (const event of held) events.emit("launch", event);
+  });
+}
 
 function Probe() {
   useAppEvents();
@@ -22,7 +30,7 @@ beforeEach(() => {
 
 describe("useAppEvents", () => {
   it("opens the place of a queued open event with its filter", async () => {
-    mocked.takeLaunchEvents.mockResolvedValue([{ type: "open", place: { page: "documents", tab: "payslips" }, filter: "july" }]);
+    holdForPage({ type: "open", place: { page: "documents", tab: "payslips" }, filter: "july" });
 
     render(<Probe />);
 
@@ -32,7 +40,7 @@ describe("useAppEvents", () => {
 
   it("restores the line filter of an account place", async () => {
     const lineFilter = { open: true, conditions: [] };
-    mocked.takeLaunchEvents.mockResolvedValue([{ type: "open", place: { page: "account", accountId: "acc-1", statementId: null, lineFilter }, filter: "" }]);
+    holdForPage({ type: "open", place: { page: "account", accountId: "acc-1", statementId: null, lineFilter }, filter: "" });
 
     render(<Probe />);
 
@@ -41,11 +49,44 @@ describe("useAppEvents", () => {
   });
 
   it("shows an error event as an error toast", async () => {
-    mocked.takeLaunchEvents.mockResolvedValue([{ type: "error", message: "Unknown link" }]);
+    holdForPage({ type: "error", message: "Unknown link" });
 
     render(<Probe />);
 
     await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Unknown link"]));
     expect(useStore.getState().route).toEqual({ page: "today" });
+  });
+
+  it("ends on the place of the last of two held open events", async () => {
+    holdForPage(
+      { type: "open", place: { page: "documents", tab: "payslips" }, filter: "" },
+      { type: "open", place: { page: "subscriptions", subscriptionId: null }, filter: "" },
+    );
+
+    render(<Probe />);
+
+    await vi.waitFor(() => expect(useStore.getState().route).toMatchObject({ page: "subscriptions" }));
+    expect(useStore.getState().back.at(-1)?.route).toMatchObject({ page: "documents", tab: "payslips" });
+  });
+
+  it("shows the error and opens the place of an error event held before an open event", async () => {
+    holdForPage({ type: "error", message: "Unknown link" }, { type: "open", place: { page: "subscriptions", subscriptionId: null }, filter: "" });
+
+    render(<Probe />);
+
+    await vi.waitFor(() => expect(useStore.getState().route).toMatchObject({ page: "subscriptions" }));
+    expect(shownToasts().map((t) => t.message)).toContain("Unknown link");
+  });
+
+  it("handles an event emitted live before Rust delivers the held ones exactly once", async () => {
+    mocked.launchListen.mockImplementation(async () => {
+      events.emit("launch", { type: "error", message: "Live link failed" });
+      events.emit("launch", { type: "open", place: { page: "subscriptions", subscriptionId: null }, filter: "" });
+    });
+
+    render(<Probe />);
+
+    await vi.waitFor(() => expect(useStore.getState().route).toMatchObject({ page: "subscriptions" }));
+    expect(shownToasts().filter((t) => t.message === "Live link failed")).toHaveLength(1);
   });
 });

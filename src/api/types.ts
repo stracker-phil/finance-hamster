@@ -1,6 +1,6 @@
 // Re-exports the IPC types generated from Rust (`bun run types`); everything defined below is frontend-only.
 export type * from "./types.gen";
-import type { AddReady, DataChanged, ImportReady } from "./types.gen";
+import type { AddReady, DataChanged, ImportReady, LaunchEvent } from "./types.gen";
 
 /** The app as macOS knows it (the bundle's name and version). */
 export interface AppInfo {
@@ -10,8 +10,8 @@ export interface AppInfo {
 
 /** Every event Rust emits (`src-tauri/src/events.rs`) with its payload. */
 export interface EventPayloads {
-  /** Launch requests are waiting; take them with `takeLaunchEvents`. */
-  launch: null;
+  /** A launch request; Rust holds them until the page calls `launchListen`. */
+  launch: LaunchEvent;
   /** A hidden window was shown again (the main window tells every window, Settings only itself). */
   window_opened: null;
   /** The local date changed while the app ran. */

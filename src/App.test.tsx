@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", async (orig) => ({ ...(await orig<object>()), api: (await import("./test/apiMock")).createApiMock() }));
 
-import { api, type EventName, type EventPayloads } from "./api";
+import { api, type EventName, type EventPayloads, type LaunchEvent } from "./api";
 import App from "./App";
 import { createQueryClient } from "./queries/queryClient";
 import { HOME } from "./state/route";
@@ -25,11 +25,18 @@ async function emit<E extends EventName>(event: E, ...payload: EventPayloads[E] 
   events.emit(event, (payload[0] ?? null) as EventPayloads[E]);
 }
 
+/** Rust delivers what it held once the page says it listens. */
+function holdForPage(...held: LaunchEvent[]) {
+  mocked.launchListen.mockImplementation(async () => {
+    for (const event of held) events.emit("launch", event);
+  });
+}
+
 describe("App", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useStore.setState({ route: HOME, back: [], forward: [], filter: "", paletteOpen: false, importPreview: null, addPreview: null, subscriptionSheet: null });
-    mocked.takeLaunchEvents.mockResolvedValue([]);
+    holdForPage();
     mocked.listen.mockImplementation(events.listen);
     mocked.getSettings.mockResolvedValue(settings());
     mocked.listCommands.mockResolvedValue([]);
@@ -42,7 +49,7 @@ describe("App", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Today" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Today" }).getAttribute("aria-current")).toBe("page");
-    await waitFor(() => expect(mocked.takeLaunchEvents).toHaveBeenCalled());
+    await waitFor(() => expect(mocked.launchListen).toHaveBeenCalled());
   });
 
   it("retitles the header in the new language when the language is switched", async () => {
@@ -60,12 +67,12 @@ describe("App", () => {
   it("shows no alert when no launch event is queued", async () => {
     renderApp();
 
-    await waitFor(() => expect(mocked.takeLaunchEvents).toHaveBeenCalled());
+    await waitFor(() => expect(mocked.launchListen).toHaveBeenCalled());
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("shows the message of an error launch event taken on mount as an error toast", async () => {
-    mocked.takeLaunchEvents.mockResolvedValue([{ type: "error", message: "Could not open the database" }]);
+  it("shows the message of an error launch event held until mount as an error toast", async () => {
+    holdForPage({ type: "error", message: "Could not open the database" });
 
     renderApp();
 
@@ -74,21 +81,20 @@ describe("App", () => {
     expect(alert.textContent).toContain("Could not open the database");
   });
 
-  it("shows the error message when the launch events cannot be taken", async () => {
-    mocked.takeLaunchEvents.mockRejectedValue({ kind: "io", message: "Socket closed", code: null });
+  it("shows the error message when the page cannot say it listens", async () => {
+    mocked.launchListen.mockRejectedValue({ kind: "io", message: "Socket closed", code: null });
 
     renderApp();
 
     expect((await screen.findByRole("alert")).textContent).toContain("Socket closed");
   });
 
-  it("takes the launch events again when the launch event fires", async () => {
+  it("shows a later launch event as it arrives", async () => {
     renderApp();
-    await waitFor(() => expect(mocked.listen).toHaveBeenCalled());
+    await waitFor(() => expect(mocked.launchListen).toHaveBeenCalled());
     expect(screen.queryByRole("alert")).toBeNull();
 
-    mocked.takeLaunchEvents.mockResolvedValue([{ type: "error", message: "Second launch failed" }]);
-    await emit("launch");
+    await emit("launch", { type: "error", message: "Second launch failed" });
 
     expect((await screen.findByRole("alert")).textContent).toContain("Second launch failed");
   });

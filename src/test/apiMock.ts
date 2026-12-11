@@ -17,7 +17,7 @@ const notFound = (message: string) => () => Promise.reject<never>({ kind: "not_f
 /** A mock of every `api` function with harmless defaults; tests override what they need. */
 export function createApiMock(): Api {
   return mockApi<Api>({
-    takeLaunchEvents: async () => [],
+    launchListen: async () => undefined,
     linkHere: async () => undefined,
     linkCurrent: async () => null,
     logFrontendError: async () => undefined,

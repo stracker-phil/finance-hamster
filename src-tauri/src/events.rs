@@ -1,6 +1,6 @@
 //! Every event the backend emits to the page, with its payload type.
 
-/// No payload; the page then calls `take_launch_events`.
+/// Payload: `launch::LaunchEvent`, held until the page calls `launch_listen`.
 pub const LAUNCH_EVENT: &str = "launch";
 /// No payload; a hidden window was shown again (the main window tells every window, Settings only itself).
 pub const WINDOW_OPENED_EVENT: &str = "window_opened";

@@ -4,7 +4,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
     tauri::generate_handler![
         crate::links::commands::link_here,
         crate::links::commands::link_current,
-        crate::launch::take_launch_events,
+        crate::launch::launch_listen,
         log_frontend_error,
         crate::commands::handlers::list_commands,
         crate::commands::handlers::keybinding_set,

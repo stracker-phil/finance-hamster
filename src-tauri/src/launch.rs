@@ -1,16 +1,14 @@
-//! What a launch leaves for the page: queued until the page listens and takes it.
-
-use std::sync::Mutex;
+//! What a launch leaves for the page, held in Burrow's `LaunchQueue` until the page listens
+//! (`useLaunchEvents` calls `launch_listen`); a page that loads again holds it once more.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager};
 use ts_rs::TS;
 
 use crate::events::LAUNCH_EVENT;
 use crate::ipc::IpcMessage;
 use crate::state::AppState;
 use crate::window;
-use burrow_core::lock::MutexExt;
 
 /// Something the page acts on once it listens: from the launch that started the app or a later one.
 #[derive(Serialize, Debug, Clone, PartialEq, TS)]
@@ -28,48 +26,60 @@ pub enum LaunchEvent {
     },
 }
 
-/// `LaunchEvent`s waiting for the page to take them (`take_launch_events`).
-#[derive(Default)]
-pub struct LaunchQueue {
-    events: Mutex<Vec<LaunchEvent>>,
-}
-
-impl LaunchQueue {
-    /// Returns true when the message produced an event for the page.
-    pub fn push(&self, message: IpcMessage) -> bool {
-        let event = match message {
-            IpcMessage::Error { message } => LaunchEvent::Error { message },
+impl LaunchEvent {
+    /// What a launch message asks of the page; `None` for a hidden activation and the CLI's requests.
+    pub fn from_message(message: IpcMessage) -> Option<Self> {
+        match message {
+            IpcMessage::Error { message } => Some(Self::Error { message }),
             IpcMessage::Activate { hidden: false } | IpcMessage::Show { .. } => {
-                LaunchEvent::Activate
+                Some(Self::Activate)
             }
-            IpcMessage::Open { place, filter } => LaunchEvent::Open { place, filter },
-            _ => return false,
-        };
-        self.events.lock_unpoisoned().push(event);
-        true
-    }
-
-    pub fn take_events(&self) -> Vec<LaunchEvent> {
-        std::mem::take(&mut *self.events.lock_unpoisoned())
+            IpcMessage::Open { place, filter } => Some(Self::Open { place, filter }),
+            _ => None,
+        }
     }
 }
 
-/// Queues the message for the page and shows the window, except for a hidden activation.
+pub type LaunchQueue = burrow_core::launch::LaunchQueue<LaunchEvent>;
+
+/// Hands the page what the message asks and shows the window, except for a hidden activation.
 pub fn queue(handle: &AppHandle, message: IpcMessage) {
     let show = !matches!(message, IpcMessage::Activate { hidden: true });
-    if handle.state::<AppState>().launches.push(message)
-        && let Err(e) = handle.emit(LAUNCH_EVENT, ())
-    {
-        log::warn!("Couldn't notify the page of a launch: {e}");
-    }
+    send(handle, message);
     if show {
         window::show_main(handle);
     }
 }
 
+/// Hands the page what the message asks without touching the window.
+pub fn send(handle: &AppHandle, message: IpcMessage) {
+    if let Some(event) = LaunchEvent::from_message(message) {
+        launches(handle).send(event, |event| deliver(handle, event));
+    }
+}
+
+/// The page listens: what was held reaches it in order.
 #[tauri::command]
-pub fn take_launch_events(state: State<'_, AppState>) -> Vec<LaunchEvent> {
-    state.launches.take_events()
+pub fn launch_listen(app: AppHandle) {
+    launches(&app).listen(|event| deliver(&app, event));
+}
+
+/// The main window's page is loading again: launch events wait for its next `launch_listen`. Before the
+/// state is managed nothing is listening yet.
+pub fn hold(handle: &AppHandle) {
+    if let Some(state) = handle.try_state::<AppState>() {
+        state.inner().launches.hold();
+    }
+}
+
+fn launches(handle: &AppHandle) -> &LaunchQueue {
+    &handle.state::<AppState>().inner().launches
+}
+
+fn deliver(handle: &AppHandle, event: LaunchEvent) {
+    if let Err(e) = handle.emit_to(window::MAIN, LAUNCH_EVENT, event) {
+        log::warn!("Couldn't hand the page a launch event: {e}");
+    }
 }
 
 #[cfg(test)]
@@ -78,15 +88,13 @@ mod tests {
 
     #[test]
     fn an_error_message_becomes_an_error_event() {
-        let queue = LaunchQueue::default();
-        assert!(queue.push(IpcMessage::Error {
-            message: "boom".into()
-        }));
         assert_eq!(
-            queue.take_events(),
-            vec![LaunchEvent::Error {
+            LaunchEvent::from_message(IpcMessage::Error {
                 message: "boom".into()
-            }]
+            }),
+            Some(LaunchEvent::Error {
+                message: "boom".into()
+            })
         );
     }
 
@@ -97,11 +105,9 @@ mod tests {
             IpcMessage::Show { focus: false },
             IpcMessage::Show { focus: true },
         ] {
-            let queue = LaunchQueue::default();
-            assert!(queue.push(message.clone()), "{message:?}");
             assert_eq!(
-                queue.take_events(),
-                vec![LaunchEvent::Activate],
+                LaunchEvent::from_message(message.clone()),
+                Some(LaunchEvent::Activate),
                 "{message:?}"
             );
         }
@@ -109,28 +115,27 @@ mod tests {
 
     #[test]
     fn an_open_message_becomes_an_open_event_with_its_place_and_filter() {
-        let queue = LaunchQueue::default();
         let place = crate::links::Place::Log { year: 2025 };
-        assert!(queue.push(IpcMessage::Open {
-            place: place.clone(),
-            filter: "rent".into()
-        }));
         assert_eq!(
-            queue.take_events(),
-            vec![LaunchEvent::Open {
+            LaunchEvent::from_message(IpcMessage::Open {
+                place: place.clone(),
+                filter: "rent".into()
+            }),
+            Some(LaunchEvent::Open {
                 place,
                 filter: "rent".into()
-            }]
+            })
         );
     }
 
     #[test]
     fn an_unopened_url_message_leaves_no_event() {
-        let queue = LaunchQueue::default();
-        assert!(!queue.push(IpcMessage::OpenUrl {
-            url: "finance-hamster://p1/today".into()
-        }));
-        assert_eq!(queue.take_events(), vec![]);
+        assert_eq!(
+            LaunchEvent::from_message(IpcMessage::OpenUrl {
+                url: "finance-hamster://p1/today".into()
+            }),
+            None
+        );
     }
 
     #[test]
@@ -141,25 +146,37 @@ mod tests {
             IpcMessage::Quit,
             IpcMessage::Status,
         ] {
-            let queue = LaunchQueue::default();
-            assert!(!queue.push(message.clone()), "{message:?}");
-            assert_eq!(queue.take_events(), vec![], "{message:?}");
+            assert_eq!(
+                LaunchEvent::from_message(message.clone()),
+                None,
+                "{message:?}"
+            );
         }
     }
 
     #[test]
-    fn taking_events_drains_them_in_order() {
+    fn events_held_before_the_page_listens_arrive_once_in_order() {
         let queue = LaunchQueue::default();
-        queue.push(IpcMessage::Error {
-            message: "first".into(),
-        });
-        queue.push(IpcMessage::Activate { hidden: false });
-        queue.push(IpcMessage::Error {
-            message: "second".into(),
-        });
+        let mut delivered = Vec::new();
+        for message in [
+            IpcMessage::Error {
+                message: "first".into(),
+            },
+            IpcMessage::Activate { hidden: false },
+            IpcMessage::Error {
+                message: "second".into(),
+            },
+        ] {
+            let event = LaunchEvent::from_message(message).unwrap();
+            queue.send(event, |event| delivered.push(event));
+        }
+        assert_eq!(delivered, vec![]);
+
+        queue.listen(|event| delivered.push(event));
+        queue.listen(|event| delivered.push(event));
 
         assert_eq!(
-            queue.take_events(),
+            delivered,
             vec![
                 LaunchEvent::Error {
                     message: "first".into()
@@ -170,7 +187,6 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(queue.take_events(), vec![]);
     }
 
     #[test]

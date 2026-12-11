@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 
 use chrono::Datelike;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 use crate::cli::LogLevel;
@@ -52,6 +53,11 @@ pub fn start(
             crate::preview::scheme::handle,
         )
         .plugin(burrow_tauri::navigation::guard())
+        .on_page_load(|webview, payload| {
+            if payload.event() == PageLoadEvent::Started && webview.label() == window::MAIN {
+                launch::hold(webview.app_handle());
+            }
+        })
         .menu(crate::menu::build)
         .on_menu_event(crate::menu::on_event)
         .on_window_event(|window, event| match event {
@@ -129,7 +135,7 @@ fn take_initial(app: &AppHandle, initial: IpcMessage) {
         initial,
         IpcMessage::Activate { .. } | IpcMessage::Error { .. } | IpcMessage::Show { .. }
     ) {
-        app.state::<AppState>().launches.push(initial);
+        launch::send(app, initial);
         return;
     }
     let app = app.clone();
