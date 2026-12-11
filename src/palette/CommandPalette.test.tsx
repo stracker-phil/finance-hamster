@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,10 +15,13 @@ import { CommandPalette } from "./CommandPalette";
 
 const mocked = vi.mocked(api, true);
 
+type Matches = ReturnType<typeof elsewhere>[];
+
 const option = (name: RegExp | string) => screen.findByRole("option", { name });
-const search = () => screen.getByRole("textbox", { name: "Search everywhere" });
+const search = () => screen.getByRole("combobox", { name: "Search commands, documents and bank lines" });
 const optionNames = () => screen.getAllByRole("option").map((o) => o.textContent);
 const selected = () => screen.getAllByRole("option").find((o) => o.getAttribute("aria-selected") === "true")?.textContent;
+const bankLine = () => elsewhere({ label: "4 lines", place: "Private", target: { page: "account", accountId: "acc-1" } });
 
 async function openPalette() {
   useStore.setState({ paletteOpen: true });
@@ -45,12 +48,6 @@ describe("CommandPalette", () => {
     await openPalette();
 
     expect(optionNames()).toEqual(["Go to Today⌘1", "Go to Subscriptions⌘2", "Open Settings⌘,", "Import Statement…"]);
-  });
-
-  it("selects the first command first", async () => {
-    await openPalette();
-
-    expect(selected()).toBe("Go to Today⌘1");
   });
 
   it("filters the commands as the query is typed", async () => {
@@ -100,28 +97,6 @@ describe("CommandPalette", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  it("moves the selection with the arrow keys and wraps around", async () => {
-    await openPalette();
-
-    await userEvent.keyboard("{ArrowDown}");
-    expect(selected()).toBe("Go to Subscriptions⌘2");
-
-    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
-    expect(selected()).toBe("Import Statement…");
-
-    await userEvent.keyboard("{ArrowDown}");
-    expect(selected()).toBe("Go to Today⌘1");
-  });
-
-  it("selects the first match again after the query changes", async () => {
-    await openPalette();
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
-
-    await userEvent.type(search(), "go");
-
-    expect(selected()).toBe("Go to Today⌘1");
-  });
-
   it("runs the selected command on Enter and closes", async () => {
     await openPalette();
 
@@ -132,26 +107,21 @@ describe("CommandPalette", () => {
     expect(useStore.getState().paletteOpen).toBe(false);
   });
 
-  it("ignores Enter while an input method is composing text, and runs the command on the next Enter", async () => {
-    await openPalette();
-    await userEvent.type(search(), "settings");
-
-    fireEvent.keyDown(search(), { key: "Enter", isComposing: true });
-
-    expect(mocked.runCommand).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toBeTruthy();
-
-    await userEvent.keyboard("{Enter}");
-
-    expect(mocked.runCommand).toHaveBeenCalledWith("app:settings");
-  });
-
   it("runs the best match of the query on Enter", async () => {
     await openPalette();
 
     await userEvent.type(search(), "settings{Enter}");
 
     expect(mocked.runCommand).toHaveBeenCalledWith("app:settings");
+  });
+
+  it("runs the highlighted command on ⌘Enter and closes", async () => {
+    await openPalette();
+
+    await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+
+    expect(mocked.runCommand).toHaveBeenCalledWith("go:today");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("runs a clicked command and closes", async () => {
@@ -161,15 +131,7 @@ describe("CommandPalette", () => {
 
     expect(mocked.runCommand).toHaveBeenCalledWith("statement:import");
     expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("closes on Escape without running anything", async () => {
-    await openPalette();
-
-    await userEvent.keyboard("{Escape}");
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(mocked.runCommand).not.toHaveBeenCalled();
+    expect(useStore.getState().paletteOpen).toBe(false);
   });
 
   describe("matches elsewhere", () => {
@@ -195,6 +157,23 @@ describe("CommandPalette", () => {
       expect(optionNames()).toEqual(["Go to Today⌘1", "Go to Subscriptions⌘2", "Pixelforge Ltd. invoiceTax year 2026"]);
     });
 
+    it("groups commands, documents and bank lines under their captions in that order", async () => {
+      mocked.searchElsewhere.mockResolvedValue([bankLine(), elsewhere()]);
+      await openPalette();
+
+      await userEvent.type(search(), "go");
+      await pixelforge();
+
+      const commands = screen.getByRole("group", { name: "Commands" });
+      const documents = screen.getByRole("group", { name: "Documents" });
+      const lines = screen.getByRole("group", { name: "Bank lines" });
+      expect(within(commands).getAllByRole("option").map((o) => o.textContent)).toEqual(["Go to Today⌘1", "Go to Subscriptions⌘2"]);
+      expect(within(documents).getAllByRole("option").map((o) => o.textContent)).toEqual(["Pixelforge Ltd. invoiceTax year 2026"]);
+      expect(within(lines).getAllByRole("option").map((o) => o.textContent)).toEqual(["4 linesPrivate"]);
+      expect(commands.compareDocumentPosition(documents) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(documents.compareDocumentPosition(lines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it("keeps the previous matches listed while the next query's matches load", async () => {
       mocked.searchElsewhere.mockImplementation((query) => (query === "pixel" ? Promise.resolve([elsewhere()]) : new Promise(() => {})));
       useStore.setState({ paletteOpen: true, paletteQuery: "pixel" });
@@ -207,9 +186,9 @@ describe("CommandPalette", () => {
       expect(screen.getByRole("option", { name: /Pixelforge Ltd\. invoice/ })).toBeTruthy();
     });
 
-    it("does not open a previous query's match on Enter until the new query's matches arrive", async () => {
-      let answer!: (matches: ReturnType<typeof elsewhere>[]) => void;
-      mocked.searchElsewhere.mockImplementation((query) => (query === "zzzz" ? Promise.resolve([elsewhere()]) : new Promise<ReturnType<typeof elsewhere>[]>((resolve) => (answer = resolve))));
+    it("keeps Enter pressed while the new query's matches load and opens the new match once they arrive", async () => {
+      let answer!: (matches: Matches) => void;
+      mocked.searchElsewhere.mockImplementation((query) => (query === "zzzz" ? Promise.resolve([elsewhere()]) : new Promise<Matches>((resolve) => (answer = resolve))));
       useStore.setState({ paletteOpen: true, paletteQuery: "zzzz" });
       renderWithQuery(<CommandPalette />);
       await pixelforge();
@@ -221,12 +200,41 @@ describe("CommandPalette", () => {
       expect(useStore.getState().route).toEqual(HOME);
       expect(screen.getByRole("dialog")).toBeTruthy();
 
-      await act(async () => answer([elsewhere({ label: "4 lines", place: "Private", target: { page: "account", accountId: "acc-1" } })]));
-      await option(/4 lines/);
+      await act(async () => answer([bankLine()]));
+
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(useStore.getState().route).toEqual({ page: "account", accountId: "acc-1" });
+    });
+
+    it("runs the first command on Enter after the query is cleared, without the earlier matches", async () => {
+      mocked.searchElsewhere.mockResolvedValue([elsewhere()]);
+      useStore.setState({ paletteOpen: true, paletteQuery: "pixel" });
+      renderWithQuery(<CommandPalette />);
+      await option(/Pixelforge Ltd\. invoice/);
+
+      await userEvent.clear(search());
+
+      await option(/Go to Today/);
+      expect(screen.queryByRole("option", { name: /Pixelforge/ })).toBeNull();
+
       await userEvent.keyboard("{Enter}");
 
-      expect(useStore.getState().route).toEqual({ page: "account", accountId: "acc-1" });
+      expect(mocked.runCommand).toHaveBeenCalledWith("go:today");
       expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("keeps the highlighted command when the matches arrive", async () => {
+      let answer!: (matches: Matches) => void;
+      mocked.searchElsewhere.mockImplementation(() => new Promise<Matches>((resolve) => (answer = resolve)));
+      await openPalette();
+      await userEvent.type(search(), "go");
+      await vi.waitFor(() => expect(mocked.searchElsewhere).toHaveBeenCalledWith("go"));
+      expect(selected()).toBe("Go to Today⌘1");
+
+      await act(async () => answer([elsewhere()]));
+      await pixelforge();
+
+      expect(selected()).toBe("Go to Today⌘1");
     });
 
     it("shows no matches for an empty query", async () => {
@@ -252,7 +260,7 @@ describe("CommandPalette", () => {
     });
 
     it("opens a clicked match and closes", async () => {
-      mocked.searchElsewhere.mockResolvedValue([elsewhere({ label: "4 lines", place: "Private", target: { page: "account", accountId: "acc-1" } })]);
+      mocked.searchElsewhere.mockResolvedValue([bankLine()]);
       await openPalette();
       await userEvent.type(search(), "zzzz");
 

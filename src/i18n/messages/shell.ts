@@ -58,9 +58,11 @@ export const shell = both(
     linkCopied: (title: string) => `Copied the link to ${title}`,
     palette: {
       placeholder: "Search commands, documents and bank lines",
-      search: "Search everywhere",
-      commands: "Commands",
+      label: "Search everywhere",
       empty: "Nothing matches",
+      commands: "Commands",
+      documents: "Documents",
+      lines: "Bank lines",
     },
   },
   {
@@ -120,9 +122,11 @@ export const shell = both(
     linkCopied: (title: string) => `Link zu ${title} kopiert`,
     palette: {
       placeholder: "Befehle, Dokumente und Buchungen suchen",
-      search: "Überall suchen",
-      commands: "Befehle",
+      label: "Überall suchen",
       empty: "Keine Treffer",
+      commands: "Befehle",
+      documents: "Dokumente",
+      lines: "Buchungen",
     },
   },
 );

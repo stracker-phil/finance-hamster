@@ -104,7 +104,7 @@ descriptions, bodies and empty-state text wrap.
   figures for numbers.
 - Scale 14 (list rows, body) / 13 (controls, forms) / 11–12 (meta) / 16 (section) / 19 (page title).
 - 8px grid, 24px content margins. Radii: 6 (chips, tiles), 7 (pills, small buttons, menu rows), 8 (sidebar
-  rows, buttons), 10–12 (groups, panels, sheets, popovers), 16 (palette), 50% (dots).
+  rows, buttons), 10–12 (groups, panels, sheets, popovers, the palette), 50% (dots).
 - Traffic lights native inside the sidebar's top strip (`trafficLightPosition`); every empty strip drags the
   window.
 
@@ -168,8 +168,10 @@ needs a typed reason and an "I understand this can't be undone" checkbox. The co
 states say why in few words.
 
 ## Command palette (ADR 0031)
-⌘K; panel 640px, 16px radius, 110px from the top, over `--scrim`; lists commands plus jump targets (tax
-years, accounts, subscriptions, documents); ↑↓ wrap, ↩ runs, Esc closes.
+⌘K; Burrow's `Palette`, placed and sized like a sheet (560px, 12px radius, below the toolbar) through its
+`--palette-*` tokens, over `--scrim`; its rows are menu rows under the captions Commands, Documents and Bank
+lines: the commands, then the documents and bank lines the text matches. ↑↓ wrap, ↩ runs (also while the
+matches load: it waits for them), Esc or a click beside it closes.
 
 ## Settings (ADR 0034)
 Own window in System Settings layout: 190px page list with drag strip and search; page title in the strip,

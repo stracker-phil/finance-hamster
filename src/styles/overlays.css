@@ -8,13 +8,12 @@
 
 .crash h2 { color: inherit; }
 
-/* The command palette (⌘K): a search field over the ranked commands, in a sheet. */
-.sheet.palette {
-  position: relative; inset: auto; z-index: auto; align-items: normal; justify-content: normal;
-  padding: 8px; gap: 4px; background: var(--panel-bg);
-  animation: rise-in var(--motion-slow) var(--ease-out);
-}
-.palette__search { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: var(--text-muted); border-bottom: 1px solid var(--hairline); }
-.palette__search input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--text); }
-.palette__list { flex: 0 0 auto; max-height: 360px; padding: 4px 0 0; }
-.palette__empty { display: block; height: auto; padding: 16px 8px; text-align: center; }
+/* The command palette (⌘K, Burrow's Palette) looks like a sheet with menu rows; placed by the --palette-* tokens
+   in base.css. */
+.palette { animation-duration: var(--motion-base); }
+.palette__panel { gap: 4px; padding: 8px; border: 0; animation-duration: var(--motion-slow); }
+.palette__input { gap: 10px; padding: 0 10px; }
+.palette__list { flex: 0 1 auto; max-height: 360px; padding: 4px 0 0; }
+.palette__caption { padding: 6px 8px 3px; letter-spacing: 0.04em; text-transform: uppercase; }
+.palette__row { padding: 0 8px; border-radius: 7px; }
+.palette__empty { justify-content: center; height: auto; padding: 16px 8px; }

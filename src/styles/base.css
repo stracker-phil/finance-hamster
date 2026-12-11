@@ -7,6 +7,12 @@
   --sheet-inset: 76px 16px 24px;
   --sheet-width: 560px;
   --sheet-drag-height: 58px;
+  --palette-width: var(--sheet-width);
+  --palette-top: 76px;
+  --palette-radius: var(--radius-lg);
+  --palette-input-h: 40px;
+  --palette-input-fs: 15px;
+  --palette-row-h: var(--menu-row-h);
 }
 
 /* Unlayered, so the focus outline stays on controls whose Burrow rule draws a ring instead. */
