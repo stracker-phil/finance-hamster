@@ -1,167 +1,163 @@
-//! The menu bar: macOS's standard items around the bus commands (ADR 0032). A menu item's id is its
-//! command id, so choosing it runs the command.
+//! The menu bar (ADR 0032): macOS's standard items around the bus commands, written as Burrow's `MenuSpec`s
+//! and put up through its `MenuBar`. A menu item's id is its command id, so choosing it runs the command. Each
+//! item carries its command's default key; the owner's own keys (`commands::keys`) win.
 
-use burrow_tauri::menu::menu_accelerator;
-use tauri::menu::{AboutMetadata, Menu, MenuEvent, MenuItemBuilder, Submenu, SubmenuBuilder};
-use tauri::{AppHandle, Wry};
+use burrow_core::keybindings::KeyDefaults;
+use burrow_tauri::menu::{Entry, Item, MenuBar, MenuSpec, Native, plan};
+use tauri::menu::MenuEvent;
+use tauri::{AppHandle, Manager};
 
 use crate::commands;
-use crate::commands::keys::Keybindings;
-use crate::i18n::Text;
 use crate::tr;
 
-/// The app's own menus, each a list of groups of command ids with a separator between groups.
-const MENUS: &[(Text, &[&[&str]])] = &[
-    (
-        Text::new("View", "Darstellung"),
-        &[&["palette:open", "filter:focus"], &["view:payslips"]],
-    ),
-    (
-        Text::new("Go", "Gehe zu"),
-        &[
-            &[
-                "go:today",
-                "go:subscriptions",
-                "go:statements",
-                "go:documents",
-                "go:review",
-            ],
-            &[
-                "go:year:newest",
-                "go:year:second",
-                "go:year:third",
-                "go:year:fourth",
-                "go:year:fifth",
-            ],
-            &["go:back", "go:forward"],
-        ],
-    ),
-    (
-        Text::new("Tax Year", "Steuerjahr"),
-        &[
-            &["year:export"],
-            &["year:categories", "year:ruleset"],
-            &["year:log", "year:archive", "year:snapshot"],
-            &["year:close", "year:reopen"],
-        ],
-    ),
-];
-
-const FILE: &[&[&str]] = &[&[
-    "statement:import",
-    "document:add",
-    "payslip:add",
-    "other:add",
-    "subscription:new",
-]];
-
-const HELP: &[&[&str]] = &[&["app:logs", "app:data"]];
-
-type Builder<'a> = SubmenuBuilder<'a, Wry, AppHandle>;
-
-fn with_command<'a>(
-    app: &'a AppHandle,
-    keys: &Keybindings,
-    builder: Builder<'a>,
-    id: &str,
-) -> tauri::Result<Builder<'a>> {
-    let Some(title) = commands::title(id) else {
-        log::warn!("The menu names an unknown command {id}");
-        return Ok(builder);
-    };
-    let mut item = MenuItemBuilder::with_id(id, title.get());
-    if let Some(accelerator) = keys
-        .effective(id)
-        .and_then(|binding| menu_accelerator(&binding))
-    {
-        item = item.accelerator(accelerator);
-    }
-    Ok(builder.item(&item.build(app)?))
+fn label(id: &'static str) -> &'static str {
+    commands::title(id).map_or(id, |title| title.get())
 }
 
-fn with_groups<'a>(
-    app: &'a AppHandle,
-    keys: &Keybindings,
-    mut builder: Builder<'a>,
-    groups: &[&[&str]],
-) -> tauri::Result<Builder<'a>> {
-    for (i, group) in groups.iter().enumerate() {
-        if i > 0 {
-            builder = builder.separator();
-        }
-        for id in *group {
-            builder = with_command(app, keys, builder, id)?;
-        }
-    }
-    Ok(builder)
+fn item(id: &'static str) -> Entry {
+    Item::new(label(id), id).into()
 }
 
-fn submenu(
-    app: &AppHandle,
-    keys: &Keybindings,
-    title: Text,
-    groups: &[&[&str]],
-) -> tauri::Result<Submenu<Wry>> {
-    with_groups(app, keys, SubmenuBuilder::new(app, title.get()), groups)?.build()
+fn keyed(id: &'static str, key: &str) -> Entry {
+    Item::new(label(id), id).key(key).into()
 }
 
-fn app_menu(app: &AppHandle, keys: &Keybindings) -> tauri::Result<Submenu<Wry>> {
-    let about = AboutMetadata {
-        name: Some(crate::APP_NAME.to_string()),
-        ..AboutMetadata::default()
-    };
+/// The menu bar in the Mac order: Hamster, File, Edit, View, Go, Tax Year, Window, Help.
+pub fn menus() -> Vec<MenuSpec> {
     let name = crate::APP_NAME;
-    let builder = SubmenuBuilder::new(app, name)
-        .about_with_text(tr!("About {name}", "Über {name}"), Some(about))
-        .separator();
-    with_command(app, keys, builder, "app:settings")?
-        .separator()
-        .services_with_text(tr!("Services", "Dienste"))
-        .separator()
-        .hide_with_text(tr!("Hide {name}", "{name} ausblenden"))
-        .hide_others_with_text(tr!("Hide Others", "Andere ausblenden"))
-        .show_all_with_text(tr!("Show All", "Alle einblenden"))
-        .separator()
-        .quit_with_text(tr!("Quit {name}", "{name} beenden"))
-        .build()
+    vec![
+        MenuSpec::grouped(
+            name,
+            [
+                vec![Native::About.with_text(tr!("About {name}", "Über {name}"))],
+                vec![keyed("app:settings", "Mod+,")],
+                vec![Native::Services.with_text(tr!("Services", "Dienste"))],
+                vec![
+                    Native::Hide.with_text(tr!("Hide {name}", "{name} ausblenden")),
+                    Native::HideOthers.with_text(tr!("Hide Others", "Andere ausblenden")),
+                    Native::ShowAll.with_text(tr!("Show All", "Alle einblenden")),
+                ],
+                vec![Native::Quit.with_text(tr!("Quit {name}", "{name} beenden"))],
+            ],
+        ),
+        MenuSpec::grouped(
+            tr!("File", "Ablage"),
+            [
+                vec![
+                    keyed("statement:import", "Mod+I"),
+                    keyed("document:add", "Mod+O"),
+                    item("payslip:add"),
+                    item("other:add"),
+                    keyed("subscription:new", "Mod+N"),
+                ],
+                vec![Native::CloseWindow.with_text(tr!("Close Window", "Fenster schließen"))],
+            ],
+        ),
+        MenuSpec::grouped(
+            tr!("Edit", "Bearbeiten"),
+            [
+                vec![
+                    keyed("edit:undo", "Mod+Z"),
+                    keyed("edit:redo", "Mod+Shift+Z"),
+                ],
+                vec![
+                    Native::Cut.with_text(tr!("Cut", "Ausschneiden")),
+                    Native::Copy.with_text(tr!("Copy", "Kopieren")),
+                    Native::Paste.with_text(tr!("Paste", "Einsetzen")),
+                    Native::SelectAll.with_text(tr!("Select All", "Alles auswählen")),
+                ],
+                vec![keyed("edit:copy-link", "Mod+Alt+C")],
+            ],
+        ),
+        MenuSpec::grouped(
+            tr!("View", "Darstellung"),
+            [
+                vec![
+                    keyed("palette:open", "Mod+K"),
+                    keyed("filter:focus", "Mod+F"),
+                ],
+                vec![keyed("view:payslips", "Mod+Alt+L")],
+            ],
+        ),
+        MenuSpec::grouped(
+            tr!("Go", "Gehe zu"),
+            [
+                vec![
+                    keyed("go:today", "Mod+1"),
+                    keyed("go:subscriptions", "Mod+2"),
+                    keyed("go:statements", "Mod+3"),
+                    keyed("go:documents", "Mod+4"),
+                    item("go:review"),
+                ],
+                vec![
+                    keyed("go:year:newest", "Mod+5"),
+                    keyed("go:year:second", "Mod+6"),
+                    keyed("go:year:third", "Mod+7"),
+                    keyed("go:year:fourth", "Mod+8"),
+                    keyed("go:year:fifth", "Mod+9"),
+                ],
+                vec![keyed("go:back", "Mod+["), keyed("go:forward", "Mod+]")],
+            ],
+        ),
+        MenuSpec::grouped(
+            tr!("Tax Year", "Steuerjahr"),
+            [
+                vec![keyed("year:export", "Mod+E")],
+                vec![item("year:categories"), item("year:ruleset")],
+                vec![
+                    item("year:log"),
+                    item("year:archive"),
+                    item("year:snapshot"),
+                ],
+                vec![item("year:close"), item("year:reopen")],
+            ],
+        ),
+        MenuSpec::grouped(
+            tr!("Window", "Fenster"),
+            [
+                vec![
+                    Native::Minimize.with_text(tr!("Minimize", "Im Dock ablegen")),
+                    Native::Maximize.with_text(tr!("Zoom", "Zoomen")),
+                ],
+                vec![
+                    Native::BringAllToFront
+                        .with_text(tr!("Bring All to Front", "Alle nach vorne bringen")),
+                ],
+            ],
+        ),
+        MenuSpec::grouped(
+            tr!("Help", "Hilfe"),
+            [vec![item("app:logs"), item("app:data")]],
+        ),
+    ]
 }
 
-pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let keys = commands::keys::keybindings();
-    let app_menu = app_menu(app, keys)?;
-    let file = with_groups(
-        app,
-        keys,
-        SubmenuBuilder::new(app, tr!("File", "Ablage")),
-        FILE,
-    )?
-    .separator()
-    .close_window_with_text(tr!("Close Window", "Fenster schließen"))
-    .build()?;
-    let edit = SubmenuBuilder::new(app, tr!("Edit", "Bearbeiten"));
-    let edit = with_command(app, keys, edit, "edit:undo")?;
-    let edit = with_command(app, keys, edit, "edit:redo")?
-        .separator()
-        .cut_with_text(tr!("Cut", "Ausschneiden"))
-        .copy_with_text(tr!("Copy", "Kopieren"))
-        .paste_with_text(tr!("Paste", "Einsetzen"))
-        .select_all_with_text(tr!("Select All", "Alles auswählen"))
-        .separator();
-    let edit = with_command(app, keys, edit, "edit:copy-link")?.build()?;
-    let window = SubmenuBuilder::new(app, tr!("Window", "Fenster"))
-        .minimize_with_text(tr!("Minimize", "Im Dock ablegen"))
-        .maximize_with_text(tr!("Zoom", "Zoomen"))
-        .separator()
-        .bring_all_to_front_with_text(tr!("Bring All to Front", "Alle nach vorne bringen"))
-        .build()?;
-    let mut menus: Vec<Submenu<Wry>> = vec![app_menu, file, edit];
-    for (title, groups) in MENUS {
-        menus.push(submenu(app, keys, *title, groups)?);
-    }
-    menus.push(window);
-    menus.push(submenu(app, keys, Text::new("Help", "Hilfe"), HELP)?);
-    let refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = menus.iter().map(|m| m as _).collect();
-    Menu::with_items(app, &refs)
+/// Each menu command's default key, from the menu items.
+pub fn default_keys() -> KeyDefaults {
+    KeyDefaults::new(
+        menus()
+            .into_iter()
+            .flat_map(|menu| menu.entries)
+            .filter_map(|entry| match entry {
+                Entry::Item(item) => Some((item.command, item.key)),
+                _ => None,
+            }),
+    )
+}
+
+/// Puts the menu bar up; called once from `setup`, on the main thread.
+pub fn show_first(app: &AppHandle) {
+    app.manage(MenuBar::new());
+    refresh(app);
+}
+
+/// Shows the menus again, in the current language and with the owner's current keys.
+pub fn refresh(app: &AppHandle) {
+    let bar = app.state::<MenuBar>();
+    let turn = bar.begin();
+    let overrides = commands::keys::keybindings().overrides();
+    let plan = plan(&menus(), &commands::bus().available(app), &overrides);
+    bar.show(app, turn, plan);
 }
 
 /// Runs the command a menu item names; macOS's own items never reach here.
@@ -171,11 +167,3 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
 
 #[cfg(test)]
 mod tests;
-
-/// Builds the menu bar again, so changed shortcuts take effect.
-pub fn refresh(app: &AppHandle) {
-    match build(app).and_then(|menu| app.set_menu(menu)) {
-        Ok(_) => {}
-        Err(e) => log::warn!("Couldn't rebuild the menu bar: {e}"),
-    }
-}

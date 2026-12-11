@@ -3,6 +3,7 @@
 ## Status
 
 Accepted (2026-11-13). Inherited from the family catalog (app-blueprint: `menu-bar-updated-in-place`); reference implementation: Taskboard (commit "Switch views instantly; update menus in place").
+Changed 2026-12-11: Burrow's `menu` module does it; Hamster writes its menus as `MenuSpec`s.
 
 ## Context
 
@@ -16,4 +17,5 @@ The menu bar is built once and updated with `set_enabled`/`set_checked`; it is r
 
 ## Consequences
 
-- The menu module remembers what it built.
+- Burrow's `MenuBar` remembers the `Plan` it showed; `menu::refresh` plans the table (`menu::menus`) against the
+  bus and the owner's keys and hands it to `MenuBar::show`.

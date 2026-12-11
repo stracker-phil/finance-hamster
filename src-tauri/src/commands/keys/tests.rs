@@ -56,6 +56,21 @@ fn without_a_file_every_command_keeps_its_default() {
     }
 }
 
+#[test]
+fn overrides_hold_the_set_keys_and_the_cleared_ones_as_null() {
+    let dir = temp_config_dir();
+    let keys = keys(dir.path());
+    assert!(keys.overrides().is_empty());
+
+    keys.set("go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    keys.set("edit:undo", None).unwrap();
+
+    assert_eq!(
+        serde_json::to_value(keys.overrides()).unwrap(),
+        json!({ "go:today": "Mod+Alt+T", "edit:undo": null })
+    );
+}
+
 fn corrupt_copies(dir: &Path) -> Vec<std::path::PathBuf> {
     std::fs::read_dir(dir)
         .unwrap()

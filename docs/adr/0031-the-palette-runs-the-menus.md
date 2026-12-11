@@ -10,7 +10,7 @@ Accepted (2026-11-13). Inherited from the family catalog (app-blueprint: `palett
 
 ## Decision
 
-⌘K lists every enabled menu-bar item from the `MENUS` table (`menu_commands`), menus components offer while on screen (`usePaletteMenu`), Settings pages and jump targets (tax years, accounts, subscriptions). Ranked on the page: prefix, word start, every word, letters in order.
+⌘K lists every enabled menu-bar item from the menu table (`menu::menus`), menus components offer while on screen (`usePaletteMenu`), Settings pages and jump targets (tax years, accounts, subscriptions). Ranked on the page: prefix, word start, every word, letters in order.
 
 - Rejected: A separate palette list.
 

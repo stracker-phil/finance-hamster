@@ -58,7 +58,6 @@ pub fn start(
                 launch::hold(webview.app_handle());
             }
         })
-        .menu(crate::menu::build)
         .on_menu_event(crate::menu::on_event)
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. }
@@ -85,6 +84,7 @@ pub fn start(
         })
         .setup(move |app| {
             log::info!("Hamster {} started", env!("CARGO_PKG_VERSION"));
+            crate::menu::show_first(app.handle());
             crate::rates::load(&crate::config_dir());
             crate::integrity::check_in_background(app.handle().clone());
             start_reminders(app.handle().clone());

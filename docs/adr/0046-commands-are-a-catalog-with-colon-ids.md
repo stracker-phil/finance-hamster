@@ -6,7 +6,8 @@ Accepted (2026-11-13). Inherited from the family catalog (app-blueprint: `comman
 option); reference: DataBee ADR 0036, Taskboard ADR 0012.
 Changed 2026-11-15: the full bus of 0008 became the catalog, and page keys are no longer rebindable; links
 moved to ADR 0087.
-Changed 2026-12-11: the catalog runs on Burrow's command bus and keybindings store (family decision D5).
+Changed 2026-12-11: the catalog runs on Burrow's command bus and keybindings store (family decision D5);
+default keys moved from the registrations to the menu items.
 
 ## Context
 
@@ -19,10 +20,11 @@ choices.
 
 - The catalog is registered on Burrow's `CommandBus<AppHandle, AppError, Text>` (`commands::bus()`): each
   command has its colon id, a title in both languages (Hamster's `Text`, so a missing translation does not
-  compile), its default key as meta, and its work: page commands go to the main window, `app:settings` opens
+  compile) and its work: page commands go to the main window, `app:settings` opens
   Settings, and actions that work with the window hidden (Help → Open Log Folder and Show Data Folder) run in
   Rust. Menus, the palette, shortcuts and `hamster run <id>` run commands by id. Links never run a command
-  (ADR 0087).
+  (ADR 0087). A command's default key sits on its menu item (`menu::menus`), the table Burrow's
+  `KeyDefaults` is built from.
 - The owner's keys live in Burrow's `KeybindingsStore` (`keybindings.json`, stored as `Mod+Shift+K`; an older
   file in accelerator spelling loads as it is and is rewritten with the first edit). Hamster's rules sit on top:
   a key needs ⌘, ⌃ or ⌥ and must fit on a menu item (so ⌥ alone is refused), and a key another command holds

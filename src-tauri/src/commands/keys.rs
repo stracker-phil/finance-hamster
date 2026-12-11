@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
 use burrow_core::keybindings::{KeyEdit, KeybindingsStore};
-use burrow_core::keys::{Chord, binding_label};
+use burrow_core::keys::{Chord, KeyOverrides, binding_label};
 use burrow_tauri::menu::{KeyRefusal, menu_accelerator};
 use serde::Serialize;
 use ts_rs::TS;
@@ -103,6 +103,11 @@ impl Keybindings {
     /// The shortcut a command has now in stored form (`Mod+Shift+K`); None when it has none.
     pub fn effective(&self, id: &str) -> Option<String> {
         self.store.effective(id, defaults())
+    }
+
+    /// The owner's shortcuts by command id, null for a command they left without one.
+    pub fn overrides(&self) -> KeyOverrides {
+        self.store.overrides()
     }
 
     pub fn is_custom(&self, id: &str) -> bool {
