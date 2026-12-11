@@ -91,7 +91,8 @@ before the filter field, so the field and + New keep their place on every page.
 - Controls keep their size: state shows by color and outline, never an added icon or text; buttons that only
   sometimes apply keep their slot, invisible.
 - Hovering never moves anything: hover changes color only, never layout, scroll position or order.
-- Nothing jumps, things move: fade in (CSS), glide (`useListGlide`). Hamster's variation: a disclosure (Ended
+- Nothing jumps, things move: fade in (CSS), glide (Burrow's `useListGlide`, which moves the toast stack inside
+  Burrow's `Toasts`; no Hamster list re-sorts while open, so none glides). Hamster's variation: a disclosure (Ended
   subscriptions, hidden categories, a Kennzahl's "+ Add" row, a document's More and History) opens at once and
   its rows fade in; its height does not animate (`useHeightGlide` is not used).
 - Stable in time too: a view of one entity is keyed by it; the palette keeps the previous matches while the next
@@ -164,8 +165,8 @@ One host per window (Burrow's `TooltipHost`): it moves every `title` to `data-to
 binding.
 
 ## Overlays inside a window
-Burrow's overlays (`Modal`, `confirm`, `Toasts`, `TooltipHost`, `Popover`, `ErrorBoundary`), through Hamster's
-wrappers in `src/components/` that pass the texts. Toasts bottom right, newest on top, self-dismissing (success 2.5s,
+Burrow's overlays: `Modal`, `confirm`, `Toasts` and `ErrorBoundary` through Hamster's wrappers in
+`src/components/` that pass the texts (ADR 0121); `TooltipHost` and `Popover`, which have no texts of their own, directly. Toasts bottom right, newest on top, self-dismissing (success 2.5s,
 info 4s, error 8s, with an action such as Undo 10s; the time runs only while the window shows; the same plain
 message again counts up, ×3); a dismissed toast keeps its slot while the pointer is over the stack, and the stack closes up,
 gliding, once it leaves. Errors read "Something went wrong" with Details, which open above the message line. Every saved change that can be undone says what changed,

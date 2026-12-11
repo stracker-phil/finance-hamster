@@ -50,7 +50,8 @@ step.
 - Only `src/api` is mocked, with `createApiMock()` (`src/test/apiMock.ts`, Burrow's `mockApi` over Hamster's defaults); a test fires Rust's events through its `events` hub (Burrow's `createEventHub`); fixtures in `src/test/`.
 - Testing Library queries by role or text, `userEvent` for interactions.
 - Guards: `src/test/boundary.test.ts` (Tauri imports only in `api.ts` files), `src/styles/colors.test.ts`
-  (no color literal outside the palettes, matching palettes), `src/styles/contrast.test.ts`.
+  (no color literal outside the palettes, matching palettes), `src/styles/contrast.test.ts` (Burrow's `contrastRatio`),
+  `src/styles/scrollRules.test.ts` (Burrow's `scrollRuleProblems` over every stylesheet).
 
 ## Demo data
 

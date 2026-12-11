@@ -21,7 +21,7 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0009](0009-cli-asks-the-running-app.md) | The CLI asks the running app | Accepted (2026-11-13) |
 | [0011](0011-sibling-apps-talk-through-the-cli.md) | Sibling apps talk through the CLI | Accepted (2026-11-13) |
 | [0012](0012-one-sqlite-file-through-rusqlite.md) | One SQLite file through rusqlite, PDFs as plain files beside it | Accepted (2026-11-13) |
-| [0013](0013-json-stores-repair-on-load.md) | JSON stores repair themselves on load | Accepted (2026-11-13) |
+| [0013](0013-json-stores-repair-on-load.md) | JSON stores repair themselves on load | Accepted (2026-11-13); changed 2026-12-11 |
 | [0014](0014-reads-go-through-tanstack-query.md) | Reads go through TanStack Query | Accepted (2026-11-13) |
 | [0015](0015-undo-runs-ops-with-inverses.md) | Undo runs ops with inverses | Accepted (2026-11-13) |
 | [0017](0017-hardened-runtime-strict-csp-and-no-navigation.md) | Hardened runtime, strict CSP and no navigation | Accepted (2026-11-13); changed 2026-11-28 |
@@ -38,7 +38,7 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0028](0028-motion-and-stable-controls.md) | Motion tokens and stable controls | Accepted (2026-11-13) |
 | [0029](0029-tooltip-host.md) | One tooltip host per window | Accepted (2026-11-13) |
 | [0030](0030-menus-are-drawn-in-the-page.md) | Menus are drawn in the page | Accepted (2026-11-13) |
-| [0031](0031-the-palette-runs-the-menus.md) | The palette runs the menus | Accepted (2026-11-13) |
+| [0031](0031-the-palette-runs-the-menus.md) | The palette runs the menus | Accepted (2026-11-13); changed 2026-12-11 |
 | [0032](0032-the-menu-bar-is-updated-in-place.md) | The menu bar is updated in place | Accepted (2026-11-13) |
 | [0033](0033-keyboard-first.md) | Keyboard first | Accepted (2026-11-13) |
 | [0034](0034-settings-window.md) | Settings is a window of its own | Accepted (2026-11-13) |
@@ -106,3 +106,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0118](0118-subscriptions-without-bank-text-and-with-notes.md) | Subscriptions without bank text, and with notes | Accepted (2026-12-10) |
 | [0119](0119-logs-carry-no-content.md) | Logs carry no content | Accepted (2026-12-11) |
 | [0120](0120-tools-run-through-one-helper.md) | Tools run through one helper | Accepted (2026-12-11) |
+| [0121](0121-burrow-components-with-texts-are-wrapped.md) | Burrow components with texts take them from Hamster's i18n | Accepted (2026-12-11) |

@@ -213,10 +213,47 @@ Frontend (`src/`):
 | `i18n/` | `en.ts` and `de.ts` (typed as the English catalog), `useT()` in components, `t()` elsewhere; `useLook` sets the language from the settings (ADR 0050) |
 | `settings/`, `windows/settings/` | the Settings window on Burrow's Settings kit: `SettingsApp` holds the page and the row to reveal (Burrow's `resolveSettingsTarget` for `?page=` and `open_settings`) and puts the profile into `navFooter`; `pages/index.tsx` builds Burrow's `SettingsPage` array (titles follow the language, the other language's titles are `keywords`); the pages on Burrow's blocks, fields and default pages (`AboutPage`, `AppearanceRow`, `AccentRow`, `StatusValue`, `ShortcutsPage` with `refuse` from `keybinding_check`, holders from the command list and `menu_keys_pause` while recording; the fixed page keys stay Hamster's groups under one `SettingsFilter`); `RulesPage` with `RuleSheet` and `VendorsPage` filter with `SettingsFilter`, keeping the list's order (Burrow's `matching`); a page may have a `detail` one level down (`<page id>/<detail id>`, opened from a `DrillRow`), such as `RulesYearPage` under `TaxRulesPage` |
 | `components/` | `MenuHost` (wraps Burrow's, once per window, named in the window's language; ADR 0030: Burrow's `openMenu` opens the one in-page menu, which is cut out of the native PDF preview while open, and Burrow's `PopUpButton` stands in place of every `<select>`, which ESLint forbids), `PdfPreview` (the placeholder the native preview follows), `Stepper` (`‹ text ›` with ←/H/P and →/L/N, `STEP_KEYS`; `YearStepper` and `documents/DocumentStepper` are built on it; `DocumentStepper` fetches `queries/neighbours`' sequence once per visit, finds the current id in it and prefetches the neighbours' detail queries), the wrappers over Burrow's overlays, each passing `useT()` texts: `Modal` (Burrow `Modal`, a press beside the sheet leaves it open unless `dismissOnScrim`), `ConfirmSheet` (`confirm`, `ConfirmSheet`, `ConfirmHost`, all kept open on a press beside them), `Toasts`, `ErrorBoundary` (logs the crash); Burrow's `Popover` and `TooltipHost` are used as they are; `icons.tsx` (lucide icons by role) |
-| `lib/` | `fieldSave.tsx` (`useFieldSave`: every form that saves one field at a time; a change shows its Undo toast, an error for a field the form renders waits under it with the text kept, any other error is a toast; `commitField`, the same for one field on Burrow's `useDraft`, which keeps a refused value with Rust's message; `refusalOf`, a setting's refusal for Burrow's fields; `FieldError`, the shared `NoteField`; ADR 0063), `segments.ts` (`segmentsOf`: a `SegmentedControl`'s options and labels from Rust's option lists), `undoToast.ts` (`undoToast`, `undoChange`, `showError`: every error toast, which logs the error's kind; toasts are Burrow's `toast`), `pdfCover.ts` (overlays over the native preview, ADR 0057: `usePdfCovers` reads Burrow's overlay registry, `useOverlays`, and `coversOf` turns it into what Rust is told: a sheet or the palette hides the preview, menus, popovers, toasts and tooltips are cut out; Burrow's `MenuHost` registers itself, Hamster's own overlays (the header's Elsewhere menu, `LinePicker`) join the registry with `useOverlay`), `theme.ts` (scheme and accent on `<html>`), `motion.ts` (`useListGlide`: rows glide to their new place; the toast stack glides from its bottom edge) |
+| `lib/` | `fieldSave.tsx` (`useFieldSave`: every form that saves one field at a time; a change shows its Undo toast, an error for a field the form renders waits under it with the text kept, any other error is a toast; `commitField`, the same for one field on Burrow's `useDraft`, which keeps a refused value with Rust's message; `refusalOf`, a setting's refusal for Burrow's fields; `FieldError`, the shared `NoteField`; ADR 0063), `segments.ts` (`segmentsOf`: a `SegmentedControl`'s options and labels from Rust's option lists), `undoToast.ts` (`undoToast`, `undoChange`, `showError`: every error toast, which logs the error's kind; toasts are Burrow's `toast`), `pdfCover.ts` (overlays over the native preview, ADR 0057: `usePdfCovers` reads Burrow's overlay registry, `useOverlays`, and `coversOf` turns it into what Rust is told: a sheet or the palette hides the preview, menus, popovers, toasts and tooltips are cut out; Burrow's `MenuHost` registers itself, Hamster's own overlays (the header's Elsewhere menu, `LinePicker`) join the registry with `useOverlay`), `oneAtATime.ts` (`useOneAtATime`: one write at a time per action), `clipboard.ts` (`copyText`), `selection.ts` (`selectedIn`), `targets.ts` (`routeOf`: the page a search match leads to), `accountTone.ts` (an account tile's color class); scheme and accent on `<html>` are Burrow's `applyAppearance` (`main.tsx`, `windows/settings/main.tsx`) and `useAppearance` (`queries/useLook.ts`) |
 | `styles/` | `index.ts` (the cascade: palettes, accents, Burrow's shared `@burrow/ui/styles.css` in its `burrow` layer, then Hamster's own sheets), `palettes/` (every color, light and dark), accents, base (Hamster's metrics on Burrow's tokens), controls and overlays (where Hamster's look differs from Burrow's), shell, settings, statements, rules, review, documents, year, subscriptions, today |
-| `test/` | `createApiMock`, the module boundary test |
+| `test/` | `createApiMock` (Burrow's `mockApi` and `createEventHub` from `@burrow/ui/testing`), the module boundary test |
 | `assets/` | `hamster.svg`, the mascot of Today's "You're up to date" |
+
+## Burrow modules
+
+Shared code comes from Burrow, pinned by tag `v0.9.1` (`src-tauri/Cargo.toml`: `burrow-core`, `burrow-tauri`;
+`package.json`: `@burrow/ui`), never copied. Hamster keeps a module of its own only where it adds texts in both
+languages, Hamster's rules or Hamster's data on top.
+
+Rust:
+
+| Burrow module | Hamster's side |
+|---|---|
+| `burrow_core::lock` | `MutexExt`/`RwLockExt` everywhere (ADR 0005) |
+| `burrow_core::fs`, `burrow_core::json_file` | `store/mod.rs` (`write_private_file`, `write_file_atomically`); `JsonFile` under `settings`, `profiles`, `reminders::sent`, `state.rs`; `SaveError` worded in `error.rs` |
+| `burrow_core::instance`, `burrow_core::ipc` | `instance.rs` (`forward_or_lock`, the profile CLI alone), `ipc/` (Hamster's `IpcMessage`, `IpcError`), `remote/` (the `Handler`), `app::start_ipc` |
+| `burrow_core::launch` | `launch.rs` (`LaunchEvent` through `LaunchQueue`) |
+| `burrow_core::bus`, `burrow_core::keybindings`, `burrow_core::keys` | `commands/mod.rs` (`CommandBus` with `Text` titles, `KeyDefaults`), `commands/keys.rs` (`KeybindingsStore` plus Hamster's key rules); `BusError`, `KeyError` worded in `error.rs` |
+| `burrow_tauri::menu` | `menu/mod.rs` (`MenuSpec`s, `MenuBar`, `plan_with`); `KeyRefusal` worded in `error.rs` |
+| `burrow_tauri::settings_window` | `window/settings.rs` (`retitle`, `bring_to_front`) |
+| `burrow_tauri::log`, `burrow_core::log_text` | `app.rs` registers the plugins; `after_logging` opens the profile (ADR 0119) |
+| `burrow_tauri::navigation` | `guard()`, registered in `app.rs` (ADR 0017) |
+| `burrow_tauri::dev` | `dev/` (`PREFIX`, Hamster's own hooks) |
+| `burrow_core::process`, `burrow_core::paths`, `burrow_core::no_network` | `platform/archive.rs`, `platform/browser.rs`, `handlers.rs` (ADR 0120); `tilde` in `handlers.rs`; `tests/no_network.rs` (ADR 0117) |
+
+Frontend (`@burrow/ui`, `@burrow/ui/query`, `@burrow/ui/testing`, `@burrow/ui/styles.css`):
+
+| Burrow module | Hamster's side |
+|---|---|
+| styles, theme | `styles/index.ts` (the `burrow` layer below Hamster's sheets), the palettes on `PALETTE_TOKENS`; `applyAppearance`, `useAppearance` (ADR 0026) |
+| modal, toasts, error, menu host | the wrappers in `components/`: `Modal`, `ConfirmSheet` (`confirm`, `ConfirmHost`), `Toasts`, `ErrorBoundary`, `MenuHost` (ADR 0121) |
+| palette, rank | `palette/CommandPalette.tsx` on `Palette` and `ranked` (ADR 0121) |
+| settings kit | `windows/settings/SettingsApp.tsx` on `SettingsWindow`; the pages in `settings/pages/` on its blocks, fields and default pages, each passing `useT()` texts (ADR 0121) |
+| menu, segmented, popover, tooltip | `openMenu`, `PopUpButton`, `SegmentedControl` (options from `lib/segments.ts`), `Popover`, `TooltipHost`, used directly: they draw only the texts they are given |
+| overlay | `lib/pdfCover.ts` (`useOverlays`), `useOverlay` for Hamster's own overlays (ADR 0057) |
+| commands, keys | `commands/pageCommands.ts`, `commands/pageKeys.ts`, `shell/useWindowKeys.ts` (page commands, `installPageKeys`, `keyVerdict`, `chordLabel`) |
+| launch | `state/useAppEvents.ts` (`useLaunchEvents`) |
+| query | `queries/queryClient.ts` (`createQueryClient`), `queries/useEvents.ts` (`invalidateEvent`, `catchUpOnShow`; ADR 0014) |
+| testing | `test/apiMock.ts` (`mockApi`, `createEventHub`) |
 
 ## Webview hardening
 

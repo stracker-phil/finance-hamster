@@ -5,11 +5,11 @@ use it, see the [project README](../README.md).
 
 | Page | Covers |
 |---|---|
-| [architecture.md](architecture.md) | Design rules, process model, data, repository map, webview hardening |
+| [architecture.md](architecture.md) | Design rules, process model, data, repository map, Burrow modules, webview hardening |
 | [ux.md](ux.md) | Design language: window, tokens, type, metrics, menus, tooltips, motion, Settings, keys |
 | [testing.md](testing.md) | Unit and integration tests, the test agents, the demo seed, scripts that drive the app, signing |
 | [finanzonline.md](finanzonline.md) | FinanzOnline's L1 form: its tabs, headings and Kennzahlen in order, as the FinanzOnline view follows them |
-| [adapting.md](adapting.md) | Identity (names, ids, paths), network hosts, platform-specific code, conventions to keep |
+| [adapting.md](adapting.md) | Family catalog and Burrow tag, identity (names, ids, paths), network hosts, platform-specific code, conventions to keep |
 | [adr/](adr/README.md) | Architecture decision records: why the design is the way it is |
 
 Pages for each layer and feature are added with the code they describe, in the same commit.
