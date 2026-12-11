@@ -313,11 +313,11 @@ fn settings_from(fields: Fields) -> Settings {
     let mut kept = fields_of(&Settings::default());
     for (key, value) in fields {
         let mut candidate = kept.clone();
-        candidate.insert(key, value);
+        candidate.insert(key.clone(), value);
         match serde_json::from_value::<Settings>(Value::Object(candidate.clone())) {
             Ok(_) => kept = candidate,
-            Err(e) => {
-                log::warn!("A setting has a value Hamster doesn't know ({e}); using its default")
+            Err(_) => {
+                log::warn!("The setting {key} has a value Hamster doesn't know; using its default")
             }
         }
     }

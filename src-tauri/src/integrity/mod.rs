@@ -85,7 +85,7 @@ pub fn check_in_background(app: tauri::AppHandle) {
                     let _ = app.emit(crate::events::FILES_CHECKED, ());
                 }
             }
-            Err(e) => log::warn!("Couldn't check the stored files: {e}"),
+            Err(e) => log::warn!("Couldn't check the stored files: {:?}", e.kind()),
         }
     });
 }

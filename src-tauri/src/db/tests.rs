@@ -71,6 +71,46 @@ fn the_database_reports_the_folder_it_was_opened_in() {
     assert_eq!(db.dir(), dir.path());
 }
 
+fn mode_of(path: PathBuf) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+#[test]
+fn the_database_and_its_wal_files_are_readable_by_the_owner_only() {
+    let (dir, db) = open();
+    db.write(insert("a", "Rent", 1250), Source::Ui).unwrap();
+
+    for suffix in ["", "-wal", "-shm"] {
+        let name = format!("{FILE_NAME}{suffix}");
+        assert_eq!(mode_of(dir.path().join(&name)), 0o600, "{name}");
+    }
+}
+
+#[test]
+fn an_existing_database_file_is_narrowed_to_the_owner_on_open() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_config_dir();
+    let path = dir.path().join(FILE_NAME);
+    std::fs::write(&path, b"").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    let _db = Db::open(dir.path()).unwrap();
+
+    assert_eq!(mode_of(path), 0o600);
+}
+
+#[test]
+fn the_connection_syncs_in_normal_mode() {
+    let (_dir, db) = open();
+
+    let synchronous: i64 = db
+        .read(|conn| Ok(conn.query_row("PRAGMA synchronous", [], |r| r.get(0))?))
+        .unwrap();
+
+    assert_eq!(synchronous, 1);
+}
+
 #[test]
 fn an_op_keeps_its_label_and_changes() {
     let change = Change::insert("things", &thing("a", "Rent", 100)).unwrap();

@@ -128,3 +128,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0116](0116-coming-up-lists-only-charges-ahead.md) | Coming up lists only charges ahead | Accepted (2026-12-04) |
 | [0117](0117-fetched-ecb-reference-rates.md) | Fetched ECB reference rates | Accepted (2026-12-04) |
 | [0118](0118-subscriptions-without-bank-text-and-with-notes.md) | Subscriptions without bank text, and with notes | Accepted (2026-12-10) |
+| [0119](0119-logs-carry-no-content.md) | Logs carry no content | Accepted (2026-12-11) |

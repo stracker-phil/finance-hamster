@@ -170,7 +170,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 pub fn on_event(app: &AppHandle, event: MenuEvent) {
     let id = event.id().as_ref();
     if let Err(e) = commands::run(app, id) {
-        log::warn!("Menu item {id} failed: {e}");
+        log::warn!("Menu item {id} failed: {:?}", e.kind());
     }
 }
 

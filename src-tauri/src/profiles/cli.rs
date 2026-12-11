@@ -61,6 +61,22 @@ pub fn answer(root: &Path, request: &ProfileRequest) -> AppResult<Value> {
     }
 }
 
+/// Answers `request` when no app answers on the socket, under the instance lock, so an app launching
+/// meanwhile cannot open the same folder; refuses while another process holds the lock. `list` only reads,
+/// so it needs no lock.
+pub fn answer_alone(root: &Path, request: &ProfileRequest) -> AppResult<Value> {
+    if *request == ProfileRequest::List {
+        return answer(root, request);
+    }
+    let Some(_lock) = crate::instance::lock(root)? else {
+        return Err(AppError::InvalidInput(crate::tr!(
+            "Hamster is starting or quitting; try again in a moment",
+            "Hamster startet oder beendet sich gerade; versuch es gleich noch einmal"
+        )));
+    };
+    answer(root, request)
+}
+
 /// Asks for the profile's name at the terminal before a delete, so no script or agent deletes one unattended;
 /// exits unless the owner typed it exactly.
 pub fn confirm_delete(root: &Path, name: &str) {

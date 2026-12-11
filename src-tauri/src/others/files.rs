@@ -57,7 +57,11 @@ pub fn relocate(db: &Db, config_dir: &Path) -> AppResult<Option<Written>> {
                 changes.push(Change::update(OTHERS, row, &moved)?);
             }
             Ok(None) => {}
-            Err(e) => log::warn!("Couldn't move the file of other document {}: {e}", row.id),
+            Err(e) => log::warn!(
+                "Couldn't move the file of other document {}: {:?}",
+                row.id,
+                e.kind()
+            ),
         }
     }
     if changes.is_empty() {

@@ -27,7 +27,7 @@ pub fn relocate(app: &AppHandle, state: &AppState) {
     match super::files::relocate(&db, db.dir()) {
         Ok(Some(written)) => announce(app, &written),
         Ok(None) => {}
-        Err(e) => log::warn!("Couldn't move other document files: {e}"),
+        Err(e) => log::warn!("Couldn't move other document files: {:?}", e.kind()),
     }
 }
 

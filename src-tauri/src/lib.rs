@@ -52,7 +52,6 @@ use std::path::PathBuf;
 
 use crate::cli::{CliOutcome, CliRequest};
 use crate::ipc::IpcMessage;
-use crate::state::AppState;
 use crate::store::json_file::create_private_dir;
 
 /// The bundle identifier and config folder name; the debug build's own keeps its data apart (ADR 0022).
@@ -95,7 +94,7 @@ fn fail(message: &str) -> ! {
 }
 
 /// A change goes to the running app, so it switches or refreshes; `list`, or any request without a running app,
-/// is answered here from `profiles.json`.
+/// is answered here from `profiles.json`, under the instance lock.
 fn answer_profile(
     config_dir: &std::path::Path,
     socket: &std::path::Path,
@@ -113,7 +112,7 @@ fn answer_profile(
     {
         std::process::exit(code);
     }
-    let answer = profiles::cli::answer(config_dir, &request).map_err(ipc::IpcError::from);
+    let answer = profiles::cli::answer_alone(config_dir, &request).map_err(ipc::IpcError::from);
     std::process::exit(instance::answer_here(&message, answer, json))
 }
 
@@ -172,21 +171,7 @@ pub fn run() {
     let hidden = matches!(message, IpcMessage::Activate { hidden: true });
     let _instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
     i18n::set(settings::app_language(&config_dir));
-    let active = match profiles::open(&config_dir, &profiles::default_name()) {
-        Ok(active) => active,
-        Err(e) => fail(&format!("Hamster can't open its profile: {e}")),
-    };
-    let state = match AppState::open(&config_dir, &active.dir) {
-        Ok(state) => state,
-        Err(e) => fail(&format!("Hamster can't open its data: {e}")),
-    };
-    app::start(
-        state,
-        socket,
-        message,
-        log_level.unwrap_or_default(),
-        hidden,
-    );
+    app::start(socket, message, log_level.unwrap_or_default(), hidden);
 }
 
 #[cfg(test)]

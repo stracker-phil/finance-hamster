@@ -127,7 +127,7 @@ pub fn handle(
                     .body(png)
                     .unwrap_or_else(|_| not_found()),
                 Err(e) => {
-                    log::info!("No page for {}: {e}", uri.path());
+                    log::info!("No page for a {:?} preview: {:?}", source.kind, e.kind());
                     not_found()
                 }
             },

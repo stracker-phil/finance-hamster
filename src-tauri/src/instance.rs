@@ -17,15 +17,15 @@ const LOCK_POLLS: u32 = 25;
 /// at all ends the launch: without it a second process could open and repair the data beside the app.
 pub fn forward_or_lock(config_dir: &Path, socket: &Path, message: &IpcMessage) -> File {
     forward(socket, message);
-    match lock_instance(config_dir) {
+    match lock(config_dir) {
         Ok(Some(lock)) => lock,
         Ok(None) => wait_for_instance(config_dir, socket, message),
         Err(e) => fail(&format!("Cannot lock the Hamster instance: {e}")),
     }
 }
 
-/// `None` when another process holds the lock.
-fn lock_instance(dir: &Path) -> std::io::Result<Option<File>> {
+/// The instance lock, or `None` when another process holds it.
+pub fn lock(dir: &Path) -> std::io::Result<Option<File>> {
     let file = File::options()
         .create(true)
         .truncate(false)
@@ -54,7 +54,7 @@ fn wait_for_instance(config_dir: &Path, socket: &Path, message: &IpcMessage) -> 
     for _ in 0..LOCK_POLLS {
         std::thread::sleep(LOCK_POLL);
         forward(socket, message);
-        if let Ok(Some(lock)) = lock_instance(config_dir) {
+        if let Ok(Some(lock)) = lock(config_dir) {
             return lock;
         }
     }
@@ -69,19 +69,19 @@ mod tests {
     #[test]
     fn a_folder_that_does_not_exist_cannot_be_locked() {
         let dir = temp_config_dir();
-        assert!(lock_instance(&dir.path().join("missing")).is_err());
+        assert!(lock(&dir.path().join("missing")).is_err());
     }
 
     #[test]
     fn the_lock_is_held_by_one_process_until_it_is_dropped() {
         let dir = temp_config_dir();
 
-        let first = lock_instance(dir.path()).unwrap();
+        let first = lock(dir.path()).unwrap();
         assert!(first.is_some());
-        assert!(lock_instance(dir.path()).unwrap().is_none());
+        assert!(lock(dir.path()).unwrap().is_none());
 
         drop(first);
-        assert!(lock_instance(dir.path()).unwrap().is_some());
+        assert!(lock(dir.path()).unwrap().is_some());
     }
 }
 

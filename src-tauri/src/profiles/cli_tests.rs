@@ -224,6 +224,71 @@ fn deleting_the_active_profile_is_invalid_input() {
     assert_eq!(crate::profiles::load(dir.path()).profiles.len(), 1);
 }
 
+fn request_delete(name: &str) -> ProfileRequest {
+    ProfileRequest::Delete { name: name.into() }
+}
+
+#[test]
+fn answer_alone_refuses_changes_while_another_process_holds_the_instance_lock() {
+    let (dir, demo) = setup();
+    let alex = crate::profiles::add(dir.path(), "Alex").unwrap();
+    let _held = crate::instance::lock(dir.path()).unwrap().unwrap();
+
+    for request in [
+        request_delete("Alex"),
+        request_rename("Alex", "Casey"),
+        request_switch("Alex"),
+        request_add("Casey", false),
+    ] {
+        let err = answer_alone(dir.path(), &request).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidInput, "{request:?}");
+    }
+
+    assert_eq!(
+        crate::profiles::peek(dir.path()),
+        Profiles {
+            active: demo.id.clone(),
+            profiles: vec![demo, alex.clone()]
+        }
+    );
+    assert!(crate::profiles::dir(dir.path(), &alex.id).is_dir());
+}
+
+#[test]
+fn answer_alone_deletes_a_profile_when_no_one_holds_the_instance_lock() {
+    let (dir, demo) = setup();
+    let alex = crate::profiles::add(dir.path(), "Alex").unwrap();
+
+    let answer = answer_alone(dir.path(), &request_delete("Alex")).unwrap();
+
+    assert_eq!(answer["id"], json!(alex.id));
+    assert_eq!(answer["name"], "Alex");
+    assert_eq!(crate::profiles::peek(dir.path()).profiles, [demo]);
+}
+
+#[test]
+fn answer_alone_releases_the_instance_lock_when_it_is_done() {
+    let (dir, _) = setup();
+    crate::profiles::add(dir.path(), "Alex").unwrap();
+
+    answer_alone(dir.path(), &request_rename("Alex", "Casey")).unwrap();
+
+    assert!(crate::instance::lock(dir.path()).unwrap().is_some());
+}
+
+#[test]
+fn answer_alone_lists_profiles_while_the_instance_lock_is_held() {
+    let (dir, demo) = setup();
+    let _held = crate::instance::lock(dir.path()).unwrap().unwrap();
+
+    let answer = answer_alone(dir.path(), &ProfileRequest::List).unwrap();
+
+    assert_eq!(
+        answer,
+        json!({ "active": demo.id, "profiles": [{ "id": demo.id, "name": "Demo" }] })
+    );
+}
+
 #[test]
 fn to_confirm_finds_an_inactive_profile_ignoring_case_and_spaces() {
     let (dir, _) = setup();

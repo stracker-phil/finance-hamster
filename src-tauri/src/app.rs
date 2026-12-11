@@ -27,25 +27,22 @@ fn is_pdf(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
 }
 
-pub fn start(
-    state: AppState,
-    socket: PathBuf,
-    initial: IpcMessage,
-    log_level: LogLevel,
-    hidden: bool,
-) {
+pub fn start(socket: PathBuf, initial: IpcMessage, log_level: LogLevel, hidden: bool) {
     // The log plugin would create its folder with default modes.
     if let Err(e) = crate::store::json_file::create_private_dir(&crate::log_dir()) {
         eprintln!("Cannot create the log folder: {e}");
     }
     tauri::Builder::default()
-        .manage(state)
         .manage(crate::integrity::LastCheck::default())
         .manage(LastDay::default())
         .manage(crate::links::Here::default())
         .manage(crate::preview::Prepared::default())
         .plugin(log_plugin())
         .plugin(init_logging(log_level))
+        .plugin(burrow_tauri::log::after_logging(|app| {
+            open_profile(app);
+            Ok(())
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -81,7 +78,6 @@ pub fn start(
         })
         .setup(move |app| {
             log::info!("Hamster {} started", env!("CARGO_PKG_VERSION"));
-            open_first_profile(app);
             crate::rates::load(&crate::config_dir());
             crate::integrity::check_in_background(app.handle().clone());
             start_reminders(app.handle().clone());
@@ -171,10 +167,16 @@ fn init_logging(level: LogLevel) -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .build()
 }
 
-fn open_first_profile(app: &tauri::App) {
-    let state = app.state::<AppState>();
-    let notices = crate::profiles::switch::prepare(&crate::config_dir(), &state.db());
+/// Opens the profile once the log plugins are set up, so what it logs while opening reaches the log.
+fn open_profile(app: &AppHandle) {
+    let config_dir = crate::config_dir();
+    let active = crate::profiles::open(&config_dir, &crate::profiles::default_name())
+        .unwrap_or_else(|e| crate::fail(&format!("Hamster can't open its profile: {e}")));
+    let state = AppState::open(&config_dir, &active.dir)
+        .unwrap_or_else(|e| crate::fail(&format!("Hamster can't open its data: {e}")));
+    let notices = crate::profiles::switch::prepare(&config_dir, &state.db());
     state.notices.lock_unpoisoned().extend(notices);
+    app.manage(state);
 }
 
 /// How long a failed or empty fetch of the ECB rates waits before the next try.
@@ -226,7 +228,7 @@ fn start_reminders(app: AppHandle) {
             match told {
                 Ok(0) => {}
                 Ok(n) => log::info!("Told {n} reminders"),
-                Err(e) => log::warn!("Couldn't tell the reminders: {e}"),
+                Err(e) => log::warn!("Couldn't tell the reminders: {:?}", e.kind()),
             }
             refresh_rates(&app, &mut rates_tried);
             std::thread::sleep(REMINDER_INTERVAL);
@@ -262,7 +264,7 @@ pub fn check_day(app: &AppHandle) {
         Ok(written) => written
             .iter()
             .for_each(|w| crate::db::commands::announce(app, w)),
-        Err(e) => log::warn!("Couldn't start the tax years: {e}"),
+        Err(e) => log::warn!("Couldn't start the tax years: {:?}", e.kind()),
     }
     if let Err(e) = app.emit(DAY_CHANGED_EVENT, ()) {
         log::warn!("Couldn't tell the page the day changed: {e}");
@@ -287,7 +289,7 @@ fn start_ipc(handle: AppHandle, socket: &Path) {
     let listener = match ipc::bind(socket) {
         Ok(listener) => listener,
         Err(e) => {
-            log::warn!("Cannot listen on {}: {e}", socket.display());
+            log::warn!("Cannot listen on the socket: {:?}", e.kind());
             return;
         }
     };

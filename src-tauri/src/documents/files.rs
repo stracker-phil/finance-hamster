@@ -203,7 +203,11 @@ pub fn relocate(db: &Db, config_dir: &Path) -> AppResult<Option<Written>> {
             Ok(Some(name)) => name,
             Ok(None) => continue,
             Err(e) => {
-                log::warn!("Couldn't move the file of document {}: {e}", doc.id);
+                log::warn!(
+                    "Couldn't move the file of document {}: {:?}",
+                    doc.id,
+                    e.kind()
+                );
                 continue;
             }
         };

@@ -41,9 +41,13 @@ These rules hold everywhere in the code. Keep them when you change things.
   holds `hamster.lock` in the config dir; a second one hands its request over and exits
   (ADR 0009). A process that finds the lock taken but nobody listening waits for the lock (a holder still
   starting or quitting); one that cannot take the lock at all exits, so it never opens the data beside the app.
+  `hamster profile …` without a running app changes `profiles.json` and the profile folders only while it
+  holds the lock (`profiles::cli::answer_alone`), and refuses while another process holds it.
   The socket serves at most 32 connections at once; a malformed line is logged by its kind only, text from
   another process or the page is capped and escaped first (`handlers.rs` `sanitize_log_text`).
-- The log folder (`lib.rs` `log_dir`) is made private before the log plugin starts.
+- The log folder (`lib.rs` `log_dir`) is made private before the log plugin starts. Log lines carry kinds,
+  ids and counts, never a path, a title or a value (ADR 0119); the profile opens after the log plugins
+  (`app::open_profile`).
 - The app works in one profile at a time (ADR 0060, ADR 0061). `profiles::open` picks it at launch and
   `profiles::switch::prepare` readies it (demo data in debug builds, built-in rules, the current tax year).
   Commands take the open profile's database once (`AppState::db`, which knows its `dir`), so a row and its PDF
@@ -94,9 +98,10 @@ Everything lives in the config dir (ADR 0012), 0700 with files 0600; each person
 The first launch with profiles moves the data above from the config dir into the first profile
 (`profiles::open`).
 
-- **SQLite** through rusqlite (bundled), WAL, one writer and readers on blocking threads, writes and migration
-  steps in immediate transactions with a 5 s busy timeout, numbered embedded
-  migrations under `PRAGMA user_version`; a newer file is refused.
+- **SQLite** through rusqlite (bundled), WAL with `synchronous = NORMAL`, files created 0600
+  (`db::restrict_to_owner`), one writer and readers on blocking threads, writes and migration steps in
+  immediate transactions with a 5 s busy timeout, numbered embedded migrations
+  under `PRAGMA user_version`; a newer file is refused.
 - **Write path** (ADR 0007, ADR 0015): every change is an `Op` with an inverse, applied by `Db::write` in one
   transaction that also writes its `journal` rows. A draft document's file is renamed just before its op
   (`documents::files::relocate`); a write that then fails leaves a file the document is found by through

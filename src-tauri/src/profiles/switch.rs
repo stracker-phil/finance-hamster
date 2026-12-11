@@ -20,11 +20,11 @@ pub fn prepare(
     seed_demo(root, db);
     let now = chrono::Utc::now().timestamp_millis();
     if let Err(e) = crate::rules::ensure_builtins(db, now, Source::App) {
-        log::warn!("Couldn't add the built-in rules: {e}");
+        log::warn!("Couldn't add the built-in rules: {:?}", e.kind());
     }
     // Files kept before other documents were named by date and title move once.
     if let Err(e) = crate::others::files::relocate(db, db.dir()) {
-        log::warn!("Couldn't move other document files: {e}");
+        log::warn!("Couldn't move other document files: {:?}", e.kind());
     }
     match crate::taxyears::start_on_launch(db, chrono::Local::now()) {
         Ok(written) => written
@@ -33,7 +33,7 @@ pub fn prepare(
             .map(|w| w.label)
             .collect(),
         Err(e) => {
-            log::warn!("Couldn't start the tax years: {e}");
+            log::warn!("Couldn't start the tax years: {:?}", e.kind());
             Vec::new()
         }
     }
@@ -49,7 +49,7 @@ fn seed_demo(root: &Path, db: &Db) {
     {
         Ok(0) => {}
         Ok(count) => log::info!("Seeded the demo data ({count} ops)"),
-        Err(e) => log::warn!("Couldn't seed the demo data: {e}"),
+        Err(e) => log::warn!("Couldn't seed the demo data: {:?}", e.kind()),
     }
 }
 
@@ -75,7 +75,7 @@ pub fn switch(app: &AppHandle, id: &str) -> AppResult<()> {
     let notices = prepare(&root, &db);
     super::activate(&root, id)?;
     if let Err(e) = crate::preview::commands::hide(app) {
-        log::warn!("Couldn't close the PDF preview: {e}");
+        log::warn!("Couldn't close the PDF preview: {:?}", e.kind());
     }
     state.open_profile(db, notices);
     app.state::<crate::integrity::LastCheck>().clear();

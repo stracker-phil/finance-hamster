@@ -181,7 +181,7 @@ pub fn refresh(dir: &Path) -> Result<usize, String> {
                 .limit(64 << 20)
                 .read_to_string()
         })
-        .map_err(|e| e.to_string())?;
+        .map_err(fetch_failure)?;
     let added = rates.extend(&csv);
     match checked().write() {
         Ok(mut c) => *c = Some(chrono::Local::now().date_naive()),
@@ -191,9 +191,19 @@ pub fn refresh(dir: &Path) -> Result<usize, String> {
         return Ok(0);
     }
     crate::store::json_file::write_private_file(&file(dir), rates.to_csv().as_bytes())
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("{:?}", e.kind()))?;
     install(rates);
     Ok(added)
+}
+
+/// The failure as the log shows it: a status code or a class, never the URL or the server's text.
+fn fetch_failure(e: ureq::Error) -> String {
+    match e {
+        ureq::Error::StatusCode(code) => format!("HTTP {code}"),
+        ureq::Error::Timeout(_) => "timeout".into(),
+        ureq::Error::Io(e) => format!("{:?}", e.kind()),
+        _ => "request failed".into(),
+    }
 }
 
 /// `1.1739` as 1_173_900; None for anything but a plain positive decimal.

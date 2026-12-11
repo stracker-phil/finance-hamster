@@ -99,9 +99,22 @@ pub struct Written {
     pub tables: Vec<String>,
 }
 
+/// Creates the file 0600 before SQLite opens it, so its `-wal` and `-shm` files, which take the database
+/// file's mode, are private from the start; files from older versions are narrowed too.
 fn restrict_to_owner(path: &Path) -> AppResult<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .open(path)?;
+    for suffix in ["", "-wal", "-shm"] {
+        let file = PathBuf::from(format!("{}{suffix}", path.display()));
+        if file.exists() {
+            std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o600))?;
+        }
+    }
     Ok(())
 }
 
@@ -123,15 +136,16 @@ impl Db {
     /// Opens (or creates) the file in `dir`, migrates it and appends journal rows the mirror lacks.
     pub fn open(dir: &Path) -> AppResult<Db> {
         let path = dir.join(FILE_NAME);
-        let mut conn = Connection::open(&path)?;
         restrict_to_owner(&path)?;
+        let mut conn = Connection::open(&path)?;
         conn.busy_timeout(BUSY_TIMEOUT)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         migrations::migrate(&mut conn)?;
         let journal_path = dir.join(journal::FILE_NAME);
         let mirrored = journal::catch_up(&conn, &journal_path)
-            .inspect_err(|e| log::warn!("Couldn't bring journal.jsonl up to date: {e}"))
+            .inspect_err(|e| log::warn!("Couldn't bring journal.jsonl up to date: {:?}", e.kind()))
             .ok();
         Ok(Db {
             conn: Mutex::new(conn),
@@ -213,7 +227,10 @@ impl Db {
         };
         *mirrored = appended
             .inspect_err(|e| {
-                log::warn!("Couldn't append to journal.jsonl; the next write tries again: {e}")
+                log::warn!(
+                    "Couldn't append to journal.jsonl; the next write tries again: {:?}",
+                    e.kind()
+                )
             })
             .ok();
     }
