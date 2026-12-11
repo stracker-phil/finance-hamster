@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useT } from "../../i18n";
+import { useAppInfo } from "../../queries/app";
 import { Group, Row } from "../controls";
 import { showError } from "../../lib/undoToast";
 
@@ -10,7 +10,7 @@ const run = (id: string) => () => void api.runCommand(id).catch(showError);
 const FULL_NAME = "Finance Hamster";
 
 export function AboutPage() {
-  const { data } = useQuery({ queryKey: ["app-info"], queryFn: api.appInfo });
+  const { data } = useAppInfo();
   const { about: text, common } = useT().settings;
   return (
     <Group title={FULL_NAME} anchor="version">

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { api } from "../api";
-import { isTypingTarget, sheetOpen } from "./pageKeys";
+import { isTypingTarget, keysCovered } from "./pageKeys";
 import { FILTER_FIELD_ID } from "../pages/pages";
 import { SIDEBAR_PAGES } from "../state/route";
 import { startAddDocument, startAddOther, startAddPayslip } from "../documents/addFlow";
@@ -61,9 +61,12 @@ const HANDLERS: Record<string, Handler> = {
   ...YEAR_HANDLERS,
 };
 
-/** Runs a page command; Go commands wait while a sheet is open, which would vanish or stay over another page. */
+const isTextUndo = (id: string) => (id === "edit:undo" || id === "edit:redo") && isTypingTarget(document.activeElement);
+
+/** Runs a page command; a covered page takes none, as it would act behind the cover, but undo in a field still
+ *  edits its text. */
 export function runPageCommand(id: string) {
-  if (id.startsWith("go:") && sheetOpen()) return;
+  if (keysCovered() && !isTextUndo(id)) return;
   const handler: Handler | undefined = HANDLERS[id];
   if (handler) handler();
   else void api.logFrontendError(`No page handler for command ${id}`).catch(() => {});

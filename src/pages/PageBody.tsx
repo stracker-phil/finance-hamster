@@ -27,7 +27,7 @@ export function PageBody({ route }: { route: Route }) {
     case "review":
       return <ReviewPage key={route.accountId ?? ""} lineId={route.lineId} accountId={route.accountId} batch={route.batch} />;
     case "account":
-      return <AccountPage accountId={route.accountId} statementId={route.statementId} lineId={route.lineId} edit={route.edit} />;
+      return <AccountPage key={route.accountId} accountId={route.accountId} statementId={route.statementId} lineId={route.lineId} edit={route.edit} />;
     case "year":
       return <YearPage key={route.year} year={route.year} attention={route.attention} view={route.view} />;
     case "document":
@@ -39,8 +39,8 @@ export function PageBody({ route }: { route: Route }) {
     case "payslip":
       return <PayslipPage key={route.payslipId} payslipId={route.payslipId} />;
     case "log":
-      return <LogPage year={route.year} />;
+      return <LogPage key={route.year} year={route.year} />;
     case "archive":
-      return <ArchivePage year={route.year} />;
+      return <ArchivePage key={route.year} year={route.year} />;
   }
 }

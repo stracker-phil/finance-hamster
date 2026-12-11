@@ -18,6 +18,7 @@ import { matchCount, subscriptionDetail, subscriptionForm, subscriptionsOverview
 import { step, todayView } from "../test/today";
 import { categoryChoice, elsewhere, yearPage } from "../test/year";
 import { useAccounts } from "./accounts";
+import { useBackupIncluded } from "./app";
 import { useCommands } from "./commands";
 import { useArchive, useDeletions, useDocument, useDocumentEstimate, useDocumentHistory, useDocumentLineOptions, useDocuments, useOpenDocuments, useVendors, useYearLog } from "./documents";
 import { useLastFileCheck, useStatus } from "./integrity";
@@ -1166,6 +1167,38 @@ describe("useEvents", () => {
       }
       expect(screen.getByText("Vendors: Old Vendor")).toBeTruthy();
       expect(screen.getByText("Rules: Old rule")).toBeTruthy();
+    });
+  });
+
+  describe("backup state", () => {
+    function BackupProbe() {
+      useEvents();
+      const { data } = useBackupIncluded();
+      return <p>Backup: {String(data)}</p>;
+    }
+
+    it("reads the backup state again when window_opened arrives, as it changes outside the app", async () => {
+      mocked.backupIncluded.mockResolvedValue(true);
+      renderWithQuery(<BackupProbe />);
+      await screen.findByText("Backup: true");
+      mocked.backupIncluded.mockResolvedValue(false);
+      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "window_opened")).toBe(true));
+      const handler = mocked.listen.mock.calls.find(([name]) => name === "window_opened")![1] as (payload: null) => void;
+
+      await act(async () => handler(null));
+
+      expect(await screen.findByText("Backup: false")).toBeTruthy();
+    });
+
+    it("keeps the backup state when data_changed arrives", async () => {
+      mocked.backupIncluded.mockResolvedValue(true);
+      renderWithQuery(<BackupProbe />);
+      await screen.findByText("Backup: true");
+      mocked.backupIncluded.mockResolvedValue(false);
+
+      await emitDataChanged(["documents"]);
+
+      expect(screen.getByText("Backup: true")).toBeTruthy();
     });
   });
 

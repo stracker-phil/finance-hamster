@@ -8,7 +8,7 @@ import { api } from "../api";
 import { archivedDocument, documentGroup, historyEntry, otherView, statementView } from "../test/documents";
 import { payslipView } from "../test/payslips";
 import { renderWithQuery } from "../test/renderWithQuery";
-import { accountLines } from "../test/statements";
+import { accountLines, lineView, statementGroup } from "../test/statements";
 import { reviewQueue } from "../test/review";
 import { subscriptionsView } from "../test/subscriptions";
 import { step, todayView } from "../test/today";
@@ -160,6 +160,32 @@ describe("PageBody", () => {
     expect(await screen.findByRole("button", { name: "Show" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Union dues" })).toBeNull();
     expect(screen.getByRole("button", { name: "Categories" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("drops the open line sheet when another account is shown", async () => {
+    mocked.accountLines.mockResolvedValue(accountLines({ groups: [statementGroup({ lines: [lineView({ title: "Example Market" })] })] }));
+    useStore.setState({ route: { page: "account", accountId: "acc-1" } });
+    renderWithQuery(<Routed />);
+    await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
+    expect(await screen.findByRole("dialog", { name: "What is this line?" })).toBeTruthy();
+
+    act(() => useStore.getState().navigate({ page: "account", accountId: "acc-2" }));
+
+    expect(await screen.findByRole("button", { name: "Change Example Market" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("drops the open Delete sheet of the Archive when another year is shown", async () => {
+    mocked.archiveList.mockResolvedValue([archivedDocument()]);
+    useStore.setState({ route: { page: "archive", year: 2026 } });
+    renderWithQuery(<Routed />);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete…" }));
+    expect(screen.getByRole("alertdialog", { name: "Delete Sample Books?" })).toBeTruthy();
+
+    act(() => useStore.getState().navigate({ page: "archive", year: 2025 }));
+
+    expect(await screen.findByRole("button", { name: "Delete…" })).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("shows the Archive of the year on the archive route", async () => {

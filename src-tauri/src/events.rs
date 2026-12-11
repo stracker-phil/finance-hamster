@@ -2,7 +2,7 @@
 
 /// No payload; the page then calls `take_launch_events`.
 pub const LAUNCH_EVENT: &str = "launch";
-/// No payload; the hidden main window was shown again.
+/// No payload; a hidden window was shown again (the main window tells every window, Settings only itself).
 pub const WINDOW_OPENED_EVENT: &str = "window_opened";
 /// No payload; the local date changed while the app ran, so every view that counts days is stale.
 pub const DAY_CHANGED_EVENT: &str = "day_changed";

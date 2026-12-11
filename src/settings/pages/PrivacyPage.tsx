@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
 import { Icon } from "../../components/icons";
 import { useT } from "../../i18n";
+import { useBackupIncluded } from "../../queries/app";
 import { useDeletions } from "../../queries/documents";
 import { useLastFileCheck } from "../../queries/integrity";
 import { useDataFolder, useSettings, useUpdateSettings } from "../../queries/settings";
@@ -51,7 +51,7 @@ export function PrivacyPage() {
   const { data: settings } = useSettings();
   const { mutate } = useUpdateSettings();
   const { data: deletions } = useDeletions();
-  const { data: backup } = useQuery({ queryKey: ["backup-included"], queryFn: api.backupIncluded });
+  const { data: backup } = useBackupIncluded();
   const { privacy: text, common } = useT().settings;
   return (
     <>

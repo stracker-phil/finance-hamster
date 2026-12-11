@@ -1,9 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { api, toAppError, type Interval, type PlanForm, type ReviewLine } from "../api";
 import { Modal } from "../components/Modal";
 import { undoToast } from "../lib/undoToast";
-import { useSubscriptions } from "../queries/subscriptions";
+import { usePlanEnds, useSubscriptions } from "../queries/subscriptions";
 import { Segmented } from "../settings/controls";
 import { useStore } from "../state/store";
 import { SourceLine } from "./SourceLine";
@@ -44,7 +43,7 @@ export function PlanSheet({ id, name, currentPlan, initial, source, onClose }: {
   };
   const { data: view } = useSubscriptions("");
   // Rust formats the day before the start, in the system's date order.
-  const { data: ends } = useQuery({ queryKey: ["subscription-plan-ends", form.start], queryFn: () => api.subscriptionPlanEnds(form.start), placeholderData: (previous) => previous });
+  const { data: ends } = usePlanEnds(form.start);
   return (
     <Modal labelledBy={titleId} onClose={onClose}>
       <form onSubmit={submit} className="plan-sheet">

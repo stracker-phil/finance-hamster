@@ -3,6 +3,7 @@ import { partialMatchKey, useQueryClient, type QueryClient, type QueryKey } from
 import { api, type EventName } from "../api";
 import { useStore } from "../state/store";
 import { ACCOUNTS_KEY } from "./accounts";
+import { BACKUP_INCLUDED_KEY } from "./app";
 import { COMMANDS_KEY } from "./commands";
 import { ARCHIVE_KEY, DELETIONS_KEY, DOCUMENT_KEY, DOCUMENT_LINES_KEY, DOCUMENTS_KEY, ESTIMATE_KEY, HISTORY_KEY, LOG_KEY, OPEN_DOCUMENTS_KEY, VENDORS_KEY } from "./documents";
 import { FILE_CHECK_KEY, STATUS_KEY } from "./integrity";
@@ -32,7 +33,8 @@ export const INVALIDATIONS: Partial<Record<EventName, QueryKey[]>> = {
   notifications_changed: [NOTIFICATIONS_KEY, TODAY_KEY],
   // The views that count days or follow the calendar; the window may have slept through midnight.
   day_changed: DATE_KEYS,
-  window_opened: DATE_KEYS,
+  // Time Machine's exclusions also change outside the app.
+  window_opened: [...DATE_KEYS, BACKUP_INCLUDED_KEY],
 };
 
 /** The query keys a `data_changed` for each table makes stale; `STATUS_KEY` (the journal count) always is. */

@@ -3,7 +3,7 @@
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::events::OPEN_SETTINGS_EVENT;
+use crate::events::{OPEN_SETTINGS_EVENT, WINDOW_OPENED_EVENT};
 
 fn url(page: Option<&str>) -> WebviewUrl {
     let query = page.map(|page| format!("?page={page}")).unwrap_or_default();
@@ -58,8 +58,12 @@ pub fn open(app: &AppHandle, page: Option<&str>) {
     let Some(window) = find_or_build(app, page) else {
         return;
     };
+    let opening = !window.is_visible().unwrap_or(true);
     if let Err(e) = window.show() {
         log::warn!("Couldn't show Settings: {e}");
+    }
+    if opening && let Err(e) = window.emit_to(super::SETTINGS, WINDOW_OPENED_EVENT, ()) {
+        log::warn!("Couldn't tell Settings it opened: {e}");
     }
     super::bring_to_front(&window);
 }

@@ -8,7 +8,7 @@ export function isTypingTarget(target: EventTarget | null): target is HTMLElemen
 }
 
 /** Whether a sheet covers the page. */
-export const sheetOpen = () => document.querySelector(".overlay") !== null;
+const sheetOpen = () => document.querySelector(".overlay") !== null;
 
 /** A sheet, a menu or the palette over the page takes the keys first. */
 export function keysCovered() {

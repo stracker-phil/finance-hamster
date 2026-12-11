@@ -12,7 +12,7 @@ export interface AppInfo {
 export interface EventPayloads {
   /** Launch requests are waiting; take them with `takeLaunchEvents`. */
   launch: null;
-  /** The hidden main window was shown again. */
+  /** A hidden window was shown again (the main window tells every window, Settings only itself). */
   window_opened: null;
   /** The local date changed while the app ran. */
   day_changed: null;

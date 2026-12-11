@@ -74,7 +74,7 @@ export function LinePicker({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Escape" || e.key === "Enter") onClose();
+          if (e.key === "Escape" || (e.key === "Enter" && !e.nativeEvent.isComposing)) onClose();
         }}
       />
       <div className="line-picker__list" role="listbox" aria-label={text.lines} aria-multiselectable>

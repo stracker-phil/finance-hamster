@@ -84,7 +84,52 @@ describe("runPageCommand", () => {
       expect(useStore.getState().route).toEqual({ page: "review" });
     });
 
-    it("still runs commands that are not Go commands", () => {
+    it("does nothing for commands that are not Go commands", () => {
+      runPageCommand("palette:open");
+
+      expect(useStore.getState().paletteOpen).toBe(false);
+    });
+
+    it("does not undo the newest change while focus is on a button", async () => {
+      document.body.innerHTML = `<div class="overlay"><button>Cancel</button></div>`;
+      document.querySelector("button")?.focus();
+      mocked.undo.mockResolvedValue("Added invoice");
+
+      runPageCommand("edit:undo");
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mocked.undo).not.toHaveBeenCalled();
+      expect(useStore.getState().toasts).toEqual([]);
+    });
+
+    it("undoes the typing, not the newest change, while focus is in a text field", () => {
+      const execCommand = vi.fn();
+      Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
+      document.body.innerHTML = `<div class="overlay"><input aria-label="Name" /></div>`;
+      document.querySelector("input")?.focus();
+
+      runPageCommand("edit:undo");
+
+      expect(execCommand).toHaveBeenCalledWith("undo");
+      expect(mocked.undo).not.toHaveBeenCalled();
+      Reflect.deleteProperty(document, "execCommand");
+    });
+  });
+
+  describe("while the palette is open", () => {
+    beforeEach(() => {
+      useStore.setState({ route: { page: "review" }, paletteOpen: true });
+    });
+
+    it("does nothing for go:today", () => {
+      runPageCommand("go:today");
+
+      expect(useStore.getState().route).toEqual({ page: "review" });
+    });
+  });
+
+  describe("with nothing covering the page", () => {
+    it("runs commands that are not Go commands", () => {
       runPageCommand("palette:open");
 
       expect(useStore.getState().paletteOpen).toBe(true);

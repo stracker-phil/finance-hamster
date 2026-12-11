@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -167,6 +167,15 @@ describe("LinePicker", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Search bank lines of 2026" }), "{Enter}");
 
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("stays open on Enter that confirms an IME composition", async () => {
+    const { onClose } = renderPicker();
+    await screen.findByRole("option", { name: /Demo Cloud Ltd/ });
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Search bank lines of 2026" }), { key: "Enter", isComposing: true });
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("closes with the Done button and explains that lines are clicked to link or unlink", async () => {
