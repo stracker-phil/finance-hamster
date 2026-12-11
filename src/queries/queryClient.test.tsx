@@ -6,15 +6,15 @@ import { createQueryClient } from "./queryClient";
 
 const failing = vi.fn().mockRejectedValue({ kind: "io", message: "Disk full", code: null });
 
-function Probe({ quiet }: { quiet: boolean }) {
-  const { isError } = useQuery({ queryKey: ["probe"], queryFn: failing, meta: { quiet } });
+function Probe({ meta }: { meta: Record<string, unknown> }) {
+  const { isError } = useQuery({ queryKey: ["probe"], queryFn: failing, meta });
   return <p>{isError ? "Failed" : "Loading"}</p>;
 }
 
-const renderProbe = (quiet: boolean) =>
+const renderProbe = (meta: Record<string, unknown>) =>
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <Probe quiet={quiet} />
+      <Probe meta={meta} />
     </QueryClientProvider>,
   );
 
@@ -24,14 +24,21 @@ beforeEach(() => {
 
 describe("createQueryClient", () => {
   it("toasts the message of a failed read", async () => {
-    renderProbe(false);
+    renderProbe({});
 
     await screen.findByText("Failed");
     expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]);
   });
 
+  it("toasts the message after the failure label of the query", async () => {
+    renderProbe({ failure: "Could not load the accounts" });
+
+    await screen.findByText("Failed");
+    expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Could not load the accounts: Disk full"]]);
+  });
+
   it("shows no toast for a failed read whose page shows the failure itself", async () => {
-    renderProbe(true);
+    renderProbe({ quiet: true });
 
     await screen.findByText("Failed");
     expect(useStore.getState().toasts).toEqual([]);

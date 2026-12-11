@@ -1,5 +1,5 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -1190,6 +1190,50 @@ describe("useEvents", () => {
       await emitDataChanged(["documents"]);
 
       expect(screen.getByText("Backup: true")).toBeTruthy();
+    });
+  });
+
+  describe("a change arriving while the window is hidden", () => {
+    function AccountsProbe() {
+      useEvents();
+      const { data } = useAccounts();
+      return <p>Accounts: {data?.map((a) => a.name).join(", ")}</p>;
+    }
+
+    const showWindow = (state: "hidden" | "visible") => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, "visibilityState");
+    });
+
+    it("keeps the shown data until the window shows again, then reads the new data", async () => {
+      renderWithQuery(<AccountsProbe />);
+      await screen.findByText("Accounts: Private");
+      await act(async () => showWindow("hidden"));
+      mocked.listAccounts.mockResolvedValue([account({ name: "Private" }), account({ id: "acc-2", name: "Savings" })]);
+
+      await emitDataChanged(["accounts"]);
+
+      expect(screen.getByText("Accounts: Private")).toBeTruthy();
+
+      await act(async () => showWindow("visible"));
+
+      expect(await screen.findByText("Accounts: Private, Savings")).toBeTruthy();
+    });
+
+    it("keeps the shown data while the window stays hidden after a visibility change", async () => {
+      renderWithQuery(<AccountsProbe />);
+      await screen.findByText("Accounts: Private");
+      await act(async () => showWindow("hidden"));
+      mocked.listAccounts.mockResolvedValue([account({ name: "Private" }), account({ id: "acc-2", name: "Savings" })]);
+      await emitDataChanged(["accounts"]);
+
+      await act(async () => showWindow("hidden"));
+
+      expect(screen.getByText("Accounts: Private")).toBeTruthy();
     });
   });
 

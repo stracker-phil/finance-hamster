@@ -10,7 +10,7 @@ Hamster's pages pull lists (lines, documents, subscriptions, tax-year groups) an
 
 ## Decision
 
-Page reads go through hooks in `src/queries/` (`staleTime: Infinity`, no retry, one `queryClient` per window); `useEvents.ts` maps Rust events to the query keys they invalidate. zustand keeps UI-only state.
+Page reads go through hooks in `src/queries/` (`staleTime: Infinity`, no retry, one `queryClient` per window, made by Burrow's `createQueryClient`); `useEvents.ts` maps Rust events to the query keys they invalidate in `INVALIDATIONS`, Burrow's `Invalidations` table (`data_changed` keyed by its tables), and mounts Burrow's `catchUpOnShow`, so a hidden window fetches nothing until it shows. zustand keeps UI-only state.
 
 - Rejected: Store and pushes: Rust pushes little here; the page pulls.
 - Rejected: Hand-written re-reads with version counters.
