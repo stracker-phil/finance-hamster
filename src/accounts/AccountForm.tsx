@@ -82,7 +82,7 @@ export function AccountForm({ account, submitLabel, onCancel, onSaved }: Props) 
         <input
           id={`${id}-${key}`}
           type={props.type}
-          className="field"
+          className="input"
           value={values[key]}
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-${key}-error` : undefined}

@@ -228,11 +228,11 @@ export function ReviewPage({ lineId, accountId, batch }: { lineId?: string; acco
           </button>
           <span className="review__keys">
             {shown.map((c) => (
-              <span key={c.key} className="kbd">
+              <span key={c.key} className="keycap">
                 {c.key}
               </span>
             ))}{" "}
-            {text.pick} · <span className="kbd">↩</span> {text.confirm} · <span className="kbd">{SKIP_KEY}</span> {text.skipKey}
+            {text.pick} · <span className="keycap">↩</span> {text.confirm} · <span className="keycap">{SKIP_KEY}</span> {text.skipKey}
           </span>
           <button className="link-btn" onClick={skip} disabled={lines.length < 2}>
             {text.skip}

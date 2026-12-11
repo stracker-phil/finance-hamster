@@ -56,7 +56,7 @@ function SettingsNav({ current, onOpen }: { current: string; onOpen: (id: string
     <nav className="settings-nav" aria-label={text.nav}>
       <div className="settings-nav__titlebar" data-tauri-drag-region />
       <input
-        className="field settings-nav__search"
+        className="input settings-nav__search"
         type="search"
         aria-label={text.search}
         placeholder={text.searchPlaceholder}

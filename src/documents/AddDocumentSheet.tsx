@@ -116,7 +116,7 @@ export function AddDocumentSheet({ preview }: { preview: AddPreview }) {
           <div className="add-doc__grid">
             <label htmlFor={`${id}-vendor`}>{text.vendor}</label>
             <div className="add-doc__field">
-              <input id={`${id}-vendor`} className="field" value={vendor} placeholder={text.vendorPlaceholder} aria-invalid={!!fieldError("document.vendor")} onChange={(e) => setVendor(e.target.value)} />
+              <input id={`${id}-vendor`} className="input" value={vendor} placeholder={text.vendorPlaceholder} aria-invalid={!!fieldError("document.vendor")} onChange={(e) => setVendor(e.target.value)} />
               {preview.vendorFromPdf && vendor === preview.vendor && <span className="add-doc__hint">{text.fromPdf}</span>}
             </div>
             <label htmlFor={`${id}-item`}>{text.item}</label>

@@ -35,7 +35,7 @@ function ProfileNameSheet({ sheet, onClose }: { sheet: NameSheet; onClose: () =>
           <label htmlFor={`${id}-name`}>{text.name}</label>
           <input
             id={`${id}-name`}
-            className="field"
+            className="input"
             value={name}
             autoFocus
             aria-invalid={!!error}

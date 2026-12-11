@@ -53,7 +53,7 @@ export function PopUpButton<T extends string | number>({ value, options, onChang
       ref={attach}
       type="button"
       id={id}
-      className={className ? `field popup-button ${className}` : "field popup-button"}
+      className={className ? `input popup-button ${className}` : "input popup-button"}
       aria-label={label}
       aria-haspopup="menu"
       aria-expanded={open}

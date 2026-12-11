@@ -140,7 +140,7 @@ export function ShortcutsPage() {
         <Group key={group.anchor} title={group.page} anchor={group.anchor}>
           {group.keys.map((k) => (
             <Row key={k.label} label={k.label}>
-              <span className="kbd">{k.keys}</span>
+              <span className="keycap">{k.keys}</span>
             </Row>
           ))}
         </Group>

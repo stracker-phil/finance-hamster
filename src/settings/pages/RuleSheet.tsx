@@ -69,14 +69,14 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
       <form className="rule-form" onSubmit={submit}>
         <div className="form-field">
           <label htmlFor={`${id}-contains`}>{s.contains}</label>
-          <input id={`${id}-contains`} className="field" value={contains} placeholder="ALPENMARKT, BILLA" autoFocus onChange={(e) => setContains(e.target.value)} />
+          <input id={`${id}-contains`} className="input" value={contains} placeholder="ALPENMARKT, BILLA" autoFocus onChange={(e) => setContains(e.target.value)} />
           <span className="form-check__desc">{s.containsHelp}</span>
         </div>
         <div className="rule-form__pair">
           <div className="form-field">
             <label htmlFor={`${id}-amount`}>{s.amount}</label>
             <div className="rule-form__unit">
-              <input id={`${id}-amount`} className="field" value={form.amount ?? ""} placeholder={s.any} inputMode="decimal" aria-invalid={!!fieldError("amount")} onChange={(e) => set({ amount: text(e.target.value) })} />
+              <input id={`${id}-amount`} className="input" value={form.amount ?? ""} placeholder={s.any} inputMode="decimal" aria-invalid={!!fieldError("amount")} onChange={(e) => set({ amount: text(e.target.value) })} />
               <span>€</span>
             </div>
             {error("amount")}
@@ -84,7 +84,7 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
           <div className="form-field">
             <label htmlFor={`${id}-tolerance`}>{s.tolerance}</label>
             <div className="rule-form__unit">
-              <input id={`${id}-tolerance`} className="field" value={form.tolerance ?? ""} placeholder="0" inputMode="decimal" aria-invalid={!!fieldError("tolerance")} onChange={(e) => set({ tolerance: text(e.target.value) })} />
+              <input id={`${id}-tolerance`} className="input" value={form.tolerance ?? ""} placeholder="0" inputMode="decimal" aria-invalid={!!fieldError("tolerance")} onChange={(e) => set({ tolerance: text(e.target.value) })} />
               <span>€</span>
             </div>
             {error("tolerance")}

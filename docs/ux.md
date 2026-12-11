@@ -116,8 +116,17 @@ and the day grid states. The light rule matches `:root` too, so the page has col
 set; both match any element with `data-scheme`, so a preview tile shows its scheme. Contrast: 4.5:1 body,
 3:1 meta and large text. Accent: System or one of nine hues (ADR 0026).
 
+The shared stylesheet `@burrow/ui/styles.css` comes after the palettes (`src/styles/index.ts`): base type,
+controls (`.btn`, `.icon-btn`, `.input`, `.switch`, `.keycap`), `.segmented`, menus (`.menu`, `.menu__item`),
+sheets, toasts and tooltips, all in the `burrow` cascade layer. Hamster's unlayered sheets after it win, so
+`controls.css` and `overlays.css` hold only what Hamster draws differently (taller fields, bordered buttons
+and key caps, the menu rows' hover), and `base.css` sets Burrow's metric tokens to Hamster's sizes: 32px
+buttons (`--control-h`), 30px menu rows, sheets below the toolbar. `--px` keeps its default; the chrome does
+not scale with the text size. Class names are Burrow's BEM; state is an attribute (`aria-pressed`,
+`data-active`).
+
 ## Motion
-`--motion-fast` 120ms (hover, press), `--motion-base` 150ms (fades, chevrons, toggles), `--motion-slow` 200ms
+Burrow's tokens: `--motion-fast` 120ms (hover, press), `--motion-base` 150ms (fades, chevrons, toggles), `--motion-slow` 200ms
 (expand/collapse, popover entry), `--motion-highlight` (accent wash), `--ease-out`, `--ease-in-out`; no literal
 durations elsewhere; `prefers-reduced-motion` makes movement instant. A page switch is instant; Review's next
 card fades in.

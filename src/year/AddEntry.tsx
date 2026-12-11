@@ -58,16 +58,16 @@ export function AddEntry({ year, item, onDone }: { year: number; item: EntryTarg
     <div className="entry-add" role="group" aria-label={trip ? words.addTrip(item.label) : words.addAmount(item.label)}>
       <div className="entry-add__row" onKeyDown={onKey}>
         <span className="year-dot year-dot--accent" />
-        <input type="date" className="field entry-add__date" aria-label={words.date} value={date} onChange={(e) => setDate(e.target.value)} />
+        <input type="date" className="input entry-add__date" aria-label={words.date} value={date} onChange={(e) => setDate(e.target.value)} />
         <input
-          className="field entry-add__text"
+          className="input entry-add__text"
           aria-label={trip ? words.destination : words.note}
           placeholder={trip ? words.destinationPlaceholder : words.notePlaceholder}
           value={text}
           autoFocus
           onChange={(e) => setText(e.target.value)}
         />
-        <input className="field entry-add__value" aria-label={trip ? words.km : words.amount} placeholder={trip ? words.kmPlaceholder : "€"} inputMode={trip ? "numeric" : "decimal"} value={value} onChange={(e) => setValue(e.target.value)} />
+        <input className="input entry-add__value" aria-label={trip ? words.km : words.amount} placeholder={trip ? words.kmPlaceholder : "€"} inputMode={trip ? "numeric" : "decimal"} value={value} onChange={(e) => setValue(e.target.value)} />
         {trip ? (
           <span className="add-doc__hint entry-add__rate">{item.rate}</span>
         ) : (

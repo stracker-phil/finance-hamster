@@ -6,7 +6,7 @@
 .sidebar__nav { display: flex; flex-direction: column; gap: 1px; margin-top: 10px; flex: none; }
 .sidebar__caption { padding: 22px 10px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); flex: none; }
 .sidebar__years { display: flex; flex-direction: column; gap: 1px; flex: none; }
-.sidebar__footer { height: 46px; display: flex; align-items: center; gap: 4px; flex: none; }
+.sidebar__footer { height: 46px; min-height: 0; padding: 0; border-top: 0; display: flex; align-items: center; gap: 4px; flex: none; }
 .profile-btn {
   flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent;
   display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary);

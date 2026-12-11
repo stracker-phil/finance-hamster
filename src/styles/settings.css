@@ -1,16 +1,16 @@
 /* The Settings window (mockup Settings): page list on the left, inset groups of rows on the right. */
 .settings-window { display: flex; height: 100%; background: var(--panel-bg); }
 
-.settings-nav { width: 190px; flex: none; display: flex; flex-direction: column; padding: 0 10px; background: var(--window-bg); border-right: 1px solid var(--border); }
+.settings-nav { width: 190px; min-height: auto; flex: none; display: flex; flex-direction: column; gap: 0; padding: 0 10px; background: var(--window-bg); border-right: 1px solid var(--border); box-shadow: none; }
 .settings-nav__titlebar { height: 46px; flex: none; }
-.settings-nav__search { height: 28px; margin-bottom: 4px; }
-.settings-nav__list { flex: 1; min-height: 0; padding-bottom: 12px; }
+.settings-nav__search { flex-shrink: 1; height: 28px; margin-bottom: 4px; appearance: auto; -webkit-appearance: auto; }
+.settings-nav__list { display: block; flex: 1; min-height: 0; margin: 0; padding: 0 0 12px; }
 .settings-nav__profile { flex: none; height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--text-secondary); }
 .settings-nav__profile svg { color: var(--text-tertiary); flex: none; }
 .settings-nav__heading { padding: 12px 8px 4px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
 .settings-nav__row {
   width: 100%; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 7px; background: transparent;
-  display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--text-secondary); text-align: left;
+  display: flex; align-items: center; gap: 9px; overflow: visible; text-overflow: clip; font-size: 13px; color: var(--text-secondary); text-align: left;
 }
 .settings-nav__row:hover { background: var(--fill-hover); }
 .settings-nav__row svg { color: var(--text-tertiary); flex: none; }
@@ -27,25 +27,25 @@
 .settings-body { flex: 1; min-height: 0; padding: 4px 28px 28px; animation: fade-in var(--motion-base) var(--ease-out); }
 .settings-intro { margin: 0 0 18px; font-size: 13px; line-height: 1.5; color: var(--text-tertiary); }
 
-.settings-group { margin-bottom: 24px; }
+.settings-group { display: block; margin-bottom: 24px; scroll-margin-top: 0; }
 .settings-group h3 { margin: 0 0 7px 2px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .settings-card { border-radius: 12px; background: var(--fill-subtle); overflow: hidden; }
-.settings-row { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.settings-row { position: static; isolation: auto; display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 10px 14px; border-top: 1px solid var(--border); scroll-margin-top: 0; }
 .settings-row:first-child { border-top: 0; }
 /* A drill-down row (System Settings): the whole row is the button, a chevron at its end. */
-.settings-row--drill { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; font: inherit; color: var(--text); text-align: left; }
+.settings-row--drill { width: 100%; white-space: nowrap; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; font: inherit; color: var(--text); text-align: left; }
 .settings-row--drill:first-child { border-top: 0; }
 .settings-row--drill:hover { background: var(--fill-hover); }
 .settings-row__chevron { flex: none; color: var(--text-muted); }
 .settings-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .settings-row__desc { font-size: 12px; line-height: 1.4; color: var(--text-muted); }
 .settings-row__control { flex: none; display: flex; align-items: center; gap: 8px; }
-.settings-value { font-size: 13px; color: var(--text-tertiary); display: inline-flex; align-items: center; gap: 6px; }
+.settings-value { min-width: auto; overflow: visible; text-overflow: clip; white-space: inherit; font-size: 13px; color: var(--text-tertiary); display: inline-flex; align-items: center; gap: 6px; user-select: none; -webkit-user-select: none; }
 .settings-value--ok svg { color: var(--positive); }
 
 .switch {
   appearance: none; -webkit-appearance: none; margin: 0; position: relative; width: 38px; height: 22px; flex: none;
-  border-radius: 11px; background: var(--border-strong); transition: background-color var(--motion-base) var(--ease-out);
+  border-radius: 11px; background: var(--border-strong); box-shadow: none; transition: background-color var(--motion-base) var(--ease-out);
 }
 .switch::after {
   content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 9px;

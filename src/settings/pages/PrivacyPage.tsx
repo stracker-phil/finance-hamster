@@ -70,7 +70,7 @@ export function PrivacyPage() {
         <Row label={text.archiveDays} description={text.archiveDaysDescription} htmlFor="archive-days">
           <input
             id="archive-days"
-            className="field settings-number"
+            className="input settings-number"
             type="number"
             min={1}
             value={settings?.archiveDays ?? 7}

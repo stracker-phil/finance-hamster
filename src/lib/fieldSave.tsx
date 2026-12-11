@@ -41,5 +41,5 @@ export function NoteField({ value, label, onSave }: { value: string; label: stri
     area.style.height = "auto";
     area.style.height = `${area.scrollHeight}px`;
   }, [text]);
-  return <textarea ref={ref} className="field note-field" rows={2} aria-label={label} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
+  return <textarea ref={ref} className="input note-field" rows={2} aria-label={label} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
 }

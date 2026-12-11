@@ -78,14 +78,14 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
           <div className="sub-grid">
             <label htmlFor={field("name")}>{text.name}</label>
             <div>
-              <input id={field("name")} className="field" value={form.name} autoFocus aria-invalid={!!message("name")} onChange={(e) => set({ name: e.target.value })} />
+              <input id={field("name")} className="input" value={form.name} autoFocus aria-invalid={!!message("name")} onChange={(e) => set({ name: e.target.value })} />
               {fieldError("name")}
             </div>
             <label htmlFor={field("amount")}>{text.amount}</label>
             <div>
               <div className="sub-grid__pair">
-                <input id={field("amount")} className="field sub-sheet__amount" inputMode="decimal" value={form.amount} aria-invalid={!!message("amount")} onChange={(e) => set({ amount: e.target.value })} />
-                <input className="field sub-sheet__currency" aria-label={text.currency} maxLength={3} value={form.currency} aria-invalid={!!message("currency")} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} />
+                <input id={field("amount")} className="input sub-sheet__amount" inputMode="decimal" value={form.amount} aria-invalid={!!message("amount")} onChange={(e) => set({ amount: e.target.value })} />
+                <input className="input sub-sheet__currency" aria-label={text.currency} maxLength={3} value={form.currency} aria-invalid={!!message("currency")} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} />
               </div>
               {fieldError("amount", "currency")}
             </div>
@@ -98,7 +98,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
               <>
                 <label htmlFor={field("start")}>{count?.startLabel}</label>
                 <div>
-                  <input id={field("start")} type="date" className="field" value={form.start} aria-invalid={!!message("start")} onChange={(e) => set({ start: e.target.value })} />
+                  <input id={field("start")} type="date" className="input" value={form.start} aria-invalid={!!message("start")} onChange={(e) => set({ start: e.target.value })} />
                   {fieldError("start")}
                 </div>
               </>
@@ -107,14 +107,14 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
               <>
                 <label htmlFor={field("ended")}>{text.endedOn}</label>
                 <div>
-                  <input id={field("ended")} type="date" className="field" value={form.endedOn ?? ""} onChange={(e) => set({ endedOn: e.target.value || null })} />
+                  <input id={field("ended")} type="date" className="input" value={form.endedOn ?? ""} onChange={(e) => set({ endedOn: e.target.value || null })} />
                   {fieldError("endedOn")}
                 </div>
               </>
             )}
             <label htmlFor={field("category")}>{text.category}</label>
             <div>
-              <input id={field("category")} className="field" list={field("categories")} value={form.category} placeholder={text.categoryPlaceholder} onChange={(e) => set({ category: e.target.value })} />
+              <input id={field("category")} className="input" list={field("categories")} value={form.category} placeholder={text.categoryPlaceholder} onChange={(e) => set({ category: e.target.value })} />
               <datalist id={field("categories")}>
                 {view?.categories.map((c) => (
                   <option key={c} value={c} />
@@ -158,7 +158,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
                 {text.contains}
                 <span className="add-doc__hint">{source ? text.containsHint : text.containsOptional}</span>
               </label>
-              <input id={field("match")} className="field mono sub-sheet__match" value={form.matchText} placeholder="LUMEN AI" aria-invalid={!!message("match")} onChange={(e) => set({ matchText: e.target.value })} />
+              <input id={field("match")} className="input mono sub-sheet__match" value={form.matchText} placeholder="LUMEN AI" aria-invalid={!!message("match")} onChange={(e) => set({ matchText: e.target.value })} />
             </div>
             <div className="sub-group__row">
               <span className="sub-group__text">
@@ -176,7 +176,7 @@ export function SubscriptionSheet({ id, initial, source, onClose }: { id: string
           <h3 id={field("notes-heading")} className="sub-sheet__heading">
             {text.notes}
           </h3>
-          <textarea aria-labelledby={field("notes-heading")} className="field sub-sheet__notes" rows={3} value={form.notes} placeholder={text.notesPlaceholder} onChange={(e) => set({ notes: e.target.value })} />
+          <textarea aria-labelledby={field("notes-heading")} className="input sub-sheet__notes" rows={3} value={form.notes} placeholder={text.notesPlaceholder} onChange={(e) => set({ notes: e.target.value })} />
           {fieldError("form")}
         </div>
         <div className="actions sub-sheet__actions">

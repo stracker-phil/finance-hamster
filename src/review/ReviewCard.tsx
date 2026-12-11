@@ -137,7 +137,7 @@ export function ReviewCard(props: Props) {
           const on = c.key === picked;
           return (
             <button key={c.key} type="button" role="radio" aria-checked={on} className={on ? "tbig tbig--on" : "tbig"} aria-label={`${c.label} (${c.key})`} onClick={() => onPick(c.key)}>
-              <span className="kbd">{c.key}</span>
+              <span className="keycap">{c.key}</span>
               <span className="tbig__label">{c.label}</span>
               <span className="tbig__hint">{c.suggested ? text.suggested : c.hint}</span>
             </button>
@@ -181,7 +181,7 @@ export function ReviewCard(props: Props) {
         </div>
         <button type="button" className="btn btn--primary review-card__go" disabled={!choice || !!choice.blocked || busy} onClick={onConfirm}>
           {choice?.confirm ?? text.decide}
-          <span className="kbd kbd--on-accent">↩</span>
+          <span className="keycap keycap--on-accent">↩</span>
         </button>
       </div>
     </article>

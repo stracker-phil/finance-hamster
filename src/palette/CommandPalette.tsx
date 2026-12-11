@@ -80,9 +80,9 @@ function Palette() {
       <div className="palette__list scroller" role="listbox" aria-label={text.commands}>
         {results.length === 0 && <div className="palette__empty">{text.empty}</div>}
         {results.map((option, i) => (
-          <button key={option.key} className="menu-row" role="option" aria-selected={i === picked} onMouseMove={() => setActive(i)} onClick={option.go}>
+          <button key={option.key} className="menu__item" role="option" aria-selected={i === picked} onMouseMove={() => setActive(i)} onClick={option.go}>
             {option.label}
-            {option.hint && <span className="menu-row__key">{option.hint}</span>}
+            {option.hint && <span className="menu__hint">{option.hint}</span>}
           </button>
         ))}
       </div>

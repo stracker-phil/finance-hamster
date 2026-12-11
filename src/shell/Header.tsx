@@ -24,14 +24,14 @@ function ElsewhereMenu({ query }: { query: string }) {
     <div ref={ref} className="menu elsewhere" role="menu" aria-label={text.matchesElsewhere}>
       {matches.length > 0 && <div className="elsewhere__caption">{text.matchesElsewhere}</div>}
       {matches.map((match, i) => (
-        <button key={i} className="menu-row" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => navigate(routeOf(match.target))}>
+        <button key={i} className="menu__item" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => navigate(routeOf(match.target))}>
           {match.label}
-          <span className="menu-row__key">{match.place}</span>
+          <span className="menu__hint">{match.place}</span>
         </button>
       ))}
-      <button className="menu-row" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => useStore.getState().searchEverywhere(query)}>
+      <button className="menu__item" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => useStore.getState().searchEverywhere(query)}>
         {text.searchEverywhere}
-        <span className="menu-row__key">⌘↩</span>
+        <span className="menu__hint">⌘↩</span>
       </button>
     </div>
   );
@@ -72,7 +72,7 @@ function FilterField({ page }: { page: Route["page"] }) {
             <X size={11} />
           </button>
         ) : (
-          <span className="kbd">{key}</span>
+          <span className="keycap">{key}</span>
         )}
       </label>
       {focused && filter.trim() && <ElsewhereMenu query={filter} />}

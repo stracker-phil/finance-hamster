@@ -62,7 +62,6 @@
   --accent-text: var(--accent-hue-blue-text);
   --selection-bg: color-mix(in srgb, var(--accent) 14%, var(--panel-bg));
   --selection-text: var(--accent-text);
-  --flash-bg: color-mix(in srgb, var(--accent) 12%, transparent);
   --focus-ring-color: color-mix(in srgb, var(--accent) 60%, transparent);
   --danger: #dc2626;
   --positive: #16a34a;

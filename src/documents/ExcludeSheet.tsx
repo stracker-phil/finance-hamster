@@ -32,7 +32,7 @@ export function ExcludeSheet({ documentId, title, onClose }: { documentId: strin
       <p>{text.text}</p>
       <div className="form-field">
         <label htmlFor={`${id}-reason`}>{text.reason}</label>
-        <input id={`${id}-reason`} className="field" autoFocus value={reason} placeholder={text.reasonPlaceholder} onChange={(e) => setReason(e.target.value)} />
+        <input id={`${id}-reason`} className="input" autoFocus value={reason} placeholder={text.reasonPlaceholder} onChange={(e) => setReason(e.target.value)} />
         <div className="form-field__error" role={error ? "alert" : undefined}>
           {error ?? ""}
         </div>

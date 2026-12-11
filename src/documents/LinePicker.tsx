@@ -67,7 +67,7 @@ export function LinePicker({
   return (
     <div ref={ref} className="menu line-picker" role="dialog" aria-label={text.title}>
       <input
-        className="field"
+        className="input"
         autoFocus
         placeholder={search}
         aria-label={search}
@@ -81,7 +81,7 @@ export function LinePicker({
         {rows.map((o) => {
           const on = picked.has(o.id);
           return (
-            <button key={o.id} role="option" aria-selected={on} className="menu-row line-picker__row" onClick={() => toggle(o.id)}>
+            <button key={o.id} role="option" aria-selected={on} className="menu__item line-picker__row" onClick={() => toggle(o.id)}>
               <span className={`line-picker__box${on ? " line-picker__box--on" : ""}`} aria-hidden />
               <span className="line-picker__text">
                 <span>{o.title}</span>

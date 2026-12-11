@@ -1,8 +1,8 @@
-/** Every stylesheet; the order is the cascade. */
+/** Every stylesheet; the order is the cascade. Burrow's rules sit in the `burrow` layer, below Hamster's own. */
 import "./palettes/light.css";
 import "./palettes/dark.css";
 import "./accents.css";
-import "./motion.css";
+import "@burrow/ui/styles.css";
 import "./base.css";
 import "./controls.css";
 import "./shell.css";

@@ -1,55 +1,23 @@
-/* Sheets, toasts, tooltips' host and the crash screen. */
-/* Sheets sit below the toolbar, whose strip stays a drag region, and are as tall as their content allows. */
-.overlay {
-  position: fixed; inset: 0; z-index: 50; display: grid; place-items: start center; padding: 76px 16px 24px;
-  background: var(--scrim); animation: fade-in var(--motion-base) var(--ease-out);
-}
-.overlay__drag { position: absolute; inset: 0 0 auto; height: 58px; }
-.dialog.sheet {
-  display: flex; flex-direction: column; gap: 12px; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 100px);
-  overflow: auto; padding: 20px; border-radius: 12px; background: var(--panel-bg); box-shadow: var(--shadow-popover);
-  color: var(--text); font-size: 13px; animation: rise-in var(--motion-slow) var(--ease-out);
-}
-.dialog.sheet--narrow { width: min(420px, calc(100vw - 32px)); }
-/* A sheet scrolls rather than squeezes: its parts keep their height (a part with overflow hidden would otherwise
-   shrink to nothing), except a part that scrolls on its own. */
-.dialog.sheet > * { flex-shrink: 0; }
+/* Sheets, toasts and the crash screen: where Hamster's look differs from Burrow's. Sheets sit below the
+   toolbar, whose strip stays a drag region (the --sheet-* tokens in base.css). */
+.dialog.sheet { overflow: auto; }
 .dialog.sheet > .categories-sheet__body { flex-shrink: 1; }
-.dialog.sheet h2 { margin: 0; font-size: 15px; font-weight: 700; }
-.dialog.sheet p { margin: 0; line-height: 1.45; color: var(--text-tertiary); }
+.dialog.sheet h2 { font-size: 15px; color: inherit; }
+.dialog.sheet p { color: var(--text-tertiary); }
 .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .dialog .actions .btn { min-width: 76px; }
 
-/* Newest on top: a new toast grows the stack upward and moves none under the cursor. */
-.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 70; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; }
-.toast {
-  display: flex; flex-direction: column; max-width: 460px; padding: 10px 12px 10px 14px; border-radius: 10px;
-  background: var(--panel-bg); box-shadow: var(--shadow-popover); color: var(--text); font-size: 13px;
-  animation: toast-in var(--motion-slow) var(--ease-out);
+.toast__details { overflow: auto; }
+
+.crash h2 { color: inherit; }
+
+/* The command palette (⌘K): a search field over the ranked commands, in a sheet. */
+.dialog.sheet.palette {
+  position: relative; inset: auto; z-index: auto; align-items: normal; justify-content: normal;
+  padding: 8px; gap: 4px; background: var(--panel-bg);
+  animation: rise-in var(--motion-slow) var(--ease-out);
 }
-/* A dismissed toast keeps its slot while the pointer is over the stack. */
-.toast--gone { visibility: hidden; pointer-events: none; }
-.toast__line { display: flex; align-items: center; gap: 12px; }
-.toast--error .toast__line > svg:first-child { color: var(--danger-text); }
-.toast--success .toast__line > svg:first-child { color: var(--positive-text); }
-.toast--info .toast__line > svg:first-child { color: var(--accent-text); }
-.toast__text { flex: 1; line-height: 1.35; user-select: text; -webkit-user-select: text; }
-.toast__count { color: var(--text-muted); }
-.toast__title { display: block; margin-bottom: 2px; }
-/* Never wider than the line below it, so opening it leaves the line where it was. */
-.toast__details { width: 0; min-width: 100%; margin: 0 0 8px; max-height: 130px; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); animation: fade-in var(--motion-base) var(--ease-out); }
-.toast__toggle { display: inline-grid; justify-items: start; }
-.toast__toggle > * { grid-area: 1 / 1; }
-.toast__toggle-off { visibility: hidden; }
-@keyframes toast-in { from { opacity: 0; transform: scale(0.97); } }
-
-.crash { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 40px; }
-.crash h2 { margin: 0; font-size: 17px; }
-.crash pre { margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--danger-text); white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
-
-/* The command palette (⌘K): a search field over the ranked commands. */
-.dialog.sheet.palette { width: min(560px, calc(100vw - 32px)); padding: 8px; gap: 4px; }
 .palette__search { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: var(--text-muted); border-bottom: 1px solid var(--hairline); }
 .palette__search input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--text); }
-.palette__list { max-height: 360px; padding-top: 4px; }
-.palette__empty { padding: 16px 8px; color: var(--text-muted); text-align: center; }
+.palette__list { flex: 0 0 auto; max-height: 360px; padding: 4px 0 0; }
+.palette__empty { display: block; height: auto; padding: 16px 8px; text-align: center; }

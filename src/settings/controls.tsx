@@ -86,9 +86,9 @@ export function Switch({ label, description, anchor, checked, disabled = false, 
 export function Segmented<T extends string>({ label, options, value, onChange, optionKeys = false, className }: { label: string; options: { value: T; label: string }[]; value: T | undefined; onChange: (v: T) => void; optionKeys?: boolean; className?: string }) {
   useOptionDigits(options.length, (i) => onChange(options[i].value), optionKeys);
   return (
-    <div className={className ? `seg ${className}` : "seg"} role="group" aria-label={label}>
+    <div className={className ? `segmented ${className}` : "segmented"} role="group" aria-label={label}>
       {options.map((o, i) => (
-        <button key={o.value} type="button" className="seg-btn" aria-pressed={value === o.value} title={optionKeys ? `${o.label} (⌥${i + 1})` : undefined} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" className="segmented__btn" aria-pressed={value === o.value} title={optionKeys ? `${o.label} (⌥${i + 1})` : undefined} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
@@ -98,5 +98,5 @@ export function Segmented<T extends string>({ label, options, value, onChange, o
 
 /** The search field above a Settings list. */
 export function SettingsSearch({ label, query, onQuery }: { label: string; query: string; onQuery: (query: string) => void }) {
-  return <input className="field settings-search" type="search" placeholder={label} aria-label={label} value={query} onChange={(e) => onQuery(e.target.value)} />;
+  return <input className="input settings-search" type="search" placeholder={label} aria-label={label} value={query} onChange={(e) => onQuery(e.target.value)} />;
 }

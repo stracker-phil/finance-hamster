@@ -55,14 +55,14 @@ export function PlanSheet({ id, name, currentPlan, initial, source, onClose }: {
         <div className="sub-grid">
           <label htmlFor={field("name")}>{text.newPlan}</label>
           <div>
-            <input id={field("name")} className="field" value={form.name} placeholder={text.namePlaceholder} autoFocus aria-invalid={!!message("planName")} onChange={(e) => set({ name: e.target.value })} />
+            <input id={field("name")} className="input" value={form.name} placeholder={text.namePlaceholder} autoFocus aria-invalid={!!message("planName")} onChange={(e) => set({ name: e.target.value })} />
             {fieldError("planName")}
           </div>
           <label htmlFor={field("amount")}>{text.amount}</label>
           <div>
             <div className="sub-grid__pair">
-              <input id={field("amount")} className="field sub-sheet__amount" inputMode="decimal" value={form.amount} aria-invalid={!!message("amount")} onChange={(e) => set({ amount: e.target.value })} />
-              <input className="field sub-sheet__currency" aria-label={text.currency} maxLength={3} value={form.currency} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} />
+              <input id={field("amount")} className="input sub-sheet__amount" inputMode="decimal" value={form.amount} aria-invalid={!!message("amount")} onChange={(e) => set({ amount: e.target.value })} />
+              <input className="input sub-sheet__currency" aria-label={text.currency} maxLength={3} value={form.currency} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} />
             </div>
             {fieldError("amount", "currency")}
           </div>
@@ -73,7 +73,7 @@ export function PlanSheet({ id, name, currentPlan, initial, source, onClose }: {
             </div>
           <label htmlFor={field("start")}>{text.starts}</label>
           <div>
-            <input id={field("start")} type="date" className="field" value={form.start} aria-invalid={!!message("start")} onChange={(e) => set({ start: e.target.value })} />
+            <input id={field("start")} type="date" className="input" value={form.start} aria-invalid={!!message("start")} onChange={(e) => set({ start: e.target.value })} />
             {fieldError("start")}
           </div>
         </div>

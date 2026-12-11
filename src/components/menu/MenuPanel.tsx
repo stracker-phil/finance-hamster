@@ -91,10 +91,10 @@ export function MenuPanel({ entries, label, placement, initial, onChoose }: Prop
       onMouseLeave={() => setActive(-1)}
     >
       {entries.map((entry, index) => {
-        if (entry === "separator") return <div key={index} className="menu-sep" role="separator" />;
+        if (entry === "separator") return <div key={index} className="menu__separator" role="separator" />;
         if (!isItem(entry))
           return (
-            <div key={index} className="menu-caption" aria-hidden="true">
+            <div key={index} className="menu__caption" aria-hidden="true">
               {entry.caption}
             </div>
           );
@@ -113,7 +113,7 @@ function MenuRow({ item, index, active, onHover, onChoose }: { item: MenuItem; i
       role={choice ? "menuitemradio" : "menuitem"}
       tabIndex={-1}
       data-index={index}
-      className={item.danger ? "menu-row menu-row--danger" : "menu-row"}
+      className={item.danger ? "menu__item menu__item--danger" : "menu__item"}
       data-active={active || undefined}
       title={item.title}
       aria-checked={choice ? item.checked : undefined}
@@ -121,10 +121,10 @@ function MenuRow({ item, index, active, onHover, onChoose }: { item: MenuItem; i
       onMouseEnter={onHover}
       onClick={onChoose}
     >
-      <Check className="menu-row__check" size={13} strokeWidth={2.2} aria-hidden="true" visibility={item.checked ? "visible" : "hidden"} />
-      {item.icon && <span className="menu-row__icon">{item.icon}</span>}
-      <span className="menu-row__text">{item.text}</span>
-      {item.hint && <span className="menu-row__key">{item.hint}</span>}
+      <Check className="menu__check" size={13} strokeWidth={2.2} aria-hidden="true" visibility={item.checked ? "visible" : "hidden"} />
+      {item.icon && <span className="menu__icon">{item.icon}</span>}
+      <span className="menu__label">{item.text}</span>
+      {item.hint && <span className="menu__hint">{item.hint}</span>}
     </button>
   );
 }

@@ -16,7 +16,7 @@ export function SavedInput({ id, value, onSave, className, ...props }: { id: str
   return (
     <input
       id={id}
-      className={className ? `field ${className}` : "field"}
+      className={className ? `input ${className}` : "input"}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}

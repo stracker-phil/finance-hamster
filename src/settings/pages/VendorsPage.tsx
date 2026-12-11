@@ -56,7 +56,7 @@ function VendorSheet({ vendor, others, items, onClose }: VendorSheetProps) {
       <div className="rule-form">
         <div className="form-field">
           <label htmlFor={`${id}-name`}>{text.name}</label>
-          <input id={`${id}-name`} className="field" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
+          <input id={`${id}-name`} className="input" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
           <span className="form-check__desc">{text.nameHelp}</span>
         </div>
         <div className="form-field">

@@ -35,7 +35,7 @@ export function DeleteSheet({ doc, onClose }: { doc: ArchivedDocument; onClose: 
       </p>
       <div className="form-field">
         <label htmlFor={`${id}-reason`}>{text.reason}</label>
-        <input id={`${id}-reason`} className="field" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input id={`${id}-reason`} className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
       </div>
       <label className="form-check">
         <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
