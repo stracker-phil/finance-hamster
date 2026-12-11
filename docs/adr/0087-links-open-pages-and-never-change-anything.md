@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-11-20). Hamster's own. Supersedes 0047.
+Accepted (2026-11-20). Supersedes 0047. Inherited from the family catalog (app-blueprint:
+links-navigate-and-prefill). 2026-12-11: a profile link switches without asking, off the main thread.
 
 ## Context
 
@@ -18,7 +19,8 @@ scheme, because any web page can open one.
 - A link is `<scheme>://<profile>/<page>/<id>?<view and filters>` and names one page exactly as the window's
   routes do, with the header's filter text and, on the Account page, its line filter.
 - Opening a link only navigates: it may switch to the profile it names, if that profile exists, and shows the
-  page. It never writes, never runs a command and never shows anything outside the window. A link Hamster can't
+  page. The switch needs no confirmation; what waited in the Import or Add sheet is let go. It runs off the
+  main thread, as opening and migrating a database can take seconds. It never writes, never runs a command and never shows anything outside the window. A link Hamster can't
   read says so and changes nothing.
 - The window tells Rust which page it shows; `hamster link [--markdown]` prints it, Edit → Copy Link to This
   Page (⌥⌘C) copies it, and `hamster open <url>` opens one. Hookmark's Get Address script is one line:

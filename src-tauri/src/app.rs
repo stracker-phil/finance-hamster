@@ -103,18 +103,22 @@ pub fn start(
                 code: None, api, ..
             } => api.prevent_exit(),
             RunEvent::Reopen { .. } => window::show_main(app),
-            // macOS hands over a clicked link (ADR 0087).
+            // macOS hands over a clicked link (ADR 0087); off the main thread, as a profile switch opens and
+            // migrates a database.
             RunEvent::Opened { urls } => {
-                for url in urls {
-                    if let Err(e) = crate::links::open(app, url.as_str()) {
-                        launch::queue(
-                            app,
-                            IpcMessage::Error {
-                                message: e.to_string(),
-                            },
-                        );
+                let app = app.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    for url in urls {
+                        if let Err(e) = crate::links::open(&app, url.as_str()) {
+                            launch::queue(
+                                &app,
+                                IpcMessage::Error {
+                                    message: e.to_string(),
+                                },
+                            );
+                        }
                     }
-                }
+                });
             }
             _ => {}
         });
