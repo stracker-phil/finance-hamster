@@ -1,4 +1,4 @@
-//! Calendar dates (`YYYY-MM-DD`, never timestamps, ADR 0010) and how the window labels them: month and weekday
+//! Calendar dates (`YYYY-MM-DD`, never timestamps, ADR 0102) and how the window labels them: month and weekday
 //! names in the UI language (ADR 0050); English follows the macOS region's day and month order, German is
 //! always day first.
 

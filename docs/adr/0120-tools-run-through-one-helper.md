@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-11). Family decision `tools-run-through-one-helper`.
+Accepted (2026-12-11). Inherited from the family catalog (app-blueprint: `tools-run-through-one-helper`).
 
 ## Context
 

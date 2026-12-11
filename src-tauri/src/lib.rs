@@ -68,7 +68,7 @@ pub const APP_NAME: &str = if cfg!(debug_assertions) {
 };
 const SOCKET_NAME: &str = "hamster.sock";
 
-/// Tauri's `app_config_dir`, resolvable before the app starts; it holds every profile (ADR 0012, ADR 0060).
+/// Tauri's `app_config_dir`, resolvable before the app starts; it holds every profile (ADR 0012, ADR 0061).
 pub fn config_dir() -> PathBuf {
     let Some(home) = std::env::home_dir() else {
         fail("Cannot locate the home directory for Hamster's data");

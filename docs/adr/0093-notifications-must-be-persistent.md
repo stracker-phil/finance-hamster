@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-28). Hamster's own.
+Accepted (2026-11-28). Inherited from the family catalog (app-blueprint: `notifications-must-stay`).
 
 ## Context
 

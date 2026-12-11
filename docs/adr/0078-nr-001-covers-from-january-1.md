@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-19). Hamster's own. Adds to 0074's covered days.
+Accepted (2026-11-19). Hamster's own. Adds to 0075's covered days.
 
 ## Context
 

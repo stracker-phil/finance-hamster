@@ -4,7 +4,7 @@ import { usePayslipsYear } from "../queries/payslips";
 import { useStore } from "../state/store";
 
 /** The tax year's sidebar (ADR 0056): the year by its payslips, the annual payslip's values when there is one
- *  (ADR 0066), else the months summed. Payslips are added and changed in Dokumente → Lohnzettel. */
+ *  (ADR 0067), else the months summed. Payslips are added and changed in Dokumente → Lohnzettel. */
 export function PayslipPanel({ year }: { year: number }) {
   const { data } = usePayslipsYear(year);
   const text = useT().payslips;

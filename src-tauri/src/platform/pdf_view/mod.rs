@@ -1,4 +1,4 @@
-//! The native PDF preview (ADR 0037): a PDFKit `PDFView` placed above the main window's webview, over the
+//! The native PDF preview (ADR 0057): a PDFKit `PDFView` placed above the main window's webview, over the
 //! page's placeholder. Text can be selected and copied; links are swallowed and PDFKit runs no PDF
 //! JavaScript. Overlays the page draws above it cut holes into it (ADR 0057). Every change runs on the main
 //! thread inside `with_webview`.

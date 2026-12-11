@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: main-thread-only-dispatches).
-2026-12-11: Settings, shortcuts and the PDF preview's lookup moved off the main thread too.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `main-thread-only-dispatches`).
+Changed 2026-12-11: Settings, shortcuts and the PDF preview's lookup moved off the main thread too.
 
 ## Context
 

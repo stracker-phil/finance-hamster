@@ -69,7 +69,7 @@ Document by file and symbol, never by line number.
 - Errors cross the boundary as `{ kind, message }` (ADR 0003). IPC types are generated with
   ts-rs (ADR 0004).
 - Commands live in a Rust bus; menus, shortcuts, palette and CLI run them by id, links only the ones that
-  navigate (ADR 0008, ADR 0087).
+  navigate (ADR 0046, ADR 0087).
 - The CLI is the same binary and asks the running app over a Unix socket (ADR 0009).
 - Two UI languages, English and German (ADR 0050): every visible text is written in both (`tr!` in Rust,
   `src/i18n/` with `useT()` in React). German is de-DE with du. CLI and logs stay English.
@@ -84,12 +84,12 @@ Document by file and symbol, never by line number.
 - Reads: TanStack Query hooks in `src/queries/`, invalidated by Rust events (ADR 0014).
 - Appearance: Automatic / Light / Dark, one palette each, plus an accent (ADR 0026).
 - Network: only `rates.rs` fetches the ECB reference rates with ureq (ADR 0117); no other network crate, tests
-  check the dependency tree (ADR 0016). PDF text and
+  check the dependency tree (ADR 0117). PDF text and
   previews come from PDFKit: a native `PDFView` over the page, so text can be selected (ADR 0018,
-  ADR 0037).
+  ADR 0057).
 - Tax rules are built in from `resources/rules/rules-<year>.json` (schema-validated; open years follow newer
   built-in versions; values changed in Settings make the owner's version; frozen with a closed year; ADR 0051);
-  the tax year page shows one copy value per Kennzahl and estimate rules only add a note (ADR 0040). Werbungskosten only, other L1 sections possible as data (ADR 0039).
+  the tax year page shows one copy value per Kennzahl and estimate rules only add a note (ADR 0051). Werbungskosten only, other L1 sections possible as data (ADR 0039).
 - A Dock app: closing hides the window; reminders are scheduled macOS notifications (ADR 0035). No status
   bar (ADR 0036).
 - Repository map: `docs/architecture.md`.

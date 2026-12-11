@@ -1,4 +1,4 @@
-//! The report with the PDFs behind it, for the tax office (ADR 0086, ADR 0091, ADR 0099): the report, whose
+//! The report with the PDFs behind it, for the tax office (ADR 0091, ADR 0099): the report, whose
 //! detail table names each document's page, then each receipt in its number's order and the year's L16, and the other documents the owner set for
 //! the year, by date; the export picks either group or both. Each document's first page is stamped with its
 //! number, an other document's also with its note; a PDF that is gone gets a page saying so.
@@ -259,7 +259,7 @@ fn appendix_of(items: &[Item], first_pages: &[usize]) -> Appendix {
     appendix
 }
 
-/// The report followed by the parts `asked` for, every page footed (ADR 0106).
+/// The report followed by the parts `asked` for, every page footed (ADR 0110).
 pub fn pdf(
     db: &Db,
     config_dir: &Path,

@@ -62,7 +62,7 @@ function ProfileNameSheet({ sheet, onClose }: { sheet: NameSheet; onClose: () =>
   );
 }
 
-/** The active profile in the sidebar; its menu switches, makes or renames profiles (ADR 0060). */
+/** The active profile in the sidebar; its menu switches, makes or renames profiles (ADR 0061). */
 export function ProfileSwitcher() {
   const { data } = useProfiles();
   const text = useT().shell.profiles;

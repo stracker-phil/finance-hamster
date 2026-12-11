@@ -1,4 +1,4 @@
-//! Payslips (ADR 0055, ADR 0062, ADR 0063, ADR 0066): what the salary line on the bank statement doesn't show,
+//! Payslips (ADR 0055, ADR 0062, ADR 0063, ADR 0067): what the salary line on the bank statement doesn't show,
 //! typed from the PDF. One per year and month; every value is the month's own. The annual payslip (L16) is the
 //! year's month 13 and, once there, gives the year's values. Without it, the sum of the home office days
 //! answers the year's question only once all twelve months have them, and never over a typed answer.

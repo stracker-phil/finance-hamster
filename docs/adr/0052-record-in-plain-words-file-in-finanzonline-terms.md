@@ -2,8 +2,11 @@
 
 ## Status
 
-Accepted (2026-11-15). Hamster's own. Supersedes 0043 (the year check). Changes how 0040's one copy value per
-Kennzahl is shown, not how it is worked out.
+Accepted (2026-11-15). Hamster's own. Changes how ADR 0051's one copy value per Kennzahl is shown, not how it
+is worked out.
+Changed 2026-11-15: the year check of 0043 (2026-11-14) is gone.
+Changed 2026-12-04: the FinanzOnline view follows the L1 form (ADR 0114) and lists only Kennzahlen with an
+amount (ADR 0115).
 
 ## Context
 
@@ -20,7 +23,7 @@ year, when filing.
 - **The tax year page has three views.** Categories is the default for an open year: each item by its label
   and examples, with its entries, total and "+ Add", and no Kennzahl or rules text. Months shows the same
   entries by month. FinanzOnline is the default for a closed year: every Kennzahl with something to enter, in
-  number order, with its legal name, the copy value, the item's note, and one note line worked out from the
+  the form's order (ADR 0114), with its legal name, the copy value, the item's note, and one note line worked out from the
   estimate rules.
 - **Hamster does the arithmetic.** The owner enters only what they know, such as the home office days.
   Estimate rules turn that into an amount in the FinanzOnline view ("About €928.40 counts: the tax office
@@ -32,6 +35,8 @@ year, when filing.
   setting. `ask` blocks in older rules still load and are ignored, except that an `ask.hint` stands in for
   missing `examples`. The `year_checks` table stays, so the journal's older ops still replay.
 
+- Rejected: a year check (0043) that asked the rules' `ask` questions one by one, stored only the date of the
+  last completed run and prompted before Close Year: it repeated the page with the same "+ Add".
 - Rejected: keeping the year check with different wording. It would still repeat the page, and its stored
   date only served its own prompts.
 

@@ -67,7 +67,7 @@
   --positive: #16a34a;
   --warning: #f59e0b;
 
-  /* Accounts day grid (ADR 0074): uncovered days in gray, a hole darker; waiting in amber; done in greens by line count */
+  /* Accounts day grid (ADR 0075): uncovered days in gray, a hole darker; waiting in amber; done in greens by line count */
   --day-pending: #e8e8ec;
   --day-missing: #c4c4cc;
   --day-waiting: var(--warning);

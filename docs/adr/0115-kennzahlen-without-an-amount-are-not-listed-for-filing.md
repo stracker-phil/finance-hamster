@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-04). Hamster's own. Supersedes "0,00 where nothing counts" in ADR 0052 (the FinanzOnline
-view), ADR 0085 (the report's first page) and ADR 0114.
+Accepted (2026-12-04). Hamster's own. Applies to the FinanzOnline view (ADR 0052), the report's cover (ADR 0099)
+and the form order (ADR 0114).
 
 ## Context
 
@@ -18,6 +18,9 @@ list longer to read.
 - A Kennzahl others report never counts, so it isn't listed either.
 - With nothing to enter, the FinanzOnline view says so in one line; the report's cover shows only the sum.
 - The Categories view still lists every category, empty ones too (ADR 0052, ADR 0053).
+
+- Rejected: every Kennzahl with `0,00` where nothing counts, like the form (0053, 2026-11-15): the owner skips
+  those fields anyway.
 
 ## Consequences
 

@@ -200,7 +200,7 @@ fn kilometergeld(r: &Ruleset, format: NumberFormat, order: DateOrder) -> RulesGr
 fn item_group(r: &Ruleset, item: &Item, format: NumberFormat) -> Option<RulesGroup> {
     let at = format!("items/{}", item.key);
     let mut fields = Vec::new();
-    // The rules file keeps the private share; every view shows the work share (ADR 0094).
+    // The rules file keeps the private share; every view shows the work share (ADR 0095).
     if let Some(private) = item.private_share {
         fields.push(count(
             format!("{at}/privateShare"),

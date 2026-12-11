@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-03). Hamster's own. Supersedes the export line of ADR 0100 (a closed year's notes as its
+Accepted (2026-12-03). Hamster's own. Takes over the export line of ADR 0100 (a closed year's notes as its
 archived PDF); refines ADR 0099 (the cover may carry the owner's notes besides what to enter).
 
 ## Context

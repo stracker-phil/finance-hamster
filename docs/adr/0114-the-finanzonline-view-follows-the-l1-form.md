@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-04). Hamster's own. Supersedes the "in number order" of ADR 0052's FinanzOnline view; refines
-ADR 0085 (the report lists every Kennzahl).
+Accepted (2026-12-04). Hamster's own. Replaces the number order of ADR 0052's FinanzOnline view; refines ADR 0099
+(the report's cover).
 
 ## Context
 
@@ -23,6 +23,9 @@ KZ 169 and KZ 724 last. Filing meant searching the list for the next field.
 - **The report's cover** lists the Kennzahlen in the same order, with the tab and heading as lines between
   them; the receipt numbers follow that order.
 - Tab and heading names stay FinanzOnline's German in both languages (ADR 0052).
+
+- Rejected: the Kennzahlen in number order (ADR 0052, 2026-11-15): filing meant searching the list for the next
+  field.
 
 ## Consequences
 

@@ -1,5 +1,5 @@
 //! The owner's preferences in `settings.json` (ADR 0013, ADR 0026): language and look in the app folder's
-//! file, the rest in the active profile's (ADR 0060).
+//! file, the rest in the active profile's (ADR 0061).
 
 pub mod commands;
 

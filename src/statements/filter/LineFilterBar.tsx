@@ -8,7 +8,7 @@ import { useStore } from "../../state/store";
 import { ConditionRow } from "./ConditionRow";
 import { fieldsFor, newCondition } from "./conditions";
 
-/** The Account page's filter (ADR 0070, ADR 0072): the toggle for only the lines waiting for a decision, and the
+/** The Account page's filter (ADR 0073): the toggle for only the lines waiting for a decision, and the
  *  Filter button with its conditions. The same filter holds on every account's list and on all accounts, for the
  *  rest of the session. */
 export function LineFilterBar({ accountId }: { accountId: string | null }) {

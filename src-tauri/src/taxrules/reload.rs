@@ -1,4 +1,4 @@
-//! The Reload checks of ADR 0040: keys that are unique and still there, and references that resolve.
+//! The Reload checks of ADR 0051: keys that are unique and still there, and references that resolve.
 
 use std::collections::{BTreeMap, BTreeSet};
 

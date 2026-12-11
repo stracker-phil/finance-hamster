@@ -1,4 +1,4 @@
-//! ADR 0016, ADR 0117: the only network request is ureq's fetch of the ECB rates (`rates.rs`), so no other
+//! ADR 0117: the only network request is ureq's fetch of the ECB rates (`rates.rs`), so no other
 //! network crate may be declared or resolved.
 
 use std::path::Path;

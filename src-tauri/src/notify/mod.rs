@@ -1,4 +1,4 @@
-//! Reminders as macOS notifications (ADR 0042). The release build hands them to the notification center; the
+//! Reminders as macOS notifications (ADR 0092). The release build hands them to the notification center; the
 //! debug build and tests only record them (ADR 0022). The notifier also keeps what macOS last said Hamster's
 //! notifications may do (ADR 0093).
 

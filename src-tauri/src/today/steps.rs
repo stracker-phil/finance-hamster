@@ -265,7 +265,7 @@ pub(super) fn draft_step(page: &YearPage) -> Option<Step> {
 }
 
 /// The payslips an open year still lacks, once it has one: the months already paid, and the annual payslip (L16)
-/// once the year is over. With an L16 the months don't matter any more (ADR 0066).
+/// once the year is over. With an L16 the months don't matter any more (ADR 0067).
 pub(super) fn payslips_step(db: &Db, year: i32, today: NaiveDate) -> AppResult<Option<Step>> {
     let rows = db.read(|c| payslips::payslips(c, year))?;
     if rows.is_empty() || rows.iter().any(|p| p.month == ANNUAL) {

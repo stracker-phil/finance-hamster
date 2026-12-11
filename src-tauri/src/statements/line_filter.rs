@@ -1,4 +1,4 @@
-//! What narrows the Account page's lines (ADR 0070, ADR 0071, ADR 0072): only the open ones or all, then conditions
+//! What narrows the Account page's lines (ADR 0073): only the open ones or all, then conditions
 //! that must all hold; the header's filter text searches the descriptions. A condition still being typed (no value or an
 //! unreadable one) keeps every line.
 

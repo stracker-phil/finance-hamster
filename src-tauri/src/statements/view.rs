@@ -1,4 +1,4 @@
-//! What the Statements page shows: coverage per account, day by day (ADR 0074), with dates already formatted (ADR 0010).
+//! What the Statements page shows: coverage per account, day by day (ADR 0075), with dates already formatted (ADR 0102).
 
 use chrono::{Datelike, Days, NaiveDate};
 use serde::Serialize;

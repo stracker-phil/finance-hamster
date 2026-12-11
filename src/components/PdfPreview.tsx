@@ -8,7 +8,7 @@ function frameOf(element: HTMLElement): Frame {
   return { x: r.left + element.clientLeft, y: r.top + element.clientTop, width: element.clientWidth, height: element.clientHeight };
 }
 
-/** The place the native PDF preview shows in (ADR 0037): Rust lays a PDFView over this box and moves it along
+/** The place the native PDF preview shows in (ADR 0057): Rust lays a PDFView over this box and moves it along
  *  while the page scrolls or resizes. A missing or unreadable PDF shows a note instead. */
 export function PdfPreview({ source }: { source: PdfSource }) {
   const ref = useRef<HTMLDivElement>(null);

@@ -1,4 +1,4 @@
-//! Money as integer cents plus a currency code (ADR 0012), and how amounts read (ADR 0010).
+//! Money as integer cents plus a currency code (ADR 0012), and how amounts read (ADR 0102).
 
 use serde::{Deserialize, Serialize};
 

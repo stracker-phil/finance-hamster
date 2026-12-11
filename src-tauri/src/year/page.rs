@@ -35,7 +35,7 @@ pub struct QuestionView {
     /// Where the value or the placeholder comes from (`Payslips so far: 80 through March; April missing`). The
     /// field stays editable, since a typed answer wins over the months (ADR 0063), unless `read_only`.
     pub source: Option<String>,
-    /// The annual payslip (L16) gives the answer, which is changed there (ADR 0066).
+    /// The annual payslip (L16) gives the answer, which is changed there (ADR 0067).
     pub read_only: bool,
     /// A count: whole numbers only, 0 to 366.
     pub whole_number: bool,
@@ -196,7 +196,7 @@ pub fn page(
     let mut given = answers::answers(db, year)?;
     let typed_home_office = given.contains_key(payslips::TELEWORK_QUESTION);
     let home_office = db.read(|c| payslips::home_office(c, year))?;
-    // The L16 answers over everything (ADR 0066); without it, the twelve months answer unless typed (ADR 0063).
+    // The L16 answers over everything (ADR 0067); without it, the twelve months answer unless typed (ADR 0063).
     if let Some(office) = home_office
         .as_ref()
         .filter(|o| o.annual || (o.complete() && !typed_home_office))

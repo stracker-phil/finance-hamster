@@ -1,4 +1,4 @@
-//! Reminders as macOS notifications (ADR 0042): which ones are due today, each told once or again after its
+//! Reminders as macOS notifications (ADR 0092): which ones are due today, each told once or again after its
 //! interval. The running Dock app asks at launch and every half hour; `sent.rs` remembers what was told.
 
 mod month;

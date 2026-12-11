@@ -1,4 +1,4 @@
-//! Reading a rules file: the schema's constraints that serde types can't hold, then the Reload checks of ADR 0040.
+//! Reading a rules file: the schema's constraints that serde types can't hold, then the Reload checks of ADR 0051.
 //! Every problem is reported at once, each naming where it is.
 
 use std::collections::BTreeSet;

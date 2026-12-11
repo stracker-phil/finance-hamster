@@ -22,7 +22,7 @@ pub const MIGRATIONS: &[&str] = &[
         new TEXT
     );
     CREATE INDEX journal_entity ON journal (entity, entity_id);",
-    // 2: bank accounts and tax years; a tax year keeps the rules text it applies (ADR 0040).
+    // 2: bank accounts and tax years; a tax year keeps the rules text it applies (ADR 0051).
     "CREATE TABLE accounts (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -292,7 +292,7 @@ pub const MIGRATIONS: &[&str] = &[
              ORDER BY p.month DESC LIMIT 1),
             0))
     END;",
-    // 21: the days an account's statements must cover (ADR 0074).
+    // 21: the days an account's statements must cover (ADR 0075).
     "ALTER TABLE accounts ADD COLUMN opened_on TEXT;
     ALTER TABLE accounts ADD COLUMN closed_on TEXT;",
     // 22: a standing invoice has one document per tax year from the same PDF, so a file hash may repeat

@@ -1,4 +1,4 @@
-//! The command bus (ADR 0008): every action the menus, the palette, shortcuts and the CLI run, by id. Rust runs
+//! The command bus (ADR 0046): every action the menus, the palette, shortcuts and the CLI run, by id. Rust runs
 //! the app-wide ones; the rest are page commands, sent to the main window to carry out.
 
 use serde::Serialize;

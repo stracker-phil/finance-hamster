@@ -1,49 +1,64 @@
-# 0051. Tax rules are built into the app and edited in the app
+# 0051. Tax rules are built-in JSON per year, edited in the app; one copy value per Kennzahl
 
 ## Status
 
-Accepted (2026-11-15). Hamster's own. Supersedes the file handling of 0040: one rules file per year in the data
-folder, Reload, Import, Duplicate, Open in Editor. Everything else in 0040 stays: the JSON format, the checks,
-one copy value per Kennzahl, frozen rules in a closed year.
+Accepted (2026-11-13). Hamster's own. Research behind it: `src-tauri/resources/rules/README.md`, section
+"Background: how the rules changed"; format: `rules.schema.json`.
+Changed 2026-11-13: a JSON file per year and one copy value per Kennzahl replaced 0038's ruleset editor and
+expected value.
+Changed 2026-11-15: the rules are built into the app and edited in it; 0040 kept one file per year in the data
+folder.
 
 ## Context
 
-In 1.1.0 the checked rules files were copied into the data folder once, on the first launch. From then on that
-folder copy was the source: a release with corrected rules changed nothing until the owner imported or edited
-the file in an outside editor and then pressed Reload. The owner's 2026 year stayed on its first version
-without any hint outside Settings. Import, Open in Editor, Reload and Duplicate also overlapped: each was a
-way of putting JSON into the folder.
+Between 2016 and 2026 the Werbungskosten rules changed almost every year: new Kennzahlen, items moving between
+them, caps, conditions that come and go (26 Homeoffice days), allowances that offset costs, the GWG limit and
+Kilometergeld. Hamster must prepare the Werbungskosten part of the L1 and give the numbers to type into
+FinanzOnline, while some rules are applied by the tax office, not by the filer. Releases with corrected rules
+must reach years already started.
 
 ## Decision
 
-- **Built-in rules are the default.** The checked `resources/rules/rules-<year>.json` files are compiled into
-  the binary (`taxrules::files::bundled`). The running app never reads the source folder. A year starts from
-  its built-in rules once the calendar reaches it.
-- **Open years follow newer built-in versions.** At launch, an open year that uses the built-in rules and
-  whose built-in text differs from the applied one takes it on (`taxrules::adopt_builtin`). The same checks
-  apply, including keys that recorded data uses. The change is one journaled op made by the app (so, like
-  starting a year, not on the Undo stack), and the window says so once. A version that fails the checks is
-  kept out and explained in Settings and Status.
+- **Rules are data**, one JSON text per tax year, validated against `rules.schema.json`; unknown fields or rule
+  types are errors. No rule value is a constant in code; adding a rule type needs code, everything else is data.
+- **Items** have a stable `key`, `kz`, `name`, `section`, `kind` (`documents`, `trips`, `amount`,
+  `reportedByOthers`), `visible`, `evidence`, optional `privateShare`, `depreciation` (asset class), `vehicle`,
+  `estimate`, `note`, `verified`; the plain `label` and `examples` are ADR 0052's. **Questions** are yearly
+  numbers (`integer` or `amount`) answered on the tax year page; empty means unanswered.
+- **Checks beyond the schema**: duplicate keys, removed or renamed keys that entries use, unknown sections or
+  questions, a `reduceBy` question that isn't an amount, a missing asset class, overlapping or out-of-year
+  Kilometergeld ranges, a trips item without a rate for its vehicle.
+- **Copy value only.** Per Kennzahl: the sum of its rows. Documents count paid × work share (ADR 0095); above
+  `gwgLimit` with `depreciation` they are spread over `usefulLife[assetClass]`, and bought on or after
+  `halfYearFrom` the first and last slice count half. Trips count km × the Kilometergeld rate valid on the trip
+  date; amounts count as typed; `reportedByOthers` never counts.
+- **Estimate rules** (`requires`, `reduceBy`, `reduceByPerUnit`, `cap` with optional `carryOver`) never change
+  the copy value. They produce one plain note line under the Kennzahl. There is no expected value anywhere.
+- **Built-in rules are the default.** `resources/rules/rules-<year>.json` is compiled into the binary
+  (`taxrules::files::bundled`). A year starts from its built-in rules once the calendar reaches it. At launch,
+  an open year on the built-in rules whose built-in text differs takes it on (`taxrules::adopt_builtin`), with
+  the same checks, as one journaled op made by the app (not on the Undo stack); the window says so once. A
+  version that fails the checks is kept out and explained in Settings and Status.
 - **The owner's version lives in the year row.** `tax_years.rules_source` is `builtin` or `own`. Changing a
-  value in Settings → Tax Rules (`taxrules::edit::set_value`) or saving edited JSON (`edit::set_json`) makes
-  the year `own`. The ruleset name gains " (own)", and `basedOn` keeps the built-in version it started from.
-  A newer built-in version never replaces the owner's version: Settings offers it, and "Back to the built-in
-  rules" returns to it. Each of these is one undoable op.
-- **A year without built-in rules** starts with Start <year> in Settings. It takes the built-in rules when
-  the app has them, otherwise a copy of the newest year (`files::next_year_text`) as the owner's version.
-- **No rules folder.** The folder from earlier versions is left untouched, and the app no longer reads it.
-  Years from earlier versions count as `builtin`, so they move to the current built-in rules at the next launch.
+  value in Settings → Tax Rules (`taxrules::edit::set_value`) or saving edited JSON (`edit::set_json`) makes the
+  year `own`; the ruleset name gains " (own)", and `basedOn` keeps the built-in version. A newer built-in
+  version never replaces it: Settings offers it, and "Back to the built-in rules" returns to it. Each is one
+  undoable op. A year without built-in rules starts with Start <year>, from a copy of the newest year.
+- **A closed year keeps its rules frozen** (ADR 0048). `verified: false` values are counted on Settings → Status.
 
-- Rejected: keeping the file per year and watching it for changes. The source would still live outside the app,
-  editing would still need an outside editor, and the "applied rules differ from the file" state would remain.
-- Rejected: only a form for every rule. Structural changes such as a new Kennzahl are rare, and the in-app
-  JSON editor under Advanced covers them with the same checks.
+- Rejected: Kennzahlen and limits as code constants: every year would need a release.
+- Rejected: an in-app ruleset editor for every value (0038): structural changes are rare; the JSON editor under
+  Advanced covers them with the same checks.
+- Rejected: an expected value beside the copy value (0038): two numbers invite copying the wrong one.
+- Rejected: one rules file per year in the data folder with Reload, Import, Duplicate and Open in Editor (0040):
+  a release with corrected rules changed nothing until the owner reloaded by hand.
+- Rejected: watching such a file for changes: the source would still live outside the app.
 
 ## Consequences
 
-- Updating the law for everyone means editing the JSON in the repository and releasing. Updating it for one
-  installation before a release is a value change in Settings.
-- An automatic update isn't undone with ⌘Z; the next launch would take it on again anyway. To keep older
-  rules, the owner edits the year (or saves the older JSON), which makes it the owner's version.
-- The rules README in `resources/rules/` is for editing the files in the repository; the app no longer ships it
-  to the data folder.
+- Updating the law for everyone means editing the JSON in the repository and releasing; for one installation
+  before a release, a value change in Settings.
+- An automatic update isn't undone with ⌘Z; to keep older rules, the owner edits the year, which makes it the
+  owner's version.
+- A key that entries use can never disappear from a later version. A rules folder from earlier versions is left
+  untouched and no longer read.

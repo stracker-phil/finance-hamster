@@ -27,7 +27,7 @@ pub struct OtherRow {
     pub file: String,
     pub file_hash: String,
     pub created_at: i64,
-    /// The tax year whose report bundle it joins (ADR 0086); None for most.
+    /// The tax year whose report bundle it joins (ADR 0091); None for most.
     pub export_year: Option<i32>,
 }
 

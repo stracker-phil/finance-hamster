@@ -219,7 +219,7 @@ fn sleep_by_wall_clock(duration: std::time::Duration) {
 }
 
 /// Reads the notification permission and tells due reminders, now and every half hour while the app runs
-/// (ADR 0042, ADR 0093).
+/// (ADR 0092, ADR 0093).
 fn start_reminders(app: AppHandle) {
     std::thread::spawn(move || {
         let mut rates_tried = None;

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-21). Hamster's own. Extends 0056 and 0086.
+Accepted (2026-11-21). Hamster's own. Extends 0056 and 0091.
 
 ## Context
 

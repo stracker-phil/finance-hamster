@@ -56,7 +56,7 @@ months: Array<FilterChoice>,
  */
 items: Array<FilterChoice>, subscriptions: Array<FilterChoice>, 
 /**
- * The listed lines summed while anything narrows them (ADR 0071); None otherwise.
+ * The listed lines summed while anything narrows them (ADR 0073); None otherwise.
  */
 summary: LinesSummary | null, };
 
@@ -1074,7 +1074,7 @@ placeholder: string, answered: boolean,
  */
 source: string | null, 
 /**
- * The annual payslip (L16) gives the answer, which is changed there (ADR 0066).
+ * The annual payslip (L16) gives the answer, which is changed there (ADR 0067).
  */
 readOnly: boolean, 
 /**

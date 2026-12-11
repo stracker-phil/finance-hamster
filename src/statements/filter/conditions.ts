@@ -11,7 +11,7 @@ export const DIRECTIONS: Direction[] = ["incoming", "outgoing"];
 const FIELDS: ConditionField[] = ["amount", "date", "direction", "anvItem", "subscription", "noReceipt", "notIgnored"];
 
 /** The fields a list offers: the account only where several accounts are listed; the header's filter field searches
- *  the descriptions (ADR 0071). */
+ *  the descriptions (ADR 0073). */
 export const fieldsFor = (allAccounts: boolean): ConditionField[] => (allAccounts ? ["account", ...FIELDS] : FIELDS);
 
 /** A fresh condition on `field`, empty until its value is typed. */

@@ -32,7 +32,7 @@ function NavButton({ page, row, current, onOpen }: SettingsMatch & { current: st
   );
 }
 
-/** The profile whose settings these are, in the bottom row as in the main window's sidebar (ADR 0060). */
+/** The profile whose settings these are, in the bottom row as in the main window's sidebar (ADR 0061). */
 function ProfileRow() {
   const { data } = useProfiles();
   const text = useT().settings.window;

@@ -1,4 +1,4 @@
-//! PDF previews by id (ADR 0018, ADR 0037): the page names a document, statement, payslip, other document or a
+//! PDF previews by id (ADR 0018, ADR 0057): the page names a document, statement, payslip, other document or a
 //! closed year's notes, Rust finds its file. The native view shows it over the page; the `pdf-page` URI scheme
 //! serves its pages as PNG.
 

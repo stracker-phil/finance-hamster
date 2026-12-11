@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-10). Hamster's own. Supersedes ADR 0041 in part: the bank text is optional.
+Accepted (2026-12-10). Hamster's own. Changes the match of ADR 0045: the bank text is optional.
 
 ## Context
 

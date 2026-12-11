@@ -1,5 +1,5 @@
 //! Bank accounts: name, bank, IBAN, whether it is one of the owner's own (transfers between own accounts
-//! never count twice) and the days its statements must cover (ADR 0074). The IBAN is stored whole, to match
+//! never count twice) and the days its statements must cover (ADR 0075). The IBAN is stored whole, to match
 //! statements, and shown masked.
 
 pub mod commands;

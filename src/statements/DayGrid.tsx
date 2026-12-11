@@ -28,7 +28,7 @@ interface GridProps {
   onDay: (date: string) => void;
 }
 
-/** One column per week, Monday on top (ADR 0074). */
+/** One column per week, Monday on top (ADR 0075). */
 export const DayGrid = memo(function DayGrid({ days, lead, weeks, today, month, onMonth, onDay }: GridProps) {
   return (
     <div

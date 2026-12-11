@@ -1,5 +1,5 @@
 //! What the Account page shows: an account's lines, or every account's, grouped by statement, each with how it was
-//! decided, narrowed by the header's text and the page's filter (ADR 0070).
+//! decided, narrowed by the header's text and the page's filter (ADR 0073).
 
 use std::collections::BTreeSet;
 
@@ -79,7 +79,7 @@ pub struct AccountLines {
     /// The ANV items and the subscriptions, for the filter's conditions on them.
     pub items: Vec<FilterChoice>,
     pub subscriptions: Vec<FilterChoice>,
-    /// The listed lines summed while anything narrows them (ADR 0071); None otherwise.
+    /// The listed lines summed while anything narrows them (ADR 0073); None otherwise.
     pub summary: Option<LinesSummary>,
 }
 

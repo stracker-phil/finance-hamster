@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-03). Hamster's own. Refines ADR 0060 (profiles).
+Accepted (2026-12-03). Hamster's own. Refines ADR 0061 (profiles).
 
 ## Context
 

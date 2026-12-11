@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-04). Hamster's own. Refines the Today page's upcoming charges (ADR 0041).
+Accepted (2026-12-04). Hamster's own. Refines the Today page's upcoming charges (ADR 0045).
 
 ## Context
 

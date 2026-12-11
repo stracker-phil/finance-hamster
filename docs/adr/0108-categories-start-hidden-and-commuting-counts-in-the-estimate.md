@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-03). Hamster's own. Refines ADR 0053 (hiding), ADR 0065 (the estimate) and ADR 0047 (no
-links: this opens a web page, not Hamster).
+Accepted (2026-12-03). Hamster's own. Refines ADR 0053 (hiding), ADR 0065 (the estimate) and ADR 0087 (links:
+this opens a web page, not Hamster).
 
 ## Context
 
@@ -31,7 +31,7 @@ Pendlereuro lowers the tax itself. The yearly sums come from the BMF Pendlerrech
   (`year/estimate.rs`) works out all three.
 - **A link per item** (`link` in the rules, `https://` only): the category and its FinanzOnline row show it,
   and `year_open_link` hands the URL to macOS (`/usr/bin/open`), so the browser loads the page and Hamster
-  makes no request (ADR 0016).
+  makes no request (ADR 0117).
 - The built-in examples are broader (Berufskleidung, the train ticket to a course, car trips to a course).
 
 - Rejected: two yearly amounts worked out in Hamster from the distance and days: the Pendlerrechner's result

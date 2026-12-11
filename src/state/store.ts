@@ -75,7 +75,7 @@ export interface AppStore {
   /** The header's filter text; a new visit starts without one, Back and Forward bring it back. */
   filter: string;
   setFilter: (filter: string) => void;
-  /** The Account page's filter, the same on every account's list, for the rest of the session (ADR 0070). */
+  /** The Account page's filter, the same on every account's list, for the rest of the session (ADR 0073). */
   lineFilter: LineFilter;
   setLineFilter: (filter: LineFilter) => void;
 

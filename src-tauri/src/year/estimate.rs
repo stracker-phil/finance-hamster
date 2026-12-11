@@ -51,7 +51,7 @@ pub fn refund(
             payslips::monthly(c, year - 1)?,
         ))
     })?;
-    // The L16 gives the year's values when it has them (ADR 0066).
+    // The L16 gives the year's values when it has them (ADR 0067).
     let income = annual
         .and_then(|a| {
             Some(Income::Annual {

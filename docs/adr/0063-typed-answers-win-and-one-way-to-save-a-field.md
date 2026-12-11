@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-11-18). Hamster's own. Supersedes the home office answer clause of 0055 and of 0062.
+Accepted (2026-11-18). Hamster's own. Replaces the home office answer of ADR 0055 and ADR 0062.
+Changed 2026-11-19: the year's L16 with home office days answers over a typed answer (ADR 0067).
 
 ## Context
 
@@ -16,7 +17,7 @@ toast for a field error, one reset the typed text. A vendor's rename and default
 
 ## Decision
 
-- **A typed answer always wins.** The field stays editable. Without a typed answer the payslips answer the
+- **A typed answer wins** unless the year's L16 has home office days (ADR 0067). The field stays editable. Without a typed answer the payslips answer the
   question only when every month from January to December has a payslip with home office days (0 counts);
   then their sum is the value and the question counts as answered. Before that, the sum so far is the
   field's placeholder with its source ("Payslips so far: 80 through March; April missing"), and the

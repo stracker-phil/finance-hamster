@@ -1,4 +1,4 @@
-//! PDFs through PDFKit (ADR 0018, ADR 0037): the text of each page with its layout kept, and pages rendered
+//! PDFs through PDFKit (ADR 0018, ADR 0057): the text of each page with its layout kept, and pages rendered
 //! to PNG. Files are opened read-only and never changed; a page range can be copied into a new PDF.
 
 mod footer;

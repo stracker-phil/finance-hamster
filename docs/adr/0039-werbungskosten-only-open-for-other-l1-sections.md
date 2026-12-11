@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted (2026-11-13). Hamster's own; extends 0038. Evidence rule and "reported by others" superseded by 0040 (2026-11-13); the scope stands.
+Accepted (2026-11-13). Hamster's own.
+Changed 2026-11-13: what makes a payment count and "reported by others" are fields of the rules format (ADR
+0051); this record keeps the scope.
 
 ## Context
 
@@ -15,19 +17,18 @@ lines anyway, so adding them later should be configuration, not a new feature.
 
 - Hamster ships with the Werbungskosten part of the L1 only. Sonderausgaben, Außergewöhnliche Belastungen
   and Absetzbeträge are not seeded, shown or planned before 1.0.
-- The model stays open for them: every ruleset item (0038) belongs to a **section** (Werbungskosten today;
-  more sections are ruleset data), and the tax year page groups items by section.
-- Each item says what **evidence** makes a payment count: *document required* (every Werbungskosten item
-  today, as in the spec) or *bank line suffices*. With the second, a bank line tagged to the item (in Review,
-  or by a rule) counts directly, so a future Kirchenbeitrag item merges its tagged lines into the result.
-- Each item may be marked **reported by others** (for example donations): its total is shown for checking
-  and has no copy value.
-- Rules, Review and the ANV entries page address items by key, never a fixed list of Werbungskosten pools.
+- The model stays open for them: every rules item belongs to a **section** (Werbungskosten today; more
+  sections are rules data), and the tax year page groups items by section, shown only once a second one has
+  an entry.
+- What makes a payment count is the item's `evidence` (`required`, `optional`, `none`), and an item others
+  report is the kind `reportedByOthers`: its total is shown for checking and has no copy value (ADR 0051).
+- Rules, Review and the tax year page address items by key, never a fixed list of Werbungskosten pools.
 
 - Rejected: modelling the other sections now: nothing to track, and it would add pages before 1.0.
 - Rejected: a Werbungskosten-only data model: each later section would need a migration and new code paths.
+- Rejected: a "document required / bank line suffices" pair and a "reported by others" flag (2026-11-13):
+  replaced by `evidence` and the kind above.
 
 ## Consequences
 
-- Adding a section later means a ruleset edit, plus UI only where a new item kind appears.
-- Tests cover an item with *bank line suffices* and one *reported by others*, even though no seed uses them.
+- Adding a section later means a rules edit, plus UI only where a new item kind appears.

@@ -1,4 +1,4 @@
-//! Deciding the lines of an import: the rules first, then the subscriptions' own matching (ADR 0041); a closed
+//! Deciding the lines of an import: the rules first, then the subscriptions' own matching (ADR 0045); a closed
 //! tax year only takes a rule's Ignore.
 
 use std::collections::HashSet;

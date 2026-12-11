@@ -1,14 +1,14 @@
-# 0053. Hide unused categories per year; FinanzOnline lists every Kennzahl
+# 0053. Hide unused categories per year
 
 ## Status
 
 Accepted (2026-11-15). Hamster's own. Extends 0052.
+Changed 2026-12-04: what the FinanzOnline view lists moved to ADR 0115; it listed every Kennzahl with 0,00.
 
 ## Context
 
 The Categories view lists every visible item of the year's rules. Some never apply to the owner, union dues
-for example, so they take space in every year. The FinanzOnline view resembles the L1 form and listed only
-Kennzahlen with an amount, while the form shows every field, many of them 0,00.
+for example, so they take space in every year.
 
 ## Decision
 
@@ -20,7 +20,6 @@ Kennzahlen with an amount, while the form shows every field, many of them 0,00.
   "N categories hidden · Show". Pickers (Add Document, Review, the Account page) list every item, so nothing
   ever gets stuck.
 - **A new year copies the previous year's choice** when it starts.
-- **FinanzOnline lists every Kennzahl** in number order, with 0,00 where nothing counts, like the form.
 
 - Rejected: hiding through `visible: false` in the rules. That hides an item everywhere, including
   FinanzOnline and the pickers, and turns the year's rules into the owner's version.

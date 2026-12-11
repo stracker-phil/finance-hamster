@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-11). Family decision `logs-carry-no-content`.
+Accepted (2026-12-11). Inherited from the family catalog (app-blueprint: `logs-carry-no-content`).
 
 ## Context
 

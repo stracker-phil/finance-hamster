@@ -1,4 +1,4 @@
-//! The Accounts page's day grid (ADR 0074): one box per day of a year, by whether the account's statements cover
+//! The Accounts page's day grid (ADR 0075): one box per day of a year, by whether the account's statements cover
 //! it and whether its lines are all decided.
 
 use std::collections::HashMap;

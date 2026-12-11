@@ -1,6 +1,6 @@
 //! A typed Brutto, SV, LSt or net compared with the two payslips before it, to catch typos (ADR 0064): the same value as
 //! one of them, a move in Brutto's direction, or a move that doesn't fit Brutto. The annual payslip (L16) is
-//! compared with the sum of the twelve months instead (ADR 0066).
+//! compared with the sum of the twelve months instead (ADR 0067).
 
 use serde::Serialize;
 use ts_rs::TS;

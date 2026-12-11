@@ -1,4 +1,4 @@
-//! What the tax year report says, always in German with FinanzOnline's number format (ADR 0085): every
+//! What the tax year report says, always in German with FinanzOnline's number format (ADR 0099): every
 //! Kennzahl with the value to enter, and the rows behind each one, numbered by the receipt that proves them.
 
 use chrono::NaiveDate;

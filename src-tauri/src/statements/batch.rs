@@ -1,5 +1,5 @@
 //! A batch PDF: several statements in one file, each stored as a PDF of its own pages and all imported as one op
-//! (ADR 0076).
+//! (ADR 0077).
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};

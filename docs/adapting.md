@@ -35,7 +35,7 @@ moves the date forward when its plan is done.
 |------|------|-------|
 | `data-api.ecb.europa.eu` | the ECB reference rates, at start and while today's are missing (ADR 0117) | `src-tauri/src/rates.rs` |
 
-Nothing else: a test checks the dependency tree for other network crates (ADR 0016). The only listener is the
+Nothing else: a test checks the dependency tree for other network crates (ADR 0117). The only listener is the
 CLI's Unix socket in the config dir. A new host or listener needs an ADR and a row here.
 
 ## Platform-specific code
@@ -44,8 +44,8 @@ CLI's Unix socket in the config dir. A new host or listener needs an ADR and a r
   codesigning (`scripts/sign-app.sh`, `scripts/create-signing-cert.sh`).
 - Dev scripts use zsh, Swift (`CGWindowList`) and `screencapture`.
 - PDFKit through objc2 (`platform/pdf`): text extraction for statements and invoices, page rendering for
-  thumbnails and the year summary PDF; the native `PDFView` over the page (`platform/pdf_view`, ADR 0037).
-- `NSDateFormatter` through objc2: dates in the macOS region (ADR 0010).
+  thumbnails and the year summary PDF; the native `PDFView` over the page (`platform/pdf_view`, ADR 0057).
+- `NSDateFormatter` through objc2: dates in the macOS region (ADR 0102).
 - The macOS notification center (`notify/`): local reminders; UserNotifications (`platform/notifications.rs`)
   reads whether they are allowed and persistent and opens `x-apple.systempreferences:` on Hamster's page;
   `NSUserNotificationAlertStyle` in `src-tauri/macos/links*.plist` (ADR 0093).

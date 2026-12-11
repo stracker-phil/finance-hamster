@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted (2026-11-28). Hamster's own. Supersedes `style-src-elem 'self'` of 0017. Its export line superseded by
-0103.
+Accepted (2026-11-28). Hamster's own. Changes the CSP of ADR 0017 (inline style elements).
+Changed 2026-12-03: where exported notes go moved to ADR 0103; a closed year's export no longer uses the
+archived PDF.
 
 ## Context
 
@@ -21,13 +22,11 @@ its export.
   (`snapshots/<year>-notes.pdf`, `snapshots.notes_file`, rendered by `year/report/notes_pdf.rs` with
   pulldown-cmark), and the closed year shows that PDF instead of the text. Reopening edits the text again; the
   next closing keeps a new PDF.
-- Export Tax Year offers "Notes" as a fourth choice when the year has notes; they come last, as the archived
-  PDF for a closed year.
+- Export Tax Year offers "Notes" as a fourth choice when the year has notes; ADR 0103 says where they go.
 
 ## Consequences
 
 - CodeMirror mounts its styles as `<style>` elements, so the CSP allows inline style elements
   (`style-src-elem 'self' 'unsafe-inline'`), as Daybook's does; scripts stay `'self'` only.
-
 - The report's PDF writer gains the oblique Helvetica faces for italic text.
 - A year closed before this decision shows its notes as "none kept" until it is reopened and closed again.

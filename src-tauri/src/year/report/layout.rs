@@ -107,7 +107,7 @@ impl Pages {
 
 /// The report's pages; with `appendix`, the detail table also lists the documents that follow the report and
 /// the page each starts on. `notes` flow onto the cover under its answers, a rule and their title (ADR 0103,
-/// ADR 0105). The footers count `total` pages, or the report's own without it (ADR 0106).
+/// ADR 0105). The footers count `total` pages, or the report's own without it (ADR 0110).
 pub fn pages(
     report: &Report,
     owner: &ReportOwner,
