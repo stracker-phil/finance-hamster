@@ -68,6 +68,20 @@ These rules hold everywhere in the code. Keep them when you change things.
   emit `rates_changed` (ADR 0117).
 - On a new local day (checked every half hour and when the window shows, `app.rs` `check_day`) the app runs `taxyears::start_on_launch`, announces what it wrote and emits `day_changed`, so views that count days follow the calendar.
 
+### Timers
+
+Durations are measured by the wall clock, so a Mac that slept catches up at the next tick.
+
+| Timer | Period | What it does idle | What stops or wakes it |
+|---|---|---|---|
+| Reminders loop (`app.rs` `start_reminders`) | a round every 30 min, the clock compared every 5 min (`CLOCK_TICK`) | compares two times; a round reads the notification permission and the due reminders | runs while the app runs; after a wake the next tick starts a round |
+| ECB retry (`app.rs` `refresh_rates`) | at most every 3 h, inside a round | nothing once today's rates are in | today's rates |
+| IPC accept backoff (`ipc/server.rs`) | 100 ms after a failed accept | nothing | a connection |
+| Quit delay (`remote/mod.rs`) | 200 ms once | nothing | the app ends |
+| Toasts (`Toasts.tsx`) | 2.5–10 s per toast | nothing without a toast | the toast goes |
+| Tooltip delay (`TooltipHost.tsx`) | 450 ms on hover | nothing | the pointer leaves |
+| Scroll restore (`shell/usePageScroll.ts`) | 1.5 s after a page change | nothing | the restore ends |
+| Year notes save (`year/notes/YearNotesView.tsx`) | 800 ms after typing, at most 5 s | nothing | the save |
 
 ## Data
 
@@ -163,7 +177,7 @@ Rust (`src-tauri/src/`):
 | `links/` | links to pages (ADR 0087): `place.rs` (`Place`, every page as the window's routes name it, `Link` with the profile and filter text), `url.rs` (`to_url`, `parse`), `Here` (the page the window last reported, `link_here`), `here` (the link and `[title](url)` for `hamster link` and Copy Link), `open` (switches the profile when needed, then queues the page); the macOS open-URL event and `hamster open` call it |
 | `window/` | showing and hiding windows; `settings.rs` opens Settings at a page; `navigation.rs` keeps webviews on app pages |
 | `error.rs`, `events.rs`, `lock.rs`, `state.rs`, `handlers.rs` | `AppError`, event names, poison-tolerant locks, managed state, the command list (with `backup_included`, `tmutil` through `Run` with a timeout, and `sanitize_log_text`) |
-| `store/` | `json_file.rs`: private dir creation, `write_private_file` (0600, temp + rename; every PDF the app keeps goes through it), `write_file_atomically` (the same without touching the folder, for the export into a folder of the owner's), `JsonFile` (atomic JSON files, broken ones moved aside as `.corrupt`) |
+| `store/` | `json_file.rs`: private dir creation, `write_private_file` (0600, temp + rename; every PDF the app keeps goes through it), `write_file_atomically` (the same without touching the folder, for the export into a folder of the owner's), `JsonFile` (atomic JSON files, broken ones moved aside as `.corrupt`); `picked.rs`: a file the owner picks or drops, read only when it is a regular file under its cap (50 MB PDF, 1 MB rules) |
 | `dev/` | debug-only hooks: window frame, background launches, `eval` |
 | `test_support/` | fixtures for tests; `statements.rs` builds synthetic statements in the Digitales Banking layout (fixtures, demo data, the debug build's sample document); `demo/` seeds the debug build's made-up data on its first launch (`SEEDERS`; the demo rules decide some lines; `demo/documents.rs` adds three invented invoices; `demo/statements.rs` imports a year of statements through the real pipeline, Household missing February) and `reset` backs `hamster dev seed --yes`; `rates.rs` (`FIXTURE`, the one ECB rates CSV every test that installs rates uses) |
 | `../tests/no_network.rs` | no network crate but ureq (the ECB rates) in `Cargo.toml` or the resolved dependency tree (ADR 0016, ADR 0117) |

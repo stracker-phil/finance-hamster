@@ -66,6 +66,43 @@ describe("YearNotesView", () => {
       expect(mocked.yearNotesSave).toHaveBeenCalledWith(2026, "Receipts to find");
     });
 
+    it("saves a single edit once, 800 ms after it", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithQuery(<YearNotesView year={2026} />);
+      await userEvent.click(await editor());
+      await userEvent.type(await editor(), "x");
+
+      await vi.advanceTimersByTimeAsync(700);
+      expect(mocked.yearNotesSave).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(6000);
+
+      expect(mocked.yearNotesSave.mock.calls).toEqual([[2026, "x"]]);
+    });
+
+    it("saves the text typed so far every 5 s while typing never pauses for 800 ms", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithQuery(<YearNotesView year={2026} />);
+      await userEvent.click(await editor());
+      const typed = "abcdefghijklmn";
+      const typeEvery500ms = async (chars: string) => {
+        for (const char of chars) {
+          await userEvent.type(await editor(), `{End}${char}`);
+          await vi.advanceTimersByTimeAsync(500);
+        }
+      };
+
+      await typeEvery500ms(typed.slice(0, 6));
+      expect(mocked.yearNotesSave).not.toHaveBeenCalled();
+      await typeEvery500ms(typed.slice(6));
+
+      expect(mocked.yearNotesSave).toHaveBeenCalled();
+      const saved = mocked.yearNotesSave.mock.calls[0][1];
+      expect(saved).toMatch(/^abcdef/);
+      expect(typed.startsWith(saved)).toBe(true);
+      expect(saved).not.toBe(typed);
+    });
+
     it("saves when the editor loses focus, without waiting", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       renderWithQuery(

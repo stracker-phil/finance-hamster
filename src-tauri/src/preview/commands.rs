@@ -20,6 +20,7 @@ fn change(app: &AppHandle, change: Change) -> AppResult<()> {
 }
 
 /// Whether the preview is on screen; `scripts/dev/e2e.sh` checks it around sheets, menus and toasts.
+#[cfg(debug_assertions)]
 #[tauri::command]
 pub async fn pdf_view_visible(app: AppHandle) -> AppResult<bool> {
     pdf_view::visible(&main_window(&app)?)

@@ -78,7 +78,7 @@ pub const SAMPLE_ID: &str = "sample";
 pub fn resolve(db: &Db, config_dir: &Path, source: &PdfSource) -> AppResult<PathBuf> {
     #[cfg(debug_assertions)]
     if source.kind == SourceKind::Document && source.id == SAMPLE_ID {
-        return sample();
+        return sample(config_dir);
     }
     let file = match source.kind {
         SourceKind::Document => db
@@ -433,17 +433,19 @@ mod tests {
         let db = Db::open(dir.path()).expect("db");
         let path = resolve(&db, dir.path(), &source(SourceKind::Document, SAMPLE_ID))
             .expect("sample resolves");
+        assert!(path.starts_with(dir.path()));
         assert!(path.exists());
         assert_eq!(Pdf::open(&path).expect("opens").page_count(), 1);
     }
 }
 
+/// The debug build's sample PDF, written once into the private config folder, where nothing else can plant it.
 #[cfg(debug_assertions)]
-fn sample() -> AppResult<PathBuf> {
-    let path = std::env::temp_dir().join("hamster-debug-sample.pdf");
+fn sample(config_dir: &Path) -> AppResult<PathBuf> {
+    let path = config_dir.join("debug-sample.pdf");
     if !path.exists() {
         let statement = crate::test_support::statements::demo_month(10, 2026, 10, 141_230);
-        std::fs::write(&path, statement.pdf())?;
+        crate::store::json_file::write_private_file(&path, &statement.pdf())?;
     }
     Ok(path)
 }

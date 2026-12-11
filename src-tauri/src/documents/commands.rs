@@ -26,12 +26,13 @@ use crate::events::ADD_READY_EVENT;
 use crate::rules;
 use crate::state::AppState;
 use crate::statements::store as statements;
+use crate::store::picked;
 use crate::tr;
 
 /// Reads the file, keeps it under a token and describes it for the Add document sheet.
 fn read(app: &AppHandle, path: &Path) -> AppResult<AddPreview> {
     let state = app.state::<AppState>();
-    let bytes = std::fs::read(path)?;
+    let bytes = picked::read(path, picked::MAX_PDF_BYTES)?;
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -252,7 +253,7 @@ pub async fn document_replace_pdf(
             "Die gewählte Datei ist kein Dateipfad: {e}"
         ))
     })?;
-    let bytes = std::fs::read(&path)?;
+    let bytes = picked::read(&path, picked::MAX_PDF_BYTES)?;
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())

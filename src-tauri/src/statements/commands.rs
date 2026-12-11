@@ -18,6 +18,7 @@ use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
 use crate::events::IMPORT_READY_EVENT;
 use crate::state::AppState;
+use crate::store::picked;
 use crate::tr;
 
 fn today() -> chrono::NaiveDate {
@@ -27,7 +28,7 @@ fn today() -> chrono::NaiveDate {
 /// Reads and checks the file, keeps it under a token and describes it for the Import sheet.
 fn prepare(app: &AppHandle, path: &std::path::Path) -> AppResult<ImportPreview> {
     let state = app.state::<AppState>();
-    let bytes = std::fs::read(path)?;
+    let bytes = picked::read(path, picked::MAX_PDF_BYTES)?;
     let db = state.db();
     let prepared = batch::prepare(&db, db.dir(), bytes)?;
     let file_name = path
@@ -184,7 +185,8 @@ pub fn dropped(app: &AppHandle, paths: Vec<PathBuf>) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         for path in pdfs {
-            let statement = std::fs::read(&path).is_ok_and(|bytes| super::is_statement(&bytes));
+            let statement = picked::read(&path, picked::MAX_PDF_BYTES)
+                .is_ok_and(|bytes| super::is_statement(&bytes));
             if !statement {
                 crate::documents::commands::offer(&app, &path);
                 continue;

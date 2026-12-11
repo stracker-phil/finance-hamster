@@ -7,12 +7,14 @@ import { useT } from "../../i18n";
 import { NotesEditor } from "./NotesEditor";
 
 const SAVE_DELAY_MS = 800;
+/** Steady typing still saves this often. */
+const SAVE_MAX_WAIT_MS = 5000;
 
 /** Saves the notes a moment after typing stops, on `flush` and when the editor goes away. `outside` is Rust's text
  *  when it isn't what this editor sent, such as after an undo. */
 function useNotesSave(year: number, saved: string) {
   const sent = useRef(saved);
-  const pending = useRef<{ text: string; timer: number } | null>(null);
+  const pending = useRef<{ text: string; timer: number; since: number } | null>(null);
   const flush = useCallback(() => {
     const next = pending.current;
     if (!next) return;
@@ -24,8 +26,11 @@ function useNotesSave(year: number, saved: string) {
   }, [year]);
   useEffect(() => flush, [flush]);
   const change = (value: string) => {
+    const since = pending.current?.since ?? Date.now();
     if (pending.current) window.clearTimeout(pending.current.timer);
-    pending.current = { text: value, timer: window.setTimeout(flush, SAVE_DELAY_MS) };
+    pending.current = { text: value, timer: 0, since };
+    if (Date.now() - since >= SAVE_MAX_WAIT_MS) flush();
+    else pending.current.timer = window.setTimeout(flush, SAVE_DELAY_MS);
   };
   return { change, flush, outside: saved === sent.current ? undefined : saved };
 }

@@ -184,14 +184,14 @@ const RATES_RETRY: std::time::Duration = std::time::Duration::from_secs(3 * 60 *
 
 /// Fetches the ECB rates the app lacks: at start, then while today's are missing, at most every three hours
 /// (ADR 0117).
-fn refresh_rates(app: &AppHandle, last_try: &mut Option<std::time::Instant>) {
+fn refresh_rates(app: &AppHandle, last_try: &mut Option<std::time::SystemTime>) {
     let today = chrono::Local::now().date_naive();
     if crate::rates::current().newest() >= Some(today)
-        || last_try.is_some_and(|t| t.elapsed() < RATES_RETRY)
+        || last_try.is_some_and(|t| t.elapsed().is_ok_and(|waited| waited < RATES_RETRY))
     {
         return;
     }
-    *last_try = Some(std::time::Instant::now());
+    *last_try = Some(std::time::SystemTime::now());
     match crate::rates::refresh(&crate::config_dir()) {
         Ok(0) => {}
         Ok(added) => {
@@ -206,6 +206,17 @@ fn refresh_rates(app: &AppHandle, last_try: &mut Option<std::time::Instant>) {
 
 /// How often the running app looks for due reminders.
 const REMINDER_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// How often `sleep_by_wall_clock` compares the clock, so a wake catches up within it.
+const CLOCK_TICK: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+
+/// Durations measured across the Mac's sleep (`Instant`, `thread::sleep`) stand still, so these use the wall clock.
+fn sleep_by_wall_clock(duration: std::time::Duration) {
+    let until = std::time::SystemTime::now() + duration;
+    while std::time::SystemTime::now() < until {
+        std::thread::sleep(CLOCK_TICK);
+    }
+}
 
 /// Reads the notification permission and tells due reminders, now and every half hour while the app runs
 /// (ADR 0042, ADR 0093).
@@ -231,7 +242,7 @@ fn start_reminders(app: AppHandle) {
                 Err(e) => log::warn!("Couldn't tell the reminders: {:?}", e.kind()),
             }
             refresh_rates(&app, &mut rates_tried);
-            std::thread::sleep(REMINDER_INTERVAL);
+            sleep_by_wall_clock(REMINDER_INTERVAL);
         }
     });
 }

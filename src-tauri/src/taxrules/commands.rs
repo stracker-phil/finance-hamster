@@ -127,10 +127,11 @@ pub async fn rules_import_choose(app: AppHandle) -> AppResult<Option<RulesImport
             "Die gewählte Datei ist kein Dateipfad: {e}"
         ))
     })?;
-    let text = std::fs::read_to_string(&path).map_err(|e| {
-        AppError::Io(crate::tr!(
-            "{} couldn't be read: {e}",
-            "{} ließ sich nicht lesen: {e}",
+    let bytes = crate::store::picked::read(&path, crate::store::picked::MAX_JSON_BYTES)?;
+    let text = String::from_utf8(bytes).map_err(|_| {
+        AppError::InvalidInput(crate::tr!(
+            "{} isn't a text file",
+            "{} ist keine Textdatei",
             path.display()
         ))
     })?;

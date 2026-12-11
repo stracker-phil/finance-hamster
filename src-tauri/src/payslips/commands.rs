@@ -49,7 +49,7 @@ async fn choose_pdf(app: &AppHandle) -> AppResult<Option<Vec<u8>>> {
             "Die gewählte Datei ist kein Dateipfad: {e}"
         ))
     })?;
-    let bytes = std::fs::read(&path)?;
+    let bytes = crate::store::picked::read(&path, crate::store::picked::MAX_PDF_BYTES)?;
     if !bytes.starts_with(b"%PDF") {
         return Err(AppError::InvalidInput(tr!(
             "{} isn't a PDF",
