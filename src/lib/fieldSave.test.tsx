@@ -94,33 +94,27 @@ describe("useFieldSave", () => {
 });
 
 describe("commitField", () => {
-  it("resolves with Rust's message, and no toast, when it refuses the field", async () => {
-    const refusal = await commitField(rejected(fieldError("demo.title", "A title is needed")), "demo.title");
+  it.each([
+    ["a refusal that names a field", fieldError("demo.title", "A title is needed"), "A title is needed"],
+    ["an error that names no field", { kind: "invalid_input", message: "\"abc\" isn't a valid value", code: null }, "\"abc\" isn't a valid value"],
+    ["an error of another kind", { kind: "io", message: "Disk full", code: null }, "Disk full"],
+  ])("resolves with Rust's message, and no toast, for %s", async (_name, error, message) => {
+    const refusal = await commitField(rejected(error));
 
-    expect(refusal).toBe("A title is needed");
+    expect(refusal).toBe(message);
     expect(toasts()).toEqual([]);
   });
 
   it("resolves with nothing and shows an Undo toast when the save returns a label", async () => {
-    const refusal = await commitField(Promise.resolve("Rename Demo Lease"), "demo.title");
+    const refusal = await commitField(Promise.resolve("Rename Demo Lease"));
 
     expect(refusal).toBeNull();
     expect(toasts()[0]).toMatchObject({ kind: "success", message: "Rename Demo Lease", action: { label: "Undo" } });
   });
 
   it("resolves with nothing and shows no toast when the save returns no label", async () => {
-    expect(await commitField(Promise.resolve(null), "demo.title")).toBeNull();
+    expect(await commitField(Promise.resolve(null))).toBeNull();
     expect(toasts()).toEqual([]);
-  });
-
-  it.each([
-    ["a refusal of another field", fieldError("demo.other", "Not allowed"), "demo.other: Not allowed"],
-    ["an error that names no field", { kind: "io", message: "Disk full", code: null }, "Disk full"],
-  ])("resolves with nothing and shows an error toast for %s", async (_name, error, message) => {
-    const refusal = await commitField(rejected(error), "demo.title");
-
-    expect(refusal).toBeNull();
-    expect(toasts().map((t) => [t.kind, t.message])).toEqual([["error", message]]);
   });
 });
 

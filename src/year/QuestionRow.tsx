@@ -5,7 +5,7 @@ import { commitField } from "../lib/fieldSave";
 /** One of the year's questions; a typed answer wins over what the monthly payslips give (ADR 0063), and only an
  *  answer from the annual payslip is read-only (ADR 0067). An error takes the hint's place, so nothing moves. */
 export function QuestionRow({ year, question }: { year: number; question: QuestionView }) {
-  const draft = useDraft({ value: question.value, onCommit: (value) => commitField(api.yearAnswer(year, question.id, value), `answer.${question.id}`) });
+  const draft = useDraft({ value: question.value, onCommit: (value) => commitField(api.yearAnswer(year, question.id, value)) });
   const error = draft.error;
   const hint = error ?? question.source ?? question.help;
   return (

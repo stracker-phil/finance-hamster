@@ -13,7 +13,7 @@ import { useOneAtATime } from "../../lib/oneAtATime";
 /** One value; saved when it loses focus or on Return, only when it changed; a refused value stays as typed with
  *  Rust's message, Escape brings the saved one back. */
 function FieldRow({ year, field, editable }: { year: number; field: RulesField; editable: boolean }) {
-  const draft = useDraft({ value: field.value, onCommit: (value) => commitField(api.rulesSetValue(year, field.path, value.trim()), `rules.${field.path}`) });
+  const draft = useDraft({ value: field.value, onCommit: (value) => commitField(api.rulesSetValue(year, field.path, value.trim())) });
   const id = useId();
   const error = draft.error && (
     <span className="form-field__error" role="alert">

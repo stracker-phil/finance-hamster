@@ -212,13 +212,16 @@ describe("YearPage", () => {
       expect(mocked.yearAnswer).not.toHaveBeenCalled();
     });
 
-    it("reports an answer that cannot be saved as an error toast", async () => {
+    it("shows an answer that cannot be saved as a message under the field, keeping the typed text, without a toast", async () => {
       mocked.yearAnswer.mockRejectedValue({ kind: "invalid_input", message: "Enter a number", code: null });
       await show({ questions: [questionView()] });
+      const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Days worked from home" });
 
-      await userEvent.type(screen.getByRole("textbox", { name: "Days worked from home" }), "x{Enter}");
+      await userEvent.type(field, "x{Enter}");
 
-      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Enter a number"]));
+      expect((await screen.findByRole("alert")).textContent).toBe("Enter a number");
+      expect(field.value).toBe("x");
+      expect(shownToasts()).toEqual([]);
     });
   });
 

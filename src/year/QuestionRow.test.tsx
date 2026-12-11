@@ -112,7 +112,12 @@ describe("QuestionRow", () => {
 
   describe("a refused answer", () => {
     beforeEach(() => {
-      mocked.yearAnswer.mockRejectedValue({ kind: "invalid_input", message: "x", code: null, field: { path: "answer.commute", message: "A whole number from 0 to 366" } });
+      mocked.yearAnswer.mockRejectedValue({
+        kind: "invalid_input",
+        message: "answer.commute: A whole number from 0 to 366",
+        code: null,
+        field: { path: "answer.commute", message: "A whole number from 0 to 366" },
+      });
     });
 
     it("replaces the hint with the message and keeps the typed text, with no toast", async () => {
@@ -143,7 +148,7 @@ describe("QuestionRow", () => {
     });
 
     it("brings the hint back once a later save succeeds", async () => {
-      mocked.yearAnswer.mockRejectedValueOnce({ kind: "invalid_input", message: "x", code: null, field: { path: "answer.commute", message: "A whole number from 0 to 366" } });
+      mocked.yearAnswer.mockRejectedValueOnce({ kind: "invalid_input", message: "A whole number from 0 to 366", code: null });
       mocked.yearAnswer.mockResolvedValue(null);
       show();
       await userEvent.type(input(), "400{Enter}");
@@ -157,13 +162,14 @@ describe("QuestionRow", () => {
     });
   });
 
-  it("reports a failure that names no field as an error toast", async () => {
+  it("shows any other failure as the message under the field too, without a toast", async () => {
     mocked.yearAnswer.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
     show();
 
     await userEvent.type(input(), "42{Enter}");
 
-    await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((await screen.findByRole("alert")).textContent).toBe("Disk full");
+    expect(input().value).toBe("42");
+    expect(shownToasts()).toEqual([]);
   });
 });

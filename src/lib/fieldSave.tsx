@@ -30,8 +30,19 @@ export function useFieldSave<C>(send: (change: C) => Promise<string | null>, sho
   return { errors, save };
 }
 
-/** Saves a single field (`useDraft`'s commit): Rust's refusal of the field `path` is the message under it. */
-export const commitField = (call: Promise<string | null>, path: string): Promise<string | null> => sendChange(call, [path]).then((refused) => refused?.message ?? null);
+/** Saves a single field (`useDraft`'s commit): any refusal is the message under it, so the typed text stays to fix
+ *  or to undo with Esc. */
+export const commitField = (call: Promise<string | null>): Promise<string | null> =>
+  call.then(
+    (label) => {
+      if (label) undoToast(label);
+      return null;
+    },
+    (e: unknown) => {
+      const error = toAppError(e);
+      return error.field?.message ?? error.message;
+    },
+  );
 
 /** Rust's refusal of a setting as the message under its field; nothing once saved. */
 export const refusalOf = (call: Promise<unknown>): Promise<string | null> =>

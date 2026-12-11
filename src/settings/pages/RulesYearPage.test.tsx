@@ -133,8 +133,8 @@ describe("RulesYearPage", () => {
       expect(toasts()).toEqual([]);
     });
 
-    it("keeps the refused text as typed and shows the error as a toast when saving fails", async () => {
-      mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "Not an amount", code: null });
+    it("shows a refusal that names no field under the field, keeps the typed text and brings the saved value back on Escape", async () => {
+      mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "\"abc\" isn't a valid value", code: null });
       await renderSheet();
       const field = await limit();
 
@@ -142,12 +142,19 @@ describe("RulesYearPage", () => {
       await userEvent.type(field, "abc");
       await userEvent.tab();
 
-      await waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Not an amount" }]));
+      expect((await screen.findByRole("alert")).textContent).toBe("\"abc\" isn't a valid value");
       expect(field.value).toBe("abc");
+      expect(toasts()).toEqual([]);
+
+      await userEvent.click(field);
+      await userEvent.keyboard("{Escape}");
+
+      expect(field.value).toBe("300");
+      expect(screen.queryByRole("alert")).toBeNull();
     });
 
-    it("shows a refusal that names the field under it, without a toast", async () => {
-      mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "Invalid input", code: null, field: { path: "rules.homeOffice/limit", message: "Enter a whole amount" } });
+    it("shows Rust's message for the refused value under the field, without a toast", async () => {
+      mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "Enter a whole amount", code: null });
       await renderSheet();
       const field = await limit();
 
@@ -173,7 +180,7 @@ describe("RulesYearPage", () => {
     });
 
     it("clears the refusal once Escape brings the saved value back", async () => {
-      mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "Invalid input", code: null, field: { path: "rules.homeOffice/limit", message: "Enter a whole amount" } });
+      mocked.rulesSetValue.mockRejectedValue({ kind: "invalid_input", message: "Enter a whole amount", code: null });
       await renderSheet();
       const field = await limit();
       await userEvent.clear(field);
