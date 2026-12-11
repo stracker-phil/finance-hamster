@@ -116,6 +116,60 @@ impl From<burrow_core::json_file::SaveError> for AppError {
     }
 }
 
+/// Burrow's own text is English only.
+impl From<burrow_core::bus::BusError> for AppError {
+    fn from(e: burrow_core::bus::BusError) -> Self {
+        use burrow_core::bus::BusError;
+        match e {
+            BusError::Unknown(id) => {
+                AppError::NotFound(crate::tr!("No command {id}", "Kein Befehl {id}"))
+            }
+            BusError::Disabled(id) => AppError::InvalidInput(crate::tr!(
+                "{id} isn't available right now",
+                "{id} ist gerade nicht verfügbar"
+            )),
+        }
+    }
+}
+
+/// Burrow's own text is English only.
+impl From<burrow_core::keybindings::KeyError> for AppError {
+    fn from(e: burrow_core::keybindings::KeyError) -> Self {
+        use burrow_core::keybindings::KeyError;
+        match e {
+            KeyError::NoCommand => AppError::InvalidInput(crate::tr!(
+                "A shortcut needs a command",
+                "Ein Kurzbefehl braucht einen Befehl"
+            )),
+            KeyError::InvalidBinding(_) => not_a_key(),
+            KeyError::Save(e) => e.into(),
+        }
+    }
+}
+
+/// Burrow's own text is English only.
+impl From<burrow_tauri::menu::KeyRefusal> for AppError {
+    fn from(e: burrow_tauri::menu::KeyRefusal) -> Self {
+        use burrow_tauri::menu::KeyRefusal;
+        match e {
+            KeyRefusal::Unreadable => not_a_key(),
+            KeyRefusal::TakesNoKey => AppError::InvalidInput(crate::tr!(
+                "This menu item takes no shortcut",
+                "Dieser Menüpunkt nimmt keinen Kurzbefehl"
+            )),
+            KeyRefusal::NotOnMenu(binding) => AppError::InvalidInput(crate::tr!(
+                "{} can't go on a menu item: it needs ⌘ or ⌃ and a key the menu can show",
+                "{} passt nicht in ein Menü: Es braucht ⌘ oder ⌃ und eine Taste, die das Menü zeigen kann",
+                burrow_core::keys::binding_label(&binding)
+            )),
+        }
+    }
+}
+
+fn not_a_key() -> AppError {
+    AppError::InvalidInput(crate::tr!("This is not a key", "Das ist keine Taste"))
+}
+
 impl From<burrow_core::process::RunError> for AppError {
     fn from(e: burrow_core::process::RunError) -> Self {
         AppError::Io(e.to_string())
@@ -293,6 +347,113 @@ mod tests {
             "denied",
         )));
         assert_eq!(err, AppError::Io("denied".into()));
+    }
+
+    fn in_both_languages(make: impl Fn() -> AppError) -> [(ErrorKind, String); 2] {
+        use crate::i18n::with_lang;
+        use crate::settings::Language;
+        [Language::En, Language::De].map(|language| {
+            with_lang(language, || {
+                let err = make();
+                (err.kind(), err.to_string())
+            })
+        })
+    }
+
+    #[test]
+    fn bus_errors_map_to_a_kind_and_read_in_both_languages() {
+        use burrow_core::bus::BusError;
+        assert_eq!(
+            in_both_languages(|| BusError::Unknown("go:nowhere".into()).into()),
+            [
+                (ErrorKind::NotFound, "No command go:nowhere".to_string()),
+                (ErrorKind::NotFound, "Kein Befehl go:nowhere".to_string()),
+            ]
+        );
+        assert_eq!(
+            in_both_languages(|| BusError::Disabled("year:close".into()).into()),
+            [
+                (
+                    ErrorKind::InvalidInput,
+                    "year:close isn't available right now".to_string()
+                ),
+                (
+                    ErrorKind::InvalidInput,
+                    "year:close ist gerade nicht verfügbar".to_string()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn key_errors_map_to_a_kind_and_read_in_both_languages() {
+        use burrow_core::json_file::SaveError;
+        use burrow_core::keybindings::KeyError;
+        assert_eq!(
+            in_both_languages(|| KeyError::NoCommand.into()),
+            [
+                (
+                    ErrorKind::InvalidInput,
+                    "A shortcut needs a command".to_string()
+                ),
+                (
+                    ErrorKind::InvalidInput,
+                    "Ein Kurzbefehl braucht einen Befehl".to_string()
+                ),
+            ]
+        );
+        assert_eq!(
+            in_both_languages(|| KeyError::InvalidBinding("Hyper+K".into()).into()),
+            [
+                (ErrorKind::InvalidInput, "This is not a key".to_string()),
+                (ErrorKind::InvalidInput, "Das ist keine Taste".to_string()),
+            ]
+        );
+        let saved = AppError::from(KeyError::Save(SaveError::Io(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "denied",
+        ))));
+        assert_eq!(saved, AppError::Io("denied".into()));
+    }
+
+    #[test]
+    fn key_refusals_map_to_a_kind_and_read_in_both_languages() {
+        use burrow_tauri::menu::KeyRefusal;
+        assert_eq!(
+            in_both_languages(|| KeyRefusal::Unreadable.into()),
+            [
+                (ErrorKind::InvalidInput, "This is not a key".to_string()),
+                (ErrorKind::InvalidInput, "Das ist keine Taste".to_string()),
+            ]
+        );
+        assert_eq!(
+            in_both_languages(|| KeyRefusal::TakesNoKey.into()),
+            [
+                (
+                    ErrorKind::InvalidInput,
+                    "This menu item takes no shortcut".to_string()
+                ),
+                (
+                    ErrorKind::InvalidInput,
+                    "Dieser Menüpunkt nimmt keinen Kurzbefehl".to_string()
+                ),
+            ]
+        );
+        assert_eq!(
+            in_both_languages(|| KeyRefusal::NotOnMenu("Mod+Shift+K".into()).into()),
+            [
+                (
+                    ErrorKind::InvalidInput,
+                    "⇧⌘K can't go on a menu item: it needs ⌘ or ⌃ and a key the menu can show"
+                        .to_string()
+                ),
+                (
+                    ErrorKind::InvalidInput,
+                    "⇧⌘K passt nicht in ein Menü: Es braucht ⌘ oder ⌃ und eine Taste, die das Menü zeigen kann"
+                        .to_string()
+                ),
+            ]
+        );
     }
 
     #[test]

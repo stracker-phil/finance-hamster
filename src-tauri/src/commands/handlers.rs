@@ -3,16 +3,31 @@
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::CommandInfo;
+use super::keys::{KeyConflict, Keybindings, keybindings};
 use crate::error::{AppError, AppResult};
 
+/// The commands for the palette and the Shortcuts page; the first call reads the keybindings file.
 #[tauri::command]
-pub fn list_commands() -> Vec<CommandInfo> {
+pub async fn list_commands() -> Vec<CommandInfo> {
     super::list()
 }
 
 #[tauri::command]
-pub fn run_command(app: AppHandle, id: String) -> AppResult<()> {
-    super::run(&app, &id)
+pub async fn run_command(app: AppHandle, id: String) -> AppResult<()> {
+    super::run(app, &id).await
+}
+
+/// Runs a change to the shortcuts on the blocking pool, then lets the menu bar and every window follow.
+async fn edit_keys(
+    app: AppHandle,
+    edit: impl FnOnce(&Keybindings) -> AppResult<()> + Send + 'static,
+) -> AppResult<()> {
+    tauri::async_runtime::spawn_blocking(move || edit(keybindings()))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
+    crate::menu::refresh(&app);
+    let _ = app.emit(crate::events::COMMANDS_CHANGED, ());
+    Ok(())
 }
 
 /// Gives a command its own shortcut (null: none); the menu bar and every window follow.
@@ -22,9 +37,7 @@ pub async fn keybinding_set(
     id: String,
     accelerator: Option<String>,
 ) -> AppResult<()> {
-    super::keys::set(&crate::config_dir(), &id, accelerator.as_deref())?;
-    changed(&app);
-    Ok(())
+    edit_keys(app, move |keys| keys.set(&id, accelerator.as_deref())).await
 }
 
 /// The command that already holds this shortcut, if any.
@@ -32,29 +45,20 @@ pub async fn keybinding_set(
 pub async fn keybinding_conflict(
     id: String,
     accelerator: String,
-) -> AppResult<Option<super::keys::KeyConflict>> {
-    super::keys::conflict(&crate::config_dir(), &id, &accelerator)
+) -> AppResult<Option<KeyConflict>> {
+    keybindings().conflict(&id, &accelerator)
 }
 
 /// Moves a shortcut from the command holding it to this one.
 #[tauri::command]
 pub async fn keybinding_reassign(app: AppHandle, id: String, accelerator: String) -> AppResult<()> {
-    super::keys::reassign(&crate::config_dir(), &id, &accelerator)?;
-    changed(&app);
-    Ok(())
+    edit_keys(app, move |keys| keys.reassign(&id, &accelerator)).await
 }
 
 /// Back to the command's default shortcut.
 #[tauri::command]
 pub async fn keybinding_reset(app: AppHandle, id: String) -> AppResult<()> {
-    super::keys::reset(&crate::config_dir(), &id)?;
-    changed(&app);
-    Ok(())
-}
-
-fn changed(app: &AppHandle) {
-    crate::menu::refresh(app);
-    let _ = app.emit(crate::events::COMMANDS_CHANGED, ());
+    edit_keys(app, move |keys| keys.reset(&id)).await
 }
 
 /// Help → Show Data Folder: the folder holding the database, the journal and every PDF, in Finder.

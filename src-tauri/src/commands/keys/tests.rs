@@ -1,0 +1,553 @@
+use super::*;
+use crate::test_support::temp_config_dir;
+use burrow_core::keybindings::KeyOverrides;
+use serde_json::{Value, json};
+
+fn keys(dir: &Path) -> Keybindings {
+    Keybindings::open(dir)
+}
+
+fn set(dir: &Path, id: &str, binding: Option<&str>) -> AppResult<()> {
+    keys(dir).set(id, binding)
+}
+
+fn conflict(dir: &Path, id: &str, binding: &str) -> AppResult<Option<KeyConflict>> {
+    keys(dir).conflict(id, binding)
+}
+
+fn reassign(dir: &Path, id: &str, binding: &str) -> AppResult<()> {
+    keys(dir).reassign(id, binding)
+}
+
+fn reset(dir: &Path, id: &str) -> AppResult<()> {
+    keys(dir).reset(id)
+}
+
+fn load(dir: &Path) -> KeyOverrides {
+    KeybindingsStore::open(dir.join(FILE_NAME), RENAMED).overrides()
+}
+
+fn file_of(dir: &Path) -> Value {
+    let text = std::fs::read_to_string(dir.join(FILE_NAME)).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+fn shortcut(dir: &Path, id: &str) -> Option<String> {
+    keys(dir).effective(id)
+}
+
+fn refusal(result: AppResult<()>) -> String {
+    match result {
+        Err(AppError::InvalidInput(message)) => message,
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+#[test]
+fn without_a_file_every_command_keeps_its_default() {
+    let dir = temp_config_dir();
+    assert!(load(dir.path()).is_empty());
+    for (id, _) in crate::commands::bus().infos() {
+        assert_eq!(
+            shortcut(dir.path(), id).as_deref(),
+            defaults().of(id),
+            "{id}"
+        );
+    }
+}
+
+fn corrupt_copies(dir: &Path) -> Vec<std::path::PathBuf> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            let name = p.file_name().unwrap().to_string_lossy();
+            name.starts_with("keybindings.json.") && name.ends_with(".corrupt")
+        })
+        .collect()
+}
+
+fn write_file(dir: &Path, value: Value) {
+    std::fs::write(dir.join(FILE_NAME), value.to_string()).unwrap();
+}
+
+#[test]
+fn an_unreadable_file_counts_as_no_overrides_and_is_moved_aside() {
+    let dir = temp_config_dir();
+    std::fs::write(dir.path().join(FILE_NAME), "{ not json").unwrap();
+
+    assert!(load(dir.path()).is_empty());
+
+    assert!(!dir.path().join(FILE_NAME).exists());
+    let kept = corrupt_copies(dir.path());
+    assert_eq!(kept.len(), 1);
+    assert_eq!(std::fs::read_to_string(&kept[0]).unwrap(), "{ not json");
+}
+
+#[test]
+fn changing_a_shortcut_works_after_an_unreadable_file_was_moved_aside() {
+    let dir = temp_config_dir();
+    std::fs::write(dir.path().join(FILE_NAME), "{ not json").unwrap();
+
+    set(dir.path(), "go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+
+    assert_eq!(file_of(dir.path()), json!({ "go:today": "Mod+Alt+T" }));
+    let kept = corrupt_copies(dir.path());
+    assert_eq!(kept.len(), 1);
+    assert_eq!(std::fs::read_to_string(&kept[0]).unwrap(), "{ not json");
+}
+
+#[test]
+fn shortcuts_saved_under_the_old_dotted_ids_carry_over_to_the_colon_ids() {
+    let dir = temp_config_dir();
+    write_file(
+        dir.path(),
+        json!({ "go.today": "CmdOrCtrl+Alt+T", "settings.open": null, "go.review": "CmdOrCtrl+Shift+R" }),
+    );
+
+    let overrides = load(dir.path());
+
+    assert_eq!(
+        serde_json::to_value(&overrides).unwrap(),
+        json!({ "go:today": "Mod+Alt+T", "app:settings": null, "go:review": "Mod+Shift+R" })
+    );
+    assert_eq!(
+        shortcut(dir.path(), "go:today").as_deref(),
+        Some("Mod+Alt+T")
+    );
+    assert_eq!(shortcut(dir.path(), "app:settings"), None);
+}
+
+#[test]
+fn an_entry_under_the_new_id_wins_over_one_under_the_old_id() {
+    let dir = temp_config_dir();
+    write_file(
+        dir.path(),
+        json!({ "go.today": "CmdOrCtrl+Alt+T", "go:today": "CmdOrCtrl+Alt+Y" }),
+    );
+
+    assert_eq!(
+        serde_json::to_value(load(dir.path())).unwrap(),
+        json!({ "go:today": "Mod+Alt+Y" })
+    );
+}
+
+#[test]
+fn the_next_save_writes_carried_over_entries_under_their_new_ids() {
+    let dir = temp_config_dir();
+    write_file(dir.path(), json!({ "go.today": "CmdOrCtrl+Alt+T" }));
+
+    set(dir.path(), "go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
+
+    assert_eq!(
+        file_of(dir.path()),
+        json!({ "go:today": "Mod+Alt+T", "go:review": "Mod+Shift+R" })
+    );
+}
+
+#[test]
+fn every_old_id_leads_to_a_command_and_none_is_still_a_command() {
+    let bus = crate::commands::bus();
+    for (old, new) in RENAMED {
+        assert!(bus.knows(new), "{new}");
+        assert!(!bus.knows(old), "{old}");
+    }
+}
+
+#[test]
+fn conflict_names_the_holder_of_a_taken_shortcut() {
+    let dir = temp_config_dir();
+
+    assert_eq!(
+        conflict(dir.path(), "go:review", "CmdOrCtrl+K").unwrap(),
+        Some(KeyConflict {
+            shortcut: "⌘K".into(),
+            holder: "Command Palette…".into()
+        })
+    );
+    assert_eq!(
+        conflict(dir.path(), "go:review", "Shift+CmdOrCtrl+Z")
+            .unwrap()
+            .map(|c| (c.shortcut, c.holder)),
+        Some(("⇧⌘Z".into(), "Redo".into()))
+    );
+}
+
+#[test]
+fn conflict_is_none_for_a_free_shortcut_and_for_the_commands_own() {
+    let dir = temp_config_dir();
+
+    assert_eq!(
+        conflict(dir.path(), "go:review", "CmdOrCtrl+Alt+Q").unwrap(),
+        None
+    );
+    assert_eq!(
+        conflict(dir.path(), "palette:open", "CmdOrCtrl+K").unwrap(),
+        None
+    );
+}
+
+#[test]
+fn conflict_follows_the_owners_own_shortcuts() {
+    let dir = temp_config_dir();
+    set(dir.path(), "palette:open", None).unwrap();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+Alt+R")).unwrap();
+
+    assert_eq!(
+        conflict(dir.path(), "go:today", "CmdOrCtrl+K").unwrap(),
+        None
+    );
+    assert_eq!(
+        conflict(dir.path(), "go:today", "CmdOrCtrl+Alt+R")
+            .unwrap()
+            .map(|c| c.holder),
+        Some("Review Lines".to_string())
+    );
+}
+
+#[test]
+fn reassigning_a_taken_shortcut_moves_it_in_one_save() {
+    let dir = temp_config_dir();
+
+    reassign(dir.path(), "go:review", "CmdOrCtrl+K").unwrap();
+
+    assert_eq!(
+        file_of(dir.path()),
+        json!({ "palette:open": null, "go:review": "Mod+K" })
+    );
+    assert_eq!(shortcut(dir.path(), "go:review").as_deref(), Some("Mod+K"));
+    assert_eq!(shortcut(dir.path(), "palette:open"), None);
+}
+
+#[test]
+fn reassigning_matches_the_holder_whatever_the_order_or_case_of_the_keys() {
+    let dir = temp_config_dir();
+
+    reassign(dir.path(), "go:review", "Shift+CmdOrCtrl+z").unwrap();
+
+    assert_eq!(shortcut(dir.path(), "edit:redo"), None);
+    assert_eq!(
+        shortcut(dir.path(), "go:review").as_deref(),
+        Some("Mod+Shift+Z")
+    );
+}
+
+#[test]
+fn reassigning_a_free_shortcut_just_sets_it() {
+    let dir = temp_config_dir();
+
+    reassign(dir.path(), "go:review", "CmdOrCtrl+Alt+Q").unwrap();
+
+    assert_eq!(file_of(dir.path()), json!({ "go:review": "Mod+Alt+Q" }));
+}
+
+#[test]
+fn reassigning_an_invalid_shortcut_is_refused_and_changes_nothing() {
+    let dir = temp_config_dir();
+
+    assert_eq!(
+        refusal(reassign(dir.path(), "go:review", "Shift+K")),
+        "⇧K needs ⌘, ⌃ or ⌥ and one key"
+    );
+
+    assert!(load(dir.path()).is_empty());
+    assert!(!dir.path().join(FILE_NAME).exists());
+}
+
+#[test]
+fn reassigning_an_unknown_command_is_not_found() {
+    let dir = temp_config_dir();
+    assert!(matches!(
+        reassign(dir.path(), "no.such.command", "CmdOrCtrl+Alt+Q"),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(matches!(
+        conflict(dir.path(), "no.such.command", "CmdOrCtrl+Alt+Q"),
+        Err(AppError::NotFound(_))
+    ));
+}
+
+#[test]
+fn a_new_shortcut_is_stored_and_replaces_the_default() {
+    let dir = temp_config_dir();
+    set(dir.path(), "go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    assert_eq!(file_of(dir.path()), json!({ "go:today": "Mod+Alt+T" }));
+    assert_eq!(
+        shortcut(dir.path(), "go:today").as_deref(),
+        Some("Mod+Alt+T")
+    );
+    assert_eq!(
+        shortcut(dir.path(), "go:subscriptions").as_deref(),
+        Some("Mod+2")
+    );
+}
+
+#[test]
+fn a_command_can_be_given_a_shortcut_it_never_had() {
+    let dir = temp_config_dir();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
+    assert_eq!(
+        shortcut(dir.path(), "go:review").as_deref(),
+        Some("Mod+Shift+R")
+    );
+}
+
+#[test]
+fn no_shortcut_is_stored_as_null_and_removes_the_default() {
+    let dir = temp_config_dir();
+    set(dir.path(), "edit:undo", None).unwrap();
+    assert_eq!(file_of(dir.path()), json!({ "edit:undo": null }));
+    assert_eq!(shortcut(dir.path(), "edit:undo"), None);
+}
+
+#[test]
+fn setting_the_default_again_removes_the_override() {
+    let dir = temp_config_dir();
+    set(dir.path(), "go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    set(dir.path(), "go:today", Some("CmdOrCtrl+1")).unwrap();
+    assert_eq!(file_of(dir.path()), json!({}));
+}
+
+#[test]
+fn reset_brings_back_the_default_or_no_shortcut() {
+    let dir = temp_config_dir();
+    set(dir.path(), "go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
+    reset(dir.path(), "go:today").unwrap();
+    reset(dir.path(), "go:review").unwrap();
+    assert_eq!(file_of(dir.path()), json!({}));
+    assert_eq!(shortcut(dir.path(), "go:today").as_deref(), Some("Mod+1"));
+    assert_eq!(shortcut(dir.path(), "go:review"), None);
+}
+
+#[test]
+fn a_shortcut_needs_a_modifier_other_than_shift() {
+    let dir = temp_config_dir();
+    for (accelerator, label) in [("K", "K"), ("Shift+K", "⇧K")] {
+        assert_eq!(
+            refusal(set(dir.path(), "go:review", Some(accelerator))),
+            format!("{label} needs ⌘, ⌃ or ⌥ and one key"),
+            "{accelerator:?}"
+        );
+    }
+    assert!(load(dir.path()).is_empty());
+}
+
+#[test]
+fn keys_a_menu_cannot_show_are_refused_in_both_languages_and_nothing_is_saved() {
+    use crate::i18n::with_lang;
+    use crate::settings::Language;
+    let dir = temp_config_dir();
+    for (accelerator, label) in [
+        ("Alt+R", "⌥R"),
+        ("Alt+Shift+K", "⌥⇧K"),
+        ("CmdOrCtrl+Ü", "⌘Ü"),
+    ] {
+        for (language, message) in [
+            (
+                Language::En,
+                format!(
+                    "{label} can't go on a menu item: it needs ⌘ or ⌃ and a key the menu can show"
+                ),
+            ),
+            (
+                Language::De,
+                format!(
+                    "{label} passt nicht in ein Menü: Es braucht ⌘ oder ⌃ und eine Taste, die das Menü zeigen kann"
+                ),
+            ),
+        ] {
+            let result = with_lang(language, || set(dir.path(), "go:review", Some(accelerator)));
+            assert_eq!(refusal(result), message, "{accelerator} {language:?}");
+        }
+    }
+    assert!(load(dir.path()).is_empty());
+    assert!(!dir.path().join(FILE_NAME).exists());
+}
+
+#[test]
+fn an_old_file_in_cmd_or_ctrl_spelling_loads_and_the_first_edit_rewrites_every_entry() {
+    let dir = temp_config_dir();
+    write_file(
+        dir.path(),
+        json!({ "go:today": "CmdOrCtrl+Alt+T", "edit:undo": null, "go:back": "CmdOrCtrl+Shift+B" }),
+    );
+
+    assert_eq!(
+        shortcut(dir.path(), "go:today").as_deref(),
+        Some("Mod+Alt+T")
+    );
+    assert_eq!(shortcut(dir.path(), "edit:undo"), None);
+
+    set(dir.path(), "go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
+
+    assert_eq!(
+        file_of(dir.path()),
+        json!({
+            "go:today": "Mod+Alt+T",
+            "edit:undo": null,
+            "go:back": "Mod+Shift+B",
+            "go:review": "Mod+Shift+R"
+        })
+    );
+}
+
+#[test]
+fn a_command_is_custom_after_set_and_not_after_reset() {
+    let dir = temp_config_dir();
+    let keys = keys(dir.path());
+    assert!(!keys.is_custom("go:today"));
+
+    keys.set("go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    assert!(keys.is_custom("go:today"));
+    assert!(
+        crate::commands::list_with(&keys)
+            .iter()
+            .find(|c| c.id == "go:today")
+            .unwrap()
+            .custom
+    );
+
+    keys.reset("go:today").unwrap();
+    assert!(!keys.is_custom("go:today"));
+    assert!(
+        !crate::commands::list_with(&keys)
+            .iter()
+            .find(|c| c.id == "go:today")
+            .unwrap()
+            .custom
+    );
+}
+
+#[test]
+fn named_keys_are_drawn_as_their_symbol_in_the_list_and_in_conflicts() {
+    let dir = temp_config_dir();
+    let keys = keys(dir.path());
+    keys.set("go:review", Some("CmdOrCtrl+Enter")).unwrap();
+
+    let listed = crate::commands::list_with(&keys);
+    let review = listed.iter().find(|c| c.id == "go:review").unwrap();
+    assert_eq!(review.shortcut.as_deref(), Some("⌘↩"));
+
+    assert_eq!(
+        keys.conflict("go:today", "CmdOrCtrl+Enter").unwrap(),
+        Some(KeyConflict {
+            shortcut: "⌘↩".into(),
+            holder: "Review Lines".into()
+        })
+    );
+}
+
+#[test]
+fn unknown_and_dotted_ids_are_not_commands() {
+    let bus = crate::commands::bus();
+    for id in ["no.such.command", "go.today", "", "go:nowhere"] {
+        assert!(!bus.knows(id), "{id:?}");
+    }
+}
+
+#[test]
+fn text_that_names_no_single_key_is_refused() {
+    let dir = temp_config_dir();
+    for accelerator in [
+        "CmdOrCtrl",
+        "CmdOrCtrl+Shift",
+        "CmdOrCtrl+",
+        "",
+        "Hyper+K",
+        "CmdOrCtrl+K+L",
+    ] {
+        assert_eq!(
+            refusal(set(dir.path(), "go:review", Some(accelerator))),
+            "This is not a key",
+            "{accelerator:?}"
+        );
+    }
+    assert!(load(dir.path()).is_empty());
+}
+
+#[test]
+fn accepted_shortcuts_combine_modifiers_with_one_key_and_are_stored_in_burrows_form() {
+    let dir = temp_config_dir();
+    for (accelerator, stored) in [
+        ("CmdOrCtrl+Shift+R", "Mod+Shift+R"),
+        ("Ctrl+R", "Ctrl+R"),
+        ("Ctrl+Alt+Shift+CmdOrCtrl+R", "Mod+Ctrl+Alt+Shift+R"),
+        ("CmdOrCtrl+F5", "Mod+F5"),
+        ("CmdOrCtrl+;", "Mod+;"),
+    ] {
+        set(dir.path(), "go:review", Some(accelerator)).unwrap_or_else(|e| {
+            panic!("{accelerator}: {e:?}");
+        });
+        assert_eq!(shortcut(dir.path(), "go:review").as_deref(), Some(stored));
+    }
+}
+
+#[test]
+fn a_shortcut_another_command_uses_is_refused_whatever_the_order_or_case() {
+    let dir = temp_config_dir();
+    for (accelerator, message) in [
+        ("CmdOrCtrl+K", "⌘K is already used by Command Palette…"),
+        ("CmdOrCtrl+k", "⌘K is already used by Command Palette…"),
+        ("Shift+CmdOrCtrl+Z", "⇧⌘Z is already used by Redo"),
+    ] {
+        assert_eq!(
+            refusal(set(dir.path(), "go:review", Some(accelerator))),
+            message,
+            "{accelerator}"
+        );
+    }
+    assert!(load(dir.path()).is_empty());
+}
+
+#[test]
+fn a_shortcut_freed_by_another_override_can_be_taken() {
+    let dir = temp_config_dir();
+    set(dir.path(), "palette:open", None).unwrap();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+K")).unwrap();
+    assert_eq!(
+        file_of(dir.path()),
+        json!({ "palette:open": null, "go:review": "Mod+K" })
+    );
+}
+
+#[test]
+fn a_default_an_override_moved_away_from_can_be_taken() {
+    let dir = temp_config_dir();
+    set(dir.path(), "go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+1")).unwrap();
+    assert_eq!(shortcut(dir.path(), "go:review").as_deref(), Some("Mod+1"));
+}
+
+#[test]
+fn a_command_may_keep_its_own_shortcut_when_set_again() {
+    let dir = temp_config_dir();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
+    assert_eq!(file_of(dir.path()), json!({ "go:review": "Mod+Shift+R" }));
+}
+
+#[test]
+fn reset_is_refused_while_another_command_uses_the_default() {
+    let dir = temp_config_dir();
+    set(dir.path(), "palette:open", None).unwrap();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+K")).unwrap();
+    assert_eq!(
+        refusal(reset(dir.path(), "palette:open")),
+        "⌘K is already used by Review Lines"
+    );
+    assert_eq!(shortcut(dir.path(), "palette:open"), None);
+}
+
+#[test]
+fn an_unknown_command_is_not_found() {
+    let dir = temp_config_dir();
+    assert!(matches!(
+        set(dir.path(), "no.such.command", Some("CmdOrCtrl+Alt+Q")),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(matches!(
+        reset(dir.path(), "no.such.command"),
+        Err(AppError::NotFound(_))
+    ));
+}

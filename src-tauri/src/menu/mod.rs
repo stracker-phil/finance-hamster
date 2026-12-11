@@ -1,11 +1,12 @@
 //! The menu bar: macOS's standard items around the bus commands (ADR 0032). A menu item's id is its
 //! command id, so choosing it runs the command.
 
+use burrow_tauri::menu::menu_accelerator;
 use tauri::menu::{AboutMetadata, Menu, MenuEvent, MenuItemBuilder, Submenu, SubmenuBuilder};
 use tauri::{AppHandle, Wry};
 
 use crate::commands;
-use crate::commands::keys::Overrides;
+use crate::commands::keys::Keybindings;
 use crate::i18n::Text;
 use crate::tr;
 
@@ -60,16 +61,19 @@ type Builder<'a> = SubmenuBuilder<'a, Wry, AppHandle>;
 
 fn with_command<'a>(
     app: &'a AppHandle,
-    overrides: &Overrides,
+    keys: &Keybindings,
     builder: Builder<'a>,
     id: &str,
 ) -> tauri::Result<Builder<'a>> {
-    let Some(command) = commands::find(id) else {
+    let Some(title) = commands::title(id) else {
         log::warn!("The menu names an unknown command {id}");
         return Ok(builder);
     };
-    let mut item = MenuItemBuilder::with_id(command.id, command.title.get());
-    if let Some(accelerator) = commands::keys::effective(command, overrides) {
+    let mut item = MenuItemBuilder::with_id(id, title.get());
+    if let Some(accelerator) = keys
+        .effective(id)
+        .and_then(|binding| menu_accelerator(&binding))
+    {
         item = item.accelerator(accelerator);
     }
     Ok(builder.item(&item.build(app)?))
@@ -77,7 +81,7 @@ fn with_command<'a>(
 
 fn with_groups<'a>(
     app: &'a AppHandle,
-    overrides: &Overrides,
+    keys: &Keybindings,
     mut builder: Builder<'a>,
     groups: &[&[&str]],
 ) -> tauri::Result<Builder<'a>> {
@@ -86,7 +90,7 @@ fn with_groups<'a>(
             builder = builder.separator();
         }
         for id in *group {
-            builder = with_command(app, overrides, builder, id)?;
+            builder = with_command(app, keys, builder, id)?;
         }
     }
     Ok(builder)
@@ -94,20 +98,14 @@ fn with_groups<'a>(
 
 fn submenu(
     app: &AppHandle,
-    overrides: &Overrides,
+    keys: &Keybindings,
     title: Text,
     groups: &[&[&str]],
 ) -> tauri::Result<Submenu<Wry>> {
-    with_groups(
-        app,
-        overrides,
-        SubmenuBuilder::new(app, title.get()),
-        groups,
-    )?
-    .build()
+    with_groups(app, keys, SubmenuBuilder::new(app, title.get()), groups)?.build()
 }
 
-fn app_menu(app: &AppHandle, overrides: &Overrides) -> tauri::Result<Submenu<Wry>> {
+fn app_menu(app: &AppHandle, keys: &Keybindings) -> tauri::Result<Submenu<Wry>> {
     let about = AboutMetadata {
         name: Some(crate::APP_NAME.to_string()),
         ..AboutMetadata::default()
@@ -116,7 +114,7 @@ fn app_menu(app: &AppHandle, overrides: &Overrides) -> tauri::Result<Submenu<Wry
     let builder = SubmenuBuilder::new(app, name)
         .about_with_text(tr!("About {name}", "Über {name}"), Some(about))
         .separator();
-    with_command(app, overrides, builder, "app:settings")?
+    with_command(app, keys, builder, "app:settings")?
         .separator()
         .services_with_text(tr!("Services", "Dienste"))
         .separator()
@@ -129,11 +127,11 @@ fn app_menu(app: &AppHandle, overrides: &Overrides) -> tauri::Result<Submenu<Wry
 }
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let overrides = commands::keys::load(&crate::config_dir());
-    let app_menu = app_menu(app, &overrides)?;
+    let keys = commands::keys::keybindings();
+    let app_menu = app_menu(app, keys)?;
     let file = with_groups(
         app,
-        &overrides,
+        keys,
         SubmenuBuilder::new(app, tr!("File", "Ablage")),
         FILE,
     )?
@@ -141,15 +139,15 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     .close_window_with_text(tr!("Close Window", "Fenster schließen"))
     .build()?;
     let edit = SubmenuBuilder::new(app, tr!("Edit", "Bearbeiten"));
-    let edit = with_command(app, &overrides, edit, "edit:undo")?;
-    let edit = with_command(app, &overrides, edit, "edit:redo")?
+    let edit = with_command(app, keys, edit, "edit:undo")?;
+    let edit = with_command(app, keys, edit, "edit:redo")?
         .separator()
         .cut_with_text(tr!("Cut", "Ausschneiden"))
         .copy_with_text(tr!("Copy", "Kopieren"))
         .paste_with_text(tr!("Paste", "Einsetzen"))
         .select_all_with_text(tr!("Select All", "Alles auswählen"))
         .separator();
-    let edit = with_command(app, &overrides, edit, "edit:copy-link")?.build()?;
+    let edit = with_command(app, keys, edit, "edit:copy-link")?.build()?;
     let window = SubmenuBuilder::new(app, tr!("Window", "Fenster"))
         .minimize_with_text(tr!("Minimize", "Im Dock ablegen"))
         .maximize_with_text(tr!("Zoom", "Zoomen"))
@@ -158,20 +156,17 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build()?;
     let mut menus: Vec<Submenu<Wry>> = vec![app_menu, file, edit];
     for (title, groups) in MENUS {
-        menus.push(submenu(app, &overrides, *title, groups)?);
+        menus.push(submenu(app, keys, *title, groups)?);
     }
     menus.push(window);
-    menus.push(submenu(app, &overrides, Text::new("Help", "Hilfe"), HELP)?);
+    menus.push(submenu(app, keys, Text::new("Help", "Hilfe"), HELP)?);
     let refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = menus.iter().map(|m| m as _).collect();
     Menu::with_items(app, &refs)
 }
 
 /// Runs the command a menu item names; macOS's own items never reach here.
 pub fn on_event(app: &AppHandle, event: MenuEvent) {
-    let id = event.id().as_ref();
-    if let Err(e) = commands::run(app, id) {
-        log::warn!("Menu item {id} failed: {:?}", e.kind());
-    }
+    commands::spawn(app, event.id().as_ref());
 }
 
 #[cfg(test)]

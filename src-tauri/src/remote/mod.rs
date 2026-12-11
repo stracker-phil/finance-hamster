@@ -109,7 +109,9 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
             window_visible: window::main_visible(&app),
         }),
         IpcMessage::Run { id } => {
-            crate::commands::run(&app, &id).map_err(IpcError::from)?;
+            crate::commands::run(app, &id)
+                .await
+                .map_err(IpcError::from)?;
             acknowledged()
         }
         IpcMessage::Profile { request } => profile(app, request),

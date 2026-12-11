@@ -15,7 +15,7 @@ fn menu_ids() -> Vec<&'static str> {
 #[test]
 fn every_menu_item_names_a_known_command() {
     for id in menu_ids() {
-        assert!(commands::find(id).is_some(), "{id}");
+        assert!(commands::bus().knows(id), "{id}");
     }
 }
 
@@ -87,9 +87,9 @@ fn every_year_command_is_in_the_tax_year_menu() {
         .find(|(title, _)| title.en == "Tax Year")
         .unwrap();
     let in_menu: HashSet<&str> = groups.iter().flat_map(|g| g.iter().copied()).collect();
-    let year_commands: HashSet<&str> = commands::COMMANDS
-        .iter()
-        .map(|c| c.id)
+    let year_commands: HashSet<&str> = commands::bus()
+        .infos()
+        .map(|(id, _)| id)
         .filter(|id| id.starts_with("year:"))
         .collect();
     assert_eq!(in_menu, year_commands);
