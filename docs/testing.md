@@ -74,6 +74,7 @@ The dev scripts work without stealing focus. They are macOS-only (zsh, Swift, `s
 | `scripts/dev/screens.sh [dir]` | the README screenshots (`docs/screens/`), dark and light, from the debug build on a fresh demo seed; the debug data folder is moved aside and restored |
 | `hamster dev seed --yes` (debug binary) | quits the debug app and removes its data; the next launch seeds the demo data again |
 | `scripts/dev/e2e.sh` | clicks every sidebar row and + New twice and fails when the panel, header, first sidebar row, filter field or the control moved; then opens the sample document and fails when + New, the palette or a toast leaves the native PDF preview showing |
+| `scripts/stop-app.sh <path to the CLI>` | quits the release or debug app the path names and waits until it is gone; whoever launched the debug app for a check runs it when done |
 
 ## Signing
 

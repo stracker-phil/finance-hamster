@@ -15,21 +15,24 @@ ten minutes).
 `.claude/rules/plan.md`. Build only what the current step asks for.
 
 Hamster is part of the owner's family of macOS apps and inherits its architecture, process and look from the
-family catalog (the `burrow` plugin's `app-blueprint` skill, enabled in `.claude/settings.json`) and uses
-its shared code from Burrow (`../burrow`, pinned by tag). The sibling apps (leave out this app's own entry):
+family catalog (the `burrow` plugin's `app-blueprint` skill, `../burrow`). The sibling apps and what each is
+the reference for are in the skill's `references/apps.md`; they are sibling folders:
 
 - **Taskboard** (`../taskboard`): the newest decisions, scripts and process
 - **Daybook** (`../daybook`): the command bus, extra windows, the menu bar
 - **TimeTracker** (`../timetracker`): SQLite with sqlx, undo as ops with inverses, seeds, macOS date formatting
 - **DataBee** (`../databee`): plugins and ports
 - **Launcher** (`../project-launcher`): Settings search over every row, Shortcuts page, the accent choice
+- **Claude Manager** (`../claude-manager`): reading folders the owner did not write, file watching, a status bar
+- **Burrow** (`../burrow`): the shared code (pinned by tag, never copied) and the family catalog
 
-Read them; never write to them. Hamster differs only where its job differs; each deviation has an ADR.
+Read the siblings and Burrow; never write to them. Hamster differs only where its job differs; each deviation
+has an ADR.
 
 ## Rules
 
-- Every session or step ends in a commit, so it can be reverted. Commit each finished part of a step as soon as
-  it is green, not only at the end.
+- Every step ends in a commit, so it can be reverted. Commit each finished part of a step as soon as it is
+  green, not only at the end.
 - Never push. Only commit locally.
 - Write unit tests for every change and run them (through the `ci` agent) before every commit; tests and
   lint must be green.
@@ -41,14 +44,16 @@ Read them; never write to them. Hamster differs only where its job differs; each
 - Demo data only: code, docs, tests, commits and screenshots never contain the owner's real data
   (`.claude/rules/demo-data.md`). The debug build runs on its own data folder with the demo seed.
 - UI changes follow `docs/ux.md` and `.claude/rules/stable-controls.md`.
-- The plan is `docs/plan/README.md` with one file per step (`.claude/rules/plan.md`); set a step to DONE when
-  it is committed.
+- New code follows `.claude/rules/robustness.md` (threads, files, outside content, the page).
+- The implementation plan lives in `docs/plan/` (gitignored): `docs/plan/README.md` with one file per step,
+  holding only what is still to do; its layout and cleanup are in `.claude/rules/plan.md`. Each step stands
+  on its own, so any session can pick it up, and a session may work through several steps in a row.
 - Changes to the family catalog go through the owner (`app-blueprint`, mode `record`); never edit it from here.
 
 ## Docs
 Technical docs live in `docs/` (index: `docs/README.md`). Read `docs/architecture.md` and the page of the
 layer you change before changing it; `docs/ux.md` is the design language; `docs/adapting.md` lists everything
-macOS- or name-specific. Decisions are in `docs/adr/` (never edited once accepted; a new record supersedes).
+macOS- or name-specific. Decisions are in `docs/adr/`, one record per decision, updated when it changes.
 Update the affected docs page in the same commit when behavior, commands, files or extension points change.
 Document by file and symbol, never by line number.
 
@@ -63,8 +68,8 @@ Document by file and symbol, never by line number.
   `invoke`/`listen` (ADR 0002).
 - Errors cross the boundary as `{ kind, message }` (ADR 0003). IPC types are generated with
   ts-rs (ADR 0004).
-- Commands live in a Rust bus; menus, shortcuts, palette, CLI and links run them by id
-  (ADR 0008).
+- Commands live in a Rust bus; menus, shortcuts, palette and CLI run them by id, links only the ones that
+  navigate (ADR 0008, ADR 0087).
 - The CLI is the same binary and asks the running app over a Unix socket (ADR 0009).
 - Two UI languages, English and German (ADR 0050): every visible text is written in both (`tr!` in Rust,
   `src/i18n/` with `useT()` in React). German is de-DE with du. CLI and logs stay English.

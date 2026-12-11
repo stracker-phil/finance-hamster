@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted (2026-11-13). Superseded by 0040 (2026-11-13). Hamster's own. Research behind it: `docs/plan/research-anv.md` (not in the repo).
+Accepted (2026-11-13). Superseded by 0040 (2026-11-13). Hamster's own. Research behind it:
+`src-tauri/resources/rules/README.md`, section "Background: how the rules changed".
+2026-12-11: reference updated.
 
 ## Context
 

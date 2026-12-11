@@ -4,6 +4,12 @@ Everything that is specific to the name, to macOS or to the owner's setup, for r
 `CLAUDE.md` points to `.claude/rules/`; the `ship-step` skill runs after every step; `.claude/agents/` hold
 the subagents for tests, suites and reviews. Every new name-, path- or platform-specific place gets a row here.
 
+## Family catalog
+
+Last aligned with the catalog: 2026-12-11.
+The next adoption or upgrade checks each entry of the catalog's `references/log.md` after this date and
+moves the date forward when its plan is done.
+
 ## Identity
 
 | What | Release | Debug | Where |
@@ -12,6 +18,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | Bundle identifier | `com.philippstracker.hamster` | `com.philippstracker.hamster.debug` | both configs and `lib.rs` `IDENTIFIER` (tested); names the config dir (every profile's data and PDFs) and logs |
 | Binary and CLI | `hamster` | the same, called by path | Cargo package name (also the self dev-dependency), `cli/` |
 | Installed links | `~/Applications/Hamster.app`, `~/.local/bin/hamster` | never installed | `scripts/install.sh` |
+| URL scheme | `finance-hamster://` | `finance-hamster-debug://` | `src-tauri/macos/links.plist` and `links-debug.plist`, `links::SCHEME` (`lib.rs` tests compare them) |
 | Socket and lock | `hamster.sock`, `hamster.lock` in the config dir | its own | `lib.rs`, `instance.rs`, `scripts/dev/js.sh` |
 | Config dir | `~/Library/Application Support/<identifier>/`, each profile's data in `profiles/<id>/` | its own | `lib.rs` `config_dir()`, `profiles::dir()` |
 | Logs | `~/Library/Logs/<identifier>/` | its own | Tauri `app_log_dir` |
@@ -67,4 +74,4 @@ CLI's Unix socket in the config dir. A new host or listener needs an ADR and a r
 - No color literal outside the palettes; the native look of `ux.md`.
 - Tests through public interfaces only; test code written and run by the agents.
 - Debug is a separate app on demo data; nothing in the repo carries real data.
-- Docs by file and symbol, never by line number; an ADR for every decision, never edited once accepted.
+- Docs by file and symbol, never by line number; one ADR per decision, updated when it changes.

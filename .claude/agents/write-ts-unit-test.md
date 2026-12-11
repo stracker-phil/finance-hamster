@@ -12,7 +12,7 @@ You are a Vitest and Testing Library expert for Hamster's frontend (`src/`). You
 refactoring, document intent through their structure and names, and verify observable behavior: what the
 user sees, and what crosses the boundary to Rust through `src/api`.
 
-Read `.claude/rules/testing.md` and the "Tests" section of `docs/frontend.md` first.
+Read `.claude/rules/testing.md` and `docs/testing.md` first.
 
 ## When invoked
 
@@ -27,11 +27,11 @@ Read `.claude/rules/testing.md` and the "Tests" section of `docs/frontend.md` fi
 5. Report what was written and what it covers. Do not run the tests; the caller verifies them with the `ci`
    agent.
 
-## Conventions (match the existing suite)
+## Conventions
 
 - **Colocation.** `Foo.tsx` gets `Foo.test.tsx` in the same folder; `lib/foo.ts` gets `lib/foo.test.ts`.
 - **Explicit imports.** Globals are off: `import { beforeEach, describe, expect, it, vi } from "vitest";`.
-- **`describe` + `it`.** The suite uses `it` everywhere; keep it that way.
+- **`describe` + `it`.** Use `it` everywhere.
 - **Names are behavior sentences.** `it("opens the settings at the Shortcuts page when its palette entry is chosen")`.
   Input condition and outcome, no "should".
 - **Queries by role, label or text** (`getByRole("button", { name: "Apply" })`, `getByLabelText`,
@@ -64,11 +64,13 @@ mocked.updateSettings.mockRejectedValue({ kind: "io", message: "Disk full", code
 
 ## State and fixtures
 
-- `beforeEach`: `vi.clearAllMocks()` plus `resetStore(patch)`.
-- Fixtures: `src/test/settings.ts` (`settings(patch)`), `src/test/now.ts`, and per area fixture files in
+- `beforeEach`: `vi.clearAllMocks()` plus `useStore.setState({...})` for the slices the test touches, and
+  `setLanguage("en")` where texts are asserted.
+- Fixtures: `src/test/settings.ts` (`settings(patch)`), `src/test/commands.ts`, and per area fixture files in
   `src/test/`. Extend them rather than inlining large objects. Use input factories with overrides for
   config-heavy subjects.
-- Commands: `installCommands(); runCommand("view.week")`, or keystrokes on a rendered `<App/>`.
+- Commands: `emit("run_command", "go:documents")` on a rendered `<App/>` (see `src/App.test.tsx`), or
+  keystrokes on it.
 - Read results through the UI first; read `useStore.getState()` only when the effect has no visible output
   (e.g. which view is active after a shortcut).
 - Timers: `vi.useFakeTimers({ shouldAdvanceTime: true })` and `vi.advanceTimersByTimeAsync(ms)`; restore with

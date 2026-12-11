@@ -1,8 +1,7 @@
 # Hamster design language
 
 The family's shared design language (from the `app-blueprint` catalog; full token sets and CSS rules live in
-Taskboard's `docs/ux.md` and `src/styles/`) plus Hamster's own window. The main window keeps the look of the approved
-mockup "Hamster – Simplified Concept" (ADR 0024); Settings and behavior follow the family language.
+Taskboard's `docs/ux.md` and `src/styles/`) plus Hamster's own window (ADR 0024).
 
 ## Hamster's window
 
@@ -43,7 +42,7 @@ before the filter field, so the field and + New keep their place on every page.
 | Log, Archive | a tax year's journal entries; its excluded documents and the delete flow |
 
 ### Hamster-specific rules
-- List rows are 44px with 14px text (the mockup's body size); amounts right-aligned in tabular figures,
+- List rows are 44px with 14px text; amounts right-aligned in tabular figures,
   credits in the success hue, foreign amounts as muted meta beside the EUR amount.
 - The detail panel (document preview, subscription details) is 520px on the right, over the list.
 - A document's state heads its sidebar, beside the one step it offers in the same slot: Finish on a draft,

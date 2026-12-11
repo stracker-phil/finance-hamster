@@ -32,12 +32,12 @@ cd hamster
 bun install
 scripts/create-signing-cert.sh   # once per Mac without an Apple Development certificate (ADR 0019)
 bun run build:app                # debug bundle: src-tauri/target/debug/bundle/macos/Hamster (Debug).app
-bun run release patch            # release bundle, installed to ~/Applications and ~/.local/bin
+bun run release patch            # the maintainer's release: bumps, builds, installs, commits and tags
 ```
 
 Debug builds are never installed; call them by path or start them with `scripts/dev/launch.sh`. They keep
 their data in `~/Library/Application Support/com.philippstracker.hamster.debug/`, apart from the release
-build's, and start with made-up demo data. Hamster makes no network requests.
+build's, and start with made-up demo data. Hamster's only network request fetches the ECB reference rates (ADR 0117).
 
 ## Verify
 
@@ -46,6 +46,7 @@ build's, and start with made-up demo data. Hamster makes no network requests.
 | `bun run test` | Vitest and Rust unit tests pass |
 | `bun run lint` | exits 0: types drift check, `tsc`, ESLint, `clippy -D warnings` |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` | no differences |
+| `bun run build:app` | `Hamster (Debug).app` in `src-tauri/target/debug/bundle/macos/` |
 | `bun run release patch` | `Hamster.app` installed to `~/Applications`, the version committed and tagged |
 
 ## Adapt

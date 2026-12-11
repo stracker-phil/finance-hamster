@@ -21,13 +21,16 @@ The rules in [`.claude/rules/`](../.claude/rules/) are binding for changes:
 - [`commits.md`](../.claude/rules/commits.md)
 - [`demo-data.md`](../.claude/rules/demo-data.md)
 - [`stable-controls.md`](../.claude/rules/stable-controls.md)
+- [`robustness.md`](../.claude/rules/robustness.md)
 - [`rust-test-conventions.md`](../.claude/rules/rust-test-conventions.md)
 - [`ts-test-conventions.md`](../.claude/rules/ts-test-conventions.md)
 
-## Sibling apps
+## Sibling apps and Burrow
 
-Hamster is one app of the owner's family and shares their stack, process and look (family catalog: the
-`burrow` plugin's `app-blueprint` skill; shared code: Burrow, `../burrow`, pinned by tag). When this repo has no answer yet, look there (read-only):
+Hamster is one app of the owner's family and shares their stack, process and look. When this repo has no
+answer yet, look in the family catalog (the `burrow` plugin's `app-blueprint` skill, `../burrow`; shared code
+comes from Burrow, pinned by tag): its `references/apps.md` lists the sibling apps and what each is the
+reference for. Read them; never write to them.
 
 | App | Path | Take from it |
 |---|---|---|
@@ -36,3 +39,4 @@ Hamster is one app of the owner's family and shares their stack, process and loo
 | TimeTracker | `../timetracker` | SQLite through sqlx, undo as ops, the seeds and showcase, performance tests, socket `watch`, the MCP server |
 | DataBee | `../databee` | optional features as inline plugins, ports with fakes (`Database`, `SecretStore`), the `Secret` type |
 | Launcher | `../project-launcher` | Settings search over every row, the Shortcuts page, the accent choice |
+| Claude Manager | `../claude-manager` | reading folders the owner did not write, file watching, plans applied by id on files, a status bar |
