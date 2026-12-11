@@ -84,10 +84,11 @@ fn menu_titles_follow_the_language() {
 }
 
 #[test]
-fn the_go_menu_groups_the_pages_the_tax_years_and_the_history() {
+fn the_go_menu_groups_the_palette_the_pages_the_tax_years_and_the_history() {
     assert_eq!(
         groups("Go"),
         [
+            vec!["palette:open"],
             vec![
                 "go:today",
                 "go:subscriptions",
@@ -114,7 +115,7 @@ fn the_tax_year_menu_groups_export_setup_records_and_closing() {
         [
             vec!["year:export"],
             vec!["year:categories", "year:ruleset"],
-            vec!["year:log", "year:archive", "year:snapshot"],
+            vec!["view:payslips", "year:log", "year:archive", "year:snapshot"],
             vec!["year:close", "year:reopen"],
         ]
     );
@@ -122,7 +123,11 @@ fn the_tax_year_menu_groups_export_setup_records_and_closing() {
 
 #[test]
 fn every_year_command_is_in_the_tax_year_menu() {
-    let in_menu: HashSet<String> = groups("Tax Year").into_iter().flatten().collect();
+    let in_menu: HashSet<String> = groups("Tax Year")
+        .into_iter()
+        .flatten()
+        .filter(|id| id.starts_with("year:"))
+        .collect();
     let year_commands: HashSet<String> = commands::bus()
         .infos()
         .map(|(id, _)| id.to_string())
@@ -249,6 +254,7 @@ fn macos_items_carry_the_apps_text_in_both_languages() {
             (Native::Copy, "Copy".to_string()),
             (Native::Paste, "Paste".to_string()),
             (Native::SelectAll, "Select All".to_string()),
+            (Native::Fullscreen, "Enter Full Screen".to_string()),
             (Native::Minimize, "Minimize".to_string()),
             (Native::Maximize, "Zoom".to_string()),
             (Native::BringAllToFront, "Bring All to Front".to_string()),
@@ -268,6 +274,7 @@ fn macos_items_carry_the_apps_text_in_both_languages() {
             (Native::Copy, "Kopieren".to_string()),
             (Native::Paste, "Einsetzen".to_string()),
             (Native::SelectAll, "Alles auswählen".to_string()),
+            (Native::Fullscreen, "Vollbildmodus aktivieren".to_string()),
             (Native::Minimize, "Im Dock ablegen".to_string()),
             (Native::Maximize, "Zoomen".to_string()),
             (
@@ -313,15 +320,21 @@ fn the_app_menu_groups_about_settings_services_hiding_and_quit() {
 }
 
 #[test]
-fn the_edit_menu_groups_history_text_editing_and_the_page_link() {
+fn the_edit_menu_groups_history_text_editing_the_filter_and_the_page_link() {
     assert_eq!(
         layout("Edit"),
         [
             vec!["edit:undo", "edit:redo"],
             vec!["Cut", "Copy", "Paste", "SelectAll"],
+            vec!["filter:focus"],
             vec!["edit:copy-link"],
         ]
     );
+}
+
+#[test]
+fn the_view_menu_holds_only_the_windows_full_screen_item() {
+    assert_eq!(layout("View"), [vec!["Fullscreen"]]);
 }
 
 #[test]

@@ -33,7 +33,7 @@ before the filter field, so the field and + New keep their place on every page.
 | Subscriptions | grouped by next charge (next 7 days · next 30 days · later, Ended collapsed); header: active count and cost per month; a detail panel with a 12-month plan timeline and the notes, their links opening in the browser; the bank text is optional: without it a subscription is a reminder only, never overdue (ADR 0118) |
 | Accounts (Konten) | one day grid per account over one calendar year, a column per week, with a year stepper in the header (ADR 0075) (done in greens by line count, waiting in amber, missing and not imported yet in grays, ahead as outlines; hovering a month fades the others, clicking a day opens its lines) and a status tag per account (Up to date, N to review, Statement missing, N days behind) |
 | Account | the account's lines grouped by statement, newest statement and newest line first (All transactions: every account's, from the Accounts page), narrowed by the header's open-lines toggle and the Filter popover (ADR 0073), with the count, incoming, outgoing and net total above the lines while narrowed, with a note where a statement is missing between two groups; clicking a decided line changes it in a sheet that shows the line as Review does, account and day, title, a large amount and the booking text, all selectable (ANV with its item, Subscription, Ignore; one undoable change), a waiting line opens Review, transfers are fixed; each statement's number opens its PDF |
-| Tax year | recording first, filing last (ADR 0052). Hero with the total and progress ("Work costs 2026"; the FinanzOnline view says "Total to enter in FinanzOnline" with the rules version); **Your year** (number fields such as Home office days; empty = unanswered); Needs attention (missing invoices, drafts, undated scans; a bank line without its invoice has an Assign menu: Attach PDF…, give it to one of the year's open documents, Edit Bank Line…, Show Bank Line; ADR 0097); Categories / Months / FinanzOnline / Notes. Categories (default while open): each item by its plain label with examples and, where the rules give one, a link that opens in the browser (BMF Pendlerrechner ↗, ADR 0108) (categories hidden for the year, ADR 0053, or starting hidden until shown, ADR 0108, stay out unless they have an entry; "N hidden categories · Show" at the end; Show lists them below that line, so nothing above it moves), its rows (documents, amounts, trips, slices with a "From 2025" pill; row amounts only when it has several rows), its total and "+ Add" (Document, Amount or Trip); no Kennzahl and no rules text. Months: Whole year (amounts and earlier slices), then each month; a document paid in several bank lines shows each line in the month the money left, at its work share (ADR 0096). FinanzOnline (default once closed): the Werbungskostenpauschale note, then each Kennzahl with a value to enter under the L1 form's tab ("Tab 3 · Pendlerpauschale/-euro, Werbungskosten") and heading, in the form's order (ADR 0114, `docs/finanzonline.md`; unknown Kennzahlen last under "Other Kennzahlen"; Kennzahlen at 0,00 are left out, as their fields stay empty, ADR 0115; one line when nothing is to enter), its legal name, a copy button, the item's note and one worked-out line from its estimate rules ("About €928.40 counts: …"). Notes: the year's Markdown in an editor with the syntax dimmed (⌘B, ⌘I, ⌘U, ⌘L, a click ticks a todo), saved while typing; the first rule's line says "Above: export cover · Below: last pages" at its end (ADR 0103); a closed year shows the PDF its closing kept, read-only (ADR 0100); A toggle in the header before the filter field (and View → Show or Hide Payslips, ⌥⌘L) opens the year's sidebar, a full-height column on the right like a macOS inspector: the year's payslip sums and "10 of 12 payslips" with Show in Documents (ADR 0056); "Your year" stays editable and a typed answer always wins; without one, the payslips' home office days answer only once all twelve months have them, else their sum so far is the field's placeholder with "Payslips so far: 80 through March; April missing" (ADR 0063); … menu: Choose Categories…, Log, Archive, Export Tax Year… (a sheet of checkboxes: Summary, the German report PDF, always on, ADR 0099; Documents, every receipt once and the L16, ADR 0091; Other Documents, those set for the year, shown only when the year has some, ADR 0091; Notes, shown only when the year has some, ADR 0100: above the first rule (all of them without one) on the cover under a rule and "Sonstige Notizen", the rest last, ADR 0103, ADR 0105; the saved PDF then shows in Finder), Tax Rules… (Settings); Close Year… / Open Snapshot PDF |
+| Tax year | recording first, filing last (ADR 0052). Hero with the total and progress ("Work costs 2026"; the FinanzOnline view says "Total to enter in FinanzOnline" with the rules version); **Your year** (number fields such as Home office days; empty = unanswered); Needs attention (missing invoices, drafts, undated scans; a bank line without its invoice has an Assign menu: Attach PDF…, give it to one of the year's open documents, Edit Bank Line…, Show Bank Line; ADR 0097); Categories / Months / FinanzOnline / Notes. Categories (default while open): each item by its plain label with examples and, where the rules give one, a link that opens in the browser (BMF Pendlerrechner ↗, ADR 0108) (categories hidden for the year, ADR 0053, or starting hidden until shown, ADR 0108, stay out unless they have an entry; "N hidden categories · Show" at the end; Show lists them below that line, so nothing above it moves), its rows (documents, amounts, trips, slices with a "From 2025" pill; row amounts only when it has several rows), its total and "+ Add" (Document, Amount or Trip); no Kennzahl and no rules text. Months: Whole year (amounts and earlier slices), then each month; a document paid in several bank lines shows each line in the month the money left, at its work share (ADR 0096). FinanzOnline (default once closed): the Werbungskostenpauschale note, then each Kennzahl with a value to enter under the L1 form's tab ("Tab 3 · Pendlerpauschale/-euro, Werbungskosten") and heading, in the form's order (ADR 0114, `docs/finanzonline.md`; unknown Kennzahlen last under "Other Kennzahlen"; Kennzahlen at 0,00 are left out, as their fields stay empty, ADR 0115; one line when nothing is to enter), its legal name, a copy button, the item's note and one worked-out line from its estimate rules ("About €928.40 counts: …"). Notes: the year's Markdown in an editor with the syntax dimmed (⌘B, ⌘I, ⌘U, ⌘L, a click ticks a todo), saved while typing; the first rule's line says "Above: export cover · Below: last pages" at its end (ADR 0103); a closed year shows the PDF its closing kept, read-only (ADR 0100); A toggle in the header before the filter field (and Tax Year → Show or Hide Payslips, ⌥⌘L) opens the year's sidebar, a full-height column on the right like a macOS inspector: the year's payslip sums and "10 of 12 payslips" with Show in Documents (ADR 0056); "Your year" stays editable and a typed answer always wins; without one, the payslips' home office days answer only once all twelve months have them, else their sum so far is the field's placeholder with "Payslips so far: 80 through March; April missing" (ADR 0063); … menu: Choose Categories…, Log, Archive, Export Tax Year… (a sheet of checkboxes: Summary, the German report PDF, always on, ADR 0099; Documents, every receipt once and the L16, ADR 0091; Other Documents, those set for the year, shown only when the year has some, ADR 0091; Notes, shown only when the year has some, ADR 0100: above the first rule (all of them without one) on the cover under a rule and "Sonstige Notizen", the rest last, ADR 0103, ADR 0105; the saved PDF then shows in Finder), Tax Rules… (Settings); Close Year… / Open Snapshot PDF |
 | Document (invoice) | `DetailLayout` (ADR 0056): the PDF over most of the page; on the right the edit form (Payment → Classification with the item picker and work share → Result → Notes → More; under a foreign invoice amount the ECB reference rate of the payment or invoice day and the amount in euros at it, ADR 0117), a GWG line or the Depreciation block, and History as a disclosure; breadcrumb "Documents /" or the tax year it was opened from; at the bottom Replace PDF… (a draft only; a finished one says to unlock it first; one undoable change, ADR 0107) beside Exclude Document… |
 | Payslip | `DetailLayout`: the PDF (or Attach PDF… in its place); on the right the tax year and month pickers (a move is one undoable change), "This month" (Home office days first, as on the paper among the pay lines, then Gross, Social insurance, Income tax, Net, Payout; each is the month's own value and says where on the payslip it is printed, social insurance and income tax as the sum of their running and special-payment lines, typed as `a + b`; an empty Net shows Gross − Social insurance − Income tax as its placeholder and an empty Payout shows Net, and the list and sums use those defaults; Brutto, SV and LSt carry a mark against the two payslips before (✓ same, ↑/↓ with Brutto, ⚠ not fitting Brutto; ADR 0064); the home office days show the year so far beside them, to compare with the payslip's annual sum), Replace PDF… and Delete Payslip; breadcrumb Documents |
 | Statement | `DetailLayout`: the PDF; on the right its facts (account, number, period, balances, credits, debits, lines, pages, imported on), nothing editable, and Show the Lines (the account page at that statement) |
@@ -90,7 +90,14 @@ before the filter field, so the field and + New keep their place on every page.
   category that gets an entry.
 - Controls keep their size: state shows by color and outline, never an added icon or text; buttons that only
   sometimes apply keep their slot, invisible.
-- Nothing jumps, things move: fade in (CSS), glide (`useListGlide`).
+- Hovering never moves anything: hover changes color only, never layout, scroll position or order.
+- Nothing jumps, things move: fade in (CSS), glide (`useListGlide`). Hamster's variation: a disclosure (Ended
+  subscriptions, hidden categories, a Kennzahl's "+ Add" row, a document's More and History) opens at once and
+  its rows fade in; its height does not animate (`useHeightGlide` is not used).
+- Stable in time too: a view of one entity is keyed by it; the palette keeps the previous matches while the next
+  load and Return waits for them; an error leaves with the thing it was about; a selection leaves with its rows.
+- One action, one run: a double click, a held key or the same action from button, key and palette writes once
+  (the in-flight guard sits in the action).
 - Folding into "…" follows the window width only.
 - Before finishing a UI change: click every new or changed control twice and run `scripts/dev/e2e.sh`.
 
@@ -128,8 +135,10 @@ not scale with the text size. Class names are Burrow's BEM; state is an attribut
 ## Motion
 Burrow's tokens: `--motion-fast` 120ms (hover, press), `--motion-base` 150ms (fades, chevrons, toggles), `--motion-slow` 200ms
 (expand/collapse, popover entry), `--motion-highlight` (accent wash), `--ease-out`, `--ease-in-out`; no literal
-durations elsewhere; `prefers-reduced-motion` makes movement instant. A page switch is instant; Review's next
-card fades in.
+durations elsewhere; `prefers-reduced-motion` makes movement instant and fades short (Burrow's tokens). A page
+switch is instant; Review's next card fades in. Menus and popovers rise in and leave at once: Burrow's
+`MenuHost` and `Popover` have no exit fade yet, and the filter field's list of matches follows the typing, so it
+comes and goes at once.
 
 ## Scrollbars
 None are styled; every scroll box carries Burrow's `.scroller` (`.scroller--x` sideways only, `.scroller--bare`
@@ -139,21 +148,26 @@ for a strip without a bar) and starts below its title row; no Hamster selector s
 ## Menus (ADR 0030)
 12px radius, `--border`, `--shadow-popover`, 6px padding; rows 30px, 7px radius, 13px text; optional icon,
 hint or key (muted), check or ›; caps caption; hairline between groups; destructive rows in `--danger-text`.
-Opens at the mouse or under its button, flips, then shifts inside the window; closes on Esc, outside press,
-scroll, blur, resize or a choice; focus returns to its button; ↑↓ wrapping, Home/End, ↩/Space, letters jump.
+The highlighted row is filled with the accent (`--menu-highlight`), by the mouse or the keys, also in the filter
+field's list of matches elsewhere; disabled rows are muted (`--text-muted`). The bank line picker is a list of
+checkboxes, not a menu: its rows tint gray. Opens at the mouse or under its button, flips, then shifts inside the
+window; closes on Esc, outside press, scroll, blur, resize, a choice or a second press on its button; focus
+returns to its button; ↑↓ wrapping, Home/End, ↩/Space, letters jump.
 A button's menu starts on its checked row. Every menu (+ New, the tax year's …, pop-up buttons) is the one
 `MenuHost` (Burrow's, wrapped in `components/MenuHost` for its name in the window's language); Burrow's
 `PopUpButton` replaces `<select>` and keeps the width of its widest choice. Pickers with long
 lists (bank line, vendor, subscription) get a search field.
 
 ## Tooltips (ADR 0029)
-One host per window; 450ms, instant within 600ms, on focus; below or above, ≤420px; ends with the current
+One host per window (Burrow's `TooltipHost`): it moves every `title` to `data-tooltip`, so controls write
+`title`; 450ms, instant within 600ms, on focus; below or above, ≤420px, line breaks kept; ends with the current
 binding.
 
 ## Overlays inside a window
 Burrow's overlays (`Modal`, `confirm`, `Toasts`, `TooltipHost`, `Popover`, `ErrorBoundary`), through Hamster's
 wrappers in `src/components/` that pass the texts. Toasts bottom right, newest on top, self-dismissing (success 2.5s,
-info 4s, error 8s, with an action such as Undo 10s; the time runs only while the window shows); a dismissed toast keeps its slot while the pointer is over the stack, and the stack closes up,
+info 4s, error 8s, with an action such as Undo 10s; the time runs only while the window shows; the same plain
+message again counts up, ×3); a dismissed toast keeps its slot while the pointer is over the stack, and the stack closes up,
 gliding, once it leaves. Errors read "Something went wrong" with Details, which open above the message line. Every saved change that can be undone says what changed,
 with Undo; a field error waits under its field with the text kept as typed, and only an error for something
 the form doesn't show becomes a toast (`useFieldSave`, ADR 0063). Sheets over `--scrim` (Import, Add document, Edit/New
@@ -163,18 +177,22 @@ does nothing (only the palette closes on it): the `Modal` and `confirm` wrappers
 grows to the window's height; a long one keeps its head and buttons and scrolls only its body. A sheet opened
 from a bank line shows that line at its top. Review never decides on one click: A, S, I or a click picks, the
 confirm button (or Return) beside one sentence of what will happen decides, and Undo follows. Anything that loses the
-owner's data asks first in a `ConfirmSheet` that names what goes and what stays; deleting a document also
-needs a typed reason and an "I understand this can't be undone" checkbox. The content never blanks. Empty
-states say why in few words.
+owner's data or setup (a rule, a vendor merged away) asks first in a `ConfirmSheet` that names what goes and what
+stays, and Cancel and Esc keep it; deleting a document also
+needs a typed reason and an "I understand this can't be undone" checkbox. The content never blanks. There is no
+skeleton: the data is local, so a page draws once its first read is back. Empty states say why in few words;
+Hamster's variation: they offer no button to clear a narrowing, the filter field's × and the Filter popover do.
 
 ## Command palette (ADR 0031)
-⌘K; Burrow's `Palette`, placed and sized like a sheet (560px, 12px radius, below the toolbar) through its
+⌘K; Burrow's `Palette`, placed and sized like a sheet (560px, 12px radius, below the toolbar; Hamster's
+variation of the family's 640px, 16px panel) through its
 `--palette-*` tokens, over `--scrim`; its rows are menu rows under the captions Commands, Documents and Bank
 lines: the commands, then the documents and bank lines the text matches. ↑↓ wrap, ↩ runs (also while the
 matches load: it waits for them), Esc or a click beside it closes.
 
 ## Settings (ADR 0034)
-Own window in System Settings layout: 190px page list with drag strip and search; page title in the strip,
+Own window in System Settings layout: 190px page list with drag strip and search (a row hit shows the page, then
+the row, and opens the page scrolled to the row); page title in the strip,
 an optional one-line intro; groups of rows (label and description left, control right). A row with a chevron
 opens a page one level down in the same pane (System Settings' drill-down): a back button beside its title
 returns, the parent page stays selected in the list. Tax Rules lists Start <next year> above the years (newest
@@ -182,7 +200,8 @@ first), each year drilling down to its values, Import JSON…, and Tax year repo
 filled with the accent. Pages, Finance: Rules, Vendors, Accounts, Tax Rules; App: Reminders, Privacy & Data,
 Appearance, Shortcuts, Status, About. The search finds every row. Status values copy on click ("Copied
 <label>"); only ok, warning and error carry an icon, and a clipboard icon takes its place on hover or focus.
-About shows the name above Version, Purpose, the data folder (Show in Finder) and the log folder (Open);
+Hamster's variations: group headings sit 2px in, and the window keeps its colors with another window in front (no
+`window-blurred` graying). About shows the name above Version, Purpose, the data folder (Show in Finder) and the log folder (Open);
 it and the Appearance rows are Burrow's default blocks. Fields commit on leaving them or on Return; a value
 Rust refuses stays with its message below, Escape brings the saved value back. Shortcuts groups rows by where
 the key works ("In every window", then each page's fixed keys) under one filter that keeps their order; a
@@ -190,8 +209,9 @@ recorder with Reset and Remove icons in fixed slots; the menu's keys rest while 
 before taking a key another command holds (Reassign).
 
 ## Keys
-App actions are Rust commands with colon ids (ADR 0046); page keys (Review's A, S, I, J) are fixed, printed on their buttons and never fire in text fields. They are Burrow page commands with a fixed `defaultBinding`, offered while their page shows (`usePageKeys`) and run by Burrow's page keys under `keyVerdict`; Review's keys lie in the `review` scope, so its J wins over the window's. The menu bar's commands are page commands too, without a key: Rust's menu holds their bindings. Settings → Shortcuts lists every fixed key from the code that answers it (`review/choices.ts`, `components/Stepper`, `shell/useWindowKeys`, `commands/pageKeys`), labelled by Burrow's `chordLabel`, so the list can't fall behind; its filter keeps their order (Burrow's `matching`). Menus in Mac order; Edit ends with Copy Link to This Page (⌥⌘C, ADR 0087); File holds Import Statement, Add Invoice, Add Payslip, Add Other Document and New Subscription; View holds the palette, the filter field and Show/Hide Payslips; Go holds the sidebar's pages (⌘1–⌘4), Review Lines and
-its tax years, newest first (⌘5–⌘9); Tax Year holds the year menu's commands (Export Tax Year ⌘E, Choose Categories, Tax Rules, Log, Archive, Open Snapshot PDF, Close and Reopen), which act on the tax year shown, else the newest one, and say so when the year's state doesn't allow them; Help holds Open Log Folder and Show Data Folder. One binding per command.
+App actions are Rust commands with colon ids (ADR 0046); page keys (Review's A, S, I, J) are fixed, printed on their buttons and never fire in text fields. They are Burrow page commands with a fixed `defaultBinding`, offered while their page shows (`usePageKeys`) and run by Burrow's page keys under `keyVerdict`; Review's keys lie in the `review` scope, so its J wins over the window's. The menu bar's commands are page commands too, without a key: Rust's menu holds their bindings. Settings → Shortcuts lists every fixed key from the code that answers it (`review/choices.ts`, `components/Stepper`, `shell/useWindowKeys`, `commands/pageKeys`), labelled by Burrow's `chordLabel`, so the list can't fall behind; its filter keeps their order (Burrow's `matching`). Menus in Mac order; Edit ends with Copy Link to This Page (⌥⌘C, ADR 0087); File holds Import Statement, Add Invoice, Add Payslip, Add Other Document and New Subscription; Edit also holds Filter This Page (⌘F); View holds the window's appearance only (Enter Full Screen); Go holds the Command Palette (⌘K), the sidebar's pages (⌘1–⌘4), Review Lines and
+its tax years, newest first (⌘5–⌘9); Tax Year holds the year menu's commands (Export Tax Year ⌘E, Choose Categories, Tax Rules, Show or Hide Payslips ⌥⌘L, Log, Archive, Open Snapshot PDF, Close and Reopen), which act on the tax year shown, else the newest one, and say so when the year's state doesn't allow them; Help holds Open Log Folder and Show Data Folder. Plain letters stay off menu items; a key of the owner's that a
+menu item cannot carry shows after its label (Burrow's menu plan). One binding per command.
 
 Every way to do one thing runs the same function, so a click, a key, a menu item and the palette have the same
 effect: the menu bar, the palette, the CLI, the + New menu and the sidebar's pages run the command by id

@@ -22,7 +22,8 @@ fn keyed(id: &'static str, key: &str) -> Entry {
     Item::new(label(id), id).key(key).into()
 }
 
-/// The menu bar in the Mac order: Hamster, File, Edit, View, Go, Tax Year, Window, Help.
+/// The menu bar in the Mac order: Hamster, File, Edit, View, Go, Tax Year, Window, Help. View holds the window's
+/// appearance only; what the page shows lives in Edit, Go and Tax Year.
 pub fn menus() -> Vec<MenuSpec> {
     let name = crate::APP_NAME;
     vec![
@@ -66,22 +67,21 @@ pub fn menus() -> Vec<MenuSpec> {
                     Native::Paste.with_text(tr!("Paste", "Einsetzen")),
                     Native::SelectAll.with_text(tr!("Select All", "Alles auswählen")),
                 ],
+                vec![keyed("filter:focus", "Mod+F")],
                 vec![keyed("edit:copy-link", "Mod+Alt+C")],
             ],
         ),
         MenuSpec::grouped(
             tr!("View", "Darstellung"),
-            [
-                vec![
-                    keyed("palette:open", "Mod+K"),
-                    keyed("filter:focus", "Mod+F"),
-                ],
-                vec![keyed("view:payslips", "Mod+Alt+L")],
-            ],
+            [vec![Native::Fullscreen.with_text(tr!(
+                "Enter Full Screen",
+                "Vollbildmodus aktivieren"
+            ))]],
         ),
         MenuSpec::grouped(
             tr!("Go", "Gehe zu"),
             [
+                vec![keyed("palette:open", "Mod+K")],
                 vec![
                     keyed("go:today", "Mod+1"),
                     keyed("go:subscriptions", "Mod+2"),
@@ -105,6 +105,7 @@ pub fn menus() -> Vec<MenuSpec> {
                 vec![keyed("year:export", "Mod+E")],
                 vec![item("year:categories"), item("year:ruleset")],
                 vec![
+                    keyed("view:payslips", "Mod+Alt+L"),
                     item("year:log"),
                     item("year:archive"),
                     item("year:snapshot"),

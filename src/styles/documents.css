@@ -53,6 +53,7 @@
 .line-picker { position: absolute; top: 34px; left: 0; z-index: 20; width: 420px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .line-picker__list { max-height: 260px; display: flex; flex-direction: column; }
 .line-picker__row { flex: none; display: flex; align-items: center; gap: 10px; height: auto; min-height: 30px; padding: 6px 8px; text-align: left; }
+.line-picker__row:hover, .line-picker__row[aria-selected="true"] { background: var(--fill-hover); }
 .line-picker__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; color: var(--text); }
 .line-picker__text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line-picker__box { flex: none; width: 14px; height: 14px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--panel-bg); }
