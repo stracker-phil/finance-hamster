@@ -59,7 +59,7 @@ function renderCard(patch: Partial<Props> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ menu: null, toasts: [] });
+  useStore.setState({ menu: null });
   mocked.rulePreview.mockResolvedValue({ count: 3, text: "3 lines match now", examples: [] });
 });
 

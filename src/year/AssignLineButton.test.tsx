@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,7 +15,7 @@ import { AssignLineButton } from "./AssignLineButton";
 
 const mocked = vi.mocked(api, true);
 
-const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
+const toastMessages = () => shownToasts().map((t) => t.message);
 
 const openMenu = async () => {
   renderWithQuery(withMenus(<AssignLineButton year={2026} lineId="line-9" title="Example Hosting" />));
@@ -23,7 +24,7 @@ const openMenu = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], addPreview: null, menu: null });
+  useStore.setState({ route: HOME, back: [], forward: [], addPreview: null, menu: null });
   mocked.documentsOpen.mockResolvedValue([]);
   mocked.documentAddChoose.mockResolvedValue(null);
 });
@@ -73,7 +74,7 @@ describe("AssignLineButton", () => {
 
       await waitFor(() => expect(mocked.documentEdit).toHaveBeenCalledWith("doc-7", { field: "link", line: "line-9" }));
       await waitFor(() => expect(toastMessages()).toEqual(["Link Demo Cloud Ltd to Example Hosting"]));
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("shows the error when the link is rejected", async () => {

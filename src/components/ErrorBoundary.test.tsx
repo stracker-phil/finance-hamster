@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { setLanguage } from "../i18n";
 import { ErrorBoundary } from "./ErrorBoundary";
 
 const mocked = vi.mocked(api, true);
@@ -51,6 +52,19 @@ describe("ErrorBoundary", () => {
     expect(alert.textContent).toContain("Something went wrong");
     expect(alert.textContent).toContain("Demo failure");
     expect(screen.getByRole("button", { name: "Try Again" })).toBeTruthy();
+  });
+
+  it("writes the title and Try Again in German", () => {
+    setLanguage("de");
+
+    render(
+      <ErrorBoundary>
+        <Bomb />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert").textContent).toContain("Etwas ist schiefgelaufen");
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeTruthy();
   });
 
   it("reports the crash to Rust with the message", async () => {

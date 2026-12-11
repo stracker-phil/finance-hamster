@@ -1,12 +1,13 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { toast } from "@burrow/ui";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
+import { confirm } from "../../components/ConfirmSheet";
 import { createQueryClient } from "../../queries/queryClient";
-import { useStore } from "../../state/store";
 import { SETTINGS_PAGES } from "../../settings/pages";
 import { account } from "../../test/accounts";
 import { events } from "../../test/apiMock";
@@ -30,7 +31,6 @@ describe("SettingsApp", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.history.replaceState(null, "", "/");
-    useStore.setState({ toasts: [], confirmation: null });
     mocked.listen.mockImplementation(events.listen);
     mocked.getSettings.mockResolvedValue(settings());
     mocked.listAccounts.mockResolvedValue([account()]);
@@ -147,6 +147,46 @@ describe("SettingsApp", () => {
       await userEvent.clear(search());
 
       expect(nav().getByRole("button", { name: "Status" })).toBeTruthy();
+    });
+  });
+
+  describe("overlays", () => {
+    it("shows a toast in the Settings window", async () => {
+      renderSettings();
+
+      act(() => {
+        toast("error", "Disk full");
+      });
+
+      expect((await screen.findByRole("alert")).textContent).toContain("Disk full");
+    });
+
+    it("shows a question asked with confirm() in the Settings window", async () => {
+      renderSettings();
+
+      let answer!: Promise<boolean>;
+      act(() => {
+        answer = confirm({ title: "Delete the rule?", text: "It can be undone.", action: "Delete" });
+      });
+
+      expect(screen.getByRole("alertdialog", { name: "Delete the rule?" })).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+      expect(await answer).toBe(true);
+    });
+
+    it("writes the toast and the question in German when the language is German", async () => {
+      mocked.getSettings.mockResolvedValue(settings({ language: "de" }));
+      renderSettings();
+      await screen.findByRole("heading", { level: 2, name: "Regeln" });
+
+      act(() => {
+        toast("error", "Disk full");
+        void confirm({ title: "Regel löschen?", text: "Das lässt sich rückgängig machen.", action: "Löschen" });
+      });
+
+      expect(screen.getByRole("alert").textContent).toContain("Etwas ist schiefgelaufen");
+      expect(screen.getByRole("button", { name: "Schließen" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Abbrechen" })).toBeTruthy();
     });
   });
 

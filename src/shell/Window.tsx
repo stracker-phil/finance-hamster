@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ConfirmHost } from "../components/ConfirmSheet";
 import { Toasts } from "../components/Toasts";
-import { TooltipHost } from "../components/TooltipHost";
 import { CommandPalette } from "../palette/CommandPalette";
 import { FirstRun } from "../pages/FirstRun";
 import { PageBody } from "../pages/PageBody";
@@ -31,6 +30,7 @@ import { useWindowKeys } from "./useWindowKeys";
 import { titleFor } from "./titles";
 import { useT } from "../i18n";
 import { LineFilterBar } from "../statements/filter/LineFilterBar";
+import { toast, TooltipHost } from "@burrow/ui";
 
 /** The page's own controls beside the title. */
 function headerControls(route: Route) {
@@ -61,7 +61,7 @@ export function Window() {
   useEffect(() => {
     api
       .rulesTakeNotices()
-      .then((notices) => notices.forEach((n) => useStore.getState().showToast("success", n)))
+      .then((notices) => notices.forEach((n) => toast("success", n)))
       .catch(() => undefined);
   }, []);
   // Keeps the first run's second step showing once its account exists.

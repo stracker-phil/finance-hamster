@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { api, toAppError, type BundleContents, type BundleParts } from "../api";
 import { Modal } from "../components/Modal";
-import { useStore } from "../state/store";
 import { showError } from "../lib/undoToast";
 import { useT } from "../i18n";
+import { toast } from "@burrow/ui";
 
 /** Export Tax Year: the German report, optionally followed by the receipts with the L16, the other documents set
  *  for the year and the year's notes; Other documents and Notes are offered only when the year has some. */
@@ -24,7 +24,7 @@ export function ExportSheet({ year, onClose }: { year: number; onClose: () => vo
       .yearExport(year, parts)
       .then((saved) => {
         if (!saved) return setBusy(false);
-        useStore.getState().showToast("success", text.done(year));
+        toast("success", text.done(year));
         onClose();
       })
       .catch((e: unknown) => {

@@ -1,11 +1,11 @@
 import { screen } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
-import { useStore } from "../../state/store";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { YearNotesView } from "./YearNotesView";
 
@@ -29,7 +29,6 @@ afterAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   mocked.yearNotes.mockResolvedValue({ text: "", closed: false, archived: false });
   mocked.yearNotesSave.mockResolvedValue(null);
 });
@@ -147,7 +146,7 @@ describe("YearNotesView", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
 
-      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Disk full" }]));
+      await vi.waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Disk full" }]));
     });
   });
 

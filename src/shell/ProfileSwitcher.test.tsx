@@ -33,7 +33,7 @@ const chooseItem = async (name: string | RegExp) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], menu: null });
+  useStore.setState({ menu: null });
   mocked.profilesList.mockResolvedValue(TWO);
   mocked.profileCreate.mockResolvedValue(undefined);
   mocked.profileRename.mockResolvedValue(undefined);

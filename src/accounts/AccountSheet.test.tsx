@@ -1,22 +1,21 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { account } from "../test/accounts";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { AccountSheet } from "./AccountSheet";
 
 const mocked = vi.mocked(api, true);
 
-const messages = () => useStore.getState().toasts.map((t) => t.message);
+const messages = () => shownToasts().map((t) => t.message);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   mocked.addAccount.mockResolvedValue(account());
   mocked.editAccount.mockResolvedValue(undefined);
 });
@@ -49,7 +48,7 @@ describe("AccountSheet adding", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add Account" }));
 
     await waitFor(() => expect(messages()).toEqual(["Added Private"]));
-    expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+    expect(shownToasts()[0].action?.label).toBe("Undo");
     expect(mocked.addAccount).toHaveBeenCalledWith({ name: "Private", bank: "Example Bank", iban: "AT61 1904 3002 3457 3201", own: false, statementName: null, openedOn: null, closedOn: null });
     expect(onClose).toHaveBeenCalled();
   });
@@ -118,7 +117,7 @@ describe("AccountSheet editing", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(messages()).toEqual(["Saved Savings"]));
-    expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+    expect(shownToasts()[0].action?.label).toBe("Undo");
     expect(mocked.editAccount).toHaveBeenCalledWith("acc-7", { name: "Savings", bank: "Example Bank", own: false, statementName: null, openedOn: null, closedOn: null });
     expect(onClose).toHaveBeenCalled();
   });

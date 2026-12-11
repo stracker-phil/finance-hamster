@@ -15,7 +15,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "today" }, toasts: [] });
+  useStore.setState({ route: { page: "today" } });
   mocked.todayView.mockResolvedValue(todayView());
 });
 

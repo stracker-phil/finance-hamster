@@ -20,7 +20,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], addPreview: null, documentsTab: "invoices", statementsYear: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", addPreview: null, documentsTab: "invoices", statementsYear: null });
   mocked.statementsCoverage.mockResolvedValue(coverage());
   mocked.getSettings.mockResolvedValue(settings());
 });

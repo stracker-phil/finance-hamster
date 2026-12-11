@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +7,6 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 
 import { api } from "../../api";
 import { ConfirmHost } from "../../components/ConfirmSheet";
-import { useStore } from "../../state/store";
 import { vendorView, vendorsView } from "../../test/documents";
 import { choose, popUpOptions, popUpValue, withMenus } from "../../test/popup";
 import { renderWithQuery } from "../../test/renderWithQuery";
@@ -14,7 +14,7 @@ import { VendorsPage } from "./VendorsPage";
 
 const mocked = vi.mocked(api, true);
 const ITEM_720 = "KZ 720 · Training";
-const toasts = () => useStore.getState().toasts.map((t) => [t.kind, t.message]);
+const toasts = () => shownToasts().map((t) => [t.kind, t.message]);
 
 const renderPage = () =>
   renderWithQuery(
@@ -36,7 +36,6 @@ const openSheet = async (name = "Demo Cloud Ltd") => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], confirmation: null });
   mocked.vendorsView.mockResolvedValue(vendorsView());
   mocked.vendorChange.mockResolvedValue("Changed vendor");
 });
@@ -139,7 +138,7 @@ describe("VendorsPage", () => {
 
       await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Vendor" })).toBeNull());
       expect(mocked.vendorChange.mock.calls).toEqual([["ven-1", { kind: "save", name: "Demo Cloud", key: "kz-720" }]]);
-      expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success", message: "Edit vendor", action: { label: "Undo" } });
+      expect(shownToasts().at(-1)).toMatchObject({ kind: "success", message: "Edit vendor", action: { label: "Undo" } });
     });
 
     it("saves the empty default item as null", async () => {

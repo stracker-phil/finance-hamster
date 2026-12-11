@@ -1,17 +1,16 @@
 import { render, screen } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type PayslipCheck } from "../api";
-import { useStore } from "../state/store";
 import { payslipField, payslipView } from "../test/payslips";
 import { PayslipForm } from "./PayslipForm";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   vi.mocked(api, true).payslipEdit.mockResolvedValue(null);
 });
 
@@ -136,7 +135,7 @@ describe("PayslipForm", () => {
       await userEvent.tab();
 
       expect(vi.mocked(api, true).payslipEdit).toHaveBeenCalledWith("ps-7", { field: "amount", name: "gross", value: "3000" });
-      await vi.waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success", message: "Edit Payslip July 2026", action: { label: "Undo" } }));
+      await vi.waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "success", message: "Edit Payslip July 2026", action: { label: "Undo" } }));
     });
 
     it("shows a refusal that names the field under it and keeps the typed text", async () => {
@@ -148,7 +147,7 @@ describe("PayslipForm", () => {
 
       expect((await screen.findByRole("alert")).textContent).toBe("Enter an amount");
       expect(screen.getByLabelText<HTMLInputElement>("Gross pay").value).toBe("abc");
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("toasts an error that names no field", async () => {
@@ -158,7 +157,7 @@ describe("PayslipForm", () => {
       await userEvent.type(screen.getByLabelText("Gross pay"), "3000");
       await userEvent.tab();
 
-      await vi.waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
+      await vi.waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
       expect(screen.queryByRole("alert")).toBeNull();
     });
   });

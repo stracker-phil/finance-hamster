@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +19,7 @@ const inbox = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], documentsTab: "invoices", addPreview: null, addKind: "invoice", importPreview: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", documentsTab: "invoices", addPreview: null, addKind: "invoice", importPreview: null });
   mocked.documentsList.mockResolvedValue([]);
   mocked.statementsList.mockResolvedValue([]);
   mocked.othersList.mockResolvedValue([]);
@@ -90,7 +91,7 @@ describe("DocumentsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Add Document…" }));
 
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Not a text PDF"]));
+      await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Not a text PDF"]));
       expect(useStore.getState().addPreview).toBeNull();
     });
 

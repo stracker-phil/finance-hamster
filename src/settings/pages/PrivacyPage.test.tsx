@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
-import { useStore } from "../../state/store";
 import { deletionView } from "../../test/documents";
 import { fileCheck, fileProblem, lastFileCheck } from "../../test/integrity";
 import { renderWithQuery } from "../../test/renderWithQuery";
@@ -17,7 +17,6 @@ const mocked = vi.mocked(api, true);
 describe("PrivacyPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ toasts: [] });
     mocked.dataFolder.mockResolvedValue("/Users/demo/Library/Application Support/com.example.hamster/");
     mocked.showDataFolder.mockResolvedValue(undefined);
     mocked.getSettings.mockResolvedValue(settings());
@@ -86,7 +85,7 @@ describe("PrivacyPage", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Verify Now" }));
 
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Data folder unreadable"]));
+      await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Data folder unreadable"]));
       expect(screen.getByRole("button", { name: "Verify Now" })).toBeEnabled();
     });
   });
@@ -111,7 +110,7 @@ describe("PrivacyPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Show in Finder" }));
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["The folder is gone"]));
+    await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["The folder is gone"]));
   });
 
   describe("days in Archive before delete", () => {

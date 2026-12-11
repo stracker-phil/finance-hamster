@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { archivedDocument } from "../test/documents";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { settings } from "../test/settings";
@@ -15,7 +14,6 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], pdfCovers: [] });
   mocked.getSettings.mockResolvedValue(settings());
   mocked.archiveList.mockResolvedValue([archivedDocument()]);
   mocked.documentStep.mockResolvedValue("Restored Sample Books");

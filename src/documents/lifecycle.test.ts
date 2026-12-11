@@ -1,18 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { shownToasts } from "@burrow/ui";
+import { waitFor } from "@testing-library/react";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
 import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { continueNextYear, runStep, unlock } from "./lifecycle";
 
 const mocked = vi.mocked(api, true);
-const toasts = () => useStore.getState().toasts.map((t) => [t.kind, t.message]);
+const toasts = () => shownToasts().map((t) => [t.kind, t.message]);
+const question = async () => {
+  await waitFor(() => expect(openQuestion()).not.toBeNull());
+  return openQuestion()!;
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], confirmation: null });
   mocked.documentStep.mockResolvedValue("Finished Demo Cloud Ltd");
+  mountConfirmHost();
 });
 
 describe("runStep", () => {
@@ -36,9 +43,9 @@ describe("unlock", () => {
   it("asks first and unlocks once confirmed", async () => {
     const done = unlock("doc-1");
 
-    expect(useStore.getState().confirmation?.title).toBe("Unlock this document?");
+    expect((await question()).title).toBe("Unlock this document?");
     expect(mocked.documentStep).not.toHaveBeenCalled();
-    useStore.getState().confirmation?.answer(true);
+    answerQuestion(true);
     await done;
 
     expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "unlock" });
@@ -47,7 +54,8 @@ describe("unlock", () => {
   it("does nothing when the question is cancelled", async () => {
     const done = unlock("doc-1");
 
-    useStore.getState().confirmation?.answer(false);
+    await question();
+    answerQuestion(false);
     await done;
 
     expect(mocked.documentStep).not.toHaveBeenCalled();
@@ -59,11 +67,9 @@ describe("continueNextYear", () => {
   it("asks about the year first, then continues and toasts once confirmed", async () => {
     const done = continueNextYear("doc-1", 2027);
 
-    expect(useStore.getState().confirmation?.title).toBe("Continue this invoice in 2027?");
-    expect(useStore.getState().confirmation?.action).toBe("Continue in 2027");
-    expect(useStore.getState().confirmation?.safe).toBe(true);
+    expect(await question()).toMatchObject({ title: "Continue this invoice in 2027?", action: "Continue in 2027", safe: true });
     expect(mocked.documentContinue).not.toHaveBeenCalled();
-    useStore.getState().confirmation?.answer(true);
+    answerQuestion(true);
     await done;
 
     expect(mocked.documentContinue).toHaveBeenCalledWith("doc-1");
@@ -73,7 +79,8 @@ describe("continueNextYear", () => {
   it("opens the new document once confirmed", async () => {
     const done = continueNextYear("doc-1", 2027);
 
-    useStore.getState().confirmation?.answer(true);
+    await question();
+    answerQuestion(true);
     await done;
 
     expect(useStore.getState().route).toMatchObject({ page: "document", documentId: "doc-2027", year: null });
@@ -83,7 +90,8 @@ describe("continueNextYear", () => {
     const before = useStore.getState().route;
     const done = continueNextYear("doc-1", 2027);
 
-    useStore.getState().confirmation?.answer(false);
+    await question();
+    answerQuestion(false);
     await done;
 
     expect(mocked.documentContinue).not.toHaveBeenCalled();
@@ -96,7 +104,8 @@ describe("continueNextYear", () => {
     const before = useStore.getState().route;
     const done = continueNextYear("doc-1", 2027);
 
-    useStore.getState().confirmation?.answer(true);
+    await question();
+    answerQuestion(true);
     await done;
 
     expect(toasts()).toEqual([["error", "Disk full"]]);

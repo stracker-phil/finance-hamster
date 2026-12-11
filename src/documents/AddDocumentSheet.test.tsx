@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +19,7 @@ const preview = addPreview();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ addPreview: preview, addKind: "invoice", toasts: [] });
+  useStore.setState({ addPreview: preview, addKind: "invoice" });
   mocked.documentEstimate.mockResolvedValue(estimate());
   mocked.documentAddCommit.mockResolvedValue({ id: "doc-new", label: "Added Demo Cloud Ltd" });
 });
@@ -284,7 +285,7 @@ describe("AddDocumentSheet", () => {
   describe("Payslip", () => {
     const kindButton = (name: "Invoice" | "Payslip") => screen.getByRole("button", { name });
     const addPayslip = () => screen.getByRole("button", { name: "Add Payslip" });
-    const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
+    const toastMessages = () => shownToasts().map((t) => t.message);
     const years = [
       { year: 2027, state: "open" as const, ruleset: "2027 v1" },
       { year: 2026, state: "open" as const, ruleset: "2026 v1" },
@@ -416,7 +417,7 @@ describe("AddDocumentSheet", () => {
         await waitFor(() => expect(useStore.getState().addPreview).toBeNull());
         expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-new" });
         expect(toastMessages()).toEqual(["Add Payslip July 2026"]);
-        expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+        expect(shownToasts()[0].action?.label).toBe("Undo");
       });
 
       it("adds for the month and year chosen by hand", async () => {
@@ -507,7 +508,7 @@ describe("AddDocumentSheet", () => {
   });
 
   describe("Other", () => {
-    const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
+    const toastMessages = () => shownToasts().map((t) => t.message);
 
     beforeEach(() => {
       useStore.setState({ addKind: "other", route: { page: "today" }, back: [], forward: [] });
@@ -534,7 +535,7 @@ describe("AddDocumentSheet", () => {
       await waitFor(() => expect(useStore.getState().addPreview).toBeNull());
       expect(useStore.getState().route).toEqual({ page: "other", otherId: "other-new" });
       expect(toastMessages()).toEqual(["Add invoice-demo-1109"]);
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
       expect(mocked.documentAddCommit).not.toHaveBeenCalled();
     });
 

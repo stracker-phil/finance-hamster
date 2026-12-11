@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
-import { useStore } from "../../state/store";
 import { RevealTarget } from "../controls";
 import { statusGroup, statusRow } from "../../test/integrity";
 import { renderWithQuery } from "../../test/renderWithQuery";
@@ -16,7 +16,6 @@ const mocked = vi.mocked(api, true);
 describe("StatusPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ toasts: [] });
     mocked.statusView.mockResolvedValue([]);
   });
 
@@ -91,7 +90,7 @@ describe("StatusPage", () => {
       await userEvent.click(await screen.findByRole("button", { name: /1 gap/ }));
 
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith("1 gap");
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Copied Statement chains"]));
+      await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Copied Statement chains"]));
     });
 
     it("copies the row's copy text instead of the shown value when it has one", async () => {
@@ -103,7 +102,7 @@ describe("StatusPage", () => {
       await userEvent.click(await screen.findByRole("button", { name: "…/Hamster" }));
 
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith("/Users/demo/Library/Hamster");
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Copied Data folder"]));
+      await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Copied Data folder"]));
     });
 
     it("shows no toast when the clipboard refuses the value", async () => {
@@ -114,7 +113,7 @@ describe("StatusPage", () => {
       await userEvent.click(await screen.findByRole("button", { name: /Fine/ }));
 
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Fine");
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
   });
 });

@@ -28,7 +28,7 @@ async function emit<E extends EventName>(event: E, ...payload: EventPayloads[E] 
 describe("App", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], confirmation: null, paletteOpen: false, pdfCovers: [], importPreview: null, addPreview: null, subscriptionSheet: null });
+    useStore.setState({ route: HOME, back: [], forward: [], filter: "", paletteOpen: false, importPreview: null, addPreview: null, subscriptionSheet: null });
     mocked.takeLaunchEvents.mockResolvedValue([]);
     mocked.listen.mockImplementation(events.listen);
     mocked.getSettings.mockResolvedValue(settings());

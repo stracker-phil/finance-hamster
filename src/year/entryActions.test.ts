@@ -1,19 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { shownToasts } from "@burrow/ui";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { attachEvidence, deleteEntry, openEvidence } from "./entryActions";
 
 const mocked = vi.mocked(api, true);
 
-const toasts = () => useStore.getState().toasts.map((t) => [t.kind, t.message]);
+const toasts = () => shownToasts().map((t) => [t.kind, t.message]);
 const failure = { kind: "invalid_input", message: "Tax year 2026 is closed", code: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
 });
 
 describe("deleteEntry", () => {
@@ -24,7 +23,7 @@ describe("deleteEntry", () => {
 
     await vi.waitFor(() => expect(toasts()).toEqual([["success", "Delete entry"]]));
     expect(mocked.yearEntryDelete).toHaveBeenCalledWith(2026, "entry-1");
-    expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+    expect(shownToasts()[0].action?.label).toBe("Undo");
   });
 
   it("shows an error toast when it fails", async () => {
@@ -45,7 +44,7 @@ describe("attachEvidence", () => {
 
     await vi.waitFor(() => expect(toasts()).toEqual([["success", "Attach PDF"]]));
     expect(mocked.yearEntryAttach).toHaveBeenCalledWith(2026, "entry-1", "token-1");
-    expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+    expect(shownToasts()[0].action?.label).toBe("Undo");
   });
 
   it("does nothing when the file dialog is cancelled", async () => {

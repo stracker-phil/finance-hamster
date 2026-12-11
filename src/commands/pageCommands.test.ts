@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { shownToasts } from "@burrow/ui";
+import { waitFor } from "@testing-library/react";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -6,6 +8,7 @@ import { api } from "../api";
 import { queryClient } from "../queries/queryClient";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { addPreview } from "../test/documents";
 import { settings } from "../test/settings";
 import { runPageCommand } from "./pageCommands";
@@ -14,7 +17,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], addPreview: null, addKind: "invoice", documentsTab: "invoices", statementsYear: null, paletteOpen: false });
+  useStore.setState({ route: HOME, back: [], forward: [], addPreview: null, addKind: "invoice", documentsTab: "invoices", statementsYear: null, paletteOpen: false });
   mocked.updateSettings.mockResolvedValue(settings());
 });
 
@@ -99,7 +102,7 @@ describe("runPageCommand", () => {
 
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(mocked.undo).not.toHaveBeenCalled();
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("undoes the typing, not the newest change, while focus is in a text field", () => {
@@ -142,7 +145,7 @@ describe("runPageCommand", () => {
 
       runPageCommand("edit:undo");
 
-      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "success", message: "Undid Added invoice" }]));
+      await vi.waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "success", message: "Undid Added invoice" }]));
     });
 
     it("tells in an info toast when there is nothing to undo", async () => {
@@ -150,7 +153,7 @@ describe("runPageCommand", () => {
 
       runPageCommand("edit:undo");
 
-      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "info", message: "Nothing to undo" }]));
+      await vi.waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "info", message: "Nothing to undo" }]));
     });
 
     it("reports a failing undo as an error toast", async () => {
@@ -158,7 +161,7 @@ describe("runPageCommand", () => {
 
       runPageCommand("edit:undo");
 
-      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Disk full" }]));
+      await vi.waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Disk full" }]));
     });
   });
 
@@ -197,11 +200,11 @@ describe("runPageCommand", () => {
       { year: 2026, state: "closed" as const, ruleset: "2026 v1" },
       { year: 2025, state: "open" as const, ruleset: "2025 v1" },
     ];
-    const toasts = () => useStore.getState().toasts.map((t) => ({ kind: t.kind, message: t.message }));
+    const toasts = () => shownToasts().map((t) => ({ kind: t.kind, message: t.message }));
 
     beforeEach(() => {
       queryClient.clear();
-      useStore.setState({ yearSheet: null, confirmation: null });
+      useStore.setState({ yearSheet: null });
       mocked.listTaxYears.mockResolvedValue(taxYears);
       mocked.yearOpenSnapshot.mockResolvedValue(undefined);
       mocked.yearReopen.mockResolvedValue("Reopen Tax Year 2026");
@@ -309,14 +312,18 @@ describe("runPageCommand", () => {
     });
 
     describe("year:reopen", () => {
+      beforeEach(() => {
+        mountConfirmHost();
+      });
+
       it("asks for confirmation for a closed year and reopens it once confirmed", async () => {
         useStore.setState({ route: { page: "year", year: 2026 } });
 
         runPageCommand("year:reopen");
 
-        await vi.waitFor(() => expect(useStore.getState().confirmation?.title).toBe("Reopen Tax Year 2026?"));
+        await waitFor(() => expect(openQuestion()?.title).toBe("Reopen Tax Year 2026?"));
         expect(mocked.yearReopen).not.toHaveBeenCalled();
-        useStore.getState().confirmation?.answer(true);
+        answerQuestion(true);
         await vi.waitFor(() => expect(mocked.yearReopen).toHaveBeenCalledWith(2026));
       });
 
@@ -326,7 +333,7 @@ describe("runPageCommand", () => {
         runPageCommand("year:reopen");
 
         await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Tax Year 2025 isn't closed" }]));
-        expect(useStore.getState().confirmation).toBeNull();
+        expect(openQuestion()).toBeNull();
         expect(mocked.yearReopen).not.toHaveBeenCalled();
       });
     });
@@ -412,7 +419,7 @@ describe("runPageCommand", () => {
 
       runPageCommand("view:payslips");
 
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Disk full"]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Disk full"]));
     });
   });
 });

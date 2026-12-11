@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
-import { useStore } from "../../state/store";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { rulesField, rulesOverview, rulesYear, rulesYearView } from "../../test/rules";
 import { categoryChoice } from "../../test/year";
@@ -13,7 +13,7 @@ import { RulesYearPage } from "./RulesYearPage";
 
 const mocked = vi.mocked(api, true);
 
-const toasts = () => useStore.getState().toasts.map((t) => ({ kind: t.kind, message: t.message }));
+const toasts = () => shownToasts().map((t) => ({ kind: t.kind, message: t.message }));
 const button = (name: string) => screen.getByRole("button", { name });
 
 async function renderSheet() {
@@ -25,7 +25,6 @@ const limit = () => screen.findByLabelText<HTMLInputElement>("Home office limit"
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   mocked.rulesYear.mockResolvedValue(rulesYearView());
   mocked.rulesOverview.mockResolvedValue(rulesOverview([rulesYear()]));
   mocked.rulesSetValue.mockResolvedValue("Change rules value");

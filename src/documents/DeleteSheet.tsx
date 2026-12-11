@@ -1,9 +1,9 @@
 import { useId, useState } from "react";
 import { api, toAppError, type ArchivedDocument } from "../api";
 import { Modal } from "../components/Modal";
-import { useStore } from "../state/store";
 import { useT } from "../i18n";
 import { useOneAtATime } from "../lib/oneAtATime";
+import { toast } from "@burrow/ui";
 
 /** Deletes an excluded document for good: names the file, asks for a reason and an explicit understanding. */
 export function DeleteSheet({ doc, onClose }: { doc: ArchivedDocument; onClose: () => void }) {
@@ -18,7 +18,7 @@ export function DeleteSheet({ doc, onClose }: { doc: ArchivedDocument; onClose: 
       api
         .documentDelete(doc.id, reason, understood)
         .then((label) => {
-          useStore.getState().showToast("success", label);
+          toast("success", label);
           onClose();
         })
         .catch((e: unknown) => {

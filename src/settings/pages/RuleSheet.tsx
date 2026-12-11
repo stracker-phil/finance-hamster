@@ -6,8 +6,8 @@ import { t, useT } from "../../i18n";
 import { useAccounts } from "../../queries/accounts";
 import { useRulePreview } from "../../queries/lineRules";
 import { undoToast } from "../../lib/undoToast";
-import { useStore } from "../../state/store";
 import { Segmented } from "../controls";
+import { confirm } from "../../components/ConfirmSheet";
 
 const EMPTY: RuleForm = { contains: [], amount: null, tolerance: null, accountId: null, ownCounterparty: false, action: "ignore", itemKey: null };
 
@@ -52,7 +52,7 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
   const remove = async () => {
     if (!rule) return;
     const text = t().settings;
-    const confirmed = await useStore.getState().confirm({ title: text.ruleSheet.deleteTitle, text: text.ruleSheet.deleteText, action: text.common.delete });
+    const confirmed = await confirm({ title: text.ruleSheet.deleteTitle, text: text.ruleSheet.deleteText, action: text.common.delete });
     if (confirmed) run(api.ruleDelete(rule.id));
   };
 

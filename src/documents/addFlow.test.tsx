@@ -1,4 +1,5 @@
 import { render, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -13,7 +14,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ addPreview: null, addKind: "invoice", toasts: [] });
+  useStore.setState({ addPreview: null, addKind: "invoice" });
   mocked.listen.mockImplementation(events.listen);
 });
 
@@ -36,7 +37,7 @@ describe("startAddDocument", () => {
     await waitFor(() => expect(mocked.documentAddChoose).toHaveBeenCalled());
     await Promise.resolve();
     expect(useStore.getState().addPreview).toBeNull();
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 
   it("shows an error toast when the invoice cannot be read", async () => {
@@ -44,7 +45,7 @@ describe("startAddDocument", () => {
 
     startAddDocument();
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Not a text PDF"]]));
+    await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Not a text PDF"]]));
     expect(useStore.getState().addPreview).toBeNull();
   });
 });
@@ -71,7 +72,7 @@ describe.each([
     await waitFor(() => expect(mocked.documentAddChoose).toHaveBeenCalled());
     await Promise.resolve();
     expect(useStore.getState().addPreview).toBeNull();
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 
   it("shows an error toast when the PDF cannot be read", async () => {
@@ -79,7 +80,7 @@ describe.each([
 
     start();
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Not a text PDF"]]));
+    await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Not a text PDF"]]));
   });
 });
 
@@ -114,7 +115,7 @@ describe.each([
     await waitFor(() => expect(mocked.documentAddChoose).toHaveBeenCalled());
     await Promise.resolve();
     expect(useStore.getState().addPreview).toBeNull();
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 
   it("shows an error toast when the invoice cannot be read", async () => {
@@ -122,7 +123,7 @@ describe.each([
 
     start(key);
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Not a text PDF"]]));
+    await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Not a text PDF"]]));
   });
 });
 
@@ -151,7 +152,7 @@ describe("useDroppedDocuments", () => {
 
     await drop({ preview: null, error: "This PDF has no text" });
 
-    expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "This PDF has no text"]]);
+    expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "This PDF has no text"]]);
     expect(useStore.getState().addPreview).toBeNull();
   });
 

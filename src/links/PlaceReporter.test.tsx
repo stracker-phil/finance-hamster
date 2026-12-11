@@ -1,4 +1,5 @@
 import { act, render } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -11,7 +12,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "today" }, back: [], forward: [], filter: "", toasts: [], lineFilter: { open: false, conditions: [] } });
+  useStore.setState({ route: { page: "today" }, back: [], forward: [], filter: "", lineFilter: { open: false, conditions: [] } });
 });
 
 describe("PlaceReporter", () => {
@@ -67,6 +68,6 @@ describe("PlaceReporter", () => {
     render(<PlaceReporter title="Today" />);
 
     await vi.waitFor(() => expect(mocked.linkHere).toHaveBeenCalled());
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 });

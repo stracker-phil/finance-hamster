@@ -3,8 +3,8 @@ import type { StatusRow, Tone } from "../../api";
 import { copyText } from "../../lib/clipboard";
 import { useStatus } from "../../queries/integrity";
 import { t, useT } from "../../i18n";
-import { useStore } from "../../state/store";
 import { Group, Row } from "../controls";
+import { toast } from "@burrow/ui";
 
 /** Only tones that tell something get an icon; an info value has none. */
 const TONES: Partial<Record<Tone, { icon: LucideIcon; label: "ok" | "warning" | "error" }>> = {
@@ -15,7 +15,7 @@ const TONES: Partial<Record<Tone, { icon: LucideIcon; label: "ok" | "warning" | 
 
 const copy = (row: StatusRow) =>
   copyText(row.copyText ?? row.value)
-    .then(() => useStore.getState().showToast("success", t().settings.status.copied(row.label)))
+    .then(() => toast("success", t().settings.status.copied(row.label)))
     .catch(() => {});
 
 /** A click copies the value; the clipboard icon shows on hover or focus, in the tone icon's place. */

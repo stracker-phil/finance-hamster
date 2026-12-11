@@ -63,9 +63,13 @@ MARK="E2E-$(date +%s)-$$"
     await expectPdf('palette open', false);
     window.hamster.getState().setPaletteOpen(false);
     await expectPdf('palette closed', true);
-    store.showToast('info', 'E2E toast');
+    // An error toast from the page's own flow: the Export sheet asks for a year that doesn't exist.
+    store.setYearSheet({ kind: 'export', year: 1900 });
+    await wait(600);
+    window.hamster.getState().setYearSheet(null);
     await expectPdf('toast shown', true);
-    for (const t of window.hamster.getState().toasts) window.hamster.getState().dismissToast(t.id);
+    if (!document.querySelector('.toast')) drift.push('no toast shown');
+    for (const close of document.querySelectorAll('.toast .icon-btn')) close.click();
     await expectPdf('toast dismissed', true);
     store.navigate({ page: 'today' });
     await expectPdf('left the document', false);

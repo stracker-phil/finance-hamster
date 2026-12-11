@@ -1,20 +1,20 @@
 import { useState } from "react";
-import { api, toAppError, type RuleView } from "../../api";
+import { api, type RuleView } from "../../api";
 import { t, useT } from "../../i18n";
 import { useLineRules } from "../../queries/lineRules";
-import { matching } from "@burrow/ui";
-import { useStore } from "../../state/store";
+import { matching, toast } from "@burrow/ui";
 import { Group, Row, SettingsSearch } from "../controls";
 import { RuleSheet } from "./RuleSheet";
+import { showError } from "../../lib/undoToast";
+import { confirm } from "../../components/ConfirmSheet";
 
 const rerun = async () => {
-  const { confirm, showToast } = useStore.getState();
   const text = t().settings.rules;
   if (!(await confirm({ title: text.rerunTitle, text: text.rerunText, action: text.rerunAction }))) return;
   try {
-    showToast("success", await api.rulesRerun());
+    toast("success", await api.rulesRerun());
   } catch (e) {
-    showToast("error", toAppError(e).message);
+    showError(e);
   }
 };
 

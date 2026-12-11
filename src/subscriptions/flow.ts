@@ -2,6 +2,7 @@ import { api, type ReviewLine, type SubscriptionDetail } from "../api";
 import { showError, undoToast } from "../lib/undoToast";
 import { useStore } from "../state/store";
 import { t } from "../i18n";
+import { confirm } from "../components/ConfirmSheet";
 
 /** Opens the New sheet as Rust starts it; `source` is the bank line it was opened from, which the sheet shows. */
 function openNew(source?: ReviewLine, term: string | null = null) {
@@ -32,7 +33,7 @@ export function changePlan(detail: SubscriptionDetail, source?: ReviewLine) {
 /** Ends the subscription today after asking; nothing is deleted. */
 export async function endSubscription(id: string, name: string) {
   const text = t().subscriptions.flow;
-  const confirmed = await useStore.getState().confirm({ title: text.endTitle(name), text: text.endText, action: text.endAction });
+  const confirmed = await confirm({ title: text.endTitle(name), text: text.endText, action: text.endAction });
   if (confirmed) api.subscriptionSetEnded(id, true).then(undoToast).catch(showError);
 }
 
@@ -43,7 +44,7 @@ export function resumeSubscription(id: string) {
 /** Deletes the subscription after asking; its charges go back to Review. */
 export async function deleteSubscription(id: string, name: string) {
   const text = t().subscriptions.flow;
-  const confirmed = await useStore.getState().confirm({ title: text.deleteTitle(name), text: text.deleteText, action: text.deleteAction });
+  const confirmed = await confirm({ title: text.deleteTitle(name), text: text.deleteText, action: text.deleteAction });
   if (!confirmed) return false;
   try {
     undoToast(await api.subscriptionDelete(id));

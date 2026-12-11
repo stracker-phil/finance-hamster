@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,13 +7,12 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 
 import { api } from "../../api";
 import { ConfirmHost } from "../../components/ConfirmSheet";
-import { useStore } from "../../state/store";
 import { ruleForm, ruleView, rulesView } from "../../test/lineRules";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { RulesPage } from "./RulesPage";
 
 const mocked = vi.mocked(api, true);
-const messages = () => useStore.getState().toasts.map((t) => t.message);
+const messages = () => shownToasts().map((t) => t.message);
 
 const renderPage = () =>
   renderWithQuery(
@@ -24,7 +24,6 @@ const renderPage = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], confirmation: null });
   mocked.rulesView.mockResolvedValue(rulesView());
 });
 
@@ -206,7 +205,7 @@ describe("RulesPage", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Re-run" }));
 
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
     });
   });
 });

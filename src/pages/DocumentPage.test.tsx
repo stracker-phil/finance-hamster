@@ -1,11 +1,12 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { documentView, historyEntry } from "../test/documents";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { DocumentPage } from "./DocumentPage";
@@ -14,7 +15,6 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], confirmation: null, pdfCovers: [] });
   mocked.documentHistory.mockResolvedValue([]);
   mocked.documentStep.mockResolvedValue("Done");
 });
@@ -65,21 +65,25 @@ describe("DocumentPage", () => {
 
     it("unlocks after the owner confirms", async () => {
       renderWithQuery(<DocumentPage documentId="doc-1" />);
+      mountConfirmHost();
 
       await userEvent.click(await screen.findByRole("button", { name: "Unlock…" }));
-      expect(useStore.getState().confirmation?.title).toBe("Unlock this document?");
+      await waitFor(() => expect(openQuestion()?.title).toBe("Unlock this document?"));
       expect(mocked.documentStep).not.toHaveBeenCalled();
-      act(() => useStore.getState().confirmation?.answer(true));
+      answerQuestion(true);
 
       await waitFor(() => expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "unlock" }));
     });
 
     it("keeps the document locked when the owner cancels", async () => {
       renderWithQuery(<DocumentPage documentId="doc-1" />);
+      mountConfirmHost();
 
       await userEvent.click(await screen.findByRole("button", { name: "Unlock…" }));
-      act(() => useStore.getState().confirmation?.answer(false));
+      await waitFor(() => expect(openQuestion()).not.toBeNull());
+      answerQuestion(false);
 
+      await waitFor(() => expect(openQuestion()).toBeNull());
       expect(mocked.documentStep).not.toHaveBeenCalled();
     });
   });
@@ -184,13 +188,12 @@ describe("DocumentPage", () => {
 
   it("says there is no such document, without a form, preview or error toast, when it is not found", async () => {
     mocked.documentView.mockRejectedValue({ kind: "not_found", message: "Document not found", code: null });
-    useStore.setState({ toasts: [] });
     renderWithQuery(<DocumentPage documentId="doc-missing" />);
 
     expect(await screen.findByText("No such document")).toBeTruthy();
     expect(screen.getByText("It may have been deleted, or the link is old.")).toBeTruthy();
     expect(screen.queryByLabelText("Vendor")).toBeNull();
     expect(screen.queryByText("Text in the PDF can be selected and copied")).toBeNull();
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 });

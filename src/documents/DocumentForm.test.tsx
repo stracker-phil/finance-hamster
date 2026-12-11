@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { depreciationView, documentView, estimate, lineChoice } from "../test/documents";
 import { choose, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
@@ -25,7 +25,6 @@ const unpaid = { paidFromLines: false, paid: null, paidText: null, lines: [] };
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.documentStep.mockResolvedValue("Finished Demo Cloud Ltd");
-  useStore.setState({ toasts: [], pdfCovers: [] });
   mocked.documentEdit.mockResolvedValue(null);
   mocked.documentLineOptions.mockResolvedValue([]);
 });
@@ -159,7 +158,7 @@ describe("DocumentForm", () => {
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toBe("This line is linked to another document");
       expect(screen.getAllByRole("alert")).toHaveLength(1);
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("links the chosen line from the picker and keeps it open", async () => {
@@ -199,8 +198,8 @@ describe("DocumentForm", () => {
 
       await act();
 
-      await waitFor(() => expect(useStore.getState().toasts).toHaveLength(1));
-      expect(useStore.getState().toasts[0]).toMatchObject({ kind: "success", message: "Change Demo Cloud Ltd", action: { label: "Undo" } });
+      await waitFor(() => expect(shownToasts()).toHaveLength(1));
+      expect(shownToasts()[0]).toMatchObject({ kind: "success", message: "Change Demo Cloud Ltd", action: { label: "Undo" } });
     });
 
     it("shows no toast when Rust returns no label", async () => {
@@ -209,7 +208,7 @@ describe("DocumentForm", () => {
       await userEvent.click(screen.getByRole("button", { name: "Unlink Demo Cloud Ltd" }));
 
       await waitFor(() => expect(mocked.documentEdit).toHaveBeenCalled());
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
   });
 
@@ -255,7 +254,7 @@ describe("DocumentForm", () => {
 
       expect((await screen.findByRole("alert")).textContent).toBe("Not an amount");
       expect(screen.getByLabelText<HTMLInputElement>("Paid").value).toBe("abc");
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("saves the typed amount when the field loses focus", async () => {
@@ -319,7 +318,7 @@ describe("DocumentForm", () => {
       await userEvent.tab();
 
       expect((await screen.findByRole("alert")).textContent).toBe("Name is too long");
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("clears the field error once a later save succeeds", async () => {
@@ -342,7 +341,7 @@ describe("DocumentForm", () => {
       await typeInto("Vendor", "Example Market");
       await userEvent.tab();
 
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
+      await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
       expect(screen.queryByRole("alert")).toBeNull();
     });
   });
@@ -457,7 +456,7 @@ describe("DocumentForm", () => {
       await choose(userEvent, "Work share", "80 %");
 
       expect((await screen.findByRole("alert")).textContent).toBe("A share between 0 and 100 %");
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
   });
 
@@ -513,7 +512,7 @@ describe("DocumentForm", () => {
       await choose(userEvent, "Useful life", "5 years");
 
       expect((await screen.findByRole("alert")).textContent).toBe("Useful life must be 1 to 15 years");
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("is locked on a finished document", () => {
@@ -647,9 +646,9 @@ describe("DocumentForm", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Replace PDF…" }));
 
-      await waitFor(() => expect(useStore.getState().toasts).toHaveLength(1));
+      await waitFor(() => expect(shownToasts()).toHaveLength(1));
       expect(mocked.documentReplacePdf).toHaveBeenCalledWith("doc-1");
-      expect(useStore.getState().toasts[0]).toMatchObject({ kind: "success", message: "Replace PDF of Demo Cloud Ltd", action: { label: "Undo" } });
+      expect(shownToasts()[0]).toMatchObject({ kind: "success", message: "Replace PDF of Demo Cloud Ltd", action: { label: "Undo" } });
     });
 
     it("shows nothing when the file choice is cancelled", async () => {
@@ -659,7 +658,7 @@ describe("DocumentForm", () => {
       await userEvent.click(screen.getByRole("button", { name: "Replace PDF…" }));
 
       await waitFor(() => expect(mocked.documentReplacePdf).toHaveBeenCalled());
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("toasts the error when the PDF cannot be replaced", async () => {
@@ -668,7 +667,7 @@ describe("DocumentForm", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Replace PDF…" }));
 
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
+      await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
     });
 
     it("is disabled with a hint on a finished document", async () => {

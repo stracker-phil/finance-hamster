@@ -6,25 +6,6 @@ import { useStore } from "../state/store";
 import { MenuHost, PopUpButton } from "./menu";
 import { Modal } from "./Modal";
 
-function TwoSheets() {
-  const [outer, setOuter] = useState(true);
-  const [inner, setInner] = useState(true);
-  return (
-    <>
-      {outer && (
-        <Modal onClose={() => setOuter(false)} labelledBy="outer-title">
-          <h2 id="outer-title">Outer</h2>
-        </Modal>
-      )}
-      {inner && (
-        <Modal onClose={() => setInner(false)} labelledBy="inner-title">
-          <h2 id="inner-title">Inner</h2>
-        </Modal>
-      )}
-    </>
-  );
-}
-
 function SheetWithPopUp() {
   const [open, setOpen] = useState(true);
   const [value, setValue] = useState("a");
@@ -66,6 +47,22 @@ function renderModal(props: { dismissOnScrim?: boolean } = {}) {
 }
 
 describe("Modal", () => {
+  it("renders its sheet with the sheet and scroller classes", () => {
+    renderModal();
+
+    expect([...screen.getByRole("dialog").classList]).toEqual(["sheet", "scroller"]);
+  });
+
+  it("adds the className it is given after the sheet and scroller classes", () => {
+    render(
+      <Modal onClose={() => {}} labelledBy="title" className="sheet--narrow">
+        <h2 id="title">Sheet</h2>
+      </Modal>,
+    );
+
+    expect([...screen.getByRole("dialog").classList]).toEqual(["sheet", "scroller", "sheet--narrow"]);
+  });
+
   it("stays open when the scrim is pressed by default", async () => {
     const { onClose, scrim } = renderModal();
 
@@ -96,18 +93,6 @@ describe("Modal", () => {
     await userEvent.keyboard("{Escape}");
 
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it("closes only the topmost of two sheets on each Escape", async () => {
-    render(<TwoSheets />);
-    expect(screen.getAllByRole("dialog")).toHaveLength(2);
-
-    await userEvent.keyboard("{Escape}");
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(screen.getByRole("dialog", { name: "Outer" })).toBeTruthy();
-
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("lets Escape close an open pop-up menu first and the sheet on the next press", async () => {

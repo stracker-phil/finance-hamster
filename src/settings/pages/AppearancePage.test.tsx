@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +7,6 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 
 import { api } from "../../api";
 import { setLanguage } from "../../i18n";
-import { useStore } from "../../state/store";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { settings } from "../../test/settings";
 import { AppearancePage } from "./AppearancePage";
@@ -18,7 +18,6 @@ const loaded = (name: string) => waitFor(() => expect(screen.getByRole("button",
 describe("AppearancePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ toasts: [] });
     mocked.getSettings.mockResolvedValue(settings({ appearance: "light", accent: "blue", showOriginalCurrency: false }));
     mocked.updateSettings.mockResolvedValue(settings());
   });
@@ -132,6 +131,6 @@ describe("AppearancePage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Dark" }));
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Disk full"]));
+    await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Disk full"]));
   });
 });

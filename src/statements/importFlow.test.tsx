@@ -1,4 +1,5 @@
 import { render, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -13,7 +14,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ importPreview: null, toasts: [] });
+  useStore.setState({ importPreview: null });
   mocked.listen.mockImplementation(events.listen);
 });
 
@@ -35,7 +36,7 @@ describe("startImport", () => {
     await waitFor(() => expect(mocked.statementImportChoose).toHaveBeenCalled());
     await Promise.resolve();
     expect(useStore.getState().importPreview).toBeNull();
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 
   it("shows an error toast when the statement cannot be read", async () => {
@@ -43,7 +44,7 @@ describe("startImport", () => {
 
     startImport();
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Not a text PDF"]]));
+    await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Not a text PDF"]]));
     expect(useStore.getState().importPreview).toBeNull();
   });
 });
@@ -73,7 +74,7 @@ describe("useDroppedStatements", () => {
 
     await drop({ preview: null, error: "No account matches this IBAN" });
 
-    expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "No account matches this IBAN"]]);
+    expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "No account matches this IBAN"]]);
     expect(useStore.getState().importPreview).toBeNull();
   });
 

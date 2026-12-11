@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,7 +31,7 @@ async function addAccount() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ importPreview: null, toasts: [], menu: null });
+  useStore.setState({ importPreview: null, menu: null });
   mocked.addAccount.mockResolvedValue(account());
   mocked.updateSettings.mockResolvedValue(settings());
 });
@@ -102,7 +103,7 @@ describe("FirstRun without transactions", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Set Up Without Transactions" }));
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toContain("Disk full"));
+    await waitFor(() => expect(shownToasts().map((t) => t.message)).toContain("Disk full"));
   });
 
   it("offers no alternative on the statement step", async () => {

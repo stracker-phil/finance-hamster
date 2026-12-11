@@ -29,7 +29,7 @@ export function useDroppedDocuments() {
   useEffect(() => {
     const unlisten = api.listen("add_ready", ({ preview, error }) => {
       if (preview) useStore.getState().setAddPreview(preview);
-      else if (error) useStore.getState().showToast("error", error);
+      else if (error) showError(error);
     });
     return () => void unlisten.then((stop) => stop()).catch(() => {});
   }, []);

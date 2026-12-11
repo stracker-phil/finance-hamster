@@ -27,7 +27,7 @@ function renderEntry(ui: ReactElement) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], filter: "", addPreview: null });
+  useStore.setState({ filter: "", addPreview: null });
   mocked.yearEntryAdd.mockResolvedValue("Add Example Desk Lamp");
   mocked.yearPage.mockResolvedValue(yearPage({ entryDate: "2026-11-05" }));
 });

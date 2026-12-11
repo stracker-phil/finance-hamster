@@ -8,7 +8,7 @@ import type { Route } from "../state/route";
 import { leaveTarget, useStore } from "../state/store";
 import { runPageCommand } from "../commands/pageCommands";
 import { titleFor, type HeaderTitle } from "./titles";
-import { useCoversPdf } from "../lib/pdfCover";
+import { useOverlay } from "@burrow/ui";
 import { routeOf } from "../lib/targets";
 import { useElsewhere } from "../queries/year";
 
@@ -18,7 +18,7 @@ function ElsewhereMenu({ query }: { query: string }) {
   const { data: matches = [] } = useElsewhere(query);
   const navigate = useStore((s) => s.navigate);
   const ref = useRef<HTMLDivElement>(null);
-  useCoversPdf("popover", ref);
+  useOverlay("popover", ref);
   const text = useT().shell.header;
   return (
     <div ref={ref} className="menu elsewhere" role="menu" aria-label={text.matchesElsewhere}>

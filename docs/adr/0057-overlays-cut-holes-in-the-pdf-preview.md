@@ -23,10 +23,11 @@ while the owner copies the next value.
 - The page asks for a document or statement by id (`pdf_view_show(id, frame)`, `pdf_view_hide()`); Rust opens
   only files it knows, read-only. The view never navigates, follows no links and runs no PDF JavaScript
   (link clicks are swallowed by its delegate).
-- Each overlay says what it is (`useCoversPdf(kind, ref)`): a **sheet** (modal, palette) hides the preview; a
+- Each overlay says what it is in Burrow's overlay registry (`useOverlay(kind, ref)`; Burrow's own overlays
+  register themselves): a **sheet** (modal, palette) hides the preview; a
   **popover** (menus, the filter's other matches, the bank-line picker) or a **float** (toasts, tooltips) is
   cut out of it.
-- `usePdfCovers` sends the overlays' boxes, grown by their shadow, with `pdf_view_cover` whenever one opens,
+- `usePdfCovers` reads the registry (`useOverlays`) and sends the overlays' boxes, grown by their shadow, with `pdf_view_cover` whenever one opens,
   closes, moves or changes size. Rust masks the view's layer so it draws nothing inside them
   (`CAShapeLayer`, even-odd fill), and the view hands clicks inside them to the webview below, so a toast's
   Undo still works. While a popover is open, every click on the preview goes to the page, so clicking beside a

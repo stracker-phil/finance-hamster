@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +7,6 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 
 import { api } from "../../api";
 import { ConfirmHost } from "../../components/ConfirmSheet";
-import { useStore } from "../../state/store";
 import { account } from "../../test/accounts";
 import { ITEMS, ruleForm, ruleView } from "../../test/lineRules";
 import { choose, popUpValue, withMenus } from "../../test/popup";
@@ -14,8 +14,8 @@ import { renderWithQuery } from "../../test/renderWithQuery";
 import { RuleSheet } from "./RuleSheet";
 
 const mocked = vi.mocked(api, true);
-const messages = () => useStore.getState().toasts.map((t) => t.message);
-const lastToast = () => useStore.getState().toasts.at(-1);
+const messages = () => shownToasts().map((t) => t.message);
+const lastToast = () => shownToasts().at(-1);
 const onClose = vi.fn();
 
 const renderSheet = (rule?: ReturnType<typeof ruleView>) =>
@@ -37,7 +37,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocked.rulePreview.mockReset();
   mocked.rulePreview.mockResolvedValue({ count: 0, text: "", examples: [] });
-  useStore.setState({ toasts: [], confirmation: null });
   mocked.listAccounts.mockResolvedValue([account(), account({ id: "acc-2", name: "Savings" })]);
 });
 

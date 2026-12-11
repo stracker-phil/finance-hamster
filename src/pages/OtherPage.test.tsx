@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,11 +28,11 @@ const show = async (patch: Parameters<typeof otherView>[0] = {}) => {
 const title = () => screen.getByLabelText<HTMLInputElement>("Title");
 const date = () => screen.getByLabelText<HTMLInputElement>("Date");
 const note = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note" });
-const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
+const toastMessages = () => shownToasts().map((t) => t.message);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "other", otherId: "other-1" }, back: [], forward: [], toasts: [], pdfCovers: [] });
+  useStore.setState({ route: { page: "other", otherId: "other-1" }, back: [], forward: [] });
   mocked.otherEdit.mockResolvedValue(null);
   mocked.otherDelete.mockResolvedValue("Delete Demo Lease");
 });
@@ -117,7 +118,7 @@ describe("OtherPage", () => {
       await userEvent.type(title(), "x{Enter}");
 
       await vi.waitFor(() => expect(toastMessages()).toEqual(["Rename Demo Lease to Demo Policy"]));
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
   });
 
@@ -214,7 +215,7 @@ describe("OtherPage", () => {
       expect(mocked.otherDelete).toHaveBeenCalledWith("other-1");
       await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "documents", tab: "other" }));
       expect(toastMessages()).toEqual(["Delete Demo Lease"]);
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("leaves no trace of the deleted document in the history when it was opened from nowhere", async () => {

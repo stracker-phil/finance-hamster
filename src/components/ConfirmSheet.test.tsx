@@ -6,24 +6,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
+import { setLanguage } from "../i18n";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
-import { ConfirmHost } from "./ConfirmSheet";
+import { ConfirmHost, ConfirmSheet, confirm } from "./ConfirmSheet";
 
 const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ confirmation: null, pdfCovers: [] });
 });
 
 function ask() {
   let answer!: Promise<boolean>;
   act(() => {
-    answer = useStore.getState().confirm({ title: "Delete subscription?", text: "It can be undone.", action: "Delete" });
+    answer = confirm({ title: "Delete subscription?", text: "It can be undone.", action: "Delete" });
   });
   return answer;
 }
+
+const scrimOf = () => screen.getByRole("alertdialog").parentElement!;
 
 describe("ConfirmHost", () => {
   it("shows nothing while no question is asked", () => {
@@ -40,24 +41,6 @@ describe("ConfirmHost", () => {
     expect(screen.getByRole("alertdialog", { name: "Delete subscription?" })).toBeTruthy();
     expect(screen.getByText("It can be undone.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
-  });
-
-  it("styles the action as dangerous by default", () => {
-    render(<ConfirmHost />);
-
-    void ask();
-
-    expect(screen.getByRole("button", { name: "Delete" }).className).toContain("btn--danger");
-  });
-
-  it("styles the action as primary when the question is safe", () => {
-    render(<ConfirmHost />);
-
-    act(() => void useStore.getState().confirm({ title: "Continue?", text: "Adds a draft.", action: "Continue", safe: true }));
-
-    const action = screen.getByRole("button", { name: "Continue" });
-    expect(action.className).toContain("btn--primary");
-    expect(action.className).not.toContain("btn--danger");
   });
 
   it("resolves false on Cancel and closes", async () => {
@@ -79,6 +62,37 @@ describe("ConfirmHost", () => {
     expect(await answer).toBe(true);
   });
 
+  it("resolves false on Escape", async () => {
+    render(<ConfirmHost />);
+    const answer = ask();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(await answer).toBe(false);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("stays open and unanswered when the scrim is pressed", async () => {
+    render(<ConfirmHost />);
+    const answer = ask();
+    const settled = vi.fn();
+    void answer.then(settled);
+
+    await userEvent.pointer({ keys: "[MouseLeft>]", target: scrimOf() });
+
+    expect(screen.getByRole("alertdialog", { name: "Delete subscription?" })).toBeTruthy();
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it("labels Cancel in German", () => {
+    setLanguage("de");
+    render(<ConfirmHost />);
+
+    void ask();
+
+    expect(screen.getByRole("button", { name: "Abbrechen" })).toBeTruthy();
+  });
+
   it("hides the PDF preview while the question is open and sends the uncovered state once answered", async () => {
     render(
       <>
@@ -94,14 +108,41 @@ describe("ConfirmHost", () => {
 
     await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith({ hidden: false, holes: [], clickThrough: false }));
   });
+});
 
-  it("resolves false on Escape", async () => {
-    render(<ConfirmHost />);
-    const answer = ask();
+describe("ConfirmSheet", () => {
+  const renderSheet = () => {
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    render(<ConfirmSheet title="Discard changes?" text="They are lost." action="Discard" onCancel={onCancel} onConfirm={onConfirm} />);
+    return { onCancel, onConfirm };
+  };
 
-    await userEvent.keyboard("{Escape}");
+  it("calls onCancel on Cancel and onConfirm on the action", async () => {
+    const { onCancel, onConfirm } = renderSheet();
 
-    expect(await answer).toBe(false);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onConfirm).toHaveBeenCalled();
+  });
+
+  it("ignores a press on the scrim", async () => {
+    const { onCancel, onConfirm } = renderSheet();
+
+    await userEvent.pointer({ keys: "[MouseLeft>]", target: scrimOf() });
+
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("labels Cancel in German", () => {
+    setLanguage("de");
+
+    renderSheet();
+
+    expect(screen.getByRole("button", { name: "Abbrechen" })).toBeTruthy();
   });
 });

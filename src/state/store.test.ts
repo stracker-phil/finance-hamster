@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { shownToasts, toast } from "@burrow/ui";
+import { confirm } from "../components/ConfirmSheet";
 import { HOME, sidebarKey, type Route } from "./route";
 import { leaveTarget, useStore, type AppStore } from "./store";
 
@@ -6,7 +8,7 @@ const subscriptions: Route = { page: "subscriptions" };
 const statements: Route = { page: "statements" };
 
 beforeEach(() => {
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, focusRow: null, toasts: [], confirmation: null, documentsTab: "invoices", statementsYear: null, endedOpen: false });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, focusRow: null, documentsTab: "invoices", statementsYear: null, endedOpen: false });
   useStore.getState().noteScroll(0);
 });
 
@@ -499,35 +501,6 @@ describe("palette", () => {
   });
 });
 
-describe("toasts", () => {
-  it("collapses an identical consecutive message into a count of 2", () => {
-    useStore.getState().showToast("error", "Disk full");
-    useStore.getState().showToast("error", "Disk full");
-
-    const { toasts } = useStore.getState();
-    expect(toasts).toHaveLength(1);
-    expect(toasts[0].count).toBe(2);
-  });
-
-  it("keeps a different message and a toast with an action as separate toasts", () => {
-    useStore.getState().showToast("error", "Disk full");
-    useStore.getState().showToast("error", "Disk full", { label: "Retry", run: () => {} });
-    useStore.getState().showToast("error", "Other");
-
-    expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Disk full", "Disk full", "Other"]);
-  });
-
-  it("removes a dismissed toast", () => {
-    useStore.getState().showToast("info", "One");
-    useStore.getState().showToast("info", "Two");
-    const [one] = useStore.getState().toasts;
-
-    useStore.getState().dismissToast(one.id);
-
-    expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Two"]);
-  });
-});
-
 describe("leaveProfile", () => {
   const preview = { title: "preview" } as never;
 
@@ -547,10 +520,11 @@ describe("leaveProfile", () => {
       documentsTab: "payslips",
       statementsYear: 2024,
       endedOpen: true,
-      toasts: [{ id: 1, kind: "info", message: "Added Demo Cloud Ltd", count: 1 }],
       subscriptionSheet: { kind: "edit", id: "s1", form: {} as never },
       menu: { id: 1, entries: [], at: { x: 0, y: 0 }, label: "Menu", opener: null },
     });
+
+    toast("info", "Added Demo Cloud Ltd");
 
     useStore.getState().leaveProfile();
 
@@ -568,54 +542,22 @@ describe("leaveProfile", () => {
     expect(s.documentsTab).toBe("invoices");
     expect(s.statementsYear).toBeNull();
     expect(s.endedOpen).toBe(false);
-    expect(s.toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
     expect(s.subscriptionSheet).toBeNull();
     expect(s.menu).toBeNull();
   });
 
-  it("answers an open question false and closes it", async () => {
-    const answer = useStore.getState().confirm({ title: "Delete?", text: "Gone.", action: "Delete" });
+  it("answers an open question false", async () => {
+    const answer = confirm({ title: "Delete?", text: "Gone.", action: "Delete" });
 
     useStore.getState().leaveProfile();
 
     expect(await answer).toBe(false);
-    expect(useStore.getState().confirmation).toBeNull();
   });
 
   it("works when nothing is open", () => {
     useStore.getState().leaveProfile();
 
     expect(useStore.getState().route).toEqual(HOME);
-  });
-});
-
-describe("confirm", () => {
-  const question = { title: "Delete?", text: "Gone.", action: "Delete" };
-
-  it("resolves true when confirmed", async () => {
-    const answer = useStore.getState().confirm(question);
-
-    useStore.getState().confirmation?.answer(true);
-
-    expect(await answer).toBe(true);
-    expect(useStore.getState().confirmation).toBeNull();
-  });
-
-  it("resolves false when declined", async () => {
-    const answer = useStore.getState().confirm(question);
-
-    useStore.getState().confirmation?.answer(false);
-
-    expect(await answer).toBe(false);
-  });
-
-  it("answers the first question false when a second one is asked", async () => {
-    const first = useStore.getState().confirm(question);
-    const second = useStore.getState().confirm({ ...question, title: "Other?" });
-
-    expect(await first).toBe(false);
-    expect(useStore.getState().confirmation?.title).toBe("Other?");
-    useStore.getState().confirmation?.answer(true);
-    expect(await second).toBe(true);
   });
 });

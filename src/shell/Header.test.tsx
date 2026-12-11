@@ -6,6 +6,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { MenuHost } from "../components/menu";
+import { Modal } from "../components/Modal";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { addPreview } from "../test/documents";
@@ -33,7 +34,7 @@ function renderHeader(route: Route = YEAR) {
 beforeEach(() => {
   vi.clearAllMocks();
   useStore.getState().noteScroll(0);
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, paletteOpen: false, paletteQuery: "", toasts: [], pdfCovers: [], menu: null, subscriptionSheet: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, paletteOpen: false, paletteQuery: "", menu: null, subscriptionSheet: null });
   mocked.searchElsewhere.mockResolvedValue([]);
   mocked.listCommands.mockResolvedValue([]);
   useStore.setState({ addPreview: null, addKind: "invoice" });
@@ -274,6 +275,27 @@ describe("Header filter field", () => {
       await userEvent.tab();
 
       await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith({ hidden: false, holes: [], clickThrough: false }));
+    });
+
+    it("keeps the preview hidden under a sheet and closes the menu alone on Escape, leaving the sheet", async () => {
+      renderWithQuery(
+        <>
+          <PdfCoversProbe />
+          <Header route={YEAR} title={{ title: "Header" }} />
+          <Modal onClose={() => {}} labelledBy="title">
+            <h2 id="title">Sheet</h2>
+          </Modal>
+        </>,
+      );
+      await userEvent.type(field("Filter this tax year"), "pixel");
+      await screen.findByRole("menu", { name: "Matches elsewhere" });
+      await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith(expect.objectContaining({ hidden: true, clickThrough: true })));
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.queryByRole("menu", { name: "Matches elsewhere" })).toBeNull();
+      expect(screen.getByRole("dialog", { name: "Sheet" })).toBeTruthy();
+      await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith({ hidden: true, holes: [], clickThrough: false }));
     });
 
     it.each([

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LineChoice } from "../api";
 import { useDocumentLineOptions } from "../queries/documents";
-import { useCoversPdf } from "../lib/pdfCover";
+import { useOverlay } from "@burrow/ui";
 import { useT } from "../i18n";
 
 /** Shown rows keep their place, picked lines Rust no longer offers stay, new offers come last. */
@@ -44,7 +44,7 @@ export function LinePicker({
   const [picked, setPicked] = useState(() => new Set(linked));
   const rows = useHeldRows(query, offered, picked);
   const ref = useRef<HTMLDivElement>(null);
-  useCoversPdf("popover", ref);
+  useOverlay("popover", ref);
   const text = useT().documents.picker;
   const search = year === null ? text.search : text.searchIn(year);
   useEffect(() => {

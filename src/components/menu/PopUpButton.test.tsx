@@ -51,7 +51,7 @@ const button = () => screen.getByRole("button", { name: "Period" });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ menu: null, pdfCovers: [] });
+  useStore.setState({ menu: null });
 });
 
 describe("PopUpButton", () => {

@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,7 +31,6 @@ const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [], subscriptions: SUBSCRIPTIONS }));
   mocked.reviewDecide.mockResolvedValue("Change Example Market");
   mocked.lineDetails.mockResolvedValue(lineDetails());
@@ -220,7 +220,7 @@ describe("ChangeLineSheet", () => {
 
       expect(mocked.reviewDecide).toHaveBeenCalledWith("line-4", "anv", "kz-720", null, false, null);
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success", message: "Change Example Market", action: { label: "Undo" } });
+      expect(shownToasts().at(-1)).toMatchObject({ kind: "success", message: "Change Example Market", action: { label: "Undo" } });
     });
 
     it("sends the chosen subscription", async () => {
@@ -267,7 +267,7 @@ describe("ChangeLineSheet", () => {
 
       expect((await screen.findByRole("alert")).textContent).toBe("Disk full");
       expect(onClose).not.toHaveBeenCalled();
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
   });
 
@@ -283,7 +283,7 @@ describe("ChangeLineSheet", () => {
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toBe("Choose the item it counts as");
       expect(onClose).not.toHaveBeenCalled();
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("goes away when the action is switched", async () => {

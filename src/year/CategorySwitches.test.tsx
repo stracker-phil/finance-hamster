@@ -1,22 +1,21 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { categoryChoice } from "../test/year";
 import { CategoriesSheet, CategorySwitches } from "./CategorySwitches";
 
 const mocked = vi.mocked(api, true);
 
-const toasts = () => useStore.getState().toasts.map((t) => ({ kind: t.kind, message: t.message }));
+const toasts = () => shownToasts().map((t) => ({ kind: t.kind, message: t.message }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   mocked.yearCategories.mockResolvedValue([
     categoryChoice(),
     categoryChoice({ key: "union", label: "Union dues", examples: null, shown: false }),
@@ -51,7 +50,7 @@ describe("CategorySwitches", () => {
 
       expect(mocked.yearSetCategoryShown).toHaveBeenCalledWith(2026, "720", false);
       await waitFor(() => expect(toasts()).toEqual([{ kind: "success", message: "Hide category Work books" }]));
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("shows a hidden category again", async () => {

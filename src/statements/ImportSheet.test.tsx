@@ -16,7 +16,7 @@ const preview = importPreview();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ importPreview: preview, toasts: [], pdfCovers: [] });
+  useStore.setState({ importPreview: preview });
   mocked.statementImportCommit.mockResolvedValue("Imported Nr. 010/2026");
   mocked.statementImportCancel.mockResolvedValue(undefined);
 });

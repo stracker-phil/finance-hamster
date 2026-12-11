@@ -1,50 +1,16 @@
-import { useId } from "react";
+import { ConfirmHost as BurrowConfirmHost, ConfirmSheet as BurrowConfirmSheet, confirm as ask, type ConfirmSheetProps, type Question } from "@burrow/ui";
 import { useT } from "../i18n";
-import { useStore } from "../state/store";
-import { Modal } from "./Modal";
 
-interface Props {
-  title: string;
-  text: string;
-  action: string;
-  safe?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
+/** Asks before something is lost, in whichever window mounts `ConfirmHost`; resolves true when the owner
+ *  confirms, false on Cancel or Escape. A press beside the sheet leaves it open. */
+export const confirm = (question: Omit<Question, "dismissOnScrim">) => ask({ ...question, dismissOnScrim: false });
+
+/** A confirmation driven by the caller's own state, with Cancel in the window's language. */
+export function ConfirmSheet(props: Omit<ConfirmSheetProps, "dismissOnScrim" | "texts">) {
+  return <BurrowConfirmSheet {...props} dismissOnScrim={false} texts={{ cancel: useT().components.cancel }} />;
 }
 
-/** A confirmation before a destructive action: Cancel (also Escape) and the red action button, or a primary one when
- *  nothing is lost. */
-export function ConfirmSheet({ title, text, action, safe = false, onCancel, onConfirm }: Props) {
-  const id = useId();
-  const cancel = useT().components.cancel;
-  return (
-    <Modal role="alertdialog" className="sheet--narrow" labelledBy={`${id}-title`} describedBy={`${id}-text`} onClose={onCancel}>
-      <h2 id={`${id}-title`}>{title}</h2>
-      <p id={`${id}-text`}>{text}</p>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onCancel}>
-          {cancel}
-        </button>
-        <button type="button" className={safe ? "btn btn--primary" : "btn btn--danger"} onClick={onConfirm}>
-          {action}
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-/** Shows the question `useStore.getState().confirm` asked, in whichever window mounts it. */
+/** Shows the question `confirm` asked. */
 export function ConfirmHost() {
-  const confirmation = useStore((s) => s.confirmation);
-  if (!confirmation) return null;
-  return (
-    <ConfirmSheet
-      title={confirmation.title}
-      text={confirmation.text}
-      action={confirmation.action}
-      safe={confirmation.safe}
-      onCancel={() => confirmation.answer(false)}
-      onConfirm={() => confirmation.answer(true)}
-    />
-  );
+  return <BurrowConfirmHost texts={{ cancel: useT().components.cancel }} />;
 }

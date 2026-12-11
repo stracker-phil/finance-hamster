@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { documentView } from "../test/documents";
 import { DocumentState } from "./DocumentState";
 
@@ -16,7 +17,6 @@ const finish = () => screen.getByRole<HTMLButtonElement>("button", { name: "Mark
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], confirmation: null });
   mocked.documentStep.mockResolvedValue("Finished Demo Cloud Ltd");
 });
 
@@ -36,7 +36,7 @@ describe("DocumentState", () => {
       await userEvent.click(finish());
 
       expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "finish" });
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["success", "Finished Demo Cloud Ltd"]]));
+      await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["success", "Finished Demo Cloud Ltd"]]));
     });
 
     it("lists the missing facts and disables Mark Finished, naming what to set first", async () => {
@@ -53,6 +53,7 @@ describe("DocumentState", () => {
   describe("a finished document", () => {
     beforeEach(() => {
       renderState({ state: "finished", finishedOn: "12 Nov 2026" });
+      mountConfirmHost();
     });
 
     it("says it is locked since its day and offers Unlock… instead of Mark Finished", () => {
@@ -63,10 +64,10 @@ describe("DocumentState", () => {
 
     it("unlocks only after the owner confirms", async () => {
       await userEvent.click(screen.getByRole("button", { name: "Unlock…" }));
-      expect(useStore.getState().confirmation?.title).toBe("Unlock this document?");
+      await waitFor(() => expect(openQuestion()?.title).toBe("Unlock this document?"));
       expect(mocked.documentStep).not.toHaveBeenCalled();
 
-      act(() => useStore.getState().confirmation?.answer(true));
+      answerQuestion(true);
 
       await waitFor(() => expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "unlock" }));
     });
@@ -74,7 +75,8 @@ describe("DocumentState", () => {
     it("stays locked when the owner cancels", async () => {
       await userEvent.click(screen.getByRole("button", { name: "Unlock…" }));
 
-      act(() => useStore.getState().confirmation?.answer(false));
+      await waitFor(() => expect(openQuestion()).not.toBeNull());
+      answerQuestion(false);
 
       await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
       expect(mocked.documentStep).not.toHaveBeenCalled();

@@ -1,18 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { shownToasts } from "@burrow/ui";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
 import { runPageCommand } from "../commands/pageCommands";
-import { useStore } from "../state/store";
 
 const mocked = vi.mocked(api, true);
-const toasts = () => useStore.getState().toasts.map((t) => ({ kind: t.kind, message: t.message }));
+const toasts = () => shownToasts().map((t) => ({ kind: t.kind, message: t.message }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.linkCurrent.mockResolvedValue(null);
-  useStore.setState({ toasts: [] });
 });
 
 describe("the edit:copy-link command", () => {

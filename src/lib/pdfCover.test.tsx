@@ -1,20 +1,21 @@
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { useRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore, type PdfCover } from "../state/store";
-import { coversOf, useCoversPdf, usePdfCovers } from "./pdfCover";
+import { PdfCoversProbe } from "../test/PdfCoversProbe";
+import { useOverlay, type Overlay as OverlayEntry } from "@burrow/ui";
+import { coversOf, usePdfCovers } from "./pdfCover";
 
 const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ pdfCovers: [] });
 });
 
-const covers = () => useStore.getState().pdfCovers;
+type Kind = OverlayEntry["kind"];
 
 function boxed(left: number, top: number, width: number, height: number, display?: string, radius?: string) {
   const element = document.createElement("div");
@@ -25,12 +26,12 @@ function boxed(left: number, top: number, width: number, height: number, display
   return element;
 }
 
-function Overlay({ kind = "sheet", active }: { kind?: PdfCover["kind"]; active?: boolean }) {
-  useCoversPdf(kind, undefined, active);
+function Overlay({ kind = "sheet" }: { kind?: Kind }) {
+  useOverlay(kind);
   return null;
 }
 
-function Overlays({ kinds }: { kinds: PdfCover["kind"][] }) {
+function Overlays({ kinds }: { kinds: Kind[] }) {
   usePdfCovers();
   return (
     <>
@@ -40,39 +41,6 @@ function Overlays({ kinds }: { kinds: PdfCover["kind"][] }) {
     </>
   );
 }
-
-describe("useCoversPdf", () => {
-  it("registers the overlay with its kind while it is mounted", () => {
-    const { unmount } = render(<Overlay kind="popover" />);
-    expect(covers().map((c) => c.kind)).toEqual(["popover"]);
-
-    unmount();
-
-    expect(covers()).toEqual([]);
-  });
-
-  it("registers the overlay only while it is active", () => {
-    const { rerender } = render(<Overlay active={false} />);
-    expect(covers()).toEqual([]);
-
-    rerender(<Overlay active />);
-    expect(covers()).toHaveLength(1);
-
-    rerender(<Overlay active={false} />);
-    expect(covers()).toEqual([]);
-  });
-
-  it("registers every open overlay", () => {
-    render(
-      <>
-        <Overlay kind="sheet" />
-        <Overlay kind="float" />
-      </>,
-    );
-
-    expect(covers().map((c) => c.kind)).toEqual(["sheet", "float"]);
-  });
-});
 
 describe("coversOf", () => {
   it("asks for nothing when no overlay is open", () => {
@@ -169,6 +137,34 @@ describe("usePdfCovers", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mocked.pdfViewCover).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the new hole when an overlay changes size", async () => {
+    let width = 100;
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => ({ left: 10, top: 10, width, height: 40, right: 10 + width, bottom: 50, x: 10, y: 10, toJSON: () => ({}) }),
+    );
+    function Floating() {
+      const ref = useRef<HTMLDivElement>(null);
+      useOverlay("float", ref);
+      return <div ref={ref}>Tooltip</div>;
+    }
+    try {
+      render(
+        <>
+          <PdfCoversProbe />
+          <Floating />
+        </>,
+      );
+      await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith(expect.objectContaining({ holes: [{ frame: { x: 9, y: 9, width: 102, height: 42 }, radius: 1 }] })));
+
+      width = 140;
+      screen.getByText("Tooltip").setAttribute("data-grown", "");
+
+      await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith(expect.objectContaining({ holes: [{ frame: { x: 9, y: 9, width: 142, height: 42 }, radius: 1 }] })));
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("logs the error when the preview cannot be covered", async () => {

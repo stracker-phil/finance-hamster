@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +7,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api, type SubscriptionForm } from "../api";
 import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { reviewLine } from "../test/review";
@@ -42,7 +44,8 @@ const submit = () => userEvent.click(screen.getByRole("button", { name: "Add Sub
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], subscriptionSheet: null, confirmation: null });
+  useStore.setState({ subscriptionSheet: null });
+  mountConfirmHost();
   mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   mocked.subscriptionSave.mockResolvedValue("Add Lumen AI");
   mocked.subscriptionMatchCount.mockResolvedValue(matchCount());
@@ -68,7 +71,7 @@ describe("SubscriptionSheet", () => {
 
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "20.00" });
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success", message: "Add Lumen AI", action: { label: "Undo" } });
+      expect(shownToasts().at(-1)).toMatchObject({ kind: "success", message: "Add Lumen AI", action: { label: "Undo" } });
     });
 
     it("sends the chosen interval, reminder, category, currency and bank text", async () => {
@@ -521,12 +524,12 @@ describe("SubscriptionSheet", () => {
       edit(onClose);
 
       await userEvent.click(screen.getByRole("button", { name: "Delete Subscription…" }));
-      await waitFor(() => expect(useStore.getState().confirmation?.title).toBe("Delete Lumen AI?"));
-      act(() => useStore.getState().confirmation!.answer(true));
+      await waitFor(() => expect(openQuestion()?.title).toBe("Delete Lumen AI?"));
+      answerQuestion(true);
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
       expect(mocked.subscriptionDelete).toHaveBeenCalledWith("sub-1");
-      expect(useStore.getState().toasts.at(-1)?.message).toBe("Delete Lumen AI");
+      expect(shownToasts().at(-1)?.message).toBe("Delete Lumen AI");
     });
 
     it("keeps the sheet and the subscription when the deletion is declined", async () => {
@@ -534,8 +537,8 @@ describe("SubscriptionSheet", () => {
       edit(onClose);
 
       await userEvent.click(screen.getByRole("button", { name: "Delete Subscription…" }));
-      await waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
-      act(() => useStore.getState().confirmation!.answer(false));
+      await waitFor(() => expect(openQuestion()).not.toBeNull());
+      answerQuestion(false);
 
       await act(async () => {});
       expect(mocked.subscriptionDelete).not.toHaveBeenCalled();
@@ -548,10 +551,10 @@ describe("SubscriptionSheet", () => {
       edit(onClose);
 
       await userEvent.click(screen.getByRole("button", { name: "Delete Subscription…" }));
-      await waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
-      act(() => useStore.getState().confirmation!.answer(true));
+      await waitFor(() => expect(openQuestion()).not.toBeNull());
+      answerQuestion(true);
 
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
+      await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
       expect(onClose).not.toHaveBeenCalled();
     });
   });

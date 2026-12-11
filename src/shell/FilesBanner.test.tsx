@@ -1,11 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { fileProblem, lastFileCheck } from "../test/integrity";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { FilesBanner } from "./FilesBanner";
@@ -15,7 +15,6 @@ const mocked = vi.mocked(api, true);
 describe("FilesBanner", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ toasts: [] });
     mocked.filesLastCheck.mockResolvedValue(null);
     mocked.settingsShow.mockResolvedValue(undefined);
   });
@@ -65,6 +64,6 @@ describe("FilesBanner", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Show Files" }));
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["No window available"]));
+    await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["No window available"]));
   });
 });

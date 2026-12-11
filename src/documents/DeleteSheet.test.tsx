@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { archivedDocument } from "../test/documents";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
 import { renderWithQuery } from "../test/renderWithQuery";
@@ -24,7 +24,6 @@ const confirmDelete = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], pdfCovers: [] });
   mocked.documentDelete.mockResolvedValue("Deleted Sample Books");
 });
 
@@ -81,7 +80,7 @@ describe("DeleteSheet", () => {
 
     expect(mocked.documentDelete).toHaveBeenCalledWith("doc-3", "Scanned twice", true);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["success", "Deleted Sample Books"]]);
+    expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["success", "Deleted Sample Books"]]);
   });
 
   it("sends one delete when the Delete button is double-clicked", async () => {

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,7 +48,7 @@ const waitForLine = () => screen.findByRole("heading", { name: "Example Bookshop
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.listen.mockImplementation(events.listen);
-  useStore.setState({ route: { page: "review" }, back: [], forward: [], toasts: [], subscriptionSheet: null });
+  useStore.setState({ route: { page: "review" }, back: [], forward: [], subscriptionSheet: null });
   mocked.reviewQueue.mockResolvedValue(reviewQueue());
   mocked.reviewDecide.mockResolvedValue("ANV: Example Bookshop");
 });
@@ -333,7 +334,7 @@ describe("ReviewPage", () => {
       await waitForLine();
       await userEvent.keyboard("i");
       await userEvent.keyboard("{Enter}");
-      await waitFor(() => expect(useStore.getState().toasts).toHaveLength(1));
+      await waitFor(() => expect(shownToasts()).toHaveLength(1));
 
       await userEvent.keyboard("{Enter}");
 
@@ -349,7 +350,7 @@ describe("ReviewPage", () => {
       await confirm("Count as ANV");
 
       const toast = await waitFor(() => {
-        const t = useStore.getState().toasts.at(-1);
+        const t = shownToasts().at(-1);
         expect(t?.message).toBe("ANV: Example Bookshop");
         return t!;
       });
@@ -357,7 +358,7 @@ describe("ReviewPage", () => {
       expect(toast.action?.label).toBe("Undo");
       await act(async () => toast.action!.run());
       await waitFor(() => expect(mocked.undo).toHaveBeenCalled());
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)?.message).toBe("Undid ANV: Example Bookshop"));
+      await waitFor(() => expect(shownToasts().at(-1)?.message).toBe("Undid ANV: Example Bookshop"));
     });
 
     it("says there was nothing to undo when Undo finds no change", async () => {
@@ -367,14 +368,14 @@ describe("ReviewPage", () => {
       await choose("Ignore (I)");
       await confirm("Ignore Line");
       const toast = await waitFor(() => {
-        const t = useStore.getState().toasts.at(-1);
+        const t = shownToasts().at(-1);
         expect(t?.action?.label).toBe("Undo");
         return t!;
       });
 
       await act(async () => toast.action!.run());
 
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "info", message: "Nothing to undo" }));
+      await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "info", message: "Nothing to undo" }));
     });
 
     it("shows an error toast when Undo fails", async () => {
@@ -384,14 +385,14 @@ describe("ReviewPage", () => {
       await choose("Ignore (I)");
       await confirm("Ignore Line");
       const toast = await waitFor(() => {
-        const t = useStore.getState().toasts.at(-1);
+        const t = shownToasts().at(-1);
         expect(t?.action?.label).toBe("Undo");
         return t!;
       });
 
       await act(async () => toast.action!.run());
 
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Tax year 2026 is closed" }));
+      await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "Tax year 2026 is closed" }));
     });
 
     it("shows the field message and focuses the item when Rust refuses the item", async () => {
@@ -416,7 +417,7 @@ describe("ReviewPage", () => {
 
       expect((await screen.findByRole("alert")).textContent).toBe("Disk full");
       expect(screen.getByRole("heading", { name: "Example Bookshop" })).toBeTruthy();
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("shows a refusal on that line's card only, not on the line skipped to", async () => {
@@ -511,7 +512,7 @@ describe("ReviewPage", () => {
 
       await confirm("Set Up Subscription…");
 
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)?.message).toBe("Line not found"));
+      await waitFor(() => expect(shownToasts().at(-1)?.message).toBe("Line not found"));
       expect(useStore.getState().subscriptionSheet).toBeNull();
     });
 
@@ -803,7 +804,7 @@ describe("ReviewPage", () => {
 
       await confirm("Update Plan…");
 
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Line not found" }));
+      await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "Line not found" }));
       expect(useStore.getState().subscriptionSheet).toBeNull();
     });
 

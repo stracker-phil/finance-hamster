@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { api, toAppError, type LaunchEvent } from "../api";
-import { useStore } from "./store";
+import { api, type LaunchEvent } from "../api";
 import { openPlace } from "../links/place";
+import { showError } from "../lib/undoToast";
 
 function apply(events: LaunchEvent[]) {
   for (const event of events) {
-    if (event.type === "error") useStore.getState().showToast("error", event.message);
+    if (event.type === "error") showError(event.message);
     else if (event.type === "open") openPlace(event.place, event.filter);
   }
 }
@@ -20,7 +20,7 @@ export function useAppEvents() {
           if (active) apply(events);
         },
         (e: unknown) => {
-          if (active) useStore.getState().showToast("error", toAppError(e).message);
+          if (active) showError(e);
         },
       );
     };

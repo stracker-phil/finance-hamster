@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +8,6 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 import { api, type RulesImport, type RulesYear } from "../../api";
 import { ConfirmHost } from "../../components/ConfirmSheet";
 import { setLanguage } from "../../i18n";
-import { useStore } from "../../state/store";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { rulesOverview, rulesYear, rulesYearView } from "../../test/rules";
 import { settings } from "../../test/settings";
@@ -16,7 +16,7 @@ import { TaxRulesPage, describeYear } from "./TaxRulesPage";
 
 const mocked = vi.mocked(api, true);
 
-const toasts = () => useStore.getState().toasts.map((t) => ({ kind: t.kind, message: t.message }));
+const toasts = () => shownToasts().map((t) => ({ kind: t.kind, message: t.message }));
 
 const CLOSED_2025 = rulesYear({ year: 2025, state: "closed", ruleset: "2025 v2" });
 
@@ -33,7 +33,6 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], confirmation: null });
   mocked.rulesOverview.mockResolvedValue(rulesOverview([rulesYear(), CLOSED_2025]));
   mocked.rulesYear.mockResolvedValue(rulesYearView());
   mocked.rulesStartNext.mockResolvedValue("Start 2027");
@@ -326,7 +325,7 @@ describe("TaxRulesPage", () => {
 
       await waitFor(() => expect(toasts()).toEqual([{ kind: "success", message: "Imported the Tax Rules for 2029" }]));
       expect(mocked.rulesImport).toHaveBeenCalledWith('{"year":2029,"items":[]}');
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("lists what changes when the file replaces the rules of a year", async () => {

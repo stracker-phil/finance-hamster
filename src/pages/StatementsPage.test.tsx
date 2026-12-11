@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +16,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], importPreview: null, statementsYear: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", importPreview: null, statementsYear: null });
   mocked.statementsCoverage.mockResolvedValue(coverage());
   mocked.settingsShow.mockResolvedValue(undefined);
 });
@@ -378,7 +379,7 @@ describe("StatementsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Open Accounts…" }));
 
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "No window" }));
+      await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "No window" }));
     });
   });
 });

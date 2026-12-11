@@ -8,6 +8,7 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 import { api } from "../../api";
 import { useStore } from "../../state/store";
 import { PdfCoversProbe } from "../../test/PdfCoversProbe";
+import { Modal } from "../Modal";
 import { MenuHost, openMenu, type MenuEntry } from ".";
 
 const mocked = vi.mocked(api, true);
@@ -37,7 +38,7 @@ const menu = () => screen.queryByRole("menu");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ menu: null, pdfCovers: [] });
+  useStore.setState({ menu: null });
 });
 
 describe("Menu", () => {
@@ -325,6 +326,28 @@ describe("Menu", () => {
 
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith({ hidden: false, holes: [], clickThrough: false }));
+    });
+
+    it("keeps the preview hidden under a sheet while its menu is open, lets clicks through, and Escape closes only the menu", async () => {
+      render(
+        <>
+          <PdfCoversProbe />
+          <Modal onClose={() => {}} labelledBy="title">
+            <h2 id="title">Sheet</h2>
+            <Harness />
+          </Modal>
+        </>,
+      );
+      await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith({ hidden: true, holes: [], clickThrough: false }));
+
+      await userEvent.click(opener());
+      await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith(expect.objectContaining({ hidden: true, clickThrough: true })));
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(menu()).toBeNull();
+      expect(screen.getByRole("dialog", { name: "Sheet" })).toBeTruthy();
+      await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith({ hidden: true, holes: [], clickThrough: false }));
     });
   });
 });

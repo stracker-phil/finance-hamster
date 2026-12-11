@@ -1,4 +1,5 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +7,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { planForm, subscriptionDetail, subscriptionForm } from "../test/subscriptions";
 import { SubscriptionPanel } from "./SubscriptionPanel";
@@ -15,13 +17,14 @@ const mocked = vi.mocked(api, true);
 const render = (onClose = vi.fn()) => renderWithQuery(<SubscriptionPanel id="sub-1" onClose={onClose} />);
 
 const answer = async (confirmed: boolean) => {
-  await waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
-  act(() => useStore.getState().confirmation!.answer(confirmed));
+  await waitFor(() => expect(openQuestion()).not.toBeNull());
+  answerQuestion(confirmed);
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], subscriptionSheet: null, confirmation: null });
+  useStore.setState({ subscriptionSheet: null });
+  mountConfirmHost();
   mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail());
   mocked.subscriptionSetEnded.mockResolvedValue("End Lumen AI");
 });
@@ -130,7 +133,7 @@ describe("SubscriptionPanel", () => {
 
         await userEvent.click(await screen.findByRole("link", { name: URL }));
 
-        await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "No browser" }));
+        await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "No browser" }));
       });
     });
 
@@ -189,11 +192,11 @@ describe("SubscriptionPanel", () => {
       render();
       await userEvent.click(await screen.findByRole("button", { name: "End Subscription…" }));
 
-      expect(useStore.getState().confirmation?.title).toBe("End Lumen AI?");
+      await waitFor(() => expect(openQuestion()?.title).toBe("End Lumen AI?"));
       await answer(true);
 
       await waitFor(() => expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", true));
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)?.message).toBe("End Lumen AI"));
+      await waitFor(() => expect(shownToasts().at(-1)?.message).toBe("End Lumen AI"));
     });
 
     it("keeps the subscription when ending is cancelled", async () => {
@@ -212,7 +215,7 @@ describe("SubscriptionPanel", () => {
 
       await answer(true);
 
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
+      await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
     });
 
     it("offers no Resume", async () => {

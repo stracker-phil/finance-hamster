@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { payslipsYear } from "../test/payslips";
 import { renderWithQuery } from "../test/renderWithQuery";
@@ -25,7 +24,6 @@ async function show(year = payslipsYear(), guess: [number, number] | null = null
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   mocked.listTaxYears.mockResolvedValue([{ year: 2026, state: "open", ruleset: "2026 v1" }]);
 });
 

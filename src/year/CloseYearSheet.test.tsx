@@ -14,7 +14,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [] });
+  useStore.setState({ route: HOME, back: [], forward: [] });
   mocked.yearCloseCheck.mockResolvedValue({ blockers: [], warnings: [] });
   mocked.yearClose.mockResolvedValue("Close Tax Year 2026");
 });

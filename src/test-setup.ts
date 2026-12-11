@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
 import { cleanup, configure } from "@testing-library/react";
+import {
+  closeMenu, resetConfirm, resetFocusFallback, resetOverlays, resetPageCommands, resetPrompt, resetToasts,
+} from "@burrow/ui";
 import { setLanguage } from "./i18n";
 
 configure({ asyncUtilTimeout: 3000 });
@@ -8,6 +11,17 @@ configure({ asyncUtilTimeout: 3000 });
 afterEach(() => {
   cleanup();
   setLanguage("en");
+});
+
+// @burrow/ui keeps the open menu, toasts, questions and overlays as its own window state.
+afterEach(() => {
+  closeMenu();
+  resetToasts();
+  resetConfirm();
+  resetPrompt();
+  resetOverlays();
+  resetPageCommands();
+  resetFocusFallback();
 });
 
 class ResizeObserverStub {

@@ -1,6 +1,6 @@
 import { ListFilter, ListTodo, Plus } from "lucide-react";
 import { useRef, useState } from "react";
-import { Popover } from "../../components/Popover";
+import { Popover } from "@burrow/ui";
 import { useT } from "../../i18n";
 import { useAccounts } from "../../queries/accounts";
 import { useAccountLines } from "../../queries/statements";

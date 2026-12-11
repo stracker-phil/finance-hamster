@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +24,7 @@ const submit = () => userEvent.click(screen.getByRole("button", { name: "Change 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], subscriptionSheet: null });
+  useStore.setState({ subscriptionSheet: null });
   mocked.subscriptionChangePlan.mockResolvedValue("Change plan Lumen AI");
   mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   mocked.subscriptionPlanEnds.mockResolvedValue("9 Nov 2026");
@@ -76,7 +77,7 @@ describe("PlanSheet", () => {
 
     expect(mocked.subscriptionChangePlan).toHaveBeenCalledWith("sub-1", { name: "Pro", amount: "29.00", currency: "EUR", interval: "yearly", start: "2026-12-01" });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success", message: "Change plan Lumen AI", action: { label: "Undo" } });
+    expect(shownToasts().at(-1)).toMatchObject({ kind: "success", message: "Change plan Lumen AI", action: { label: "Undo" } });
   });
 
   it("shows the bank line it was opened from", () => {
@@ -100,7 +101,7 @@ describe("PlanSheet", () => {
     await submit();
 
     expect(mocked.subscriptionChangePlan).toHaveBeenCalledWith("sub-1", expect.objectContaining({ name: "" }));
-    await waitFor(() => expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: "success" }));
+    await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "success" }));
   });
 
   it("explains when the current plan ends with the day Rust formats for the start date", async () => {

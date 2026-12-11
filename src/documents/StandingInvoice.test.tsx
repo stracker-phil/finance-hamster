@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +8,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api, type StandingView } from "../api";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { documentView } from "../test/documents";
 import { StandingInvoice } from "./StandingInvoice";
 
@@ -15,7 +17,7 @@ const renderStanding = (standing: StandingView) => render(<StandingInvoice doc={
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], confirmation: null });
+  useStore.setState({ route: HOME, back: [], forward: [] });
 });
 
 describe("StandingInvoice", () => {
@@ -49,16 +51,19 @@ describe("StandingInvoice", () => {
   });
 
   describe("Continue", () => {
+    beforeEach(() => {
+      mountConfirmHost();
+    });
+
     it("asks first and runs the step only once confirmed", async () => {
       renderStanding({ nextYear: 2027, others: [] });
 
       await userEvent.click(screen.getByRole("button", { name: "Continue in 2027…" }));
 
-      expect(useStore.getState().confirmation?.title).toBe("Continue this invoice in 2027?");
-      expect(useStore.getState().confirmation?.action).toBe("Continue in 2027");
+      await waitFor(() => expect(openQuestion()).toMatchObject({ title: "Continue this invoice in 2027?", action: "Continue in 2027" }));
       expect(mocked.documentContinue).not.toHaveBeenCalled();
 
-      useStore.getState().confirmation?.answer(true);
+      answerQuestion(true);
 
       await vi.waitFor(() => expect(mocked.documentContinue).toHaveBeenCalledWith("doc-1"));
       await vi.waitFor(() => expect(useStore.getState().route).toMatchObject({ page: "document", documentId: "doc-2027" }));
@@ -68,11 +73,12 @@ describe("StandingInvoice", () => {
       renderStanding({ nextYear: 2027, others: [] });
 
       await userEvent.click(screen.getByRole("button", { name: "Continue in 2027…" }));
-      useStore.getState().confirmation?.answer(false);
+      await waitFor(() => expect(openQuestion()).not.toBeNull());
+      answerQuestion(false);
 
-      await vi.waitFor(() => expect(useStore.getState().confirmation).toBeNull());
+      await waitFor(() => expect(openQuestion()).toBeNull());
       expect(mocked.documentContinue).not.toHaveBeenCalled();
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
   });
 });

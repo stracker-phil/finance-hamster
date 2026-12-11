@@ -6,9 +6,9 @@ import { t, useT } from "../../i18n";
 import { useVendors } from "../../queries/documents";
 import { undoToast } from "../../lib/undoToast";
 import { matching } from "@burrow/ui";
-import { useStore } from "../../state/store";
 import { Group, Row, SettingsSearch } from "../controls";
 import { useOneAtATime } from "../../lib/oneAtATime";
+import { confirm } from "../../components/ConfirmSheet";
 
 interface VendorSheetProps {
   vendor: VendorView;
@@ -47,7 +47,7 @@ function VendorSheet({ vendor, others, items, onClose }: VendorSheetProps) {
     const target = others.find((o) => o.id === into);
     if (!target) return;
     const words = t().settings.vendors;
-    const confirmed = await useStore.getState().confirm({ title: words.mergeTitle(vendor.name, target.name), text: words.mergeText(vendor.name, target.name), action: words.mergeAction });
+    const confirmed = await confirm({ title: words.mergeTitle(vendor.name, target.name), text: words.mergeText(vendor.name, target.name), action: words.mergeAction });
     if (confirmed) run({ kind: "mergeInto", into });
   };
   return (

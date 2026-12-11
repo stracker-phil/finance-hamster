@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { shownToasts } from "@burrow/ui";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,11 +23,11 @@ const show = async (patch: Parameters<typeof payslipView>[0] = {}) => {
 };
 
 const gross = () => screen.getByLabelText<HTMLInputElement>(/^Gross pay/);
-const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
+const toastMessages = () => shownToasts().map((t) => t.message);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "payslip", payslipId: "ps-7" }, back: [], forward: [], toasts: [], pdfCovers: [] });
+  useStore.setState({ route: { page: "payslip", payslipId: "ps-7" }, back: [], forward: [] });
   mocked.payslipEdit.mockResolvedValue(null);
   mocked.payslipAttach.mockResolvedValue(null);
   mocked.payslipDelete.mockResolvedValue("Delete Payslip July 2026");
@@ -85,7 +86,7 @@ describe("PayslipPage", () => {
 
       expect(mocked.payslipEdit).toHaveBeenCalledWith("ps-7", { field: "period", year: 2026, month: 3 });
       await vi.waitFor(() => expect(toastMessages()).toEqual(["Move Payslip July 2026"]));
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("moves the payslip to the year chosen, within its month", async () => {
@@ -183,7 +184,7 @@ describe("PayslipPage", () => {
       await userEvent.tab();
 
       await vi.waitFor(() => expect(toastMessages()).toEqual(["Edit Payslip July 2026"]));
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("shows a refused field's message under that field only", async () => {
@@ -278,7 +279,7 @@ describe("PayslipPage", () => {
 
       expect(mocked.payslipAttach).toHaveBeenCalledWith("ps-7");
       await vi.waitFor(() => expect(toastMessages()).toEqual(["Attach PDF to Payslip July 2026"]));
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("says nothing when the file dialog is cancelled", async () => {
@@ -344,7 +345,7 @@ describe("PayslipPage", () => {
       expect(mocked.payslipDelete).toHaveBeenCalledWith("ps-7");
       await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" }));
       expect(toastMessages()).toEqual(["Delete Payslip July 2026"]);
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("leaves no trace of the deleted payslip in the history when it was opened from nowhere", async () => {

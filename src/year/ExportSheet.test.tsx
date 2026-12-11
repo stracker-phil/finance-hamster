@@ -1,11 +1,11 @@
 import { screen } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ExportSheet } from "./ExportSheet";
 
@@ -15,7 +15,6 @@ const exportButton = () => screen.getByRole<HTMLButtonElement>("button", { name:
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   mocked.yearExportContents.mockResolvedValue({ receipts: 3, missing: 1, payslip: true, others: 1, notes: false });
   mocked.yearExport.mockResolvedValue(true);
 });
@@ -99,7 +98,7 @@ describe("ExportSheet", () => {
 
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mocked.yearExport).toHaveBeenCalledWith(2026, { receipts: false, others: false, notes: false });
-    expect(useStore.getState().toasts).toMatchObject([{ kind: "success", message: "Exported Tax Year 2026" }]);
+    expect(shownToasts()).toMatchObject([{ kind: "success", message: "Exported Tax Year 2026" }]);
   });
 
   it.each([
@@ -144,7 +143,7 @@ describe("ExportSheet", () => {
     await vi.waitFor(() => expect(mocked.yearExport).toHaveBeenCalled());
     await vi.waitFor(() => expect(exportButton().disabled).toBe(false));
     expect(onClose).not.toHaveBeenCalled();
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 
   it("shows a failed export in the alert, stays open and enables the button again", async () => {

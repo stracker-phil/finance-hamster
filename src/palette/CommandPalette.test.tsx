@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,7 +29,7 @@ async function openPalette() {
 describe("CommandPalette", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ route: HOME, back: [], forward: [], paletteOpen: false, paletteQuery: "", toasts: [] });
+    useStore.setState({ route: HOME, back: [], forward: [], paletteOpen: false, paletteQuery: "" });
     mocked.listCommands.mockResolvedValue(COMMAND_LIST);
     mocked.runCommand.mockResolvedValue(undefined);
     mocked.searchElsewhere.mockResolvedValue([]);
@@ -276,6 +277,6 @@ describe("CommandPalette", () => {
 
     await userEvent.keyboard("{Enter}");
 
-    await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Could not open the folder"]));
+    await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Could not open the folder"]));
   });
 });

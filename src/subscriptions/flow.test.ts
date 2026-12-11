@@ -1,21 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { shownToasts } from "@burrow/ui";
+import { waitFor } from "@testing-library/react";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
 import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { reviewLine } from "../test/review";
 import { planForm, subscriptionDetail, subscriptionForm } from "../test/subscriptions";
 import { changePlan, deleteSubscription, editSubscription, endSubscription, newSubscription, newSubscriptionFrom, resumeSubscription } from "./flow";
 
 const mocked = vi.mocked(api, true);
 
-const toasts = () => useStore.getState().toasts.map((t) => [t.kind, t.message]);
+const toasts = () => shownToasts().map((t) => [t.kind, t.message]);
 const sheet = () => useStore.getState().subscriptionSheet;
+const question = async () => {
+  await waitFor(() => expect(openQuestion()).not.toBeNull());
+  return openQuestion()!;
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], subscriptionSheet: null, confirmation: null });
+  useStore.setState({ subscriptionSheet: null });
+  mountConfirmHost();
 });
 
 describe("newSubscription", () => {
@@ -119,15 +127,16 @@ describe("changePlan", () => {
 describe("endSubscription", () => {
   async function answer(confirmed: boolean, name = "Lumen AI") {
     const done = endSubscription("sub-1", name);
-    useStore.getState().confirmation!.answer(confirmed);
+    await question();
+    answerQuestion(confirmed);
     await done;
   }
 
   it("asks first, naming the subscription", async () => {
     const done = endSubscription("sub-1", "Lumen AI");
 
-    expect(useStore.getState().confirmation).toMatchObject({ title: "End Lumen AI?", action: "End Subscription" });
-    useStore.getState().confirmation!.answer(false);
+    expect(await question()).toMatchObject({ title: "End Lumen AI?", action: "End Subscription" });
+    answerQuestion(false);
     await done;
   });
 
@@ -138,7 +147,7 @@ describe("endSubscription", () => {
 
     expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", true);
     await vi.waitFor(() => expect(toasts()).toEqual([["success", "End Lumen AI"]]));
-    expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+    expect(shownToasts()[0].action?.label).toBe("Undo");
   });
 
   it("changes nothing when cancelled", async () => {
@@ -179,14 +188,20 @@ describe("resumeSubscription", () => {
 describe("deleteSubscription", () => {
   function ask(name = "Lumen AI") {
     const result = deleteSubscription("sub-1", name);
-    return { result, answer: (confirmed: boolean) => useStore.getState().confirmation!.answer(confirmed) };
+    return {
+      result,
+      answer: async (confirmed: boolean) => {
+        await question();
+        answerQuestion(confirmed);
+      },
+    };
   }
 
   it("asks first, naming the subscription", async () => {
     const { result, answer } = ask();
 
-    expect(useStore.getState().confirmation).toMatchObject({ title: "Delete Lumen AI?", action: "Delete" });
-    answer(false);
+    expect(await question()).toMatchObject({ title: "Delete Lumen AI?", action: "Delete" });
+    await answer(false);
     await result;
   });
 
@@ -194,7 +209,7 @@ describe("deleteSubscription", () => {
     mocked.subscriptionDelete.mockResolvedValue("Delete Lumen AI");
     const { result, answer } = ask();
 
-    answer(true);
+    await answer(true);
 
     expect(await result).toBe(true);
     expect(mocked.subscriptionDelete).toHaveBeenCalledWith("sub-1");
@@ -204,7 +219,7 @@ describe("deleteSubscription", () => {
   it("returns false and deletes nothing when cancelled", async () => {
     const { result, answer } = ask();
 
-    answer(false);
+    await answer(false);
 
     expect(await result).toBe(false);
     expect(mocked.subscriptionDelete).not.toHaveBeenCalled();
@@ -215,7 +230,7 @@ describe("deleteSubscription", () => {
     mocked.subscriptionDelete.mockRejectedValue({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null });
     const { result, answer } = ask();
 
-    answer(true);
+    await answer(true);
 
     expect(await result).toBe(false);
     expect(toasts()).toEqual([["error", "Tax year 2026 is closed"]]);

@@ -5,6 +5,8 @@ import { TAX_YEARS_KEY } from "../queries/taxYears";
 import type { Route } from "../state/route";
 import { useStore } from "../state/store";
 import { t } from "../i18n";
+import { confirm } from "../components/ConfirmSheet";
+import { toast } from "@burrow/ui";
 
 /** The tax year a page belongs to; null for pages of no single year. */
 function yearOf(route: Route): number | null {
@@ -29,7 +31,7 @@ async function yearInView(): Promise<TaxYear | undefined> {
 
 export async function reopen(year: number) {
   const text = t().year.menu;
-  const confirmed = await useStore.getState().confirm({ title: text.reopenTitle(year), text: text.reopenText, action: text.reopenAction });
+  const confirmed = await confirm({ title: text.reopenTitle(year), text: text.reopenText, action: text.reopenAction });
   if (confirmed) api.yearReopen(year).then(undoToast).catch(showError);
 }
 
@@ -50,8 +52,8 @@ function onYearInView(action: (year: number) => void, needs?: "open" | "closed")
         if (!taxYear) return;
         const closed = taxYear.state === "closed";
         const text = t().year.menu;
-        if (needs === "closed" && !closed) useStore.getState().showToast("error", text.notClosed(taxYear.year));
-        else if (needs === "open" && closed) useStore.getState().showToast("error", text.alreadyClosed(taxYear.year));
+        if (needs === "closed" && !closed) toast("error", text.notClosed(taxYear.year));
+        else if (needs === "open" && closed) toast("error", text.alreadyClosed(taxYear.year));
         else action(taxYear.year);
       })
       .catch(showError);

@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,7 +15,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "statement", statementId: "st-10" }, back: [], forward: [], toasts: [], pdfCovers: [] });
+  useStore.setState({ route: { page: "statement", statementId: "st-10" }, back: [], forward: [] });
 });
 
 describe("StatementPage", () => {
@@ -69,6 +70,6 @@ describe("StatementPage", () => {
     expect(await screen.findByText("Statement not found")).toBeTruthy();
     expect(screen.getByText("It may have been deleted.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show the Lines" })).toBeNull();
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 });

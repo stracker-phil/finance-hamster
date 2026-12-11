@@ -1,22 +1,11 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef } from "react";
+import { useOverlays, type Overlay } from "@burrow/ui";
 import { api, toAppError, type Covers, type Hole } from "../api";
-import { useStore, type PdfCover } from "../state/store";
 
 /** Room around an overlay's box for its hairline outline; its drop shadow can't fall on the native view. */
 const OUTLINE = 1;
 
 const NOTHING: Covers = { hidden: false, holes: [], clickThrough: false };
-
-/** Registers an overlay above the native PDF preview while `active` (ADR 0057). A sheet hides the preview; a
- *  popover or a float is cut out of it, where `ref` shows on the page. */
-export function useCoversPdf(kind: PdfCover["kind"], ref?: RefObject<HTMLElement | null>, active = true) {
-  useEffect(() => {
-    if (!active) return;
-    const cover: PdfCover = { kind, element: ref?.current ?? null };
-    useStore.getState().coverPdf(cover);
-    return () => useStore.getState().uncoverPdf(cover);
-  }, [kind, ref, active]);
-}
 
 /** The rounded boxes an element draws; one with `display: contents` draws only its children. */
 function holesOf(element: Element): Hole[] {
@@ -29,10 +18,11 @@ function holesOf(element: Element): Hole[] {
 }
 
 /** The elements cut out of the preview. */
-const cutOut = (covers: PdfCover[]) => covers.flatMap((c) => (c.kind !== "sheet" && c.element ? [c.element] : []));
+const cutOut = (covers: readonly Overlay[]) => covers.flatMap((c) => (c.kind !== "sheet" && c.element ? [c.element] : []));
 
-/** What the open overlays ask of the preview. */
-export function coversOf(covers: PdfCover[]): Covers {
+/** What the open overlays ask of the native PDF preview (ADR 0057): a sheet hides it, a popover or a float is cut
+ *  out of it, and while a popover (a menu) is open, clicks on the preview go to the page, so they close it. */
+export function coversOf(covers: readonly Overlay[]): Covers {
   return {
     hidden: covers.some((c) => c.kind === "sheet"),
     holes: cutOut(covers).flatMap(holesOf),
@@ -59,9 +49,10 @@ function watchLayout(elements: HTMLElement[], onChange: () => void): () => void 
   };
 }
 
-/** Tells Rust what covers the preview whenever an overlay opens, closes, moves or changes size. */
+/** Tells Rust what covers the preview whenever an overlay of the window (Burrow's registry) opens, closes, moves or
+ *  changes size. */
 export function usePdfCovers() {
-  const covers = useStore((s) => s.pdfCovers);
+  const covers = useOverlays();
   const sent = useRef(JSON.stringify(NOTHING));
   useEffect(() => {
     const send = () => {

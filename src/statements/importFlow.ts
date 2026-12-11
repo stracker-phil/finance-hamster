@@ -18,7 +18,7 @@ export function useDroppedStatements() {
   useEffect(() => {
     const unlisten = api.listen("import_ready", ({ preview, error }) => {
       if (preview) useStore.getState().setImportPreview(preview);
-      else if (error) useStore.getState().showToast("error", error);
+      else if (error) showError(error);
     });
     return () => void unlisten.then((stop) => stop()).catch(() => {});
   }, []);

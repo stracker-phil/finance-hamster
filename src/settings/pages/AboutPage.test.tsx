@@ -1,11 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
-import { useStore } from "../../state/store";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { AboutPage } from "./AboutPage";
 import { SETTINGS_PAGES } from "./index";
@@ -15,7 +15,6 @@ const mocked = vi.mocked(api, true);
 describe("AboutPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ toasts: [] });
     mocked.appInfo.mockResolvedValue({ name: "Hamster", version: "2.4.1" });
     mocked.runCommand.mockResolvedValue(undefined);
   });
@@ -52,7 +51,7 @@ describe("AboutPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: button }));
 
     expect(mocked.runCommand).toHaveBeenCalledWith(command);
-    expect(useStore.getState().toasts).toEqual([]);
+    expect(shownToasts()).toEqual([]);
   });
 
   it.each([
@@ -64,6 +63,6 @@ describe("AboutPage", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: button }));
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", message]]));
+    await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", message]]));
   });
 });

@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +24,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], confirmation: null, paletteOpen: false, pdfCovers: [], menu: null, importPreview: null, addPreview: null, subscriptionSheet: null, statementsYear: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", paletteOpen: false, menu: null, importPreview: null, addPreview: null, subscriptionSheet: null, statementsYear: null });
   mocked.getSettings.mockResolvedValue(settings());
   mocked.runCommand.mockResolvedValue(undefined);
   mocked.listCommands.mockResolvedValue([]);
@@ -106,7 +107,7 @@ describe("settings button", () => {
 });
 
 describe("tax rules notices", () => {
-  const messages = () => useStore.getState().toasts.map((t) => ({ kind: t.kind, message: t.message }));
+  const messages = () => shownToasts().map((t) => ({ kind: t.kind, message: t.message }));
 
   it("tells each notice about the rules as a success toast", async () => {
     mocked.rulesTakeNotices.mockResolvedValue(["Tax Rules 2026 now use the built-in 2026 v2", "Tax Year 2027 started"]);

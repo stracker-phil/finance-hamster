@@ -1,11 +1,10 @@
 import type { AddPreview, DocumentsTab, ImportPreview, LineFilter, PlanForm, ReviewLine, SubscriptionForm } from "../api";
 import { EMPTY_FILTER } from "../statements/filter/conditions";
 import { create } from "zustand";
+import { resetConfirm, resetToasts } from "@burrow/ui";
 import type { MenuAt, MenuEntry, OpenMenu } from "../components/menu/types";
 import { t } from "../i18n";
 import { HOME, parentOf, sameRoute, type Route } from "./route";
-
-export type ToastKind = "success" | "info" | "error";
 
 /** What a PDF in the Add sheet becomes. */
 export type AddKind = "invoice" | "payslip" | "other";
@@ -17,33 +16,6 @@ export type SubscriptionSheet =
   | { kind: "plan"; id: string; name: string; currentPlan: string; form: PlanForm; source?: ReviewLine };
 
 export type YearSheet = { kind: "close" | "categories" | "export"; year: number };
-
-/** An overlay above the native PDF preview: a sheet hides it, a popover or float is cut out of it. While a
- *  popover (a menu) is open, clicks on the preview go to the page, so they close it. */
-export interface PdfCover {
-  kind: "sheet" | "popover" | "float";
-  element: HTMLElement | null;
-}
-
-export interface Toast {
-  id: number;
-  kind: ToastKind;
-  message: string;
-  /** How often the same message came in a row; shown as ×N instead of a second toast. */
-  count: number;
-  action?: { label: string; run: () => void };
-}
-
-/** A question that interrupts before something is lost. */
-export interface Confirmation {
-  title: string;
-  text: string;
-  /** The destructive button's label, e.g. "Delete". */
-  action: string;
-  /** The action adds rather than loses something: a plain primary button instead of the red one. */
-  safe?: boolean;
-  answer: (confirmed: boolean) => void;
-}
 
 /** UI-only state of the main window; data reads go through TanStack Query (ADR 0014). */
 export interface AppStore {
@@ -79,10 +51,6 @@ export interface AppStore {
   lineFilter: LineFilter;
   setLineFilter: (filter: LineFilter) => void;
 
-  toasts: Toast[];
-  showToast: (kind: ToastKind, message: string, action?: Toast["action"]) => void;
-  dismissToast: (id: number) => void;
-
   /** A read statement waiting in the Import sheet. */
   importPreview: ImportPreview | null;
   addPreview: AddPreview | null;
@@ -108,11 +76,6 @@ export interface AppStore {
   setYearSheet: (sheet: YearSheet | null) => void;
   setImportPreview: (preview: ImportPreview | null) => void;
 
-  /** The open overlays above the native PDF preview (ADR 0057). */
-  pdfCovers: PdfCover[];
-  coverPdf: (cover: PdfCover) => void;
-  uncoverPdf: (cover: PdfCover) => void;
-
   /** The one open menu (ADR 0030). */
   menu: OpenMenu | null;
   /** Shows a menu, replacing an open one; opening it again on the same element closes it. */
@@ -121,11 +84,6 @@ export interface AppStore {
 
   /** Back to Today with nothing open and nothing remembered from the profile before (ADR 0061). */
   leaveProfile: () => void;
-
-  confirmation: Confirmation | null;
-  /** Shows the sheet; resolves true when the owner confirms, false on Cancel or Escape. A new question
-   *  replaces an open one, which resolves false. */
-  confirm: (question: Omit<Confirmation, "answer">) => Promise<boolean>;
 }
 
 /** A page left for another, as Back or Forward returns to it. */
@@ -192,12 +150,7 @@ const returnTo = ({ route, filter, scroll, focus }: Visit) => {
   return { route, filter, scroll, focusRow: focus ?? null, ...remembered(route) };
 };
 
-let nextToastId = 1;
 let nextMenuId = 1;
-
-/** A plain toast equal to the last one adds to its count instead of stacking. */
-const repeats = (last: Toast, kind: ToastKind, message: string, action?: Toast["action"]) =>
-  !action && !last.action && last.kind === kind && last.message === message;
 
 /** Where a session starts, and where a profile switch returns to (`leaveProfile`). */
 const SESSION_START = {
@@ -208,7 +161,6 @@ const SESSION_START = {
   focusRow: null,
   filter: "",
   lineFilter: EMPTY_FILTER,
-  toasts: [],
   paletteOpen: false,
   paletteQuery: "",
   importPreview: null,
@@ -273,27 +225,12 @@ export const useStore = create<AppStore>((set, get) => ({
   setFilter: (filter) => set({ filter }),
   setLineFilter: (lineFilter) => set({ lineFilter }),
 
-  showToast: (kind, message, action) => {
-    const toasts = get().toasts;
-    const last = toasts.at(-1);
-    if (last && repeats(last, kind, message, action)) {
-      set({ toasts: [...toasts.slice(0, -1), { ...last, id: nextToastId++, count: last.count + 1 }] });
-      return;
-    }
-    set({ toasts: [...toasts, { id: nextToastId++, kind, message, count: 1, action }] });
-  },
-  dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
-
   setAddPreview: (addPreview, kind = "invoice") => set({ addPreview, addKind: kind }),
   setEndedOpen: (endedOpen) => set({ endedOpen }),
   setSubsCategory: (subsCategory) => set({ subsCategory }),
   setSubscriptionSheet: (subscriptionSheet) => set({ subscriptionSheet }),
   setYearSheet: (yearSheet) => set({ yearSheet }),
   setImportPreview: (importPreview) => set({ importPreview }),
-
-  pdfCovers: [],
-  coverPdf: (cover) => set({ pdfCovers: [...get().pdfCovers, cover] }),
-  uncoverPdf: (cover) => set({ pdfCovers: get().pdfCovers.filter((c) => c !== cover) }),
 
   openMenu: (entries, at, label = t().components.menu) => {
     if (at instanceof HTMLElement && get().menu?.at === at) return set({ menu: null });
@@ -304,23 +241,9 @@ export const useStore = create<AppStore>((set, get) => ({
   closeMenu: () => set({ menu: null }),
 
   leaveProfile: () => {
-    get().confirmation?.answer(false);
+    resetConfirm();
+    resetToasts();
     scrolledTo = 0;
     set(SESSION_START);
   },
-
-  confirmation: null,
-  confirm: (question) =>
-    new Promise<boolean>((resolve) => {
-      get().confirmation?.answer(false);
-      set({
-        confirmation: {
-          ...question,
-          answer: (confirmed) => {
-            set({ confirmation: null });
-            resolve(confirmed);
-          },
-        },
-      });
-    }),
 }));

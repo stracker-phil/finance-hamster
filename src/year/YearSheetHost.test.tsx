@@ -14,7 +14,7 @@ const mocked = vi.mocked(api, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ yearSheet: null, toasts: [] });
+  useStore.setState({ yearSheet: null });
   mocked.yearCloseCheck.mockResolvedValue({ blockers: [], warnings: [] });
   mocked.yearCategories.mockResolvedValue([categoryChoice()]);
 });

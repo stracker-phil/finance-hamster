@@ -1,4 +1,5 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { shownToasts } from "@burrow/ui";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import { MenuHost } from "../components/menu";
 import { createQueryClient } from "../queries/queryClient";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { addPreview } from "../test/documents";
 import { payslipsYear } from "../test/payslips";
 import { renderWithQuery } from "../test/renderWithQuery";
@@ -65,7 +67,7 @@ const showView = (name: "Categories" | "Months" | "FinanzOnline") => userEvent.c
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], addPreview: null, pdfCovers: [], menu: null, yearSheet: null });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", addPreview: null, menu: null, yearSheet: null });
   mocked.yearPage.mockRejectedValue({ kind: "not_found", message: "No tax year", code: null });
   mocked.documentAddChoose.mockResolvedValue(null);
   mocked.yearAnswer.mockResolvedValue(null);
@@ -155,7 +157,7 @@ describe("YearPage", () => {
       renderWithQuery(<YearPage year={2026} />);
 
       expect(await screen.findByText("No tax year 2026")).toBeTruthy();
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("asks for the page with the header filter as the query", async () => {
@@ -215,7 +217,7 @@ describe("YearPage", () => {
 
       await userEvent.type(screen.getByRole("textbox", { name: "Days worked from home" }), "x{Enter}");
 
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Enter a number"]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Enter a number"]));
     });
   });
 
@@ -624,7 +626,7 @@ describe("YearPage", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "BMF Pendlerrechner" }));
 
-        await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Cannot open the browser"]));
+        await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Cannot open the browser"]));
       });
 
       it("shows no link button for an item without a link", async () => {
@@ -974,7 +976,7 @@ describe("YearPage", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "BMF Pendlerrechner" }));
 
-        await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Cannot open the browser"]));
+        await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Cannot open the browser"]));
       });
 
       it("shows no link button for an item without a link", async () => {
@@ -1024,7 +1026,7 @@ describe("YearPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Copy 1228,40 for KZ 720" }));
 
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith("1228,40");
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Copied 1228,40 for KZ 720"]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Copied 1228,40 for KZ 720"]));
     });
 
     it("shows the total on the copy button while the clipboard gets the plain number", async () => {
@@ -1035,7 +1037,7 @@ describe("YearPage", () => {
       await userEvent.click(button);
 
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith("4536,00");
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Copied 4536,00 for KZ 720"]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Copied 4536,00 for KZ 720"]));
     });
 
     it("reports a failed copy as an error toast", async () => {
@@ -1044,7 +1046,7 @@ describe("YearPage", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Copy 1228,40 for KZ 720" }));
 
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Clipboard unavailable"]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Clipboard unavailable"]));
     });
 
     it("offers neither Delete, Attach PDF nor an add button on its rows", async () => {
@@ -1112,7 +1114,7 @@ describe("YearPage", () => {
   describe("adding to a Kennzahl", () => {
     const amountRow = (patch: Parameters<typeof yearRow>[0] = {}) => yearRow({ id: "e1", kind: "amount", title: "Example Desk Lamp", ...patch });
     const tripRow = () => yearRow({ id: "t1", kind: "trip", title: "Linz · client workshop" });
-    const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
+    const toastMessages = () => shownToasts().map((t) => t.message);
     const group = (name: string) => within(screen.getByRole("group", { name }));
 
     beforeEach(() => {
@@ -1228,7 +1230,7 @@ describe("YearPage", () => {
         expect(mocked.yearEntryAdd).toHaveBeenCalledWith(2026, { kind: "trip", itemKey: "trips", date: "2026-11-05", km: "312", text: "Linz · client workshop" });
         await vi.waitFor(() => expect(screen.queryByRole("group", { name: "Add a trip to Business trips" })).toBeNull());
         expect(toastMessages()).toEqual(["Add trip Linz"]);
-        expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+        expect(shownToasts()[0].action?.label).toBe("Undo");
       });
 
       it("adds on Enter", async () => {
@@ -1454,7 +1456,6 @@ describe("YearPage", () => {
     const openMenu = () => userEvent.click(screen.getByRole("button", { name: "More" }));
 
     beforeEach(() => {
-      useStore.setState({ confirmation: null });
       mocked.yearCloseCheck.mockResolvedValue({ blockers: [], warnings: [] });
       mocked.yearClose.mockResolvedValue("Close Tax Year 2026");
       mocked.yearReopen.mockResolvedValue("Reopen Tax Year 2026");
@@ -1529,7 +1530,7 @@ describe("YearPage", () => {
     });
 
     const itemNames = () => screen.getAllByRole("menuitem").map((i) => i.textContent?.replace(/\d+$/, ""));
-    const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
+    const toastMessages = () => shownToasts().map((t) => t.message);
 
     describe("of an open year", () => {
       it("lists Log, Archive, Export Tax Year, Tax Rules and Close Year", async () => {
@@ -1603,25 +1604,27 @@ describe("YearPage", () => {
       it("reopens the year after the confirmation and shows the label with Undo", async () => {
         mocked.yearReopen.mockResolvedValue("Reopen Tax Year 2026");
         await showClosed();
+        mountConfirmHost();
 
         await userEvent.click(screen.getByRole("menuitem", { name: "Reopen Year…" }));
-        await vi.waitFor(() => expect(useStore.getState().confirmation?.title).toBe("Reopen Tax Year 2026?"));
+        await vi.waitFor(() => expect(openQuestion()?.title).toBe("Reopen Tax Year 2026?"));
         expect(mocked.yearReopen).not.toHaveBeenCalled();
-        useStore.getState().confirmation?.answer(true);
+        answerQuestion(true);
 
         await vi.waitFor(() => expect(toastMessages()).toEqual(["Reopen Tax Year 2026"]));
         expect(mocked.yearReopen).toHaveBeenCalledWith(2026);
-        expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+        expect(shownToasts()[0].action?.label).toBe("Undo");
       });
 
       it("reopens nothing when the confirmation is cancelled", async () => {
         await showClosed();
+        mountConfirmHost();
 
         await userEvent.click(screen.getByRole("menuitem", { name: "Reopen Year…" }));
-        await vi.waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
-        useStore.getState().confirmation?.answer(false);
+        await vi.waitFor(() => expect(openQuestion()).not.toBeNull());
+        answerQuestion(false);
 
-        await vi.waitFor(() => expect(useStore.getState().confirmation).toBeNull());
+        await vi.waitFor(() => expect(openQuestion()).toBeNull());
         expect(mocked.yearReopen).not.toHaveBeenCalled();
         expect(toastMessages()).toEqual([]);
       });
@@ -1712,7 +1715,7 @@ describe("YearPage", () => {
         expect(mocked.yearClose).toHaveBeenCalledWith(2026);
         await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         expect(toastMessages()).toEqual(["Close Tax Year 2026"]);
-        expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+        expect(shownToasts()[0].action?.label).toBe("Undo");
       });
 
       it("shows a rejection in the sheet and keeps it open", async () => {

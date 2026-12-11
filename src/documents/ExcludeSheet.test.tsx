@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ExcludeSheet } from "./ExcludeSheet";
@@ -18,7 +18,6 @@ const open = () => renderWithQuery(<ExcludeSheet documentId="doc-1" title="Demo 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [], pdfCovers: [] });
   mocked.documentStep.mockResolvedValue("Excluded Demo Cloud Ltd");
 });
 
@@ -49,7 +48,7 @@ describe("ExcludeSheet", () => {
 
     expect(mocked.documentStep).toHaveBeenCalledWith("doc-1", { kind: "exclude", reason: "Duplicate of another invoice" });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["success", "Excluded Demo Cloud Ltd"]]);
+    expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["success", "Excluded Demo Cloud Ltd"]]);
   });
 
   it("sends one exclusion when the Exclude button is double-clicked", async () => {

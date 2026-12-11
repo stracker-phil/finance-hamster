@@ -8,8 +8,8 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { DOCUMENT_LINES_KEY } from "../queries/documents";
+import { Modal } from "../components/Modal";
 import { createQueryClient } from "../queries/queryClient";
-import { useStore } from "../state/store";
 import { lineChoice } from "../test/documents";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
 import { renderWithQuery } from "../test/renderWithQuery";
@@ -33,7 +33,6 @@ const renderPicker = (year: number | null = 2026, linked: string[] = []) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ pdfCovers: [] });
   mocked.documentLineOptions.mockResolvedValue([lineChoice(), lineChoice({ id: "line-2", title: "Example Market", detail: "Business · Mon, 9 Nov · EUR 12.00", amount: "−€12.00" })]);
 });
 
@@ -87,6 +86,32 @@ describe("LinePicker", () => {
     await userEvent.keyboard("{Escape}");
 
     await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith({ hidden: false, holes: [], clickThrough: false }));
+  });
+
+  it("keeps the preview hidden under a sheet while open and closes alone on Escape, leaving the sheet", async () => {
+    function Host() {
+      const [picking, setPicking] = useState(false);
+      return (
+        <>
+          <PdfCoversProbe />
+          <Modal onClose={() => {}} labelledBy="title">
+            <h2 id="title">Sheet</h2>
+            <button onClick={() => setPicking(true)}>Link a line</button>
+            {picking &&<LinePicker documentId="doc-1" year={2026} linked={[]} onToggle={() => {}} onClose={() => setPicking(false)} />}
+          </Modal>
+        </>
+      );
+    }
+    renderWithQuery(<Host />);
+    await userEvent.click(screen.getByRole("button", { name: "Link a line" }));
+    await screen.findByRole("dialog", { name: "Link a bank line" });
+    await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith(expect.objectContaining({ hidden: true, clickThrough: true })));
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: "Link a bank line" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Sheet" })).toBeTruthy();
+    await waitFor(() => expect(mocked.pdfViewCover).toHaveBeenLastCalledWith({ hidden: true, holes: [], clickThrough: false }));
   });
 
   it("links a clicked line, checks it and stays open; clicking again unlinks it", async () => {

@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SavedInput } from "../components/SavedInput";
-import { useStore } from "../state/store";
 import { FieldError, NoteField, useFieldSave } from "./fieldSave";
 
 const fieldError = (path: string, message: string) => ({ kind: "invalid_input", message: `${path}: ${message}`, code: null, field: { path, message } });
@@ -18,13 +18,12 @@ function Form({ send, shown, onNote = () => {} }: { send: (change: string) => Pr
   );
 }
 
-const toasts = () => useStore.getState().toasts;
+const toasts = () => shownToasts();
 const typeTitle = async (text: string) => {
   await userEvent.type(screen.getByLabelText("Title"), `${text}{Enter}`);
 };
 
 beforeEach(() => {
-  useStore.setState({ toasts: [] });
 });
 
 describe("useFieldSave", () => {

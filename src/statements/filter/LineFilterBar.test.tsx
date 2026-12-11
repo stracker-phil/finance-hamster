@@ -35,7 +35,7 @@ const openFilter = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [], filter: "", scroll: 0, menu: null, lineFilter: EMPTY_FILTER });
+  useStore.setState({ route: HOME, back: [], forward: [], filter: "", scroll: 0, menu: null, lineFilter: EMPTY_FILTER });
   mocked.accountLines.mockResolvedValue(accountLines());
   mocked.listAccounts.mockResolvedValue([account(), account({ id: "acc-2", name: "Savings" })]);
   mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [] }));
@@ -285,6 +285,34 @@ describe("LineFilterBar", () => {
 
     expect(screen.queryByRole("dialog", { name: "Conditions" })).toBeNull();
     expect(screen.getByLabelText("1 condition")).toBeTruthy();
+  });
+
+  it("closes the panel on a press outside it", async () => {
+    renderList("acc-1");
+    await openFilter();
+
+    await userEvent.click(screen.getByRole("button", { name: "Only lines waiting for a decision" }));
+
+    expect(screen.queryByRole("dialog", { name: "Conditions" })).toBeNull();
+  });
+
+  it("stays open while a menu of one of its conditions is open, and closes that menu first on a press outside", async () => {
+    renderList("acc-1");
+    await openFilter();
+    await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
+    await userEvent.click(screen.getByRole("button", { name: "Field" }));
+    await screen.findByRole("menu");
+
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Date" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Conditions" })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Field" }));
+    await screen.findByRole("menu");
+    await userEvent.click(screen.getByRole("button", { name: "Only lines waiting for a decision" }));
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Conditions" })).toBeTruthy();
   });
 
   it("closes the panel with Done", async () => {

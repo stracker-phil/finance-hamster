@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { useCoversPdf } from "../../lib/pdfCover";
+import { useOverlay } from "@burrow/ui";
 import { useStore } from "../../state/store";
 import { MenuPanel } from "./MenuPanel";
 import type { Placement } from "./placement";
@@ -72,7 +72,7 @@ function OpenMenuLayer({ menu, onClose }: { menu: OpenMenu; onClose: () => void 
   const [placement] = useState(() => placementOf(menu.at));
   const [initial] = useState(() => initialRow(menu));
   useDismiss(ref, menu, onClose);
-  useCoversPdf("popover", ref);
+  useOverlay("popover", ref);
 
   // The focus goes back first, so a sheet the row opens returns it there too.
   const choose = (item: MenuItem) => {

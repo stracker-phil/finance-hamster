@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -16,7 +17,7 @@ function Probe() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "today" }, back: [], forward: [], filter: "", toasts: [], lineFilter: { open: false, conditions: [] } });
+  useStore.setState({ route: { page: "today" }, back: [], forward: [], filter: "", lineFilter: { open: false, conditions: [] } });
 });
 
 describe("useAppEvents", () => {
@@ -44,7 +45,7 @@ describe("useAppEvents", () => {
 
     render(<Probe />);
 
-    await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Unknown link"]));
+    await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Unknown link"]));
     expect(useStore.getState().route).toEqual({ page: "today" });
   });
 });

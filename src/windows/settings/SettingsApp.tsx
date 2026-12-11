@@ -4,7 +4,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { ConfirmHost } from "../../components/ConfirmSheet";
 import { Toasts } from "../../components/Toasts";
-import { TooltipHost } from "../../components/TooltipHost";
+import { TooltipHost } from "@burrow/ui";
 import { queryClient as defaultClient } from "../../queries/queryClient";
 import { useEvents } from "../../queries/useEvents";
 import { useLook } from "../../queries/useLook";

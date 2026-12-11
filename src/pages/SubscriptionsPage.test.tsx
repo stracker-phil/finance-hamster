@@ -1,4 +1,5 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { shownToasts } from "@burrow/ui";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
@@ -10,6 +11,7 @@ import { api } from "../api";
 import { createQueryClient } from "../queries/queryClient";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
+import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { endedRow, subscriptionDetail, subscriptionForm, subscriptionGroup, subscriptionRow, subscriptionsView } from "../test/subscriptions";
 import { SubscriptionsPage } from "./SubscriptionsPage";
@@ -28,7 +30,7 @@ function Routed() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: { page: "subscriptions" }, back: [visit], forward: [], filter: "", toasts: [], subscriptionSheet: null, confirmation: null, endedOpen: false, subsCategory: null });
+  useStore.setState({ route: { page: "subscriptions" }, back: [visit], forward: [], filter: "", subscriptionSheet: null, endedOpen: false, subsCategory: null });
   mocked.subscriptionsView.mockResolvedValue(subscriptionsView());
   mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail());
   mocked.subscriptionSetEnded.mockResolvedValue("Resume Old Streaming");
@@ -212,7 +214,7 @@ describe("SubscriptionsPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Resume" }));
 
       expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-9", false);
-      await waitFor(() => expect(useStore.getState().toasts.at(-1)?.message).toBe("Resume Old Streaming"));
+      await waitFor(() => expect(shownToasts().at(-1)?.message).toBe("Resume Old Streaming"));
     });
 
     it("shows the panel of an ended subscription when its row is opened", async () => {
@@ -409,10 +411,11 @@ describe("SubscriptionsPage", () => {
     describe("ending from the panel", () => {
       const endLumen = async () => {
         const { client } = renderPage(<Routed />);
+        mountConfirmHost();
         await userEvent.click(await rowButton(/Lumen AI/));
         await userEvent.click(await screen.findByRole("button", { name: "End Subscription…" }));
-        await waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
-        act(() => useStore.getState().confirmation?.answer(true));
+        await waitFor(() => expect(openQuestion()).not.toBeNull());
+        answerQuestion(true);
         await waitFor(() => expect(mocked.subscriptionSetEnded).toHaveBeenCalledWith("sub-1", true));
         mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ groups: [], ended: [endedRow({ id: "sub-1", name: "Lumen AI", letter: "L" })] }));
         mocked.subscriptionDetail.mockResolvedValue(subscriptionDetail({ next: null, ended: "Ended 31 Mar" }));

@@ -20,6 +20,7 @@ import { Segmented } from "../settings/controls";
 import { attachEvidence, deleteEntry, openEvidence } from "../year/entryActions";
 import { EmptyPage } from "./EmptyPage";
 import { t, useT } from "../i18n";
+import { toast } from "@burrow/ui";
 
 
 const ROW_ICONS = { document: FileText, line: Landmark, amount: Euro, trip: Car };
@@ -105,7 +106,7 @@ function Kennzahl({ item, year }: { item: KennzahlView; year: number }) {
   const text = useT().pages.year;
   const copy = () =>
     copyText(item.copy)
-      .then(() => useStore.getState().showToast("success", t().pages.year.copied(item.copy, item.kz)))
+      .then(() => toast("success", t().pages.year.copied(item.copy, item.kz)))
       .catch(showError);
   return (
     <section className={item.rows.length === 0 ? "kennzahl kennzahl--empty" : "kennzahl"} aria-label={`KZ ${item.kz} ${item.name}`}>

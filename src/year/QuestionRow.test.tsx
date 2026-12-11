@@ -1,11 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { useStore } from "../state/store";
 import { questionView } from "../test/year";
 import { QuestionRow } from "./QuestionRow";
 
@@ -16,7 +16,6 @@ const input = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Days 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ toasts: [] });
   mocked.yearAnswer.mockResolvedValue(null);
 });
 
@@ -97,8 +96,8 @@ describe("QuestionRow", () => {
 
     await userEvent.type(input(), "42{Enter}");
 
-    await waitFor(() => expect(useStore.getState().toasts).toHaveLength(1));
-    expect(useStore.getState().toasts[0]).toMatchObject({ kind: "success", message: "Answer Days worked from home", action: { label: "Undo" } });
+    await waitFor(() => expect(shownToasts()).toHaveLength(1));
+    expect(shownToasts()[0]).toMatchObject({ kind: "success", message: "Answer Days worked from home", action: { label: "Undo" } });
   });
 
   describe("a refused answer", () => {
@@ -116,7 +115,7 @@ describe("QuestionRow", () => {
       expect(screen.queryByText("Count whole days")).toBeNull();
       expect(input().value).toBe("400");
       expect(input().getAttribute("aria-invalid")).toBe("true");
-      expect(useStore.getState().toasts).toEqual([]);
+      expect(shownToasts()).toEqual([]);
     });
 
     it("brings the hint back once a later save succeeds", async () => {
@@ -140,7 +139,7 @@ describe("QuestionRow", () => {
 
     await userEvent.type(input(), "42{Enter}");
 
-    await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
+    await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

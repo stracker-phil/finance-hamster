@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,11 +26,11 @@ const month = (year: number, name: string) => {
   return within(found);
 };
 
-const toastMessages = () => useStore.getState().toasts.map((t) => t.message);
+const toastMessages = () => shownToasts().map((t) => t.message);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useStore.setState({ route: HOME, back: [], forward: [], toasts: [] });
+  useStore.setState({ route: HOME, back: [], forward: [] });
   mocked.payslipAdd.mockResolvedValue({ id: "ps-new", label: "Add Payslip March 2026" });
   mocked.payslipAddPdf.mockResolvedValue(null);
 });
@@ -151,7 +152,7 @@ describe("PayslipList", () => {
       expect(mocked.payslipAdd).toHaveBeenCalledWith(2026, 3);
       await vi.waitFor(() => expect(useStore.getState().route).toEqual({ page: "payslip", payslipId: "ps-new" }));
       expect(toastMessages()).toEqual(["Add Payslip March 2026"]);
-      expect(useStore.getState().toasts[0].action?.label).toBe("Undo");
+      expect(shownToasts()[0].action?.label).toBe("Undo");
     });
 
     it("reports a payslip that cannot be added as an error toast and stays on the page", async () => {
