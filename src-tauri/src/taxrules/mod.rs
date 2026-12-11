@@ -9,6 +9,7 @@ pub mod edit;
 pub mod files;
 pub mod import;
 pub mod model;
+mod reload;
 pub mod view;
 
 #[cfg(test)]

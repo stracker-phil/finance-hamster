@@ -11,7 +11,8 @@ use ts_rs::TS;
 
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
-use crate::taxrules::model::{ItemKind, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::ItemKind;
 
 pub const HIDDEN: &str = "hidden_items";
 

@@ -14,7 +14,9 @@ use crate::date;
 use crate::money::{copy_value, format_plain};
 use crate::payslips::HomeOffice;
 use crate::settings::NumberFormat;
-use crate::taxrules::model::{Item, ItemKind, QuestionType, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::{Item, ItemKind};
+use crate::taxrules::model::questions::QuestionType;
 
 pub fn question_views(
     ruleset: &Ruleset,

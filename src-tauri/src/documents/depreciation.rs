@@ -4,7 +4,8 @@
 
 use chrono::{Datelike, NaiveDate};
 
-use crate::taxrules::model::{Item, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::Item;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slice {

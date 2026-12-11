@@ -7,7 +7,7 @@ use tempfile::TempDir;
 
 use super::check::PayslipCheck;
 use super::edit::{self, PayslipAmount, PayslipEdit};
-use super::view;
+use super::{form_view, view};
 use crate::db::{Change, Db, Op, Source};
 use crate::i18n::with_lang;
 use crate::settings::{Language, NumberFormat};
@@ -150,7 +150,7 @@ fn none() -> (Option<PayslipCheck>, String) {
 }
 
 fn payout_field(db: &Db, id: &str) -> (Option<PayslipCheck>, String) {
-    let view = view::payslip_view(db, id, DOT).unwrap();
+    let view = form_view::payslip_view(db, id, DOT).unwrap();
     let field = view
         .amounts
         .into_iter()

@@ -4,7 +4,8 @@
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::model::{EstimateRule, Item, Ruleset};
+use super::model::Ruleset;
+use super::model::items::{EstimateRule, Item};
 use crate::date::{self, DateOrder};
 use crate::money::{Money, format_money, format_plain};
 use crate::settings::NumberFormat;
@@ -162,10 +163,10 @@ fn useful_life(r: &Ruleset) -> RulesGroup {
 }
 
 fn kilometergeld(r: &Ruleset, format: NumberFormat, order: DateOrder) -> RulesGroup {
-    let vehicle = |v: super::model::Vehicle| match v {
-        super::model::Vehicle::Car => crate::tr!("Car", "Auto"),
-        super::model::Vehicle::Motorbike => crate::tr!("Motorbike", "Motorrad"),
-        super::model::Vehicle::Bicycle => crate::tr!("Bicycle", "Fahrrad"),
+    let vehicle = |v: super::model::rates::Vehicle| match v {
+        super::model::rates::Vehicle::Car => crate::tr!("Car", "Auto"),
+        super::model::rates::Vehicle::Motorbike => crate::tr!("Motorbike", "Motorrad"),
+        super::model::rates::Vehicle::Bicycle => crate::tr!("Bicycle", "Fahrrad"),
     };
     let day =
         |text: &str| date::parse(text).map_or(text.to_string(), |d| date::day_month(d, order));

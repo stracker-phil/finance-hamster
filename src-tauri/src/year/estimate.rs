@@ -10,7 +10,9 @@ use crate::error::AppResult;
 use crate::payslips::{self, PayslipRow};
 use crate::settings::NumberFormat;
 use crate::taxrules::files;
-use crate::taxrules::model::{Counts, IncomeTax, ItemKind, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::{Counts, ItemKind};
+use crate::taxrules::model::rates::IncomeTax;
 
 /// The only section the Werbungskostenpauschale covers.
 const WERBUNGSKOSTEN: &str = "werbungskosten";

@@ -7,6 +7,7 @@ pub mod bank;
 pub mod check;
 pub mod commands;
 pub mod edit;
+pub mod form_view;
 pub mod guess;
 pub mod view;
 

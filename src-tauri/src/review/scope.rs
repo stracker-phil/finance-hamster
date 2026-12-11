@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 use crate::accounts::AccountRow;
 use crate::statements::line_filter::{LineFacts, LineFilter, texts};
-use crate::statements::lines::LineStatus;
+use crate::statements::line_view::LineStatus;
 use crate::statements::store::TransactionRow;
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]

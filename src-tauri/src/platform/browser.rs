@@ -75,7 +75,7 @@ mod tests {
             "https://",
         ] {
             let err = open(url).unwrap_err();
-            assert_eq!(err.kind(), ErrorKind::InvalidInput,"{url}");
+            assert_eq!(err.kind(), ErrorKind::InvalidInput, "{url}");
         }
     }
 }

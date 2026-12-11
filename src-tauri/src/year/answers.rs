@@ -7,7 +7,8 @@ use serde::Serialize;
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
 use crate::money::parse_cents;
-use crate::taxrules::model::{Question, QuestionType, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::questions::{Question, QuestionType};
 
 pub const ANSWERS: &str = "answers";
 

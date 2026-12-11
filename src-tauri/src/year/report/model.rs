@@ -12,7 +12,8 @@ use crate::error::{AppError, AppResult};
 use crate::i18n::with_lang;
 use crate::money::{format_plain, parse_cents};
 use crate::settings::{Language, NumberFormat};
-use crate::taxrules::model::{Counts, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::Counts;
 use crate::taxyears::{self, YearState};
 
 const FORMAT: NumberFormat = NumberFormat::CommaDecimal;

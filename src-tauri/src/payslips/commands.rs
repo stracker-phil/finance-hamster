@@ -8,7 +8,8 @@ use tauri_plugin_dialog::DialogExt;
 use ts_rs::TS;
 
 use super::edit::{self, PayslipEdit};
-use super::view::{self, PayslipView, PayslipsYear};
+use super::form_view::{self, PayslipView};
+use super::view::{self, PayslipsYear};
 use crate::db::Written;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
@@ -76,7 +77,7 @@ pub async fn payslips_list(
 
 #[tauri::command]
 pub async fn payslip_view(state: State<'_, AppState>, id: String) -> AppResult<PayslipView> {
-    view::payslip_view(&state.db(), &id, state.settings.get().number_format())
+    form_view::payslip_view(&state.db(), &id, state.settings.get().number_format())
 }
 
 /// A new payslip's, document's or other document's id and the label of the change.

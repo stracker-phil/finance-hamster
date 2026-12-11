@@ -7,8 +7,8 @@ use tempfile::TempDir;
 use super::check::PayslipCheck;
 use super::edit::{self, PayslipAmount, PayslipEdit};
 use super::{
-    HomeOffice, PayslipRow, guess, home_office, home_office_days, home_office_days_through,
-    payslip, payslips, view,
+    HomeOffice, PayslipRow, form_view, guess, home_office, home_office_days,
+    home_office_days_through, payslip, payslips, view,
 };
 use crate::db::{Change, Db, Op, Source};
 use crate::error::AppError;
@@ -1618,8 +1618,8 @@ mod views {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
 
-        let english = view::payslip_view(&db, &id, DOT).unwrap().month_names;
-        let german = with_lang(Language::De, || view::payslip_view(&db, &id, DOT))
+        let english = form_view::payslip_view(&db, &id, DOT).unwrap().month_names;
+        let german = with_lang(Language::De, || form_view::payslip_view(&db, &id, DOT))
             .unwrap()
             .month_names;
 
@@ -1708,10 +1708,10 @@ mod views {
         let id = add(&db, &dir, 7);
         fill(&db, &id, ["1234.56", "200", "300", "700,5", "1000"]);
 
-        let dot = view::payslip_view(&db, &id, DOT).unwrap();
-        let comma = view::payslip_view(&db, &id, COMMA).unwrap();
+        let dot = form_view::payslip_view(&db, &id, DOT).unwrap();
+        let comma = form_view::payslip_view(&db, &id, COMMA).unwrap();
 
-        let values = |v: &view::PayslipView| -> Vec<(PayslipAmount, String)> {
+        let values = |v: &form_view::PayslipView| -> Vec<(PayslipAmount, String)> {
             v.amounts
                 .iter()
                 .map(|a| (a.name, a.value.clone()))
@@ -1736,7 +1736,7 @@ mod views {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
 
-        let form = view::payslip_view(&db, &id, DOT).unwrap();
+        let form = form_view::payslip_view(&db, &id, DOT).unwrap();
 
         assert!(form.amounts.iter().all(|a| a.value.is_empty()));
         assert_eq!(
@@ -1752,9 +1752,9 @@ mod views {
         let id = add(&db, &dir, 7);
 
         edit::attach(&db, dir.path(), &id, b"%PDF first").unwrap();
-        let first = view::payslip_view(&db, &id, DOT).unwrap().pdf;
+        let first = form_view::payslip_view(&db, &id, DOT).unwrap().pdf;
         edit::attach(&db, dir.path(), &id, b"%PDF second").unwrap();
-        let second = view::payslip_view(&db, &id, DOT).unwrap().pdf;
+        let second = form_view::payslip_view(&db, &id, DOT).unwrap().pdf;
 
         assert_eq!(first, Some(file_hash(b"%PDF first")));
         assert_eq!(second, Some(file_hash(b"%PDF second")));
@@ -1769,7 +1769,7 @@ mod views {
         change(&db, &id, amount(PayslipAmount::Net, "10"));
         change(&db, &id, amount(PayslipAmount::Net, ""));
 
-        let form = view::payslip_view(&db, &id, DOT).unwrap();
+        let form = form_view::payslip_view(&db, &id, DOT).unwrap();
 
         assert_eq!(form.amounts[0].value, "0.00");
         assert_eq!(form.amounts[3].value, "");
@@ -1789,7 +1789,7 @@ mod views {
         );
         year_2026(&db, YearState::Open);
 
-        let form = view::payslip_view(&db, &id, DOT).unwrap();
+        let form = form_view::payslip_view(&db, &id, DOT).unwrap();
 
         assert_eq!(
             (
@@ -1820,7 +1820,7 @@ mod views {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
 
-        let form = with_lang(Language::De, || view::payslip_view(&db, &id, DOT)).unwrap();
+        let form = with_lang(Language::De, || form_view::payslip_view(&db, &id, DOT)).unwrap();
 
         assert_eq!(form.title, "Lohnzettel Juli 2026");
         let labels: Vec<&str> = form.amounts.iter().map(|a| a.label.as_str()).collect();
@@ -1852,7 +1852,7 @@ mod views {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
 
-        let form = view::payslip_view(&db, &id, DOT).unwrap();
+        let form = form_view::payslip_view(&db, &id, DOT).unwrap();
 
         let fields: Vec<(&str, &str)> = form
             .amounts
@@ -1891,9 +1891,13 @@ mod views {
 
         let hints: Vec<String> = ids
             .iter()
-            .map(|id| view::payslip_view(&db, id, DOT).unwrap().home_office_hint)
+            .map(|id| {
+                form_view::payslip_view(&db, id, DOT)
+                    .unwrap()
+                    .home_office_hint
+            })
             .collect();
-        let german = with_lang(Language::De, || view::payslip_view(&db, &ids[2], DOT))
+        let german = with_lang(Language::De, || form_view::payslip_view(&db, &ids[2], DOT))
             .unwrap()
             .home_office_hint;
 
@@ -1919,8 +1923,8 @@ mod views {
         let later = add(&db, &dir, 6);
         change(&db, &later, days("9"));
 
-        let english = view::payslip_view(&db, &early, DOT).unwrap();
-        let german = with_lang(Language::De, || view::payslip_view(&db, &early, DOT)).unwrap();
+        let english = form_view::payslip_view(&db, &early, DOT).unwrap();
+        let german = with_lang(Language::De, || form_view::payslip_view(&db, &early, DOT)).unwrap();
 
         assert_eq!(
             english.home_office_hint,
@@ -1936,13 +1940,13 @@ mod views {
     fn an_unknown_payslip_has_no_form() {
         let (_dir, db) = open();
 
-        let err = view::payslip_view(&db, "missing", DOT).unwrap_err();
+        let err = form_view::payslip_view(&db, "missing", DOT).unwrap_err();
 
         assert!(matches!(err, AppError::NotFound(_)), "{err:?}");
     }
 
     fn placeholders(db: &Db, id: &str) -> Vec<String> {
-        view::payslip_view(db, id, DOT)
+        form_view::payslip_view(db, id, DOT)
             .unwrap()
             .amounts
             .into_iter()
@@ -1951,7 +1955,7 @@ mod views {
     }
 
     fn placeholder_of(db: &Db, id: &str, name: PayslipAmount) -> String {
-        view::payslip_view(db, id, DOT)
+        form_view::payslip_view(db, id, DOT)
             .unwrap()
             .amounts
             .into_iter()
@@ -1989,7 +1993,7 @@ mod views {
         let id = add(&db, &dir, 7);
         fill(&db, &id, ["3000", "500", "400", "", ""]);
 
-        let form = view::payslip_view(&db, &id, COMMA).unwrap();
+        let form = form_view::payslip_view(&db, &id, COMMA).unwrap();
 
         assert_eq!(form.amounts[3].placeholder, "2.100,00");
     }
@@ -2124,7 +2128,7 @@ mod views {
         let id = add(&db, &dir, 7);
         fill(&db, &id, ["3000", "500", "400", "", ""]);
 
-        let value = serde_json::to_value(view::payslip_view(&db, &id, DOT).unwrap()).unwrap();
+        let value = serde_json::to_value(form_view::payslip_view(&db, &id, DOT).unwrap()).unwrap();
 
         assert_eq!(
             value["amounts"][3],
@@ -2147,7 +2151,7 @@ mod views {
     }
 
     fn checks(db: &Db, id: &str) -> Vec<(PayslipAmount, Option<PayslipCheck>, String)> {
-        view::payslip_view(db, id, DOT)
+        form_view::payslip_view(db, id, DOT)
             .unwrap()
             .amounts
             .into_iter()
@@ -2296,7 +2300,8 @@ mod views {
         add_in(&db, &dir, 2026, 2, ["3450", "504", "400"]);
         let march = add_in(&db, &dir, 2026, 3, ["3450", "540", "400"]);
 
-        let value = serde_json::to_value(view::payslip_view(&db, &march, DOT).unwrap()).unwrap();
+        let value =
+            serde_json::to_value(form_view::payslip_view(&db, &march, DOT).unwrap()).unwrap();
 
         assert_eq!(value["amounts"][1]["check"], json!("odd"));
         assert_eq!(
@@ -2311,7 +2316,7 @@ mod views {
         let (dir, db) = open();
         let id = add(&db, &dir, 7);
 
-        let value = serde_json::to_value(view::payslip_view(&db, &id, DOT).unwrap()).unwrap();
+        let value = serde_json::to_value(form_view::payslip_view(&db, &id, DOT).unwrap()).unwrap();
 
         let mut keys: Vec<&str> = value
             .as_object()
@@ -3071,7 +3076,7 @@ mod annual_payslip {
     mod form {
         use super::*;
 
-        fn hints(form: &view::PayslipView) -> Vec<&str> {
+        fn hints(form: &form_view::PayslipView) -> Vec<&str> {
             form.amounts.iter().map(|a| a.hint.as_str()).collect()
         }
 
@@ -3080,7 +3085,7 @@ mod annual_payslip {
             let (dir, db) = open();
             let id = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
 
-            let form = view::payslip_view(&db, &id, DOT).unwrap();
+            let form = form_view::payslip_view(&db, &id, DOT).unwrap();
 
             assert_eq!(form.title, "Annual payslip (L16) 2025");
             assert_eq!(
@@ -3104,7 +3109,7 @@ mod annual_payslip {
             let (dir, db) = open();
             let id = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
 
-            let form = with_lang(Language::De, || view::payslip_view(&db, &id, DOT)).unwrap();
+            let form = with_lang(Language::De, || form_view::payslip_view(&db, &id, DOT)).unwrap();
 
             assert_eq!(form.title, "Jahreslohnzettel (L16) 2025");
             assert_eq!(
@@ -3132,8 +3137,9 @@ mod annual_payslip {
                 (&march, "This month", "Dieser Monat"),
                 (&l16, "This year", "Dieses Jahr"),
             ] {
-                let form = view::payslip_view(&db, id, DOT).unwrap();
-                let form_de = with_lang(Language::De, || view::payslip_view(&db, id, DOT)).unwrap();
+                let form = form_view::payslip_view(&db, id, DOT).unwrap();
+                let form_de =
+                    with_lang(Language::De, || form_view::payslip_view(&db, id, DOT)).unwrap();
                 assert_eq!(form.heading, english);
                 assert_eq!(form_de.heading, german);
             }
@@ -3145,7 +3151,7 @@ mod annual_payslip {
             let id = typed(&db, &dir, 2025, 3, ["3000", "500", "400"]);
             typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
 
-            let form = view::payslip_view(&db, &id, DOT).unwrap();
+            let form = form_view::payslip_view(&db, &id, DOT).unwrap();
 
             assert_eq!(form.title, "Payslip March 2025");
             assert_eq!(hints(&form)[0], "“Brutto”");
@@ -3158,7 +3164,7 @@ mod annual_payslip {
             let march = typed(&db, &dir, 2025, 3, ["3000", "500", "400"]);
 
             let names = |id: &str| -> Vec<PayslipAmount> {
-                view::payslip_view(&db, id, DOT)
+                form_view::payslip_view(&db, id, DOT)
                     .unwrap()
                     .amounts
                     .into_iter()
@@ -3193,7 +3199,7 @@ mod annual_payslip {
             let id = typed(&db, &dir, 2025, 13, ["36100", "6000", "4700"]);
 
             let checks: Vec<(PayslipAmount, Option<PayslipCheck>, String)> =
-                view::payslip_view(&db, &id, DOT)
+                form_view::payslip_view(&db, &id, DOT)
                     .unwrap()
                     .amounts
                     .into_iter()
@@ -3230,7 +3236,7 @@ mod annual_payslip {
             }
             let id = typed(&db, &dir, 2025, 13, ["36000", "6000", "4800"]);
 
-            let form = view::payslip_view(&db, &id, DOT).unwrap();
+            let form = form_view::payslip_view(&db, &id, DOT).unwrap();
 
             assert!(
                 form.amounts
@@ -3248,7 +3254,7 @@ mod annual_payslip {
             let january = typed(&db, &dir, 2026, 1, ["3450", "504", "400"]);
 
             let checks: Vec<(Option<PayslipCheck>, String)> =
-                view::payslip_view(&db, &january, DOT)
+                form_view::payslip_view(&db, &january, DOT)
                     .unwrap()
                     .amounts
                     .into_iter()

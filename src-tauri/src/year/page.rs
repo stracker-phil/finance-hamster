@@ -15,7 +15,8 @@ use crate::error::{AppError, AppResult};
 use crate::money::parse_cents;
 use crate::payslips;
 use crate::settings::NumberFormat;
-use crate::taxrules::model::{Counts, Item, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::{Counts, Item};
 use crate::taxyears::{self, YearState};
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]

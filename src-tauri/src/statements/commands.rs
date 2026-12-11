@@ -188,7 +188,7 @@ pub fn dropped(app: &AppHandle, paths: Vec<PathBuf>) {
             let statement = picked::read(&path, picked::MAX_PDF_BYTES)
                 .is_ok_and(|bytes| super::is_statement(&bytes));
             if !statement {
-                crate::documents::commands::offer(&app, &path);
+                crate::documents::add_commands::offer(&app, &path);
                 continue;
             }
             let payload = match prepare(&app, &path) {

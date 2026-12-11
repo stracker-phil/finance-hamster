@@ -19,7 +19,8 @@ use crate::money::{Money, format_money};
 use crate::rules;
 use crate::settings::NumberFormat;
 use crate::statements::store::{self as statements, TransactionRow};
-use crate::taxrules::model::{Item, ItemKind, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::{Item, ItemKind};
 
 pub fn eur(cents: i64, format: NumberFormat) -> String {
     format_money(&Money::eur(cents), format)

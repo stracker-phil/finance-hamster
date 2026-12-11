@@ -1,6 +1,7 @@
 use super::import_tests::{october, open_with_accounts, open_with_accounts_and_year};
 use super::line_filter::{AmountOp, DateOp, Direction, LineCondition, LineFilter};
-use super::lines::{AccountLines, FilterChoice, LineStatus, LineView, LinesSummary, account_lines};
+use super::line_view::{LineStatus, LineView};
+use super::lines::{AccountLines, FilterChoice, LinesSummary, account_lines};
 use super::view_tests::{day, import_statement, seeded};
 use crate::date::DateOrder;
 use crate::db::{Change, Db, Op, Source};

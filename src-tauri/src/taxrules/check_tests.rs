@@ -3,7 +3,8 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use super::check::read;
-use super::model::{Counts, Evidence, ItemKind, Ruleset};
+use super::model::Ruleset;
+use super::model::items::{Counts, Evidence, ItemKind};
 use crate::test_support::rules::{minimal_rules, set};
 
 const SEED: &str = include_str!("../../resources/rules/rules-2026.json");

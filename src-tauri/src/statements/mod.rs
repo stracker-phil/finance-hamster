@@ -9,6 +9,7 @@ mod deciding;
 pub mod documents;
 pub mod import;
 pub mod line_filter;
+pub mod line_view;
 pub mod lines;
 pub mod parse;
 pub mod preview;

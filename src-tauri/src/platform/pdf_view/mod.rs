@@ -3,21 +3,24 @@
 //! JavaScript. Overlays the page draws above it cut holes into it (ADR 0057). Every change runs on the main
 //! thread inside `with_webview`.
 
+mod frame;
+mod views;
+
 use std::cell::RefCell;
 use std::path::PathBuf;
 
 use objc2::rc::Retained;
-use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
-use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSResponder, NSView, NSWindowOrderingMode};
-use objc2_core_graphics::CGMutablePath;
-use objc2_foundation::{NSPoint, NSRect, NSSize, NSURL};
-use objc2_pdf_kit::{PDFDisplayMode, PDFDocument, PDFView, PDFViewDelegate};
-use objc2_quartz_core::{CAShapeLayer, kCAFillRuleEvenOdd};
+use objc2::runtime::ProtocolObject;
+use objc2::{AnyThread, DefinedClass, MainThreadMarker};
+use objc2_app_kit::{NSView, NSWindowOrderingMode};
+use objc2_foundation::NSRect;
+use objc2_pdf_kit::{PDFDisplayMode, PDFDocument, PDFView};
 use serde::Deserialize;
 use tauri::WebviewWindow;
 use ts_rs::TS;
 
+use self::frame::{cut_out, keep_zoom, native_frame};
+use self::views::{LinkBlocker, PassThrough, PreviewView};
 use crate::error::{AppError, AppResult};
 use crate::platform::pdf::file_url;
 
@@ -58,124 +61,6 @@ pub enum Change {
     Hide,
     Cover(Covers),
 }
-
-define_class!(
-    /// Answers PDFView's link clicks by doing nothing, so the preview never navigates or opens a URL.
-    #[unsafe(super(NSObject))]
-    #[thread_kind = MainThreadOnly]
-    struct LinkBlocker;
-
-    unsafe impl NSObjectProtocol for LinkBlocker {}
-
-    unsafe impl PDFViewDelegate for LinkBlocker {
-        #[unsafe(method(PDFViewWillClickOnLink:withURL:))]
-        fn will_click_on_link(&self, _sender: &PDFView, _url: &NSURL) {}
-    }
-);
-
-impl LinkBlocker {
-    fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        // SAFETY: `init` on a fresh NSObject subclass without ivars.
-        unsafe { msg_send![Self::alloc(mtm), init] }
-    }
-}
-
-/// Where clicks pass through the view to the page, in the coordinates of the view's superview.
-#[derive(Default)]
-struct PassThrough {
-    holes: Vec<NSRect>,
-    click_through: bool,
-}
-
-fn contains(rect: NSRect, point: NSPoint) -> bool {
-    point.x >= rect.origin.x
-        && point.x < rect.origin.x + rect.size.width
-        && point.y >= rect.origin.y
-        && point.y < rect.origin.y + rect.size.height
-}
-
-define_class!(
-    /// A PDFView that hands clicks to the page where an overlay sits above it.
-    #[unsafe(super(PDFView, NSView, NSResponder, NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[ivars = RefCell<PassThrough>]
-    struct PreviewView;
-
-    unsafe impl NSObjectProtocol for PreviewView {}
-
-    impl PreviewView {
-        /// `point` is in the superview's coordinates; None lets the view below, the webview, take it.
-        #[unsafe(method_id(hitTest:))]
-        fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
-            let passes = {
-                let through = self.ivars().borrow();
-                through.click_through || through.holes.iter().any(|&hole| contains(hole, point))
-            };
-            if passes {
-                None
-            } else {
-                // SAFETY: NSView's own hit test with the same argument.
-                unsafe { msg_send![super(self), hitTest: point] }
-            }
-        }
-
-        /// Esc and the page's letter keys (`useStepKeys`, `useWindowKeys`) belong to the page, so they go to the
-        /// webview below with the focus; arrows stay with the PDF.
-        #[unsafe(method(keyDown:))]
-        fn key_down(&self, event: &NSEvent) {
-            if is_page_key(event)
-                && let Some(webview) = view_below(self)
-            {
-                if let Some(window) = self.window() {
-                    window.makeFirstResponder(Some(&webview));
-                }
-                // SAFETY: the webview's keyDown: (an NSResponder) with the event AppKit handed this view.
-                unsafe { msg_send![&*webview, keyDown: event] }
-            } else {
-                // SAFETY: PDFView's own keyDown: with the same event.
-                unsafe { msg_send![super(self), keyDown: event] }
-            }
-        }
-    }
-);
-
-/// Carbon's `kVK_Escape`.
-const ESCAPE_KEY_CODE: u16 = 53;
-
-/// Single letters the page binds, typed without a modifier.
-const PAGE_LETTERS: [&str; 6] = ["h", "j", "k", "l", "n", "p"];
-
-fn is_page_key(event: &NSEvent) -> bool {
-    if event.keyCode() == ESCAPE_KEY_CODE {
-        return true;
-    }
-    let modifiers = NSEventModifierFlags::Shift
-        | NSEventModifierFlags::Control
-        | NSEventModifierFlags::Option
-        | NSEventModifierFlags::Command;
-    if event.modifierFlags().intersects(modifiers) {
-        return false;
-    }
-    event
-        .charactersIgnoringModifiers()
-        .is_some_and(|typed| PAGE_LETTERS.contains(&typed.to_string().as_str()))
-}
-
-/// The sibling the view is placed right above: the webview.
-fn view_below(view: &NSView) -> Option<Retained<NSView>> {
-    let siblings = superview(view)?.subviews();
-    let at = siblings.iter().position(|v| std::ptr::eq(&*v, view))?;
-    at.checked_sub(1).map(|below| siblings.objectAtIndex(below))
-}
-
-impl PreviewView {
-    fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(RefCell::new(PassThrough::default()));
-        // SAFETY: PDFView's designated initializer on a fresh instance.
-        unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] }
-    }
-}
-
 /// The view and its delegate, which PDFView holds only weakly.
 struct NativeView {
     view: Retained<PreviewView>,
@@ -289,78 +174,10 @@ impl Preview {
         };
     }
 }
-
-/// A pinch zooms without turning auto scale off, so the next frame change, even to the same size, would snap the
-/// page back to fit; once zoomed, the view keeps its scale until the next document. A fresh document and a view
-/// without a frame have no fit to compare with yet, so their scale only looks zoomed.
-fn keep_zoom(view: &PDFView) {
-    let size = view.frame().size;
-    if size.width < 1.0 || size.height < 1.0 {
-        return;
-    }
-    // SAFETY: getters and a setter, called on the main thread.
-    unsafe {
-        if view.autoScales() && (view.scaleFactor() - view.scaleFactorForSizeToFit()).abs() > 0.001
-        {
-            view.setAutoScales(false);
-        }
-    }
-}
-
-/// Masks the view so it draws nothing inside `holes`: rounded boxes in superview coordinates; no holes, no mask.
-fn cut_out(view: &NSView, holes: &[(NSRect, f64)]) {
-    let Some(layer) = view.layer() else {
-        return;
-    };
-    let Some(parent) = superview(view) else {
-        return;
-    };
-    if holes.is_empty() {
-        // SAFETY: removing the mask on the main thread.
-        unsafe { layer.setMask(None) };
-        return;
-    }
-    let path = CGMutablePath::new();
-    // SAFETY: shapes added to a fresh path without a transform; each radius fits its box.
-    unsafe {
-        CGMutablePath::add_rect(Some(&path), std::ptr::null(), view.bounds());
-        for &(hole, radius) in holes {
-            let local = view.convertRect_fromView(hole, Some(&parent));
-            let radius = radius
-                .min(local.size.width / 2.0)
-                .min(local.size.height / 2.0);
-            CGMutablePath::add_rounded_rect(Some(&path), std::ptr::null(), local, radius, radius);
-        }
-    }
-    let mask = CAShapeLayer::new();
-    mask.setFrame(view.bounds());
-    mask.setPath(Some(&path));
-    // SAFETY: a static string constant of QuartzCore.
-    mask.setFillRule(unsafe { kCAFillRuleEvenOdd });
-    // SAFETY: a fresh layer as the view's mask, on the main thread.
-    unsafe { layer.setMask(Some(&mask)) };
-}
-
 fn superview(view: &NSView) -> Option<Retained<NSView>> {
     // SAFETY: a getter, called on the main thread.
     unsafe { view.superview() }
 }
-
-/// A box of the page in the coordinates of the webview's superview, which may count from the bottom.
-fn native_frame(webview: &NSView, frame: Frame) -> NSRect {
-    let outer = webview.frame();
-    let flipped = superview(webview).is_some_and(|parent| parent.isFlipped());
-    let y = if flipped {
-        outer.origin.y + frame.y
-    } else {
-        outer.origin.y + outer.size.height - frame.y - frame.height
-    };
-    NSRect::new(
-        NSPoint::new(outer.origin.x + frame.x, y),
-        NSSize::new(frame.width, frame.height),
-    )
-}
-
 fn on_main(
     window: &WebviewWindow,
     f: impl FnOnce(&tauri::webview::PlatformWebview) + Send + 'static,

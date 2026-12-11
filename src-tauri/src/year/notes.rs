@@ -6,7 +6,8 @@ use std::collections::HashMap;
 
 use crate::money::{Money, format_money};
 use crate::settings::NumberFormat;
-use crate::taxrules::model::{EstimateRule, Item, Question};
+use crate::taxrules::model::items::{EstimateRule, Item};
+use crate::taxrules::model::questions::Question;
 
 /// `Telearbeitstage` from `Telearbeitstage (Homeoffice days)`: the label before any explanation.
 fn short(label: &str) -> &str {

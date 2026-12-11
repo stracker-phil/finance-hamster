@@ -14,7 +14,8 @@ use crate::documents::files;
 use crate::error::{AppError, AppResult};
 use crate::money::parse_cents;
 use crate::statements::import::slug;
-use crate::taxrules::model::{ItemKind, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::ItemKind;
 
 pub const ENTRIES: &str = "entries";
 

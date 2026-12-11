@@ -13,7 +13,8 @@ use crate::rules::store::{self as decisions, Action, DecisionRow};
 use crate::settings::NumberFormat;
 use crate::statements::store as statements;
 use crate::subscriptions::{self, store::SubscriptionRow};
-use crate::taxrules::model::{Evidence, Ruleset};
+use crate::taxrules::model::Ruleset;
+use crate::taxrules::model::items::Evidence;
 
 /// Amounts count for the whole year; trips sit in their month at the rate valid on their date.
 pub(super) fn entry_rows(

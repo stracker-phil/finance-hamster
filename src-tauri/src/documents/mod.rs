@@ -2,6 +2,7 @@
 //! items to choose from; linked bank lines are the amount paid.
 
 pub mod add;
+pub mod add_commands;
 pub mod amounts;
 pub mod commands;
 pub mod depreciation;
@@ -10,6 +11,8 @@ pub mod edit;
 pub mod files;
 pub mod guess;
 pub mod history;
+pub mod history_commands;
+mod history_entries;
 pub mod lifecycle;
 pub mod links;
 pub mod list;

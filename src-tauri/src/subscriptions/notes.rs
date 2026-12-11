@@ -98,8 +98,8 @@ pub fn pieces(text: &str) -> Vec<NotePiece> {
 #[cfg(test)]
 mod tests {
     use super::super::store::{Reminder, SubscriptionRow};
-    use crate::error::ErrorKind;
     use super::*;
+    use crate::error::ErrorKind;
     use serde_json::json;
 
     fn piece(text: &str, link: bool) -> NotePiece {
