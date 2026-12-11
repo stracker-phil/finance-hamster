@@ -10,7 +10,7 @@ Agents and scripts must check the running debug app without stealing focus or cl
 
 ## Decision
 
-Debug-only hooks (`dev.rs`/`dev/`): `HAMSTER_WINDOW_FRAME`, `HAMSTER_BACKGROUND=1`, `eval` over the socket (`@<label>` targets a window), the zustand store on `window.hamster` with `VITE_DEV_HOOKS=1`. Scripts: `scripts/dev/launch.sh`, `js.sh`, `screenshot.sh`, `e2e.sh`. Never AppleScript clicks, never `open`.
+Debug-only hooks (Burrow's `burrow_tauri::dev` with the `HAMSTER` prefix, plus `dev/` for painting while covered and `HAMSTER_NOTIFICATIONS`): `HAMSTER_WINDOW_FRAME`, `HAMSTER_BACKGROUND=1`, `eval` over the socket (`@<label>` targets a window), the zustand store on `window.hamster` with `VITE_DEV_HOOKS=1`. Scripts: `scripts/dev/launch.sh`, `js.sh`, `screenshot.sh`, `e2e.sh`. Never AppleScript clicks, never `open`.
 
 - Rejected: AppleScript UI scripting.
 

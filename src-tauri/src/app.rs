@@ -3,7 +3,6 @@ use std::sync::atomic::{AtomicI32, Ordering};
 
 use chrono::Datelike;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
-use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
 use crate::cli::LogLevel;
 use crate::events::{DAY_CHANGED_EVENT, DROP_HOVER_EVENT};
@@ -12,8 +11,6 @@ use crate::ipc::IpcMessage;
 use crate::state::AppState;
 use crate::{ipc, launch, remote, window};
 use burrow_core::lock::MutexExt;
-
-const MAX_LOG_BYTES: u128 = 5 * 1024 * 1024;
 
 /// Tells the page whether the files dragged over the window could be dropped, so the drop zone lights up.
 fn drop_hover(app: &AppHandle, droppable: bool) {
@@ -28,17 +25,14 @@ fn is_pdf(path: &Path) -> bool {
 }
 
 pub fn start(socket: PathBuf, initial: IpcMessage, log_level: LogLevel, hidden: bool) {
-    // The log plugin would create its folder with default modes.
-    if let Err(e) = burrow_core::fs::create_private_dir(&crate::log_dir()) {
-        eprintln!("Cannot create the log folder: {e}");
-    }
     tauri::Builder::default()
         .manage(crate::integrity::LastCheck::default())
         .manage(LastDay::default())
         .manage(crate::links::Here::default())
         .manage(crate::preview::Prepared::default())
-        .plugin(log_plugin())
-        .plugin(init_logging(log_level))
+        .plugin(burrow_tauri::log::private_log_dir())
+        .plugin(burrow_tauri::log::log_plugin())
+        .plugin(burrow_tauri::log::init_logging(log_level.into()))
         .plugin(burrow_tauri::log::after_logging(|app| {
             open_profile(app);
             Ok(())
@@ -137,34 +131,6 @@ fn take_initial(app: &AppHandle, initial: IpcMessage) {
             launch::queue(&app, IpcMessage::Error { message: e.message });
         }
     });
-}
-
-fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
-    tauri_plugin_log::Builder::new()
-        .targets([
-            Target::new(TargetKind::Stdout),
-            Target::new(TargetKind::LogDir { file_name: None }),
-        ])
-        .rotation_strategy(RotationStrategy::KeepSome(3))
-        .max_file_size(MAX_LOG_BYTES)
-        .timezone_strategy(TimezoneStrategy::UseLocal)
-        // The dispatch caps every later `log::set_max_level`, so it lets everything through; `init_logging`
-        // sets the effective level.
-        .level(log::LevelFilter::Trace)
-        .level_for("tao", log::LevelFilter::Warn)
-        .level_for("wry", log::LevelFilter::Warn)
-        .level_for("tauri_runtime_wry", log::LevelFilter::Info)
-        .build()
-}
-
-/// Runs after `log_plugin`'s setup, which raises the max level to `Trace`, and applies the effective level.
-fn init_logging(level: LogLevel) -> tauri::plugin::TauriPlugin<tauri::Wry> {
-    tauri::plugin::Builder::new("log-level")
-        .setup(move |_, _| {
-            log::set_max_level(level.into());
-            Ok(())
-        })
-        .build()
 }
 
 /// Opens the profile once the log plugins are set up, so what it logs while opening reaches the log.
@@ -288,11 +254,9 @@ fn apply_dev_frame(app: &tauri::App) {
         return;
     };
     crate::dev::keep_painting_when_covered(&window);
-    let Some((x, y, w, h)) = crate::dev::window_frame() else {
-        return;
-    };
-    let _ = window.set_position(tauri::LogicalPosition::new(x, y));
-    let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    if let Some(frame) = burrow_tauri::dev::window_frame(crate::dev::PREFIX) {
+        burrow_tauri::dev::place(&window, frame);
+    }
 }
 
 /// Without the socket the app still runs, only without single-instance handoff.

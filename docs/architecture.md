@@ -45,9 +45,12 @@ These rules hold everywhere in the code. Keep them when you change things.
   holds the lock (`profiles::cli::answer_alone`), and refuses while another process holds it.
   The socket serves at most 32 connections at once; a malformed line is logged by its kind only, text from
   another process or the page is capped and escaped first (`burrow_core::log_text::sanitize_log_text`).
-- The log folder (`lib.rs` `log_dir`) is made private before the log plugin starts. Log lines carry kinds,
-  ids and counts, never a path, a title or a value (ADR 0119); the profile opens after the log plugins
-  (`app::open_profile`).
+- Logging is Burrow's three plugins, registered first in `app::start`: `burrow_tauri::log::private_log_dir`
+  makes `~/Library/Logs/<identifier>/` 0700 and `<app name>.log` 0600 before the file opens,
+  `log_plugin` writes stdout and that file (5 MB, rotated to `<app name>.1.log` … `.3.log`, each 0600),
+  `init_logging` applies the level from Settings. Log lines carry kinds, ids and counts, never a path, a
+  title or a value (ADR 0119); the profile opens after the log plugins (`burrow_tauri::log::after_logging`,
+  `app::open_profile`). Help → Open Log Folder opens the same `app_log_dir`.
 - The app works in one profile at a time (ADR 0061). `profiles::open` picks it at launch and
   `profiles::switch::prepare` readies it (demo data in debug builds, built-in rules, the current tax year).
   Commands take the open profile's database once (`AppState::db`, which knows its `dir`), so a row and its PDF
@@ -179,7 +182,7 @@ Rust (`src-tauri/src/`):
 | `window/` | showing and hiding windows; `settings.rs` opens Settings at a page |
 | `error.rs`, `events.rs`, `state.rs`, `handlers.rs` | `AppError` (with `From<SaveError>` in English and German), event names, managed state, the command list (with `backup_included`, `tmutil` through `Run` with a timeout, and `data_folder` shown through `burrow_core::paths::tilde`) |
 | `store/` | `mod.rs`: `write_private_file` (0600 through `burrow_core::fs::write_atomic`, its folder made private with `create_private_dir`; every PDF the app keeps goes through it), `write_file_atomically` (the same without touching the folder, for the export into a folder of the owner's); JSON files are `burrow_core::json_file::JsonFile` (broken ones moved aside as `.corrupt`); `picked.rs`: a file the owner picks or drops, read only when it is a regular file under its cap (50 MB PDF, 1 MB rules) |
-| `dev/` | debug-only hooks: window frame, background launches, `eval` |
+| `dev/` | debug-only hooks beside Burrow's `burrow_tauri::dev` (window frame, background launches, `eval`, all under the `HAMSTER` prefix): painting while covered, pretended notification settings |
 | `test_support/` | fixtures for tests; `statements.rs` builds synthetic statements in the Digitales Banking layout (fixtures, demo data, the debug build's sample document); `demo/` seeds the debug build's made-up data on its first launch (`SEEDERS`; the demo rules decide some lines; `demo/documents.rs` adds three invented invoices; `demo/statements.rs` imports a year of statements through the real pipeline, Household missing February) and `reset` backs `hamster dev seed --yes`; `rates.rs` (`FIXTURE`, the one ECB rates CSV every test that installs rates uses) |
 | `../tests/no_network.rs` | no network crate but ureq (the ECB rates) in `Cargo.toml` or the resolved dependency tree, through `burrow_core::no_network` (ADR 0117) |
 

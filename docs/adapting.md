@@ -21,9 +21,9 @@ moves the date forward when its plan is done.
 | URL scheme | `finance-hamster://` | `finance-hamster-debug://` | `src-tauri/macos/links.plist` and `links-debug.plist`, `links::SCHEME` (`lib.rs` tests compare them) |
 | Socket and lock | `hamster.sock`, `hamster.lock` in the config dir | its own | `lib.rs`, `instance.rs`, `scripts/dev/js.sh` |
 | Config dir | `~/Library/Application Support/<identifier>/`, each profile's data in `profiles/<id>/` | its own | `lib.rs` `config_dir()`, `profiles::dir()` |
-| Logs | `~/Library/Logs/<identifier>/` | its own | Tauri `app_log_dir` |
+| Logs | `~/Library/Logs/<identifier>/<productName>.log`, rotated to `.1.log` … `.3.log` | its own | Tauri `app_log_dir`, `burrow_tauri::log` |
 | Signing | `HAMSTER_SIGN_IDENTITY`, else Apple Development, else `Hamster Local Signing` | same | `scripts/sign-app.sh` |
-| Env vars | `HAMSTER_SIGN_IDENTITY` | adds `HAMSTER_WINDOW_FRAME`, `HAMSTER_BACKGROUND`, `HAMSTER_NOTIFICATIONS`, `HAMSTER_DEV_TERMINAL` | `src-tauri/src/dev/`, `scripts/dev/`; `HAMSTER_REAL_FIXTURES` in `src-tauri/tests/` |
+| Env vars | `HAMSTER_SIGN_IDENTITY` | adds `HAMSTER_WINDOW_FRAME`, `HAMSTER_BACKGROUND`, `HAMSTER_NOTIFICATIONS`, `HAMSTER_DEV_TERMINAL` | `src-tauri/src/dev/` `PREFIX` (Burrow's `burrow_tauri::dev` reads the first two), `scripts/dev/`; `HAMSTER_REAL_FIXTURES` in `src-tauri/tests/` |
 | Dev store | — | `window.hamster` (`VITE_DEV_HOOKS=1`) | `src/main.tsx` |
 | Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
 | UI languages | English, German (de-DE, du) | same | `settings::Language`, `src-tauri/src/i18n.rs`, `src/i18n/` (ADR 0050); a third language is a new enum value plus one text per call site and catalog key |
