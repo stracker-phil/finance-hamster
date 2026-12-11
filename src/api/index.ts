@@ -185,7 +185,9 @@ export const api = {
   /** Opens `url`, a link in the subscription's notes, in the browser. */
   subscriptionOpenLink: (id: string, url: string) => invoke<void>("subscription_open_link", { id, url }),
   subscriptionPlanEnds: (start: string) => invoke<string | null>("subscription_plan_ends", { start }),
-  pdfViewShow: (source: PdfSource, frame: Frame) => invoke<void>("pdf_view_show", { source, frame }),
+  /** Finds and checks the PDF; the token places it with `pdfViewShow`. */
+  pdfViewPrepare: (source: PdfSource) => invoke<number>("pdf_view_prepare", { source }),
+  pdfViewShow: (token: number, frame: Frame) => invoke<void>("pdf_view_show", { token, frame }),
   pdfViewMove: (frame: Frame) => invoke<void>("pdf_view_move", { frame }),
   pdfViewHide: () => invoke<void>("pdf_view_hide"),
   pdfViewCover: (covers: Covers) => invoke<void>("pdf_view_cover", { covers }),

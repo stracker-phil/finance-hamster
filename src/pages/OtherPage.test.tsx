@@ -44,7 +44,7 @@ describe("OtherPage", () => {
     expect(title().value).toBe("Demo Lease");
     expect(date().value).toBe("2026-11-10");
     expect(note().value).toBe("Signed copy");
-    await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "other", id: "other-1" }, expect.anything()));
+    await vi.waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "other", id: "other-1" }));
   });
 
   it("shows an empty date for a document without one", async () => {
@@ -272,6 +272,6 @@ describe("OtherPage", () => {
     renderWithQuery(<OtherPage otherId="other-1" />);
 
     expect(within(screen.getByRole("complementary", { name: "Document" })).queryByLabelText("Title")).toBeNull();
-    expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "other", id: "other-1" }, expect.anything());
+    expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "other", id: "other-1" });
   });
 });

@@ -7,13 +7,35 @@ pub mod scheme;
 pub mod sequence;
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::Deserialize;
 use ts_rs::TS;
 
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
+use crate::lock::MutexExt;
 use crate::tr;
+
+/// The PDF the page shows next, found and checked off the main thread; only the newest one can be shown.
+#[derive(Default)]
+pub struct Prepared(Mutex<(u32, Option<PathBuf>)>);
+
+impl Prepared {
+    /// Keeps `path` and returns the token that shows it.
+    pub fn put(&self, path: PathBuf) -> u32 {
+        let mut slot = self.0.lock_unpoisoned();
+        slot.0 = slot.0.wrapping_add(1);
+        slot.1 = Some(path);
+        slot.0
+    }
+
+    /// The path kept under `token`, once; None when a newer one replaced it.
+    pub fn take(&self, token: u32) -> Option<PathBuf> {
+        let mut slot = self.0.lock_unpoisoned();
+        if slot.0 == token { slot.1.take() } else { None }
+    }
+}
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "snake_case")]
@@ -364,6 +386,45 @@ mod tests {
                 "{id:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_prepared_path_is_taken_once_with_its_token() {
+        let prepared = Prepared::default();
+        let token = prepared.put(PathBuf::from("/demo/invoice.pdf"));
+
+        assert_eq!(
+            prepared.take(token),
+            Some(PathBuf::from("/demo/invoice.pdf"))
+        );
+        assert_eq!(prepared.take(token), None);
+    }
+
+    #[test]
+    fn a_newer_prepared_path_replaces_the_older_one() {
+        let prepared = Prepared::default();
+        let older = prepared.put(PathBuf::from("/demo/first.pdf"));
+        let newer = prepared.put(PathBuf::from("/demo/second.pdf"));
+
+        assert_ne!(older, newer);
+        assert_eq!(prepared.take(older), None);
+        assert_eq!(
+            prepared.take(newer),
+            Some(PathBuf::from("/demo/second.pdf"))
+        );
+    }
+
+    #[test]
+    fn a_token_that_was_never_issued_takes_nothing() {
+        let prepared = Prepared::default();
+        assert_eq!(prepared.take(7), None);
+
+        let token = prepared.put(PathBuf::from("/demo/invoice.pdf"));
+        assert_eq!(prepared.take(token.wrapping_add(1)), None);
+        assert_eq!(
+            prepared.take(token),
+            Some(PathBuf::from("/demo/invoice.pdf"))
+        );
     }
 
     #[test]

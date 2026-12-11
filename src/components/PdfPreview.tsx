@@ -30,7 +30,8 @@ export function PdfPreview({ source }: { source: PdfSource }) {
     };
     setFailed(false);
     api
-      .pdfViewShow({ kind, id }, frameOf(element))
+      .pdfViewPrepare({ kind, id })
+      .then((token) => (cancelled ? undefined : api.pdfViewShow(token, frameOf(element))))
       .then(() => {
         if (cancelled) return;
         shown = true;

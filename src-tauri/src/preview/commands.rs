@@ -2,7 +2,7 @@
 
 use tauri::{AppHandle, Manager, State};
 
-use super::PdfSource;
+use super::{PdfSource, Prepared};
 use crate::error::{AppError, AppResult};
 use crate::platform::pdf_view::{self, Change, Covers, Frame};
 use crate::state::AppState;
@@ -25,16 +25,33 @@ pub async fn pdf_view_visible(app: AppHandle) -> AppResult<bool> {
     pdf_view::visible(&main_window(&app)?)
 }
 
+/// Finds and checks the PDF off the main thread; the token it returns lets `pdf_view_show` place it.
 #[tauri::command]
-pub fn pdf_view_show(
-    app: AppHandle,
+pub async fn pdf_view_prepare(
     state: State<'_, AppState>,
+    prepared: State<'_, Prepared>,
     source: PdfSource,
-    frame: Frame,
-) -> AppResult<()> {
+) -> AppResult<u32> {
     let db = state.db();
     let path = super::resolve(&db, db.dir(), &source)?;
     super::check_pdf(&path)?;
+    Ok(prepared.put(path))
+}
+
+/// Plain, like moving and hiding, so the three apply in the order the page sends them.
+#[tauri::command]
+pub fn pdf_view_show(
+    app: AppHandle,
+    prepared: State<'_, Prepared>,
+    token: u32,
+    frame: Frame,
+) -> AppResult<()> {
+    let path = prepared.take(token).ok_or_else(|| {
+        AppError::NotFound(tr!(
+            "A newer preview replaced this one",
+            "Eine neuere Vorschau hat diese ersetzt"
+        ))
+    })?;
     change(&app, Change::Show { path, frame })
 }
 

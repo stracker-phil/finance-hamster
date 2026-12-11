@@ -169,7 +169,7 @@ describe("YearNotesView", () => {
       expect(await screen.findByText("Closed, read-only: the notes as kept when the year was closed.")).toBeTruthy();
       expect(screen.queryByRole("textbox")).toBeNull();
       expect(screen.queryByText(/Bold ⌘B/)).toBeNull();
-      await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "year_notes", id: "2026" }, expect.anything()));
+      await vi.waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "year_notes", id: "2026" }));
     });
 
     it("says no notes were kept when the closing archived none", async () => {
@@ -178,7 +178,7 @@ describe("YearNotesView", () => {
 
       expect(await screen.findByText("No notes were kept when this year was closed.")).toBeTruthy();
       expect(screen.queryByRole("textbox")).toBeNull();
-      expect(mocked.pdfViewShow).not.toHaveBeenCalled();
+      expect(mocked.pdfViewPrepare).not.toHaveBeenCalled();
     });
   });
 });

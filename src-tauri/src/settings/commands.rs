@@ -15,7 +15,7 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 /// Tells every window, so they follow the new look at once; a new language also rebuilds the menu bar and the
 /// command titles.
 #[tauri::command]
-pub fn update_settings(
+pub async fn update_settings(
     app: AppHandle,
     state: State<'_, AppState>,
     patch: SettingsPatch,

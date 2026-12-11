@@ -29,7 +29,7 @@ describe("DocumentPage", () => {
     expect(screen.queryByText("Documents/Inbox/demo-cloud-1109.pdf")).toBeNull();
     expect(screen.getByTitle("Documents/Inbox/demo-cloud-1109.pdf")).toBeTruthy();
     expect(mocked.documentView).toHaveBeenCalledWith("doc-1");
-    await waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "document", id: "doc-1" }, expect.anything()));
+    await waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "document", id: "doc-1" }));
   });
 
   it("shows the selection hint and the PDF preview while the document loads", () => {
@@ -38,7 +38,7 @@ describe("DocumentPage", () => {
 
     expect(screen.getByText("Text in the PDF can be selected and copied")).toBeTruthy();
     expect(screen.getByRole("complementary", { name: "Document" })).toBeTruthy();
-    expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "document", id: "doc-1" }, expect.anything());
+    expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "document", id: "doc-1" });
     expect(screen.queryByText("Every required fact is set")).toBeNull();
   });
 

@@ -44,7 +44,7 @@ describe("PayslipPage", () => {
     const side = screen.getByRole("complementary", { name: "Payslip July 2026" });
     expect(within(side).getByRole("heading", { name: "Payslip July 2026" })).toBeTruthy();
     expect(within(side).getByLabelText(/^Gross pay/)).toBeTruthy();
-    await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "payslip", id: "ps-7" }, expect.anything()));
+    await vi.waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "payslip", id: "ps-7" }));
   });
 
   describe("the period", () => {
@@ -257,7 +257,7 @@ describe("PayslipPage", () => {
     it("shows the PDF preview and offers Replace PDF… when there is one", async () => {
       await show({ pdf: "hash-1" });
 
-      await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "payslip", id: "ps-7" }, expect.anything()));
+      await vi.waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "payslip", id: "ps-7" }));
       expect(screen.getByRole("button", { name: "Replace PDF…" })).toBeTruthy();
       expect(screen.queryByText(/No PDF yet/)).toBeNull();
     });
@@ -267,7 +267,7 @@ describe("PayslipPage", () => {
 
       expect(screen.getByText("No PDF yet. The numbers count without it.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Attach PDF…" })).toBeTruthy();
-      expect(mocked.pdfViewShow).not.toHaveBeenCalled();
+      expect(mocked.pdfViewPrepare).not.toHaveBeenCalled();
     });
 
     it("attaches a PDF and says so with Undo", async () => {
@@ -308,8 +308,8 @@ describe("PayslipPage", () => {
             <PayslipPage payslipId="ps-7" />
           </QueryClientProvider>,
         );
-        await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalled());
-        mocked.pdfViewShow.mockClear();
+        await vi.waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenCalled());
+        mocked.pdfViewPrepare.mockClear();
         return client;
       };
 
@@ -319,7 +319,7 @@ describe("PayslipPage", () => {
 
         await client.invalidateQueries({ queryKey: ["payslip", "ps-7"] });
 
-        await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenLastCalledWith({ kind: "payslip", id: "ps-7" }, expect.anything()));
+        await vi.waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenLastCalledWith({ kind: "payslip", id: "ps-7" }));
       });
 
       it("keeps the preview in place when the PDF is unchanged", async () => {
@@ -330,7 +330,7 @@ describe("PayslipPage", () => {
 
         await screen.findByRole("heading", { name: "Payslip July 2026 (revised)" });
         expect(mocked.pdfViewHide).not.toHaveBeenCalled();
-        expect(mocked.pdfViewShow).not.toHaveBeenCalled();
+        expect(mocked.pdfViewPrepare).not.toHaveBeenCalled();
       });
     });
   });

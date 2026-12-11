@@ -33,7 +33,7 @@ describe("StatementPage", () => {
     mocked.statementView.mockResolvedValue(statementView());
     renderWithQuery(<StatementPage statementId="st-10" />);
 
-    await vi.waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "statement", id: "st-10" }, expect.anything()));
+    await vi.waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "statement", id: "st-10" }));
     expect(await screen.findByText("Select text in the PDF to copy it.")).toBeTruthy();
   });
 

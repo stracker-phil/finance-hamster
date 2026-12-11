@@ -17,7 +17,11 @@ pub fn run_command(app: AppHandle, id: String) -> AppResult<()> {
 
 /// Gives a command its own shortcut (null: none); the menu bar and every window follow.
 #[tauri::command]
-pub fn keybinding_set(app: AppHandle, id: String, accelerator: Option<String>) -> AppResult<()> {
+pub async fn keybinding_set(
+    app: AppHandle,
+    id: String,
+    accelerator: Option<String>,
+) -> AppResult<()> {
     super::keys::set(&crate::config_dir(), &id, accelerator.as_deref())?;
     changed(&app);
     Ok(())
@@ -25,7 +29,7 @@ pub fn keybinding_set(app: AppHandle, id: String, accelerator: Option<String>) -
 
 /// The command that already holds this shortcut, if any.
 #[tauri::command]
-pub fn keybinding_conflict(
+pub async fn keybinding_conflict(
     id: String,
     accelerator: String,
 ) -> AppResult<Option<super::keys::KeyConflict>> {
@@ -34,7 +38,7 @@ pub fn keybinding_conflict(
 
 /// Moves a shortcut from the command holding it to this one.
 #[tauri::command]
-pub fn keybinding_reassign(app: AppHandle, id: String, accelerator: String) -> AppResult<()> {
+pub async fn keybinding_reassign(app: AppHandle, id: String, accelerator: String) -> AppResult<()> {
     super::keys::reassign(&crate::config_dir(), &id, &accelerator)?;
     changed(&app);
     Ok(())
@@ -42,7 +46,7 @@ pub fn keybinding_reassign(app: AppHandle, id: String, accelerator: String) -> A
 
 /// Back to the command's default shortcut.
 #[tauri::command]
-pub fn keybinding_reset(app: AppHandle, id: String) -> AppResult<()> {
+pub async fn keybinding_reset(app: AppHandle, id: String) -> AppResult<()> {
     super::keys::reset(&crate::config_dir(), &id)?;
     changed(&app);
     Ok(())

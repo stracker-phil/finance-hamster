@@ -53,6 +53,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         crate::payslips::commands::payslip_edit,
         crate::payslips::commands::payslip_delete,
         crate::taxrules::commands::rules_take_notices,
+        crate::preview::commands::pdf_view_prepare,
         crate::preview::commands::pdf_view_show,
         crate::preview::commands::pdf_view_move,
         crate::preview::commands::pdf_view_hide,

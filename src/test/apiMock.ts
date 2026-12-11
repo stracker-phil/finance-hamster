@@ -134,6 +134,7 @@ export function createApiMock(overrides: Partial<Api> = {}): Api {
     notificationPermission: vi.fn().mockResolvedValue("persistent"),
     fixNotifications: vi.fn().mockResolvedValue(undefined),
     settingsShow:vi.fn().mockResolvedValue(undefined),
+    pdfViewPrepare: vi.fn().mockResolvedValue(1),
     pdfViewShow: vi.fn().mockResolvedValue(undefined),
     pdfViewMove: vi.fn().mockResolvedValue(undefined),
     pdfSequence: vi.fn().mockResolvedValue([]),

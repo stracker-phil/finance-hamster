@@ -43,6 +43,7 @@ pub fn start(
         .manage(crate::integrity::LastCheck::default())
         .manage(LastDay::default())
         .manage(crate::links::Here::default())
+        .manage(crate::preview::Prepared::default())
         .plugin(log_plugin())
         .plugin(init_logging(log_level))
         .plugin(tauri_plugin_opener::init())

@@ -23,7 +23,7 @@ describe("DetailLayout", () => {
 
     expect(within(screen.getByRole("complementary", { name: "Statement" })).getByText("Facts")).toBeTruthy();
     expect(screen.getByTitle("Statements/demo.pdf")).toBeTruthy();
-    await waitFor(() => expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "statement", id: "st-1" }, expect.anything()));
+    await waitFor(() => expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "statement", id: "st-1" }));
   });
 
   it("puts the banners in the sidebar before its children", () => {
@@ -57,6 +57,6 @@ describe("DetailLayout", () => {
     );
 
     expect(screen.getByText("No PDF yet")).toBeTruthy();
-    expect(mocked.pdfViewShow).not.toHaveBeenCalled();
+    expect(mocked.pdfViewPrepare).not.toHaveBeenCalled();
   });
 });

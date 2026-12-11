@@ -44,7 +44,7 @@ describe("PageBody", () => {
   it("shows the PDF preview of the document on a document page", () => {
     renderWithQuery(<PageBody route={{ page: "document", documentId: "d1", year: null }} />);
 
-    expect(mocked.pdfViewShow).toHaveBeenCalledWith({ kind: "document", id: "d1" }, expect.anything());
+    expect(mocked.pdfViewPrepare).toHaveBeenCalledWith({ kind: "document", id: "d1" });
   });
 
   it("shows the Documents page on the documents route", async () => {
@@ -175,6 +175,6 @@ describe("PageBody", () => {
     renderWithQuery(<PageBody route={{ page: "documents" }} />);
 
     expect(await screen.findByText("No documents")).toBeTruthy();
-    expect(mocked.pdfViewShow).not.toHaveBeenCalled();
+    expect(mocked.pdfViewPrepare).not.toHaveBeenCalled();
   });
 });
