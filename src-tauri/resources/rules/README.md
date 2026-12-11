@@ -106,3 +106,28 @@ back to the English field for any that are missing. A `de` text may not be empty
   einbezahlte Sozialversicherungsbeiträge; BMF L1 field list and Steuerbuch 11.1.3) is an `amount` item that starts
   hidden: one amount per letter from the insurer, each with its PDF. It sits among the Werbungskosten without
   Anrechnung auf das Werbungskostenpauschale, so it counts `besidesPauschale`.
+
+## Background: how the rules changed
+
+Why the rules are data: between 2016 and 2026 the Werbungskosten rules changed almost every year. Verify
+against the BMF "Allgemeines Arbeitnehmerveranlagung <year>" sheet and the L1 Ausfüllhilfe.
+
+| Topic | History |
+|---|---|
+| Kennzahlen | 717, 718/916, 719, 720, 721, 722, 723, 300, 724 long-standing; 169 Digitale Arbeitsmittel and 158 Ergonomisches Mobiliar since 2021; 159 Arbeitszimmer |
+| GWG limit | €400 until 2019 · €800 2020–2022 · €1,000 since 2023 |
+| Depreciation | above GWG over the useful life (computers 3 years); half a year when bought in the second half |
+| Private share, computers | 40 % by practice; VwGH 2025: actual private use counts |
+| Homeoffice | 2021–2024 Homeoffice-Pauschale €3/day, max 100 days; 2025–2026 Telearbeitspauschale (reduces KZ 169); abolished from 2027 |
+| KZ 158 | €300 a year, needs 26 Telearbeitstage; enter the full amount, the office caps it |
+| Kilometergeld | car €0.50 from 2025; bicycle changed on 1 July 2025 |
+| Werbungskostenpauschale | €132 a year, automatic |
+
+Sources: [BMF ANV 2025](https://www.bmf.gv.at/dam/jcr:d3ad1562-2905-4195-b08c-22f3780919fc/BMF_Allgemeines_Arbeitnehmerveranlagung_2025.pdf),
+[FinanzOnline L1 demo](https://finanzonline.bmf.gv.at/html/demo/L1Werbungskosten_p.html),
+[BMF ABC der Werbungskosten](https://www.bmf.gv.at/themen/steuern/arbeitnehmerveranlagung/was-kann-ich-geltend-machen/werbungskosten/abc-der-werbungskosten.html),
+[AK OÖ Digitale Arbeitsmittel](https://ooe.arbeiterkammer.at/beratung/steuerundeinkommen/arbeitnehmerveranlagung_schrittfuerschritt/werbungskosten/Digitale_Arbeitsmittel.html),
+[KPMG VwGH Notebooks 2025](https://kpmg.com/at/de/media/newsletter/tax-news/2025/05/tn-kmu-vwgh-werbungskostenansatz-bei-notebooks.html),
+[GHP Homeoffice ab 2027](https://ghp.tax/2026/09/07/homeoffice-ab-2027-telearbeits-und-arbeitsplatzpauschale-fallen-weg/),
+[steuerpedia GWG](https://steuerpedia.at/ratgeber/geringwertige-wirtschaftsgueter-oesterreich),
+and the sources listed in each rules file.

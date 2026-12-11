@@ -49,10 +49,13 @@ objc2-user-notifications = { version = "0.3", default-features = false, features
 block2 = "0.6"
 # Fetches the ECB reference rates, the only network request (ADR 0117).
 ureq = "3"
+# The family's shared code (Burrow, pinned by tag).
+burrow-core = { git = "https://github.com/stracker-phil/burrow", tag = "v0.9.1" }
+burrow-tauri = { git = "https://github.com/stracker-phil/burrow", tag = "v0.9.1" }
 
 [features]
 # Exposes test helpers to integration tests in tests/.
-test-util = ["dep:tempfile"]
+test-util = ["dep:tempfile", "burrow-core/test-util"]
 
 # Debug builds keep file and line numbers for backtraces, not full debug info; dependencies keep none. This
 # shrinks target/ by more than half (scripts/clean-build.sh removes what is left over).

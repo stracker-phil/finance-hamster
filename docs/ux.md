@@ -1,9 +1,8 @@
 # Hamster design language
 
 The family's shared design language (from the `app-blueprint` catalog; full token sets and CSS rules live in
-Taskboard's `docs/ux.md` and `src/styles/`) plus Hamster's own window. The main window follows the approved
-mockup "Hamster – Simplified Concept" (`docs/plan/mockups/`, a working folder kept out of the repo; ADR 0024); Settings and behavior follow
-the family language.
+Taskboard's `docs/ux.md` and `src/styles/`) plus Hamster's own window. The main window keeps the look of the approved
+mockup "Hamster – Simplified Concept" (ADR 0024); Settings and behavior follow the family language.
 
 ## Hamster's window
 

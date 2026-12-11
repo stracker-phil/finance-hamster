@@ -33,5 +33,7 @@ export default defineConfig(() => ({
     // The heavy view and drag tests render whole views; under a full parallel run they need more time and fewer peers.
     testTimeout: 10_000,
     maxWorkers: "50%",
+    // Burrow's UI package is TypeScript source.
+    server: { deps: { inline: ["@burrow/ui"] } },
   },
 }));
