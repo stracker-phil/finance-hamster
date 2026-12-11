@@ -96,6 +96,12 @@ impl From<std::io::Error> for AppError {
     }
 }
 
+impl From<burrow_core::process::RunError> for AppError {
+    fn from(e: burrow_core::process::RunError) -> Self {
+        AppError::Io(e.to_string())
+    }
+}
+
 /// A database error is a bug or a broken file, never the owner's input.
 impl From<rusqlite::Error> for AppError {
     fn from(e: rusqlite::Error) -> Self {

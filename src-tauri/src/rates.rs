@@ -157,6 +157,7 @@ pub fn load(dir: &Path) {
 
 /// Fetches the days after the newest known one (all since 2020 the first time), stores them in `dir` and
 /// installs them; the request carries only that date. Returns the rates added.
+#[allow(clippy::disallowed_types, clippy::disallowed_methods)]
 pub fn refresh(dir: &Path) -> Result<usize, String> {
     let mut rates = (*current()).clone();
     let from = rates
@@ -169,6 +170,8 @@ pub fn refresh(dir: &Path) -> Result<usize, String> {
     );
     let agent = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
+        .https_only(true)
+        .max_redirects(0)
         .build()
         .new_agent();
     let csv = agent

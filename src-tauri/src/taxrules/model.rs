@@ -459,14 +459,14 @@ fn default_true() -> bool {
 }
 
 impl Ruleset {
-    /// The `https://` page the item `key` links to.
+    /// The web page the item `key` links to (`browser::web_url`).
     pub fn link_url(&self, key: &str) -> Option<&str> {
         self.items
             .iter()
             .find(|i| i.key == key)
             .and_then(|i| i.link.as_ref())
             .map(|l| l.url.as_str())
-            .filter(|url| url.starts_with("https://"))
+            .filter(|url| crate::platform::browser::web_url(url))
     }
 
     /// How the item `key` counts; Werbungskosten for a key the rules don't know.
@@ -791,6 +791,38 @@ mod tests {
     fn amounts_write_back_as_euros() {
         assert_eq!(serde_json::to_value(Cents(1999)).unwrap(), json!(19.99));
         assert_eq!(serde_json::to_value(Cents(50)).unwrap(), json!(0.5));
+    }
+
+    #[test]
+    fn an_item_link_opens_only_as_an_http_or_https_address() {
+        for (url, expected) in [
+            ("https://example.com/law", Some("https://example.com/law")),
+            ("http://example.com", Some("http://example.com")),
+            ("file:///x", None),
+            ("ftp://example.com", None),
+            ("javascript:alert(1)", None),
+            ("https://", None),
+        ] {
+            let mut rules = minimal_rules(2026);
+            set(
+                &mut rules,
+                "/items/0/link",
+                json!({ "label": "Demo law", "url": url }),
+            );
+            let ruleset: Ruleset = serde_json::from_value(rules).unwrap();
+            let key = ruleset.items[0].key.clone();
+
+            assert_eq!(ruleset.link_url(&key), expected, "{url}");
+        }
+    }
+
+    #[test]
+    fn an_item_without_a_link_or_an_unknown_key_has_no_link_url() {
+        let ruleset: Ruleset = serde_json::from_value(minimal_rules(2026)).unwrap();
+        let key = ruleset.items[0].key.clone();
+
+        assert_eq!(ruleset.link_url(&key), None);
+        assert_eq!(ruleset.link_url("no-such-item"), None);
     }
 
     #[test]

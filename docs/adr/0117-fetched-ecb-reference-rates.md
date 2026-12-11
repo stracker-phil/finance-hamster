@@ -3,6 +3,8 @@
 ## Status
 
 Accepted (2026-12-04). Hamster's own. Supersedes ADR 0016 in part: this is the app's one network request.
+Family decision `network-policy`, option "Listed hosts" with one host.
+2026-12-11: the agent is https only and follows no redirect; a clippy fence keeps ureq inside `rates::refresh`.
 
 ## Context
 
@@ -22,6 +24,9 @@ the rate up by hand. Rates bundled with each release would run out between relea
   date, once a fetch after that day confirmed no newer quote. Until then it says "No ECB rate for … yet".
 - The rate is shown, not applied: the Paid amount stays what the owner enters or the bank lines give.
 - Settings → Privacy & Data names the host; `no_network.rs` still bans every other network crate.
+- The agent is https only and follows no redirect, so the host cannot forward the request elsewhere.
+  `src-tauri/clippy.toml` (`disallowed-types`, `disallowed-methods`) fails lint on any ureq use outside
+  `rates::refresh`. A failed fetch is logged by status code or class, never its URL.
 
 - Rejected: rates bundled with each release: they stop at the release day.
 - Rejected: a separate download job or a manual import: more moving parts for the same request.

@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 use super::Book;
 use crate::error::{AppError, AppResult};
+use crate::platform::browser::web_url;
 use crate::tr;
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -26,10 +27,7 @@ fn link_in(word: &str) -> Option<(usize, usize)> {
         return None;
     }
     let end = start + word[start..].trim_end_matches(TRAILING).len();
-    let host = word[start..end]
-        .trim_start_matches("https://")
-        .trim_start_matches("http://");
-    (!host.is_empty()).then_some((start, end))
+    web_url(&word[start..end]).then_some((start, end))
 }
 
 fn spans(text: &str) -> Vec<(usize, usize)> {
@@ -99,6 +97,8 @@ pub fn pieces(text: &str) -> Vec<NotePiece> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::store::{Reminder, SubscriptionRow};
+    use crate::error::ErrorKind;
     use super::*;
     use serde_json::json;
 
@@ -148,6 +148,67 @@ mod tests {
         ] {
             assert_eq!(links(text), Vec::<&str>::new(), "{text:?}");
         }
+    }
+
+    #[test]
+    fn a_word_with_another_scheme_is_no_link() {
+        for text in [
+            "file:///demo/x.pdf",
+            "ftp://example.com",
+            "See file:///demo/x.pdf or ftp://example.com.",
+        ] {
+            assert_eq!(links(text), Vec::<&str>::new(), "{text:?}");
+            assert_eq!(pieces(text), [piece(text, false)], "{text:?}");
+        }
+    }
+
+    fn book_with_notes(notes: &str) -> Book {
+        Book {
+            subscriptions: vec![SubscriptionRow {
+                id: "sub-1".into(),
+                name: "Streamflix".into(),
+                tone: 0,
+                category: "Video".into(),
+                ended_on: None,
+                reminder: Reminder::Off,
+                item_key: None,
+                match_text: String::new(),
+                exact_only: false,
+                notes: notes.into(),
+                created_at: 0,
+            }],
+            plans: Vec::new(),
+            charges: Default::default(),
+        }
+    }
+
+    #[test]
+    fn only_a_web_link_from_the_notes_may_be_opened() {
+        let book = book_with_notes(
+            "Cancel at https://example.com/cancel, old file:///demo/x.pdf, ftp://example.com",
+        );
+
+        assert_eq!(
+            link_of(&book, "sub-1", "https://example.com/cancel").unwrap(),
+            "https://example.com/cancel"
+        );
+        for url in [
+            "file:///demo/x.pdf",
+            "ftp://example.com",
+            "https://example.com/other",
+        ] {
+            let err = link_of(&book, "sub-1", url).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::NotFound, "{url}");
+        }
+    }
+
+    #[test]
+    fn a_link_of_an_unknown_subscription_is_not_found() {
+        let book = book_with_notes("https://example.com/cancel");
+
+        let err = link_of(&book, "sub-2", "https://example.com/cancel").unwrap_err();
+
+        assert_eq!(err.kind(), ErrorKind::NotFound);
     }
 
     #[test]

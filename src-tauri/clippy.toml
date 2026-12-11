@@ -1,0 +1,12 @@
+# The ECB fetch in rates.rs is the app's one network request (ADR 0117); only its `refresh` may use ureq.
+disallowed-types = [
+    { path = "ureq::Agent", reason = "the one network request is rates::refresh (ADR 0117)" },
+    { path = "ureq::config::ConfigBuilder", reason = "the one network request is rates::refresh (ADR 0117)" },
+    { path = "ureq::RequestBuilder", reason = "the one network request is rates::refresh (ADR 0117)" },
+]
+disallowed-methods = [
+    { path = "ureq::get", reason = "the one network request is rates::refresh (ADR 0117)" },
+    { path = "ureq::post", reason = "the one network request is rates::refresh (ADR 0117)" },
+    { path = "ureq::put", reason = "the one network request is rates::refresh (ADR 0117)" },
+    { path = "ureq::agent", reason = "the one network request is rates::refresh (ADR 0117)" },
+]

@@ -42,6 +42,7 @@ CLI's Unix socket in the config dir. A new host or listener needs an ADR and a r
 - The macOS notification center (`notify/`): local reminders; UserNotifications (`platform/notifications.rs`)
   reads whether they are allowed and persistent and opens `x-apple.systempreferences:` on Hamster's page;
   `NSUserNotificationAlertStyle` in `src-tauri/macos/links*.plist` (ADR 0093).
+- Every tool below runs through `burrow_core::process::Run` with a timeout (ADR 0120).
 - `/usr/bin/ditto` (`platform/archive.rs`) zips a deleted profile's folder (ADR 0111).
 - `/usr/bin/open` (`platform/browser.rs`) opens a rules link or a link in a subscription's notes in the browser; `tmutil`
   (`handlers.rs` `backup_included`) tells whether Time Machine backs up the data folder.

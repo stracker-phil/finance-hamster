@@ -159,16 +159,14 @@ const TMUTIL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 /// answer in time.
 #[tauri::command]
 async fn backup_included() -> Option<bool> {
-    let output = tokio::process::Command::new("/usr/bin/tmutil")
-        .arg("isexcluded")
-        .arg(crate::config_dir())
-        .kill_on_drop(true)
-        .output();
-    let output = tokio::time::timeout(TMUTIL_TIMEOUT, output)
+    let asked = burrow_core::process::Run::program("/usr/bin/tmutil")
+        .args(["isexcluded".as_ref(), crate::config_dir().as_os_str()])
+        .timeout(TMUTIL_TIMEOUT);
+    let output = tauri::async_runtime::spawn_blocking(move || asked.run())
         .await
         .ok()?
         .ok()?;
-    backup_state(&String::from_utf8_lossy(&output.stdout))
+    backup_state(&output.stdout)
 }
 
 /// `tmutil isexcluded`'s answer: Some(true) when included, Some(false) when excluded.
