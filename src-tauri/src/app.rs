@@ -10,6 +10,7 @@ use crate::handlers::handlers;
 use crate::ipc::IpcMessage;
 use crate::state::AppState;
 use crate::{ipc, launch, remote, window};
+use burrow_core::instance::InstanceLock;
 use burrow_core::lock::MutexExt;
 
 /// Tells the page whether the files dragged over the window could be dropped, so the drop zone lights up.
@@ -24,7 +25,13 @@ fn is_pdf(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
 }
 
-pub fn start(socket: PathBuf, initial: IpcMessage, log_level: LogLevel, hidden: bool) {
+pub fn start(
+    socket: PathBuf,
+    lock: &'static InstanceLock,
+    initial: IpcMessage,
+    log_level: LogLevel,
+    hidden: bool,
+) {
     tauri::Builder::default()
         .manage(crate::integrity::LastCheck::default())
         .manage(LastDay::default())
@@ -78,7 +85,7 @@ pub fn start(socket: PathBuf, initial: IpcMessage, log_level: LogLevel, hidden: 
             take_initial(app.handle(), initial);
             #[cfg(debug_assertions)]
             apply_dev_frame(app);
-            start_ipc(app.handle().clone(), &socket);
+            start_ipc(app.handle().clone(), &socket, lock);
             // The window starts invisible (tauri.conf.json), so a hidden start never flashes it.
             if !hidden {
                 window::show_main(app.handle());
@@ -260,15 +267,17 @@ fn apply_dev_frame(app: &tauri::App) {
 }
 
 /// Without the socket the app still runs, only without single-instance handoff.
-fn start_ipc(handle: AppHandle, socket: &Path) {
-    let listener = match ipc::bind(socket) {
+fn start_ipc(handle: AppHandle, socket: &Path, lock: &InstanceLock) {
+    let listener = match burrow_core::ipc::bind(socket, lock) {
         Ok(listener) => listener,
         Err(e) => {
             log::warn!("Cannot listen on the socket: {:?}", e.kind());
             return;
         }
     };
-    tauri::async_runtime::spawn(ipc::serve(listener, move |message| {
-        remote::handle(handle.clone(), message)
-    }));
+    tauri::async_runtime::spawn(burrow_core::ipc::serve(
+        listener,
+        remote::Remote(handle),
+        ipc::TIMEOUT,
+    ));
 }

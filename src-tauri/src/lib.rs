@@ -160,9 +160,15 @@ pub fn run() {
     };
 
     let hidden = matches!(message, IpcMessage::Activate { hidden: true });
-    let _instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
+    let instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
     i18n::set(settings::app_language(&config_dir));
-    app::start(socket, message, log_level.unwrap_or_default(), hidden);
+    app::start(
+        socket,
+        instance_lock,
+        message,
+        log_level.unwrap_or_default(),
+        hidden,
+    );
 }
 
 #[cfg(test)]

@@ -39,11 +39,15 @@ These rules hold everywhere in the code. Keep them when you change things.
 
 - One process holds the window(s); the same binary is the CLI. The first process binds `hamster.sock` and
   holds `hamster.lock` in the config dir; a second one hands its request over and exits
-  (ADR 0009). A process that finds the lock taken but nobody listening waits for the lock (a holder still
+  (ADR 0009). Burrow carries both: `instance::forward_or_lock` wraps `burrow_core::instance::forward_or_lock`
+  and keeps the lock until the process exits, `app::start_ipc` binds with that lock
+  (`burrow_core::ipc::bind`) and serves `remote::Remote`, Hamster's `burrow_core::ipc::Handler` over the
+  `IpcMessage`s and `IpcError` in `ipc/`. A process that finds the lock taken but nobody listening waits for the lock (a holder still
   starting or quitting); one that cannot take the lock at all exits, so it never opens the data beside the app.
   `hamster profile …` without a running app changes `profiles.json` and the profile folders only while it
   holds the lock (`profiles::cli::answer_alone`), and refuses while another process holds it.
-  The socket serves at most 32 connections at once; a malformed line is logged by its kind only, text from
+  The socket serves at most 32 connections at once; a malformed line is logged by its kind only and answered
+  with `IpcError::unknown_message`, text from
   another process or the page is capped and escaped first (`burrow_core::log_text::sanitize_log_text`).
 - Logging is Burrow's three plugins, registered first in `app::start`: `burrow_tauri::log::private_log_dir`
   makes `~/Library/Logs/<identifier>/` 0700 and `<app name>.log` 0600 before the file opens,
@@ -79,7 +83,7 @@ Durations are measured by the wall clock, so a Mac that slept catches up at the 
 |---|---|---|---|
 | Reminders loop (`app.rs` `start_reminders`) | a round every 30 min, the clock compared every 5 min (`CLOCK_TICK`) | compares two times; a round reads the notification permission and the due reminders | runs while the app runs; after a wake the next tick starts a round |
 | ECB retry (`app.rs` `refresh_rates`) | at most every 3 h, inside a round | nothing once today's rates are in | today's rates |
-| IPC accept backoff (`ipc/server.rs`) | 100 ms after a failed accept | nothing | a connection |
+| IPC accept backoff (`burrow_core::ipc::serve`) | 100 ms after a failed accept | nothing | a connection |
 | Quit delay (`remote/mod.rs`) | 200 ms once | nothing | the app ends |
 | Toasts (`Toasts.tsx`) | 2.5–10 s per toast | nothing without a toast | the toast goes |
 | Tooltip delay (`TooltipHost.tsx`) | 450 ms on hover | nothing | the pointer leaves |
@@ -175,8 +179,8 @@ Rust (`src-tauri/src/`):
 | `notify/` | `Notifier`: records every notification; `deliver` also shows it in the notification center in release builds; it keeps the last `Permission` macOS gave. `commands.rs`: `refresh` (at launch, every half hour, on window focus; emits `notifications_changed`), `notification_permission`, `fix_notifications` (ADR 0093) |
 | `profiles/` | `profiles.json` and the profile folders: `load` (a `profiles.json` that is gone or lists nothing is rebuilt from the profile folders holding a database, whoever reads it), `peek` (the file as it is, never moved aside or rebuilt: the CLI's `list`), `open` (the first profile takes over older data), `create`, `add`, `activate`, `rename`, `named`, `delete` (`delete.rs`: zips the folder, ADR 0111); `cli.rs` answers `hamster profile` (`confirm_delete` asks for the name at the terminal first); `switch.rs` (`prepare`, `switch`); commands `profiles_list`, `profile_create`, `profile_switch`, `profile_rename` and the `profiles_changed` and `profile_switched` events |
 | `settings/` | `settings.json`, split between the config dir (`APP_WIDE`) and the profile: language, appearance, accent, number format, original currency, own transfers, days in the Archive (`SettingsStore`, `get_settings`, `update_settings`) |
-| `instance.rs`, `ipc/` | single instance: lock file, Unix socket, one JSON line per request |
-| `remote/` | handles each `IpcMessage` from another process |
+| `instance.rs`, `ipc/` | single instance over `burrow_core::instance` and `burrow_core::ipc`: the lock, the messages and their error, asking the running app |
+| `remote/` | `Remote`, the socket's handler: each `IpcMessage` from another process |
 | `launch.rs` | launch events queued for the page (`take_launch_events`), a link's page among them |
 | `links/` | links to pages (ADR 0087): `place.rs` (`Place`, every page as the window's routes name it, `Link` with the profile and filter text), `url.rs` (`to_url`, `parse`), `Here` (the page the window last reported, `link_here`), `here` (the link and `[title](url)` for `hamster link` and Copy Link), `open` (switches the profile when needed, then queues the page); the macOS open-URL event and `hamster open` call it |
 | `window/` | showing and hiding windows; `settings.rs` opens Settings at a page |

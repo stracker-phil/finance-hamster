@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::cli::reply::StatusReport;
 use crate::error::AppError;
-use crate::ipc::{HandlerResult, IpcMessage};
+use crate::ipc::{HandlerResult, IpcError, IpcMessage};
 use crate::profiles::cli::ProfileRequest;
 use crate::{launch, window};
 
@@ -27,7 +27,7 @@ fn json(value: impl Serialize) -> HandlerResult {
 /// the switcher.
 fn profile(app: AppHandle, request: ProfileRequest) -> HandlerResult {
     let root = crate::config_dir();
-    let into_ipc = crate::ipc::IpcError::from;
+    let into_ipc = IpcError::from;
     match request {
         ProfileRequest::Switch { name } => {
             let profile =
@@ -63,6 +63,27 @@ fn quit_after_reply(app: AppHandle) {
     });
 }
 
+/// The running app's side of the socket.
+pub struct Remote(pub AppHandle);
+
+impl burrow_core::ipc::Handler for Remote {
+    type Message = IpcMessage;
+    type Result = serde_json::Value;
+    type Error = IpcError;
+
+    fn kind(message: &IpcMessage) -> &'static str {
+        message.kind()
+    }
+
+    fn handle(&self, message: IpcMessage) -> impl Future<Output = HandlerResult> + Send {
+        handle(self.0.clone(), message)
+    }
+
+    fn malformed(&self) -> IpcError {
+        IpcError::unknown_message()
+    }
+}
+
 /// Handles one message from another process and returns what its sender prints.
 pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
     log::info!("Received {} from another process", message.kind());
@@ -88,7 +109,7 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
             window_visible: window::main_visible(&app),
         }),
         IpcMessage::Run { id } => {
-            crate::commands::run(&app, &id).map_err(crate::ipc::IpcError::from)?;
+            crate::commands::run(&app, &id).map_err(IpcError::from)?;
             acknowledged()
         }
         IpcMessage::Profile { request } => profile(app, request),
@@ -97,7 +118,7 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
             None => Err(AppError::NotFound("The window hasn't shown a page yet".into()).into()),
         },
         IpcMessage::OpenUrl { url } => {
-            crate::links::open(&app, &url).map_err(crate::ipc::IpcError::from)?;
+            crate::links::open(&app, &url).map_err(IpcError::from)?;
             acknowledged()
         }
         queued @ (IpcMessage::Activate { .. }
