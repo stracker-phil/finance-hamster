@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { api, type CommandInfo } from "../api";
 import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
-import { ranked } from "../lib/rank";
+import { ranked } from "@burrow/ui";
 import { routeOf } from "../lib/targets";
 import { useCommands } from "../queries/commands";
 import { useElsewhere } from "../queries/year";

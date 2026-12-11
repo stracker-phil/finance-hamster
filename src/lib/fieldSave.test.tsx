@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SavedInput } from "../components/SavedInput";
 import { useStore } from "../state/store";
 import { FieldError, NoteField, useFieldSave } from "./fieldSave";
@@ -91,6 +91,41 @@ describe("useFieldSave", () => {
 });
 
 describe("NoteField", () => {
+  describe("height", () => {
+    const LINE = 20;
+
+    beforeEach(() => {
+      Object.defineProperty(HTMLTextAreaElement.prototype, "scrollHeight", {
+        configurable: true,
+        get(this: HTMLTextAreaElement) {
+          return this.value.split("\n").length * LINE;
+        },
+      });
+    });
+
+    afterEach(() => {
+      delete (HTMLTextAreaElement.prototype as { scrollHeight?: number }).scrollHeight;
+    });
+
+    it("fits the text it starts with", () => {
+      render(<NoteField value={"One\nTwo\nThree"} label="Note" onSave={() => {}} />);
+
+      expect(screen.getByRole("textbox", { name: "Note" }).style.height).toBe("60px");
+    });
+
+    it("grows and shrinks with the lines typed", async () => {
+      render(<NoteField value="" label="Note" onSave={() => {}} />);
+      const note = screen.getByRole("textbox", { name: "Note" });
+      expect(note.style.height).toBe("20px");
+
+      await userEvent.type(note, "One{Enter}Two{Enter}Three");
+      expect(note.style.height).toBe("60px");
+
+      await userEvent.clear(note);
+      expect(note.style.height).toBe("20px");
+    });
+  });
+
   it("saves the text when it is left", async () => {
     const onNote = vi.fn();
     render(<Form send={vi.fn()} shown={[]} onNote={onNote} />);

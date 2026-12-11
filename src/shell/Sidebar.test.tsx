@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,7 @@ import { runPageCommand } from "../commands/pageCommands";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { renderWithQuery as render } from "../test/renderWithQuery";
+import { events } from "../test/apiMock";
 import { addPreview } from "../test/documents";
 import { settings } from "../test/settings";
 import { accountCoverage, coverage } from "../test/statements";
@@ -109,11 +110,8 @@ describe("Sidebar", () => {
 
   describe("drop zone hover", () => {
     async function dropHoverHandler() {
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "drop_hover")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "drop_hover")![1] as (over: boolean) => void;
-      return (over: boolean) => {
-        act(() => handler(over));
-      };
+      await waitFor(() => expect(events.listening("drop_hover")).toBeGreaterThan(0));
+      return (over: boolean) => events.emit("drop_hover", over);
     }
 
     it("asks to drop a PDF while nothing is dragged over the window", async () => {
@@ -145,15 +143,12 @@ describe("Sidebar", () => {
     });
 
     it("stops listening on unmount", async () => {
-      const unlisten = vi.fn();
-      mocked.listen.mockResolvedValue(unlisten);
       const { unmount } = render(<Sidebar years={[]} />);
-      await dropHoverHandler();
+      await waitFor(() => expect(events.listening("drop_hover")).toBeGreaterThan(0));
 
       unmount();
 
-      await waitFor(() => expect(unlisten).toHaveBeenCalled());
-      mocked.listen.mockResolvedValue(() => {});
+      await waitFor(() => expect(events.listening("drop_hover")).toBe(0));
     });
   });
 

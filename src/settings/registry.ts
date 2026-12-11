@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { IconName } from "../components/icons";
-import { ranked } from "../lib/rank";
+import { ranked } from "@burrow/ui";
 
 /** A group or row the search finds: `id` is its `anchor` on the page, `title` its label as shown. */
 export interface SettingsRow {

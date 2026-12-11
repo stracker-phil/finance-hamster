@@ -1,4 +1,4 @@
-/* The picked accent (`data-accent` on <html>, `lib/theme.ts`; ADR 0026). System is the macOS accent color; the
+/* The picked accent (`data-accent` on <html>, Burrow's `applyLook`; ADR 0026). System is the macOS accent color; the
    others are the family's nine hues. Each palette defines the colors; the tints mixed from `--accent` follow.
    A nested scheme (a preview tile) keeps the picked accent. */
 [data-accent="system"], [data-accent="system"] [data-scheme] { --accent: var(--accent-hue-system); --accent-text: var(--accent-hue-system-text); }

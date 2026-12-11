@@ -9,6 +9,7 @@ import { useEvents } from "../queries/useEvents";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { account } from "../test/accounts";
+import { events } from "../test/apiMock";
 import { renderWithQuery as render } from "../test/renderWithQuery";
 import { addPreview, documentView, otherGroup, otherView, statementView } from "../test/documents";
 import { payslipView } from "../test/payslips";
@@ -177,7 +178,7 @@ describe("first run", () => {
   beforeEach(() => {
     mocked.listAccounts.mockResolvedValue([]);
     mocked.listTaxYears.mockResolvedValue([{ year: 2026, state: "open", ruleset: "2026 v1" }]);
-    mocked.listen.mockResolvedValue(() => {});
+    mocked.listen.mockImplementation(events.listen);
     mocked.addAccount.mockResolvedValue(account());
   });
 
@@ -234,8 +235,8 @@ describe("first run", () => {
     render(<WithEvents />);
     await addFirstAccount();
     await screen.findByRole("heading", { name: "Import your first statement" });
-    const handler = mocked.listen.mock.calls.find(([name]) => name === "data_changed")![1] as (payload: unknown) => void;
-    await act(async () => handler({ tables: ["accounts"] }));
+    await waitFor(() => expect(events.listening("data_changed")).toBeGreaterThan(0));
+    await act(async () => events.emit("data_changed", { tables: ["accounts"] }));
 
     await userEvent.click(screen.getByRole("button", { name: "Skip for Now" }));
 
@@ -264,8 +265,8 @@ describe("first run", () => {
     render(<WithEvents />);
     await addFirstAccount();
     await screen.findByRole("heading", { name: "Import your first statement" });
-    const handler = mocked.listen.mock.calls.find(([name]) => name === "data_changed")![1] as (payload: unknown) => void;
-    await act(async () => handler({ tables: ["accounts"] }));
+    await waitFor(() => expect(events.listening("data_changed")).toBeGreaterThan(0));
+    await act(async () => events.emit("data_changed", { tables: ["accounts"] }));
     act(() => useStore.getState().setImportPreview(importPreview()));
 
     await userEvent.click(await screen.findByRole("button", { name: "Import" }));

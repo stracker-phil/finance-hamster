@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { setLanguage, useLanguage } from "../i18n";
-import { useAppearance } from "../lib/theme";
+import { useAppearance } from "@burrow/ui";
 import { useSettings } from "./settings";
 
 /** Applies the saved appearance, accent and language to this window. Called at each window's root, so a new

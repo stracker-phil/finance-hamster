@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useAutoGrow } from "@burrow/ui";
+import { useRef, useState } from "react";
 import { toAppError } from "../api";
 import { useDraftText } from "../components/SavedInput";
 import { showError, undoToast } from "./undoToast";
@@ -35,11 +36,6 @@ export function FieldError({ message }: { message?: string }) {
 export function NoteField({ value, label, onSave }: { value: string; label: string; onSave: (text: string) => void }) {
   const { text, setText, commit } = useDraftText(value, onSave);
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const area = ref.current;
-    if (!area) return;
-    area.style.height = "auto";
-    area.style.height = `${area.scrollHeight}px`;
-  }, [text]);
+  useAutoGrow(ref, text);
   return <textarea ref={ref} className="input note-field" rows={2} aria-label={label} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
 }

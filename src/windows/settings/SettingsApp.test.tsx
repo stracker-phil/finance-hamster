@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import { createQueryClient } from "../../queries/queryClient";
 import { useStore } from "../../state/store";
 import { SETTINGS_PAGES } from "../../settings/pages";
 import { account } from "../../test/accounts";
+import { events } from "../../test/apiMock";
 import { settings } from "../../test/settings";
 import { SettingsApp } from "./SettingsApp";
 
@@ -21,9 +22,8 @@ const nav = () => within(screen.getByRole("navigation", { name: "Settings pages"
 const search = () => screen.getByRole("searchbox", { name: "Search settings" });
 
 async function emitOpenSettings(id: string) {
-  await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "open_settings")).toBe(true));
-  const handler = mocked.listen.mock.calls.find(([name]) => name === "open_settings")![1] as (id: string) => void;
-  act(() => handler(id));
+  await waitFor(() => expect(events.listening("open_settings")).toBeGreaterThan(0));
+  events.emit("open_settings", id);
 }
 
 describe("SettingsApp", () => {
@@ -31,7 +31,7 @@ describe("SettingsApp", () => {
     vi.clearAllMocks();
     window.history.replaceState(null, "", "/");
     useStore.setState({ toasts: [], confirmation: null });
-    mocked.listen.mockResolvedValue(() => {});
+    mocked.listen.mockImplementation(events.listen);
     mocked.getSettings.mockResolvedValue(settings());
     mocked.listAccounts.mockResolvedValue([account()]);
     mocked.listCommands.mockResolvedValue([]);
@@ -165,9 +165,8 @@ describe("SettingsApp", () => {
       await waitFor(() => expect(document.documentElement.dataset.accent).toBe("system"));
 
       mocked.getSettings.mockResolvedValue(settings({ accent: "red" }));
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "settings_changed")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "settings_changed")![1] as (payload: null) => void;
-      act(() => handler(null));
+      await waitFor(() => expect(events.listening("settings_changed")).toBeGreaterThan(0));
+      events.emit("settings_changed", null);
 
       await waitFor(() => expect(document.documentElement.dataset.accent).toBe("red"));
     });

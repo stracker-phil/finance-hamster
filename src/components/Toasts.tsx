@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { useT } from "../i18n";
 import { useStore, type Toast } from "../state/store";
 import { useCoversPdf } from "../lib/pdfCover";
-import { useListGlide } from "../lib/motion";
+import { useListGlide } from "@burrow/ui";
 
 const AUTO_DISMISS_MS = { success: 2500, info: 4000, error: 8000 };
 /** A toast with an action (Undo) stays long enough to reach it. */

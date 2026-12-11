@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { api, toAppError, type CommandInfo } from "../../api";
 import { OPTION_KEYS_LABEL } from "../../commands/pageKeys";
 import { STEP_KEYS } from "../../components/Stepper";
-import { ranked } from "../../lib/rank";
+import { ranked } from "@burrow/ui";
 import { useCommands } from "../../queries/commands";
 import { KEYS, PLAN_KEYS, SKIP_KEY } from "../../review/choices";
 import { LEAVE_KEY, ROW_KEYS } from "../../shell/useWindowKeys";

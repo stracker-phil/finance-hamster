@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, toAppError, type RuleView } from "../../api";
 import { t, useT } from "../../i18n";
 import { useLineRules } from "../../queries/lineRules";
-import { matching } from "../../lib/rank";
+import { matching } from "@burrow/ui";
 import { useStore } from "../../state/store";
 import { Group, Row, SettingsSearch } from "../controls";
 import { RuleSheet } from "./RuleSheet";

@@ -1,10 +1,11 @@
-import { act, render, waitFor } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type AddReady } from "../api";
 import { useStore } from "../state/store";
+import { events } from "../test/apiMock";
 import { addPreview } from "../test/documents";
 import { addDocumentFor, attachInvoiceTo, startAddDocument, startAddOther, startAddPayslip, useDroppedDocuments } from "./addFlow";
 
@@ -13,7 +14,7 @@ const mocked = vi.mocked(api, true);
 beforeEach(() => {
   vi.clearAllMocks();
   useStore.setState({ addPreview: null, addKind: "invoice", toasts: [] });
-  mocked.listen.mockResolvedValue(() => {});
+  mocked.listen.mockImplementation(events.listen);
 });
 
 describe("startAddDocument", () => {
@@ -132,9 +133,8 @@ describe("useDroppedDocuments", () => {
   }
 
   async function drop(payload: AddReady) {
-    await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "add_ready")).toBe(true));
-    const handler = mocked.listen.mock.calls.find(([name]) => name === "add_ready")![1] as (payload: AddReady) => void;
-    act(() => handler(payload));
+    await waitFor(() => expect(events.listening("add_ready")).toBeGreaterThan(0));
+    events.emit("add_ready", payload);
   }
 
   it("puts a dropped invoice that was read into the store", async () => {
@@ -156,13 +156,11 @@ describe("useDroppedDocuments", () => {
   });
 
   it("stops listening on unmount", async () => {
-    const unlisten = vi.fn();
-    mocked.listen.mockResolvedValue(unlisten);
     const { unmount } = render(<Probe />);
-    await waitFor(() => expect(mocked.listen).toHaveBeenCalled());
+    await waitFor(() => expect(events.listening("add_ready")).toBeGreaterThan(0));
 
     unmount();
 
-    await waitFor(() => expect(unlisten).toHaveBeenCalled());
+    await waitFor(() => expect(events.listening("add_ready")).toBe(0));
   });
 });

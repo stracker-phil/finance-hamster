@@ -5,7 +5,7 @@ import { Modal } from "../../components/Modal";
 import { t, useT } from "../../i18n";
 import { useVendors } from "../../queries/documents";
 import { undoToast } from "../../lib/undoToast";
-import { matching } from "../../lib/rank";
+import { matching } from "@burrow/ui";
 import { useStore } from "../../state/store";
 import { Group, Row, SettingsSearch } from "../controls";
 import { useOneAtATime } from "../../lib/oneAtATime";

@@ -9,6 +9,7 @@ import { useDetailTitle } from "../queries/neighbours";
 import { useEvents } from "../queries/useEvents";
 import { pdfSourceOf, type Route } from "../state/route";
 import { useStore, type Visit } from "../state/store";
+import { events } from "../test/apiMock";
 import { documentView, otherView } from "../test/documents";
 import { renderWithQuery as render } from "../test/renderWithQuery";
 import { DocumentStepper, originOf } from "./DocumentStepper";
@@ -48,8 +49,8 @@ function Host() {
 const show = () => render(<Host />);
 
 const dataChanged = async () => {
-  const handler = mocked.listen.mock.calls.find(([name]) => name === "data_changed")![1] as (payload: unknown) => void;
-  await act(async () => handler({ tables: ["documents"] }));
+  await waitFor(() => expect(events.listening("data_changed")).toBeGreaterThan(0));
+  await act(async () => events.emit("data_changed", { tables: ["documents"] }));
   await settle();
 };
 

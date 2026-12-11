@@ -7,6 +7,7 @@ import { api } from "../api";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { account } from "../test/accounts";
+import { events } from "../test/apiMock";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { accountStatements, archivedDocument, deletionView, documentGroup, estimate, documentRow, documentView, historyEntry, lineChoice, openDocument, otherGroup, otherListRow, otherView, statementListRow, statementView, vendorView, vendorsView } from "../test/documents";
 import { fileProblem, lastFileCheck, statusGroup } from "../test/integrity";
@@ -50,14 +51,13 @@ function Probe() {
 }
 
 async function emitDataChanged(tables: string[]) {
-  await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "data_changed")).toBe(true));
-  const handler = mocked.listen.mock.calls.find(([name]) => name === "data_changed")![1] as (payload: { tables: string[] }) => void;
-  await act(async () => handler({ tables }));
+  await waitFor(() => expect(events.listening("data_changed")).toBeGreaterThan(0));
+  await act(async () => events.emit("data_changed", { tables }));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocked.listen.mockResolvedValue(() => {});
+  mocked.listen.mockImplementation(events.listen);
   mocked.listAccounts.mockResolvedValue([account({ name: "Private" })]);
   mocked.listTaxYears.mockResolvedValue([{ year: 2026, state: "open", ruleset: "2026 v1" }]);
 });
@@ -810,10 +810,9 @@ describe("useEvents", () => {
       open("New step");
       mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ overview: subscriptionsOverview({ monthly: "New summary" }) }));
       mocked.yearPage.mockResolvedValue(yearPage({ total: "€200.00" }));
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "settings_changed")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "settings_changed")![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening("settings_changed")).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit("settings_changed", null));
 
       expect(await screen.findByText("Today: New step")).toBeTruthy();
       expect(await screen.findByText("Subscriptions: New summary")).toBeTruthy();
@@ -842,10 +841,9 @@ describe("useEvents", () => {
       await screen.findByText("Today: Old step");
       mocked.notificationPermission.mockResolvedValue("persistent");
       mocked.todayView.mockResolvedValue(todayView());
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "notifications_changed")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "notifications_changed")![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening("notifications_changed")).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit("notifications_changed", null));
 
       expect(await screen.findByText("Permission: persistent")).toBeTruthy();
       expect(await screen.findByText("Today: nothing open")).toBeTruthy();
@@ -875,10 +873,9 @@ describe("useEvents", () => {
       renderWithQuery(<CommandsProbe />);
       await screen.findByText("Shortcuts: ⌘1");
       mocked.listCommands.mockResolvedValue([{ id: "go:today", title: "Go to Today", shortcut: "⌘⇧T", custom: true }]);
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "commands_changed")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "commands_changed")![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening("commands_changed")).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit("commands_changed", null));
 
       expect(await screen.findByText("Shortcuts: ⌘⇧T")).toBeTruthy();
     });
@@ -896,10 +893,9 @@ describe("useEvents", () => {
       renderWithQuery(<ProfilesProbe />);
       await screen.findByText("Profiles: Demo");
       mocked.profilesList.mockResolvedValue({ active: "p1", profiles: [{ id: "p1", name: "Alex" }] });
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "profiles_changed")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "profiles_changed")![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening("profiles_changed")).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit("profiles_changed", null));
 
       expect(await screen.findByText("Profiles: Alex")).toBeTruthy();
     });
@@ -917,10 +913,9 @@ describe("useEvents", () => {
       renderWithQuery(<SwitchProbe />);
       await screen.findByText("Accounts: Private");
       mocked.listAccounts.mockResolvedValue([account({ id: "acc-9", name: "Joint" })]);
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "profile_switched")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "profile_switched")![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening("profile_switched")).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit("profile_switched", null));
 
       expect(await screen.findByText("Accounts: Joint")).toBeTruthy();
       const s = useStore.getState();
@@ -939,10 +934,9 @@ describe("useEvents", () => {
       renderWithQuery(<Everything />);
       await screen.findByText("Panel: Old days");
       mocked.payslipsYear.mockResolvedValue(payslipsYear({ homeOfficeDays: "New days" }));
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "profile_switched")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "profile_switched")![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening("profile_switched")).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit("profile_switched", null));
 
       expect(await screen.findByText("Panel: New days")).toBeTruthy();
     });
@@ -969,10 +963,9 @@ describe("useEvents", () => {
       await screen.findByText("Status: Old group");
       mocked.filesLastCheck.mockResolvedValue(lastFileCheck({ problems: [fileProblem()] }));
       mocked.statusView.mockResolvedValue([statusGroup({ title: "New group" })]);
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "files_checked")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "files_checked")![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening("files_checked")).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit("files_checked", null));
 
       expect(await screen.findByText("Problems: 1")).toBeTruthy();
       expect(await screen.findByText("Status: New group")).toBeTruthy();
@@ -1157,10 +1150,9 @@ describe("useEvents", () => {
       await screen.findByText("Status: Old group");
       await screen.findByText("Years: Old ruleset");
       setUp("New");
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === event)).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === event)![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening(event)).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit(event, null));
 
       for (const fresh of ["Today: New step", "Coverage: New coverage", "Subscriptions: New summary", "Detail: New Name", "Archive: New Archived", "Year: €200.00", "Years: New ruleset", "Status: New group"]) {
         expect(await screen.findByText(fresh)).toBeTruthy();
@@ -1182,10 +1174,9 @@ describe("useEvents", () => {
       renderWithQuery(<BackupProbe />);
       await screen.findByText("Backup: true");
       mocked.backupIncluded.mockResolvedValue(false);
-      await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "window_opened")).toBe(true));
-      const handler = mocked.listen.mock.calls.find(([name]) => name === "window_opened")![1] as (payload: null) => void;
+      await waitFor(() => expect(events.listening("window_opened")).toBeGreaterThan(0));
 
-      await act(async () => handler(null));
+      await act(async () => events.emit("window_opened", null));
 
       expect(await screen.findByText("Backup: false")).toBeTruthy();
     });

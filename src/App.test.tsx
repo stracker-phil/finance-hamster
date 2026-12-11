@@ -1,14 +1,15 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", async (orig) => ({ ...(await orig<object>()), api: (await import("./test/apiMock")).createApiMock() }));
 
-import { api, type EventName } from "./api";
+import { api, type EventName, type EventPayloads } from "./api";
 import App from "./App";
 import { createQueryClient } from "./queries/queryClient";
 import { HOME } from "./state/route";
 import { useStore } from "./state/store";
+import { events } from "./test/apiMock";
 import { settings } from "./test/settings";
 import { addPreview } from "./test/documents";
 import { importPreview } from "./test/statements";
@@ -19,10 +20,9 @@ const mocked = vi.mocked(api, true);
 const renderApp = () => render(<App client={createQueryClient()} />);
 
 /** Fires the handler the app registered for `event`, as Rust would. */
-async function emit(event: EventName, payload: unknown = null) {
-  await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === event)).toBe(true));
-  const handler = mocked.listen.mock.calls.find(([name]) => name === event)![1] as (payload: unknown) => void;
-  act(() => handler(payload));
+async function emit<E extends EventName>(event: E, ...payload: EventPayloads[E] extends null ? [] : [EventPayloads[E]]) {
+  await waitFor(() => expect(events.listening(event)).toBeGreaterThan(0));
+  events.emit(event, (payload[0] ?? null) as EventPayloads[E]);
 }
 
 describe("App", () => {
@@ -30,7 +30,7 @@ describe("App", () => {
     vi.clearAllMocks();
     useStore.setState({ route: HOME, back: [], forward: [], filter: "", toasts: [], confirmation: null, paletteOpen: false, pdfCovers: [], importPreview: null, addPreview: null, subscriptionSheet: null });
     mocked.takeLaunchEvents.mockResolvedValue([]);
-    mocked.listen.mockResolvedValue(() => {});
+    mocked.listen.mockImplementation(events.listen);
     mocked.getSettings.mockResolvedValue(settings());
     mocked.listCommands.mockResolvedValue([]);
     delete document.documentElement.dataset.scheme;
@@ -94,14 +94,14 @@ describe("App", () => {
   });
 
   it("unsubscribes from its events on unmount", async () => {
-    const unlisten = vi.fn();
-    mocked.listen.mockResolvedValue(unlisten);
     const { unmount } = renderApp();
-    await waitFor(() => expect(mocked.listen).toHaveBeenCalled());
+    await waitFor(() => expect(events.listening("launch")).toBeGreaterThan(0));
+    await waitFor(() => expect(events.listening("settings_changed")).toBeGreaterThan(0));
 
     unmount();
 
-    await waitFor(() => expect(unlisten).toHaveBeenCalled());
+    await waitFor(() => expect(events.listening("launch")).toBe(0));
+    expect(events.listening("settings_changed")).toBe(0);
   });
 
   describe("look", () => {

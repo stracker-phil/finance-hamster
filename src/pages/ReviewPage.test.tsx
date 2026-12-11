@@ -9,6 +9,7 @@ import { useEvents } from "../queries/useEvents";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { EMPTY_FILTER } from "../statements/filter/conditions";
+import { events } from "../test/apiMock";
 import { choose as choosePopUp, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ACTIONS, reviewLine, reviewQueue } from "../test/review";
@@ -28,9 +29,8 @@ function Page() {
 const render = () => renderWithQuery(withMenus(<Page />));
 
 async function emitDataChanged(tables: string[]) {
-  await waitFor(() => expect(mocked.listen.mock.calls.some(([name]) => name === "data_changed")).toBe(true));
-  const handler = mocked.listen.mock.calls.find(([name]) => name === "data_changed")![1] as (payload: { tables: string[] }) => void;
-  await act(async () => handler({ tables }));
+  await waitFor(() => expect(events.listening("data_changed")).toBeGreaterThan(0));
+  await act(async () => events.emit("data_changed", { tables }));
 }
 
 const itemPicker = () => screen.getByRole("button", { name: "Counts as" });
@@ -46,7 +46,7 @@ const waitForLine = () => screen.findByRole("heading", { name: "Example Bookshop
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocked.listen.mockResolvedValue(() => {});
+  mocked.listen.mockImplementation(events.listen);
   useStore.setState({ route: { page: "review" }, back: [], forward: [], toasts: [], subscriptionSheet: null });
   mocked.reviewQueue.mockResolvedValue(reviewQueue());
   mocked.reviewDecide.mockResolvedValue("ANV: Example Bookshop");

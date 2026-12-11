@@ -10,7 +10,7 @@ The mockup's Settings → Appearance offers Mode (Automatic, Light, Dark) and an
 
 ## Decision
 
-`light.css` and `dark.css` cover the whole window; `settings.appearance` = system | light | dark; `lib/theme.ts` sets `data-scheme` before first render and follows macOS on Automatic. `settings.accent` is System or one of nine hues, changed through the one writer; the current Settings page is filled with the accent.
+`light.css` and `dark.css` cover the whole window; `settings.appearance` = system | light | dark; Burrow's `applyAppearance` sets `data-scheme` before first render (`useAppearance` keeps it in step) and follows macOS on Automatic. `settings.accent` is System or one of nine hues, changed through the one writer; the current Settings page is filled with the accent.
 
 - Rejected: One palette each without an accent: the mockup asks for one.
 - Rejected: A scheme per macOS mode: no dark sidebar look here.
