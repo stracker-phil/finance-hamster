@@ -2,12 +2,12 @@
 .page-scroll { position: absolute; inset: 0; overflow-y: auto; }
 .statements { padding: 22px 28px 32px; }
 
-.acct-0 { --acct: var(--accent-blue); }
+.acct-0 { --acct: var(--accent-hue-blue); }
 .acct-1 { --acct: var(--positive); }
-.acct-2 { --acct: var(--accent-purple); }
-.acct-3 { --acct: var(--accent-orange); }
-.acct-4 { --acct: var(--accent-teal); }
-.acct-5 { --acct: var(--accent-magenta); }
+.acct-2 { --acct: var(--accent-hue-purple); }
+.acct-3 { --acct: var(--accent-hue-orange); }
+.acct-4 { --acct: var(--accent-hue-teal); }
+.acct-5 { --acct: var(--accent-hue-magenta); }
 .tile {
   width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 7px;
   background: var(--acct, var(--accent)); color: var(--tile-text); font-size: 12px; font-weight: 700;

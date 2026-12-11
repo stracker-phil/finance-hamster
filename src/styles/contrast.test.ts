@@ -2,20 +2,13 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, hexToRgb, over, type Rgb } from "./contrast";
+import { contrastRatio, hexToRgb, over, type Rgb } from "@burrow/ui";
 
 const SCHEMES = ["light", "dark"] as const;
 
 const sheets = Object.fromEntries(
   SCHEMES.map((scheme) => [scheme, readFileSync(join(resolve(process.cwd(), "src"), "styles", "palettes", `${scheme}.css`), "utf8")]),
 );
-
-describe("contrastRatio", () => {
-  it("is 21 for black on white and 1 for identical colors", () => {
-    expect(contrastRatio(hexToRgb("#000000"), hexToRgb("#ffffff"))).toBeCloseTo(21, 5);
-    expect(contrastRatio(hexToRgb("#777777"), hexToRgb("#777777"))).toBe(1);
-  });
-});
 
 // "system" is left out: its colors come from the CSS `AccentColor` keyword, which only the browser resolves.
 const ACCENTS = ["orange", "gold", "red", "magenta", "purple", "indigo", "blue", "teal", "graphite"] as const;
@@ -50,7 +43,7 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
   const ratio = paletteColors(sheets[scheme]);
 
   it.each(ACCENTS)("the %s accent's text shade reads at 4.5:1 on the panel", (accent) => {
-    expect(ratio(`--accent-${accent}-text`, "--panel-bg")).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(`--accent-hue-${accent}-text`, "--panel-bg")).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(["--text", "--text-secondary", "--text-tertiary", "--text-muted"])("%s reads at 4.5:1 on the panel", (fg) => {

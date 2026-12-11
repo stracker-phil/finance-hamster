@@ -109,14 +109,12 @@ descriptions, bodies and empty-state text wrap.
   window.
 
 ## Tokens
-Palettes define the same token set (ADR 0025); groups: Surfaces (`--window-bg`, `--panel-bg`,
-`--fill-subtle`, `--fill-hover`, `--segmented-bg`, `--scrim`), Text (`--text`, `--text-secondary`,
-`--text-tertiary`, `--text-muted`, `--text-faint`, `--danger-text`, `--text-on-accent`, `--link`), Lines
-(`--border`, `--border-strong`, `--hairline`), Accent (`--accent`, `--selection-*`, `--button-primary-*`,
-`--focus-ring`), Messages (`--banner-{info,warn,error}-*`), Shadows (`--shadow-{panel,popover,palette,…}`),
-Hover (`--hover-bg`, `--row-hover-bg`), Settings (`--settings-*`), Tooltip (`--tooltip-bg`), plus Hamster's
-tag hues (ANV, Subscription, Transfer, Missing, Draft, Finished, Closed) and the day grid states. Contrast:
-4.5:1 body, 3:1 meta and large text. Accent: System or one of nine hues (ADR 0026).
+Each palette (`src/styles/palettes/light.css`, `dark.css`; ADR 0025) defines every token of Burrow's contract
+(`PALETTE_TOKENS`: surfaces, text, controls, lines, accent, shadows) and the hue swatches
+(`--accent-hue-<hue>`, with a `-text` shade each), plus Hamster's own: pills, chips, banners, the year tiles
+and the day grid states. The light rule matches `:root` too, so the page has colors before the scheme is
+set; both match any element with `data-scheme`, so a preview tile shows its scheme. Contrast: 4.5:1 body,
+3:1 meta and large text. Accent: System or one of nine hues (ADR 0026).
 
 ## Motion
 `--motion-fast` 120ms (hover, press), `--motion-base` 150ms (fades, chevrons, toggles), `--motion-slow` 200ms
@@ -215,5 +213,5 @@ stepper shows from the start, its arrows disabled until the list is known; the n
 
 ## Palette checks
 `src/styles/colors.test.ts` keeps literals inside `src/styles/palettes/`, the two palettes' token sets
-equal; `src/styles/contrast.test.ts` enforces 4.5:1 for body text and 3:1 for meta and large text;
+equal and the contract complete; `src/styles/contrast.test.ts` enforces 4.5:1 for body text and 3:1 for meta and large text;
 `scripts/dev/screenshot-looks.sh` captures the debug window in light and dark for review.

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import { PALETTE_TOKENS, accentHueTokens } from "@burrow/ui";
 import { describe, expect, it } from "vitest";
 
 // Read from disk: Vitest blanks every CSS module unless CSS processing is on.
@@ -64,7 +65,7 @@ describe("color literals", () => {
   it("scan lets tokens, keywords and prose through", () => {
     expect(colorLiterals("a.css", "background: transparent; color: currentColor")).toEqual([]);
     expect(colorLiterals("a.css", "color: var(--pill-red-text);")).toEqual([]);
-    expect(colorLiterals("a.css", ':root[data-accent="red"] { --accent: var(--accent-red); }')).toEqual([]);
+    expect(colorLiterals("a.css", ':root[data-accent="red"] { --accent: var(--accent-hue-red); }')).toEqual([]);
     expect(colorLiterals("a.tsx", 'label: "Order #4711"')).toEqual([]);
   });
 });
@@ -82,5 +83,22 @@ describe("palette files", () => {
     for (const [path, source] of paletteFiles) {
       expect({ path, tokens: customProperties(source) }).toEqual({ path, tokens: expected });
     }
+  });
+
+  it("define every token of Burrow's palette contract and every accent hue token", () => {
+    const required = [...PALETTE_TOKENS, ...accentHueTokens()];
+    for (const [path, source] of paletteFiles) {
+      const defined = new Set(customProperties(source));
+      expect({ path, missing: required.filter((token) => !defined.has(token)) }).toEqual({ path, missing: [] });
+    }
+  });
+
+  it.each([
+    ["light.css", ':root, [data-scheme="light"]'],
+    ["dark.css", '[data-scheme="dark"]'],
+  ])("%s scopes its tokens to the selector %s", (file, selector) => {
+    const [, source] = paletteFiles.find(([path]) => path.endsWith(`${sep}${file}`))!;
+    const rule = stripComments(source).match(/([^{}]+)\{/);
+    expect(rule![1].trim().split(/\s*,\s*/)).toEqual(selector.split(/\s*,\s*/));
   });
 });

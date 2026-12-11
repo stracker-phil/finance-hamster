@@ -49,7 +49,7 @@
 }
 .switch::after {
   content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 9px;
-  background: var(--switch-knob); box-shadow: var(--shadow-control); transition: transform var(--motion-base) var(--ease-out);
+  background: var(--knob); box-shadow: var(--control-shadow); transition: transform var(--motion-base) var(--ease-out);
 }
 .switch:checked { background: var(--accent); }
 .switch:disabled { opacity: 0.5; cursor: default; }
@@ -59,15 +59,15 @@
 .accent-dot { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 10px; }
 .accent-dot[aria-checked="true"] { box-shadow: 0 0 0 2px var(--panel-bg), 0 0 0 4px var(--text-muted); }
 .accent-dot--system { background: var(--accent-system-swatch); }
-.accent-dot--orange { background: var(--accent-orange); }
-.accent-dot--gold { background: var(--accent-gold); }
-.accent-dot--red { background: var(--accent-red); }
-.accent-dot--magenta { background: var(--accent-magenta); }
-.accent-dot--purple { background: var(--accent-purple); }
-.accent-dot--indigo { background: var(--accent-indigo); }
-.accent-dot--blue { background: var(--accent-blue); }
-.accent-dot--teal { background: var(--accent-teal); }
-.accent-dot--graphite { background: var(--accent-graphite); }
+.accent-dot--orange { background: var(--accent-hue-orange); }
+.accent-dot--gold { background: var(--accent-hue-gold); }
+.accent-dot--red { background: var(--accent-hue-red); }
+.accent-dot--magenta { background: var(--accent-hue-magenta); }
+.accent-dot--purple { background: var(--accent-hue-purple); }
+.accent-dot--indigo { background: var(--accent-hue-indigo); }
+.accent-dot--blue { background: var(--accent-hue-blue); }
+.accent-dot--teal { background: var(--accent-hue-teal); }
+.accent-dot--graphite { background: var(--accent-hue-graphite); }
 
 .rules-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
 .rules-list--problems { color: var(--danger-text); }

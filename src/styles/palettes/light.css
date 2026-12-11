@@ -1,5 +1,6 @@
-/* The light palette: every color of the windows (docs/ux.md → Tokens), from the approved mockup. */
-:root[data-scheme="light"] {
+/* The light palette: every color of the windows: Burrow's token contract (`PALETTE_TOKENS`) plus Hamster's own, from the approved mockup. */
+:root,
+[data-scheme="light"] {
   color-scheme: light;
 
   /* Surfaces */
@@ -31,38 +32,38 @@
   --row-hairline: #f1f1f3;
 
   /* Accent colors to pick from (Settings → Appearance; styles/accents.css): the fill, then the shade for text */
-  --accent-blue: #2563eb;
-  --accent-blue-text: #1d4ed8;
-  --accent-purple: #7c3aed;
-  --accent-purple-text: #6d28d9;
-  --accent-indigo: #4338ca;
-  --accent-indigo-text: #3730a3;
-  --accent-red: #dc2626;
-  --accent-red-text: #b91c1c;
-  --accent-magenta: #be185d;
-  --accent-magenta-text: #9d174d;
-  --accent-orange: #c2410c;
-  --accent-orange-text: #9a3412;
-  --accent-gold: #a16207;
-  --accent-gold-text: #854d0e;
-  --accent-teal: #0f766e;
-  --accent-teal-text: #115e59;
-  --accent-graphite: #52525b;
-  --accent-graphite-text: #3f3f46;
+  --accent-hue-blue: #2563eb;
+  --accent-hue-blue-text: #1d4ed8;
+  --accent-hue-purple: #7c3aed;
+  --accent-hue-purple-text: #6d28d9;
+  --accent-hue-indigo: #4338ca;
+  --accent-hue-indigo-text: #3730a3;
+  --accent-hue-red: #dc2626;
+  --accent-hue-red-text: #b91c1c;
+  --accent-hue-magenta: #be185d;
+  --accent-hue-magenta-text: #9d174d;
+  --accent-hue-orange: #c2410c;
+  --accent-hue-orange-text: #9a3412;
+  --accent-hue-gold: #a16207;
+  --accent-hue-gold-text: #854d0e;
+  --accent-hue-teal: #0f766e;
+  --accent-hue-teal-text: #115e59;
+  --accent-hue-graphite: #52525b;
+  --accent-hue-graphite-text: #3f3f46;
   /* System: the macOS accent color; its text shade keeps the lightness the panels need. */
-  --accent-system: AccentColor;
-  --accent-system-text: oklch(from AccentColor clamp(0, l, 0.48) c h);
+  --accent-hue-system: AccentColor;
+  --accent-hue-system-text: oklch(from AccentColor clamp(0, l, 0.48) c h);
 
   /* The System swatch in Settings → Appearance: every hue around the dot */
   --accent-system-swatch: conic-gradient(#ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7, #ef4444);
 
   /* The picked accent and the tints mixed from it */
-  --accent: var(--accent-blue);
-  --accent-text: var(--accent-blue-text);
+  --accent: var(--accent-hue-blue);
+  --accent-text: var(--accent-hue-blue-text);
   --selection-bg: color-mix(in srgb, var(--accent) 14%, var(--panel-bg));
   --selection-text: var(--accent-text);
   --flash-bg: color-mix(in srgb, var(--accent) 12%, transparent);
-  --focus-ring: color-mix(in srgb, var(--accent) 60%, transparent);
+  --focus-ring-color: color-mix(in srgb, var(--accent) 60%, transparent);
   --danger: #dc2626;
   --positive: #16a34a;
   --warning: #f59e0b;
@@ -76,17 +77,25 @@
   --day-done-2: #9dd7ae;
   --day-done-3: #80c897;
 
+  /* Controls (Burrow's token contract): buttons and fields on the panel, a pressed fill one step past hover */
+  --text-strong: var(--text);
+  --fill-pressed: #d9d9de;
+  --control: var(--panel-bg);
+  --control-pressed: var(--fill-hover);
+  --field: var(--panel-bg);
+  --field-line: var(--border-strong);
+
   /* Shadows */
   --shadow-panel: 0 1px 3px rgba(0, 0, 0, 0.07), 0 0 0 1px rgba(0, 0, 0, 0.04);
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.05);
   --shadow-raised: 0 4px 12px rgba(0, 0, 0, 0.2);
-  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --control-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 
   /* Tax year tiles in the sidebar: an open year, a closed one */
   --year-open: #ea580c;
   --year-closed: #71717a;
   --tile-text: #ffffff;
-  --switch-knob: #ffffff;
+  --knob: #ffffff;
 
   /* Pills (state labels): background, text, border */
   --pill-anv-bg: #ffedd5;
