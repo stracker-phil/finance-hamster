@@ -16,7 +16,7 @@ reached no log at all.
 - A log line carries kinds, ids, counts and lengths: never a title, a name, a path, a URL or a value read
   from a file. An `AppError` is logged by `kind()`, an I/O error by its `ErrorKind`, a failed ECB fetch by
   status code or class (`rates::fetch_failure`), an unreadable setting by its key.
-- Text from outside (the socket, the page) passes `handlers::sanitize_log_text`, which bounds and escapes it.
+- Text from outside (the socket, the page) passes `burrow_core::log_text::sanitize_log_text`, which bounds and escapes it.
 - The profile and its `AppState` open in `burrow_tauri::log::after_logging`, registered after the log
   plugins (`app::open_profile`), so what they log while opening reaches the log.
 

@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use super::{COMMANDS, CommandDef, find, shortcut_label};
 use crate::error::{AppError, AppResult};
-use crate::store::json_file::JsonFile;
+use burrow_core::json_file::JsonFile;
 
 const FILE_NAME: &str = "keybindings.json";
 
@@ -53,7 +53,7 @@ pub fn load(config_dir: &Path) -> Overrides {
 }
 
 fn save(config_dir: &Path, overrides: &Overrides) -> AppResult<()> {
-    file(config_dir).save(overrides)
+    Ok(file(config_dir).save(overrides)?)
 }
 
 /// None when the command has no shortcut.

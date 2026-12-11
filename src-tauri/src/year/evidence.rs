@@ -8,7 +8,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult};
-use crate::lock::MutexExt;
+use burrow_core::lock::MutexExt;
 
 /// A chosen evidence PDF as the page shows it.
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]

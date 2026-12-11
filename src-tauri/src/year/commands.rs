@@ -13,7 +13,7 @@ use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
-use crate::store::json_file::write_file_atomically;
+use crate::store::write_file_atomically;
 use crate::taxrules::model::Ruleset;
 use crate::taxyears;
 

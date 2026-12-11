@@ -16,7 +16,7 @@ use crate::db::{Change, Db, Op, Source, Written};
 use crate::documents::store as documents;
 use crate::error::{AppError, AppResult};
 use crate::settings::{NumberFormat, ReportOwner};
-use crate::store::json_file::write_private_file;
+use crate::store::write_private_file;
 use crate::taxyears::{self, TaxYearRow, YearState};
 use chrono::NaiveDate;
 

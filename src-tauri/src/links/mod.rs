@@ -16,8 +16,8 @@ use ts_rs::TS;
 
 use crate::error::AppResult;
 use crate::ipc::IpcMessage;
-use crate::lock::MutexExt;
 use crate::state::AppState;
+use burrow_core::lock::MutexExt;
 pub use place::{Link, Place};
 
 #[cfg(not(debug_assertions))]

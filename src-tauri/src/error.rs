@@ -96,6 +96,26 @@ impl From<std::io::Error> for AppError {
     }
 }
 
+/// Burrow's own text is English only.
+impl From<burrow_core::json_file::SaveError> for AppError {
+    fn from(e: burrow_core::json_file::SaveError) -> Self {
+        use burrow_core::json_file::SaveError;
+        match e {
+            SaveError::Unreadable(path) => AppError::Io(crate::tr!(
+                "{} could not be read or moved aside, so it is not overwritten",
+                "{} konnte weder gelesen noch beiseitegelegt werden und wird daher nicht überschrieben",
+                path.display()
+            )),
+            SaveError::ReadOnly(path) => AppError::Io(crate::tr!(
+                "{} is open read-only",
+                "{} ist nur zum Lesen geöffnet",
+                path.display()
+            )),
+            SaveError::Io(e) => e.into(),
+        }
+    }
+}
+
 impl From<burrow_core::process::RunError> for AppError {
     fn from(e: burrow_core::process::RunError) -> Self {
         AppError::Io(e.to_string())
@@ -231,6 +251,48 @@ mod tests {
             });
         }
         assert_eq!(database.kind(), ErrorKind::Internal);
+    }
+
+    #[test]
+    fn save_errors_read_in_the_current_language() {
+        use crate::i18n::with_lang;
+        use crate::settings::Language;
+        use burrow_core::json_file::SaveError;
+        use std::path::PathBuf;
+
+        let path = || PathBuf::from("/demo/reminders.json");
+        for (language, unreadable, read_only) in [
+            (
+                Language::En,
+                "File error: /demo/reminders.json could not be read or moved aside, so it is not overwritten",
+                "File error: /demo/reminders.json is open read-only",
+            ),
+            (
+                Language::De,
+                "Dateifehler: /demo/reminders.json konnte weder gelesen noch beiseitegelegt werden und wird daher nicht überschrieben",
+                "Dateifehler: /demo/reminders.json ist nur zum Lesen geöffnet",
+            ),
+        ] {
+            with_lang(language, || {
+                let err = AppError::from(SaveError::Unreadable(path()));
+                assert_eq!(err.kind(), ErrorKind::Io, "{language:?}");
+                assert_eq!(err.to_string(), unreadable, "{language:?}");
+
+                let err = AppError::from(SaveError::ReadOnly(path()));
+                assert_eq!(err.kind(), ErrorKind::Io, "{language:?}");
+                assert_eq!(err.to_string(), read_only, "{language:?}");
+            });
+        }
+    }
+
+    #[test]
+    fn a_save_io_error_converts_to_io() {
+        use burrow_core::json_file::SaveError;
+        let err = AppError::from(SaveError::Io(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "denied",
+        )));
+        assert_eq!(err, AppError::Io("denied".into()));
     }
 
     #[test]

@@ -11,7 +11,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::Semaphore;
 
-use crate::handlers::sanitize_log_text;
+use burrow_core::log_text::sanitize_log_text;
 
 use super::protocol::{
     ACK, CLIENT_TIMEOUT, HandlerResult, Incoming, IpcMessage, IpcReply, IpcRequest,

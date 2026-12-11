@@ -16,9 +16,9 @@ use crate::documents::files::{same_file, stored_hashes};
 use crate::documents::store as documents;
 use crate::documents::title_of;
 use crate::error::AppResult;
-use crate::lock::MutexExt;
 use crate::statements::store as statements;
 use crate::tr;
+use burrow_core::lock::MutexExt;
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
 #[serde(rename_all = "snake_case")]

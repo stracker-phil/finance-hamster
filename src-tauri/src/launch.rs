@@ -8,9 +8,9 @@ use ts_rs::TS;
 
 use crate::events::LAUNCH_EVENT;
 use crate::ipc::IpcMessage;
-use crate::lock::MutexExt;
 use crate::state::AppState;
 use crate::window;
+use burrow_core::lock::MutexExt;
 
 /// Something the page acts on once it listens: from the launch that started the app or a later one.
 #[derive(Serialize, Debug, Clone, PartialEq, TS)]

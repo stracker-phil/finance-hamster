@@ -16,11 +16,11 @@ use crate::accounts::{self, AccountRow};
 use crate::date;
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
-use crate::lock::MutexExt;
 use crate::platform::pdf::Pdf;
 use crate::rules;
-use crate::store::json_file::write_private_file;
+use crate::store::write_private_file;
 use crate::tr;
+use burrow_core::lock::MutexExt;
 
 pub use super::preview::{ChainKind, ImportPreview, preview};
 

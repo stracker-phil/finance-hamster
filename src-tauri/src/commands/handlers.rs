@@ -75,7 +75,7 @@ pub fn open_log_folder(app: &AppHandle) -> AppResult<()> {
             "Der Log-Ordner wurde nicht gefunden: {e}"
         ))
     })?;
-    crate::store::json_file::create_private_dir(&dir)?;
+    burrow_core::fs::create_private_dir(&dir)?;
     tauri_plugin_opener::open_path(&dir, None::<&str>).map_err(|e| {
         AppError::Internal(crate::tr!(
             "Couldn't open the log folder: {e}",

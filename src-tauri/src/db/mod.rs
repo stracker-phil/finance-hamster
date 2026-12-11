@@ -20,8 +20,8 @@ use serde::{Deserialize, Serialize};
 pub use change::{Change, Row};
 
 use crate::error::{AppError, AppResult};
-use crate::lock::MutexExt;
 use crate::tr;
+use burrow_core::lock::MutexExt;
 use undo::UndoStack;
 
 pub const FILE_NAME: &str = "hamster.sqlite";

@@ -7,7 +7,7 @@ pub mod commands;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::lock::MutexExt;
+use burrow_core::lock::MutexExt;
 
 /// What System Settings → Notifications allows Hamster.
 #[derive(Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, TS)]

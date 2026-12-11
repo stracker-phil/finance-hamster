@@ -11,9 +11,9 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use crate::error::AppResult;
-use crate::lock::MutexExt;
-use crate::store::json_file::JsonFile;
 use crate::subscriptions::store::Reminder;
+use burrow_core::json_file::JsonFile;
+use burrow_core::lock::MutexExt;
 
 pub const FILE_NAME: &str = "settings.json";
 
@@ -377,7 +377,8 @@ impl SettingsStore {
             .into_iter()
             .partition(|(key, _)| is_app_wide(key));
         self.app.save(&app)?;
-        self.profile.lock_unpoisoned().save(&profile)
+        self.profile.lock_unpoisoned().save(&profile)?;
+        Ok(())
     }
 
     pub fn get(&self) -> Settings {

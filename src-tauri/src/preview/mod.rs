@@ -14,8 +14,8 @@ use ts_rs::TS;
 
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
-use crate::lock::MutexExt;
 use crate::tr;
+use burrow_core::lock::MutexExt;
 
 /// The PDF the page shows next, found and checked off the main thread; only the newest one can be shown.
 #[derive(Default)]
@@ -445,7 +445,7 @@ fn sample(config_dir: &Path) -> AppResult<PathBuf> {
     let path = config_dir.join("debug-sample.pdf");
     if !path.exists() {
         let statement = crate::test_support::statements::demo_month(10, 2026, 10, 141_230);
-        crate::store::json_file::write_private_file(&path, &statement.pdf())?;
+        crate::store::write_private_file(&path, &statement.pdf())?;
     }
     Ok(path)
 }

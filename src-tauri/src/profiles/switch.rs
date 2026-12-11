@@ -8,7 +8,7 @@ use crate::db::{Db, Source};
 use crate::error::AppResult;
 use crate::events::{PROFILE_SWITCHED, SETTINGS_CHANGED_EVENT};
 use crate::state::AppState;
-use crate::store::json_file::create_private_dir;
+use burrow_core::fs::create_private_dir;
 
 /// What the app does to a profile it opens, before anything shows it: the demo data (debug build, only the
 /// first profile), the built-in rules and the current tax year. Returns the notices for the window.

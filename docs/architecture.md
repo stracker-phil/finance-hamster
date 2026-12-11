@@ -19,7 +19,7 @@ These rules hold everywhere in the code. Keep them when you change things.
 4. **Types are generated** (ADR 0004). Every type crossing IPC derives `ts_rs::TS` and
    exports to `src/api/types.gen.ts` (camelCase). Never edit the generated file.
 5. **Panics unwind** (ADR 0005). A bug fails one command, not the app. Locks are taken with the
-   poison-tolerant helpers in `lock.rs`.
+   poison-tolerant helpers in `burrow_core::lock`.
 6. **No color literal outside `src/styles/palettes/`** (ADR 0025). A Vitest scan enforces it.
 7. **The look is native and light** (ADR 0024, [ux.md](ux.md)).
 8. **One write path into the data** (ADR 0007). Every change goes through the data layer's one
@@ -44,7 +44,7 @@ These rules hold everywhere in the code. Keep them when you change things.
   `hamster profile …` without a running app changes `profiles.json` and the profile folders only while it
   holds the lock (`profiles::cli::answer_alone`), and refuses while another process holds it.
   The socket serves at most 32 connections at once; a malformed line is logged by its kind only, text from
-  another process or the page is capped and escaped first (`handlers.rs` `sanitize_log_text`).
+  another process or the page is capped and escaped first (`burrow_core::log_text::sanitize_log_text`).
 - The log folder (`lib.rs` `log_dir`) is made private before the log plugin starts. Log lines carry kinds,
   ids and counts, never a path, a title or a value (ADR 0119); the profile opens after the log plugins
   (`app::open_profile`).
@@ -130,8 +130,9 @@ The first launch with profiles moves the data above from the config dir into the
   whether that is the built-in version or the owner's: a year starts from its built-in rules once the calendar
   reaches it, an open built-in year takes on a newer built-in version at launch (checked, journaled), a value changed in Settings → Tax Rules makes it the owner's version, and closing the year freezes
   that text.
-- **JSON stores** (`JsonFile`: atomic, 0600, defaults for missing files, unparsable files moved aside) hold
-  settings, keybindings and UI state.
+- **JSON stores** (`burrow_core::json_file::JsonFile`: atomic, 0600, defaults for missing files, unparsable files moved aside) hold
+  settings, keybindings and UI state. Burrow's `SaveError` becomes an `AppError` in both UI languages
+  (`error.rs`).
 
 ## Repository map
 
@@ -175,12 +176,12 @@ Rust (`src-tauri/src/`):
 | `remote/` | handles each `IpcMessage` from another process |
 | `launch.rs` | launch events queued for the page (`take_launch_events`), a link's page among them |
 | `links/` | links to pages (ADR 0087): `place.rs` (`Place`, every page as the window's routes name it, `Link` with the profile and filter text), `url.rs` (`to_url`, `parse`), `Here` (the page the window last reported, `link_here`), `here` (the link and `[title](url)` for `hamster link` and Copy Link), `open` (switches the profile when needed, then queues the page); the macOS open-URL event and `hamster open` call it |
-| `window/` | showing and hiding windows; `settings.rs` opens Settings at a page; `navigation.rs` keeps webviews on app pages |
-| `error.rs`, `events.rs`, `lock.rs`, `state.rs`, `handlers.rs` | `AppError`, event names, poison-tolerant locks, managed state, the command list (with `backup_included`, `tmutil` through `Run` with a timeout, and `sanitize_log_text`) |
-| `store/` | `json_file.rs`: private dir creation, `write_private_file` (0600, temp + rename; every PDF the app keeps goes through it), `write_file_atomically` (the same without touching the folder, for the export into a folder of the owner's), `JsonFile` (atomic JSON files, broken ones moved aside as `.corrupt`); `picked.rs`: a file the owner picks or drops, read only when it is a regular file under its cap (50 MB PDF, 1 MB rules) |
+| `window/` | showing and hiding windows; `settings.rs` opens Settings at a page |
+| `error.rs`, `events.rs`, `state.rs`, `handlers.rs` | `AppError` (with `From<SaveError>` in English and German), event names, managed state, the command list (with `backup_included`, `tmutil` through `Run` with a timeout, and `data_folder` shown through `burrow_core::paths::tilde`) |
+| `store/` | `mod.rs`: `write_private_file` (0600 through `burrow_core::fs::write_atomic`, its folder made private with `create_private_dir`; every PDF the app keeps goes through it), `write_file_atomically` (the same without touching the folder, for the export into a folder of the owner's); JSON files are `burrow_core::json_file::JsonFile` (broken ones moved aside as `.corrupt`); `picked.rs`: a file the owner picks or drops, read only when it is a regular file under its cap (50 MB PDF, 1 MB rules) |
 | `dev/` | debug-only hooks: window frame, background launches, `eval` |
 | `test_support/` | fixtures for tests; `statements.rs` builds synthetic statements in the Digitales Banking layout (fixtures, demo data, the debug build's sample document); `demo/` seeds the debug build's made-up data on its first launch (`SEEDERS`; the demo rules decide some lines; `demo/documents.rs` adds three invented invoices; `demo/statements.rs` imports a year of statements through the real pipeline, Household missing February) and `reset` backs `hamster dev seed --yes`; `rates.rs` (`FIXTURE`, the one ECB rates CSV every test that installs rates uses) |
-| `../tests/no_network.rs` | no network crate but ureq (the ECB rates) in `Cargo.toml` or the resolved dependency tree (ADR 0117) |
+| `../tests/no_network.rs` | no network crate but ureq (the ECB rates) in `Cargo.toml` or the resolved dependency tree, through `burrow_core::no_network` (ADR 0117) |
 
 Frontend (`src/`):
 
@@ -217,7 +218,7 @@ Frontend (`src/`):
 - PDFs are never embedded in the webview. The preview is a native PDFKit `PDFView` placed over a page
   placeholder by Rust (selectable text, no links, no PDF JavaScript); sheets hide it, other overlays cut holes in it (ADR 0057).
   Thumbnails and the year summary are PNGs served by id through an app URI scheme (ADR 0018).
-- `window/navigation.rs` keeps every webview on the app's own pages; web links open in the browser from Rust
+- `burrow_tauri::navigation::guard` keeps every webview on the app's own pages; web links open in the browser from Rust
   (`year_open_link`, the rules' links).
 - The bundle is signed with the hardened runtime (`scripts/sign-app.sh`).
 

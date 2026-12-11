@@ -193,7 +193,7 @@ pub fn refresh(dir: &Path) -> Result<usize, String> {
     if added == 0 {
         return Ok(0);
     }
-    crate::store::json_file::write_private_file(&file(dir), rates.to_csv().as_bytes())
+    crate::store::write_private_file(&file(dir), rates.to_csv().as_bytes())
         .map_err(|e| format!("{:?}", e.kind()))?;
     install(rates);
     Ok(added)

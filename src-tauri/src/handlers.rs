@@ -139,13 +139,11 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
 /// The data folder with the home folder shortened to `~`, as Settings shows it.
 #[tauri::command]
 fn data_folder() -> String {
-    let dir = crate::config_dir();
-    match std::env::home_dir()
-        .and_then(|home| dir.strip_prefix(home).ok().map(|rest| rest.to_path_buf()))
-    {
-        Some(rest) => format!("~/{}/", rest.display()),
-        None => format!("{}/", dir.display()),
-    }
+    let home = std::env::home_dir();
+    format!(
+        "{}/",
+        burrow_core::paths::tilde(&crate::config_dir(), home.as_deref())
+    )
 }
 
 /// Reveals the data folder in Finder (Settings → Privacy & Data).
@@ -184,50 +182,15 @@ fn backup_state(text: &str) -> Option<bool> {
 /// Writes a page error (a crash, an e2e result) to the app's log, where scripts and bug reports find it.
 #[tauri::command]
 fn log_frontend_error(message: String) {
-    log::error!("Page: {}", sanitize_log_text(&message));
-}
-
-const MAX_LOGGED_BYTES: usize = 4096;
-
-/// Bounds text from the page or another process and escapes line breaks, so it cannot flood the log or forge
-/// log lines.
-pub fn sanitize_log_text(text: &str) -> String {
-    text[..text.floor_char_boundary(MAX_LOGGED_BYTES)]
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
+    log::error!(
+        "Page: {}",
+        burrow_core::log_text::sanitize_log_text(&message)
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn line_breaks_in_logged_text_are_escaped() {
-        assert_eq!(
-            sanitize_log_text("first\nsecond\r\nthird"),
-            "first\\nsecond\\r\\nthird"
-        );
-    }
-
-    #[test]
-    fn short_text_is_logged_unchanged() {
-        assert_eq!(sanitize_log_text("Rent 12 €"), "Rent 12 €");
-        assert_eq!(sanitize_log_text(""), "");
-    }
-
-    #[test]
-    fn long_text_is_capped_at_4096_bytes() {
-        assert_eq!(sanitize_log_text(&"a".repeat(5000)), "a".repeat(4096));
-    }
-
-    #[test]
-    fn capping_never_splits_a_multi_byte_character() {
-        for (unit, kept) in [("ä", 2048), ("€", 1365)] {
-            let capped = sanitize_log_text(&unit.repeat(3000));
-            assert_eq!(capped, unit.repeat(kept), "{unit}");
-            assert!(capped.len() <= 4096, "{unit}");
-        }
-    }
 
     #[test]
     fn backup_state_reads_the_tmutil_answer() {

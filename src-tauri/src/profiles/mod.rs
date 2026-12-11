@@ -14,8 +14,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult};
-use crate::store::json_file::{JsonFile, create_private_dir};
 use crate::tr;
+use burrow_core::fs::create_private_dir;
+use burrow_core::json_file::JsonFile;
 
 pub const FILE_NAME: &str = "profiles.json";
 pub const FOLDER: &str = "profiles";
@@ -283,7 +284,7 @@ pub fn activate(root: &Path, id: &str) -> AppResult<()> {
         return Err(not_found());
     }
     profiles.active = id.to_string();
-    file(root).save(&profiles)
+    Ok(file(root).save(&profiles)?)
 }
 
 pub fn rename(root: &Path, id: &str, name: &str) -> AppResult<Profiles> {

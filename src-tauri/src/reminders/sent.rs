@@ -8,7 +8,7 @@ use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppResult;
-use crate::store::json_file::JsonFile;
+use burrow_core::json_file::JsonFile;
 
 pub const FILE_NAME: &str = "reminders.json";
 
@@ -55,7 +55,7 @@ pub fn load(config_dir: &Path) -> Told {
 }
 
 pub fn save(config_dir: &Path, told: &Told) -> AppResult<()> {
-    file(config_dir).save(told)
+    Ok(file(config_dir).save(told)?)
 }
 
 #[cfg(test)]
@@ -140,6 +140,31 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn a_file_that_can_be_neither_read_nor_moved_aside_is_not_overwritten() {
+        use crate::error::ErrorKind;
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_config_dir();
+        let path = dir.path().join(FILE_NAME);
+        std::fs::write(&path, r#"{"sent":["filing:2025"]}"#).unwrap();
+        let set = |file: u32, folder: u32| {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(file)).unwrap();
+            std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(folder)).unwrap();
+        };
+        set(0o000, 0o500);
+
+        let loaded = load(dir.path());
+        let saved = save(dir.path(), &told(&["other"]));
+
+        set(0o600, 0o700);
+        assert_eq!(loaded, Told::default());
+        assert_eq!(saved.unwrap_err().kind(), ErrorKind::Io);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            r#"{"sent":["filing:2025"]}"#
+        );
     }
 
     #[test]

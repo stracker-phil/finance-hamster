@@ -9,9 +9,9 @@ use crate::cli::LogLevel;
 use crate::events::{DAY_CHANGED_EVENT, DROP_HOVER_EVENT};
 use crate::handlers::handlers;
 use crate::ipc::IpcMessage;
-use crate::lock::MutexExt;
 use crate::state::AppState;
 use crate::{ipc, launch, remote, window};
+use burrow_core::lock::MutexExt;
 
 const MAX_LOG_BYTES: u128 = 5 * 1024 * 1024;
 
@@ -29,7 +29,7 @@ fn is_pdf(path: &Path) -> bool {
 
 pub fn start(socket: PathBuf, initial: IpcMessage, log_level: LogLevel, hidden: bool) {
     // The log plugin would create its folder with default modes.
-    if let Err(e) = crate::store::json_file::create_private_dir(&crate::log_dir()) {
+    if let Err(e) = burrow_core::fs::create_private_dir(&crate::log_dir()) {
         eprintln!("Cannot create the log folder: {e}");
     }
     tauri::Builder::default()
@@ -50,7 +50,7 @@ pub fn start(socket: PathBuf, initial: IpcMessage, log_level: LogLevel, hidden: 
             crate::preview::scheme::SCHEME,
             crate::preview::scheme::handle,
         )
-        .plugin(window::navigation::guard())
+        .plugin(burrow_tauri::navigation::guard())
         .menu(crate::menu::build)
         .on_menu_event(crate::menu::on_event)
         .on_window_event(|window, event| match event {

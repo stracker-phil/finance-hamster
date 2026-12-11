@@ -16,12 +16,12 @@ use super::{amounts, files, title_of};
 use crate::date::{self, DateOrder};
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
-use crate::lock::MutexExt;
 use crate::platform::pdf::Pdf;
 use crate::rules::{self, ItemOption};
 use crate::settings::NumberFormat;
 use crate::statements::store as statements;
 use crate::tr;
+use burrow_core::lock::MutexExt;
 
 /// Days within which the same vendor and amount look like the same invoice.
 const NEAR_DUPLICATE_DAYS: i64 = 3;

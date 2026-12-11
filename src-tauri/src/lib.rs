@@ -19,7 +19,6 @@ pub mod integrity;
 pub mod ipc;
 pub mod launch;
 pub mod links;
-pub mod lock;
 mod menu;
 pub mod money;
 pub mod notify;
@@ -52,7 +51,7 @@ use std::path::PathBuf;
 
 use crate::cli::{CliOutcome, CliRequest};
 use crate::ipc::IpcMessage;
-use crate::store::json_file::create_private_dir;
+use burrow_core::fs::create_private_dir;
 
 /// The bundle identifier and config folder name; the debug build's own keeps its data apart (ADR 0022).
 const IDENTIFIER: &str = if cfg!(debug_assertions) {

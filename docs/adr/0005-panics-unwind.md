@@ -10,7 +10,7 @@ A parser bug on one odd statement line must not take down the app or lose an ope
 
 ## Decision
 
-The release profile keeps `panic = "unwind"`. Locks go through the poison-tolerant `MutexExt`/`RwLockExt` (`lock.rs`); a reachable `unwrap()` becomes an `AppError`; long-running tasks (the launch file check, reminder scheduling) are supervised and restarted.
+The release profile keeps `panic = "unwind"`. Locks go through the poison-tolerant `MutexExt`/`RwLockExt` (`burrow_core::lock`); a reachable `unwrap()` becomes an `AppError`; long-running tasks (the launch file check, reminder scheduling) are supervised and restarted.
 
 - Rejected: `panic = "abort"`.
 - Rejected: Manual `catch_unwind`.

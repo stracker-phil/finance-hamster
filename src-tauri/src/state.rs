@@ -7,13 +7,13 @@ use crate::db::Db;
 use crate::documents::add::{AddPending, AddQueue};
 use crate::error::{AppError, AppResult};
 use crate::launch::LaunchQueue;
-use crate::lock::{MutexExt, RwLockExt};
 use crate::notify::Notifier;
 use crate::settings::{self, SettingsStore};
 use crate::statements::import::{ImportQueue, Prepared};
-use crate::store::json_file::JsonFile;
 use crate::tr;
 use crate::year::evidence::EvidenceQueue;
+use burrow_core::json_file::JsonFile;
+use burrow_core::lock::{MutexExt, RwLockExt};
 
 fn profile_switched() -> AppError {
     AppError::NotFound(tr!(

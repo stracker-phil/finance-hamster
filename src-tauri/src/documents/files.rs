@@ -12,8 +12,9 @@ use super::store::{self, DocState, DocumentRow, VendorRow};
 use crate::db::{Change, Db, Op, Source, Written};
 use crate::error::{AppError, AppResult};
 use crate::statements::import::slug;
-use crate::store::json_file::{create_private_dir, write_private_file};
+use crate::store::write_private_file;
 use crate::tr;
+use burrow_core::fs::create_private_dir;
 
 pub const FOLDER: &str = "docs";
 const INBOX: &str = "docs/inbox";
