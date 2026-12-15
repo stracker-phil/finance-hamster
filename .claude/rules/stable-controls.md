@@ -6,7 +6,8 @@ UI changes follow [docs/ux.md → Stable controls](../../docs/ux.md#stable-contr
 - Lists and pickers keep their order while open; toggling an item changes only its box or switch.
 - Toggles keep their size (state by color, not by an added icon); optional buttons keep their slot.
 - Hovering never moves anything: hover changes color only, never layout, scroll position or order.
-- What appears fades in; what moves glides (`useListGlide`); folding into "…" follows the window width only.
+- What appears fades in (`usePresence`); what moves glides (`useGlide`, `useListGlide`); height animates
+  (`useHeightGlide`); folding into "…" follows the window width only.
 
 Before finishing a UI change, click every new or changed control twice in the debug app and check that
 nothing beside it moved.
