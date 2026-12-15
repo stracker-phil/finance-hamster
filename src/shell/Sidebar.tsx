@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "../api";
 import { Icon, type IconName } from "../components/icons";
 import { useT } from "../i18n";
-import { runPageCommand } from "@burrow/ui";
+import { runPageCommand, Sidebar as BurrowSidebar } from "@burrow/ui";
 import { SIDEBAR_PAGES, sidebarKey, type Route } from "../state/route";
 import { startAddDocument } from "../documents/addFlow";
 import { useSettings } from "../queries/settings";
@@ -88,8 +88,20 @@ export function Sidebar({ years }: { years: SidebarYear[] }) {
   const isCurrent = (r: Route) => sidebarKey(r) === current;
   const { sidebar: text, titles } = useT().shell;
   return (
-    <aside className="sidebar" aria-label={text.label}>
-      <NavArrows />
+    <BurrowSidebar
+      strip={false}
+      scroll={false}
+      header={<NavArrows />}
+      footer={
+        <>
+          <button className="icon-btn" onClick={openSettings} title={text.settings}>
+            <Icon name="settings" />
+          </button>
+          <ProfileSwitcher />
+        </>
+      }
+      texts={{ label: text.label }}
+    >
       <nav className="sidebar__nav">
         {nav.map((row) => (
           <button key={row.label} className="nav-row" aria-current={isCurrent(SIDEBAR_PAGES[row.label]) ? "page" : undefined} onClick={() => runPageCommand(`go:${row.label}`)}>
@@ -118,12 +130,6 @@ export function Sidebar({ years }: { years: SidebarYear[] }) {
         </>
       )}
       <DropZone />
-      <div className="sidebar__footer">
-        <button className="icon-btn" onClick={openSettings} title={text.settings}>
-          <Icon name="settings" />
-        </button>
-        <ProfileSwitcher />
-      </div>
-    </aside>
+    </BurrowSidebar>
   );
 }
