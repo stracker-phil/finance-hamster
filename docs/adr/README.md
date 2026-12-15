@@ -107,3 +107,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0119](0119-logs-carry-no-content.md) | Logs carry no content | Accepted (2026-12-11) |
 | [0120](0120-tools-run-through-one-helper.md) | Tools run through one helper | Accepted (2026-12-11) |
 | [0121](0121-burrow-components-with-texts-are-wrapped.md) | Burrow components with texts take them from Hamster's i18n | Accepted (2026-12-11) |
+| [0122](0122-the-sidebar-carries-the-brown-signature-hue.md) | The sidebar carries the brown signature hue | Accepted (2026-12-15) |

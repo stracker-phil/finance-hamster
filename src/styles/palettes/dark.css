@@ -4,6 +4,10 @@
 
   /* Surfaces */
   --window-bg: #1c1c1e;
+  /* The signature hue (ADR 0122) tints the sidebar and Settings' page list, nothing else. */
+  --app-hue: #ac8e68;
+  --sidebar-bg: color-mix(in oklch, var(--window-bg), var(--app-hue) 12%);
+  --settings-nav-bg: color-mix(in oklch, var(--window-bg), var(--app-hue) 12%);
   --panel-bg: #2a2a2d;
   --panel-subtle-bg: #2e2e31;
   --canvas-bg: #242427;

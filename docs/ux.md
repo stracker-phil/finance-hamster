@@ -120,7 +120,8 @@ descriptions, bodies and empty-state text wrap.
 Each palette (`src/styles/palettes/light.css`, `dark.css`; ADR 0025) defines every token of Burrow's contract
 (`PALETTE_TOKENS`: surfaces, text, controls, lines, accent, shadows) and the hue swatches
 (`--accent-hue-<hue>`, with a `-text` shade each), plus Hamster's own: pills, chips, banners, the year tiles
-and the day grid states. The light rule matches `:root` too, so the page has colors before the scheme is
+and the day grid states. `--app-hue` is the brown signature hue; it tints only `--sidebar-bg` and
+`--settings-nav-bg` (ADR 0122). The light rule matches `:root` too, so the page has colors before the scheme is
 set; both match any element with `data-scheme`, so a preview tile shows its scheme. Contrast: 4.5:1 body,
 3:1 meta and large text. Accent: System or one of nine hues (ADR 0026).
 

@@ -1,7 +1,7 @@
 /* The main window: sidebar, panel, header and page body (mockup Main, docs/ux.md → Window anatomy). */
 .window { display: flex; height: 100%; min-width: 1100px; background: var(--window-bg); position: relative; overflow: hidden; }
 
-.sidebar { width: 236px; flex: none; display: flex; flex-direction: column; padding: 0 12px; height: 100%; position: relative; z-index: 10; }
+.sidebar { width: 236px; flex: none; display: flex; flex-direction: column; padding: 0 12px; height: 100%; background: var(--sidebar-bg); position: relative; z-index: 10; }
 .sidebar__top { height: 52px; display: flex; align-items: center; gap: 8px; padding-left: 80px; flex: none; }
 .sidebar__nav { display: flex; flex-direction: column; gap: 1px; margin-top: 10px; flex: none; }
 .sidebar__caption { padding: 22px 10px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); flex: none; }
