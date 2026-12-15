@@ -1,4 +1,5 @@
-import type { FileCheck, FileProblem, LastFileCheck, StatusGroup, StatusRow } from "../api/types.gen";
+import type { StatusRow } from "@burrow/ui";
+import type { FileCheck, FileProblem, LastFileCheck, StatusGroup } from "../api/types.gen";
 
 export const fileProblem = (patch: Partial<FileProblem> = {}): FileProblem => ({
   trouble: "missing",
@@ -19,10 +20,9 @@ export const lastFileCheck = (patch: Partial<LastFileCheck> = {}): LastFileCheck
 
 export const statusRow = (patch: Partial<StatusRow> = {}): StatusRow => ({
   label: "Private",
-  detail: "Balances chain from statement to statement",
+  description: "Balances chain from statement to statement",
   value: "OK",
   tone: "ok",
-  copyText: null,
   ...patch,
 });
 

@@ -18,10 +18,10 @@ describe("StatusPage", () => {
     mocked.statusView.mockResolvedValue([]);
   });
 
-  it("shows one group per title with each row's label, detail and value", async () => {
+  it("shows one group per title with each row's label, description and value", async () => {
     mocked.statusView.mockResolvedValue([
       statusGroup(),
-      statusGroup({ title: "Files", rows: [statusRow({ label: "Stored PDFs", detail: "Checked against their checksums", value: "41 of 41" })] }),
+      statusGroup({ title: "Files", rows: [statusRow({ label: "Stored PDFs", description: "Checked against their checksums", value: "41 of 41" })] }),
     ]);
     renderWithQuery(<StatusPage />);
 

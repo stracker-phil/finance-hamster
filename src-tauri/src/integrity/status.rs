@@ -7,6 +7,8 @@ use chrono::NaiveDate;
 use serde::Serialize;
 use ts_rs::TS;
 
+use burrow_core::status::{StatusRow, StatusTone as Tone};
+
 use super::FileCheck;
 use crate::date::{self, DateOrder};
 use crate::db::Db;
@@ -18,34 +20,8 @@ use crate::statements::view::{self as statement_view, AccountCoverage};
 use crate::taxrules;
 use crate::{tr, tr_plural};
 
-#[derive(Serialize, Clone, Debug, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-pub struct StatusRow {
-    pub label: String,
-    pub detail: String,
-    /// `OK`, `Gap`, `41 of 41`.
-    pub value: String,
-    pub tone: Tone,
-    /// What a click copies when it isn't the value itself, e.g. a file's full path.
-    pub copy_text: Option<String>,
-}
-
-/// How a value reads: only ok, warning and error carry an icon; info is a plain fact.
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-pub enum Tone {
-    Ok,
-    Warning,
-    Error,
-    Info,
-}
-
-impl Tone {
-    fn ok_or(good: bool, otherwise: Tone) -> Tone {
-        if good { Tone::Ok } else { otherwise }
-    }
+fn ok_or(good: bool, otherwise: Tone) -> Tone {
+    if good { Tone::Ok } else { otherwise }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -64,22 +40,7 @@ fn row(
     value: impl Into<String>,
     tone: Tone,
 ) -> StatusRow {
-    StatusRow {
-        label: label.into(),
-        detail: detail.into(),
-        value: value.into(),
-        tone,
-        copy_text: None,
-    }
-}
-
-impl StatusRow {
-    fn copying(self, text: impl Into<String>) -> StatusRow {
-        StatusRow {
-            copy_text: Some(text.into()),
-            ..self
-        }
-    }
+    StatusRow::new(label, value, tone).describing(detail)
 }
 
 /// `13 Nov` for a time in milliseconds, in the local timezone.
@@ -176,7 +137,7 @@ fn journal_row(db: &Db, config_dir: &Path) -> AppResult<StatusRow> {
             Tone::Ok,
         )
     };
-    Ok(checked.copying(path.display().to_string()))
+    Ok(checked.copying(&path.display().to_string()))
 }
 
 fn checksum_row(check: Option<&FileCheck>, order: DateOrder) -> StatusRow {
@@ -188,7 +149,7 @@ fn checksum_row(check: Option<&FileCheck>, order: DateOrder) -> StatusRow {
                 tr!("PDF checksums", "PDF-Prüfsummen"),
                 tr!("Last verified {day}", "Zuletzt geprüft am {day}"),
                 tr!("{good} of {checked}", "{good} von {checked}"),
-                Tone::ok_or(check.problems.is_empty(), Tone::Error),
+                ok_or(check.problems.is_empty(), Tone::Error),
             )
         }
         None => row(
@@ -220,7 +181,7 @@ fn inbox_row(db: &Db) -> AppResult<StatusRow> {
             "docs/inbox/ · Belege ohne Zahlungsdatum"
         ),
         files,
-        Tone::ok_or(inbox == 0, Tone::Info),
+        ok_or(inbox == 0, Tone::Info),
     ))
 }
 
@@ -269,7 +230,7 @@ fn rules_rows(db: &Db) -> AppResult<Vec<StatusRow>> {
             "In den Regeln mit \"verified\": false markiert"
         ),
         unverified.to_string(),
-        Tone::ok_or(unverified == 0, Tone::Warning),
+        ok_or(unverified == 0, Tone::Warning),
     ));
     Ok(rows)
 }
@@ -650,7 +611,7 @@ mod tests {
                 "OK",
                 Tone::Ok
             )
-            .copying(dir.path().join("journal.jsonl").display().to_string())
+            .copying(&dir.path().join("journal.jsonl").display().to_string())
         );
     }
 
@@ -670,7 +631,7 @@ mod tests {
                 "Behind",
                 Tone::Warning
             )
-            .copying(dir.path().join("journal.jsonl").display().to_string())
+            .copying(&dir.path().join("journal.jsonl").display().to_string())
         );
     }
 
@@ -698,7 +659,7 @@ mod tests {
                 "Edited",
                 Tone::Error
             )
-            .copying(journal_path.display().to_string())
+            .copying(&journal_path.display().to_string())
         );
     }
 
@@ -723,7 +684,7 @@ mod tests {
                 "Edited",
                 Tone::Error
             )
-            .copying(journal_path.display().to_string())
+            .copying(&journal_path.display().to_string())
         );
     }
 
@@ -837,7 +798,7 @@ mod tests {
     }
 
     #[test]
-    fn a_row_serializes_with_a_lower_case_tone_and_a_camel_case_copy_text() {
+    fn a_row_serializes_with_a_lower_case_tone_and_leaves_out_what_it_does_not_have() {
         let plain = row("Inbox", "detail", "0 files", Tone::Ok);
         let copying = row("Journal", "detail", "OK", Tone::Info).copying("/data/journal.jsonl");
 
@@ -845,17 +806,16 @@ mod tests {
             serde_json::to_value(&plain).unwrap(),
             json!({
                 "label": "Inbox",
-                "detail": "detail",
+                "description": "detail",
                 "value": "0 files",
-                "tone": "ok",
-                "copyText": null
+                "tone": "ok"
             })
         );
         assert_eq!(
             serde_json::to_value(&copying).unwrap(),
             json!({
                 "label": "Journal",
-                "detail": "detail",
+                "description": "detail",
                 "value": "OK",
                 "tone": "info",
                 "copyText": "/data/journal.jsonl"
