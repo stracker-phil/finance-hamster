@@ -15,9 +15,10 @@ its export.
 ## Decision
 
 - Each tax year has one note in Markdown (`year_notes`, `year/year_notes.rs`), the fourth view of the tax year
-  page, "Notes". The editor is CodeMirror with the syntax dimmed, as in Daybook's quick notes: ⌘B, ⌘I, ⌘U
+  page, "Notes". The editor is Burrow's `MarkdownEditor` (`@burrow/ui/markdown`, CodeMirror) with the syntax
+  dimmed, as in Daybook's quick notes, under Hamster's highlight and cover-break marker (`NotesEditor`): ⌘B, ⌘I, ⌘U
   (`<u>…</u>`, which Markdown lacks) and ⌘L for a todo; a click on a todo's box ticks it. It saves a moment
-  after typing stops and when it loses focus; each save is an undoable op.
+  after typing stops and when it loses focus (`useAutosave`); each save is an undoable op.
 - Frozen history: a closed year's notes can't change. Closing writes them as a PDF
   (`snapshots/<year>-notes.pdf`, `snapshots.notes_file`, rendered by `year/report/notes_pdf.rs` with
   pulldown-cmark), and the closed year shows that PDF instead of the text. Reopening edits the text again; the

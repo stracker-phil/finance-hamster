@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useAutosave } from "@burrow/ui";
 import { api } from "../../api";
 import { PdfPreview } from "../../components/PdfPreview";
 import { showError } from "../../lib/undoToast";
@@ -14,25 +15,24 @@ const SAVE_MAX_WAIT_MS = 5000;
  *  when it isn't what this editor sent, such as after an undo. */
 function useNotesSave(year: number, saved: string) {
   const sent = useRef(saved);
-  const pending = useRef<{ text: string; timer: number; since: number } | null>(null);
-  const flush = useCallback(() => {
-    const next = pending.current;
-    if (!next) return;
-    window.clearTimeout(next.timer);
-    pending.current = null;
-    if (next.text === sent.current) return;
-    sent.current = next.text;
-    api.yearNotesSave(year, next.text).catch(showError);
-  }, [year]);
-  useEffect(() => flush, [flush]);
-  const change = (value: string) => {
-    const since = pending.current?.since ?? Date.now();
-    if (pending.current) window.clearTimeout(pending.current.timer);
-    pending.current = { text: value, timer: 0, since };
-    if (Date.now() - since >= SAVE_MAX_WAIT_MS) flush();
-    else pending.current.timer = window.setTimeout(flush, SAVE_DELAY_MS);
-  };
-  return { change, flush, outside: saved === sent.current ? undefined : saved };
+  const { change, flush } = useAutosave<string>({
+    delayMs: SAVE_DELAY_MS,
+    maxWaitMs: SAVE_MAX_WAIT_MS,
+    save: async (text) => {
+      if (text === sent.current) return;
+      const before = sent.current;
+      sent.current = text;
+      try {
+        await api.yearNotesSave(year, text);
+      } catch (error) {
+        sent.current = before;
+        throw error;
+      }
+    },
+    onError: showError,
+  });
+  useEffect(() => () => void flush(), [flush]);
+  return { change, flush: () => void flush(), outside: saved === sent.current ? undefined : saved };
 }
 
 function OpenNotes({ year, saved }: { year: number; saved: string }) {
