@@ -135,14 +135,15 @@ describe("TaxRulesPage", () => {
         expect(mocked.rulesStartNext).not.toHaveBeenCalled();
       });
 
-      it("shows the error as a toast when starting fails", async () => {
+      it("keeps the question open with Rust's message and no toast when starting fails", async () => {
         mocked.rulesStartNext.mockRejectedValue({ kind: "invalid_input", message: "No rules for 2027", code: null });
         renderPage();
         await userEvent.click(await screen.findByRole("button", { name: "Start…" }));
 
         await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Start" }));
 
-        await waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "No rules for 2027" }]));
+        expect(await within(screen.getByRole("alertdialog")).findByText("No rules for 2027")).toBeTruthy();
+        expect(toasts()).toEqual([]);
       });
     });
   });
@@ -357,14 +358,15 @@ describe("TaxRulesPage", () => {
       expect(toasts()).toEqual([]);
     });
 
-    it("shows the error as a toast when importing fails", async () => {
+    it("keeps the question open with Rust's message and no toast when importing fails", async () => {
       mocked.rulesImportChoose.mockResolvedValue(found());
       mocked.rulesImport.mockRejectedValue({ kind: "invalid_input", message: "Year 2029 is closed", code: null });
       await chooseFile();
 
       await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Import" }));
 
-      await waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Year 2029 is closed" }]));
+      expect(await within(screen.getByRole("alertdialog")).findByText("Year 2029 is closed")).toBeTruthy();
+      expect(toasts()).toEqual([]);
     });
 
     it("shows an error toast when the file panel fails", async () => {

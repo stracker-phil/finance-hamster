@@ -3,7 +3,6 @@ import { Car, Copy, Euro, ExternalLink, FileText, Landmark, Trash2 } from "lucid
 import { api, type AttentionKind, type AttentionView, type FilingTab, type KennzahlView, type MonthView, type YearRow } from "../api";
 import { startAddDocument } from "../documents/addFlow";
 import { AssignLineButton } from "../year/AssignLineButton";
-import { copyText } from "../lib/clipboard";
 import { showError } from "../lib/undoToast";
 import { useYearKeys } from "../components/YearStepper";
 import { useSettings } from "../queries/settings";
@@ -20,7 +19,7 @@ import { optionKeyTitles, useOptionDigits } from "../commands/pageKeys";
 import { attachEvidence, deleteEntry, openEvidence } from "../year/entryActions";
 import { EmptyPage } from "./EmptyPage";
 import { t, useT } from "../i18n";
-import { SegmentedControl, toast } from "@burrow/ui";
+import { copyWithToast, SegmentedControl } from "@burrow/ui";
 
 
 const ROW_ICONS = { document: FileText, line: Landmark, amount: Euro, trip: Car };
@@ -104,10 +103,7 @@ function Category({ item, year, open }: { item: KennzahlView; year: number; open
 /** One Kennzahl as FinanzOnline wants it: number, legal name, the value to copy and what the tax office does with it. */
 function Kennzahl({ item, year }: { item: KennzahlView; year: number }) {
   const text = useT().pages.year;
-  const copy = () =>
-    copyText(item.copy)
-      .then(() => toast("success", t().pages.year.copied(item.copy, item.kz)))
-      .catch(showError);
+  const copy = () => copyWithToast(item.copy, t().pages.year.copied(item.copy, item.kz), t().components.copyFailed);
   return (
     <section className={item.rows.length === 0 ? "kennzahl kennzahl--empty" : "kennzahl"} aria-label={`KZ ${item.kz} ${item.name}`}>
       <div className="kennzahl__head">

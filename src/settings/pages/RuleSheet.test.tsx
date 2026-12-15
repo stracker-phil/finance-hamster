@@ -171,6 +171,18 @@ describe("RuleSheet", () => {
       expect(lastToast()).toMatchObject({ kind: "success", message: "Deleted rule", action: { label: "Undo" } });
     });
 
+    it("keeps the rule sheet and the question open with Rust's message when the delete is refused", async () => {
+      mocked.ruleDelete.mockRejectedValue({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null });
+      renderSheet(ruleView());
+      await userEvent.click(screen.getByRole("button", { name: "Delete…" }));
+
+      await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+
+      expect(await within(screen.getByRole("alertdialog")).findByText("Tax year 2026 is closed")).toBeTruthy();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(messages()).toEqual([]);
+    });
+
     it("keeps the rule when the question is cancelled", async () => {
       renderSheet(ruleView());
       await userEvent.click(screen.getByRole("button", { name: "Delete…" }));

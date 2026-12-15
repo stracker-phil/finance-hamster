@@ -20,8 +20,7 @@ export function describeYear(year: RulesYear): string {
 async function startNext(year: number, builtin: boolean) {
   const text = t().settings.taxRules;
   const from = year - 1;
-  const confirmed = await confirm({ title: text.start(year), text: builtin ? text.startBuiltin : text.startCopy(from), action: text.startAction });
-  if (confirmed) api.rulesStartNext().then(undoToast).catch(showError);
+  await confirm({ title: text.start(year), text: builtin ? text.startBuiltin : text.startCopy(from), action: text.startAction, run: () => api.rulesStartNext().then(undoToast) });
 }
 
 /** Asks for a rules file, says what importing it would do, and imports it once confirmed. */
@@ -33,8 +32,7 @@ async function importRules() {
     if (found.year === null || found.problems.length > 0) return toast("error", text.importProblems(found.problems));
     if (found.replaces && found.changes.length === 0) return toast("info", text.importSame(found.year));
     const message = found.replaces ? text.importReplaces(found.year, found.changes) : text.importStarts(found.year);
-    const confirmed = await confirm({ title: text.importConfirm(found.year), text: message, action: text.importAction });
-    if (confirmed) undoToast(await api.rulesImport(found.text));
+    await confirm({ title: text.importConfirm(found.year), text: message, action: text.importAction, run: () => api.rulesImport(found.text).then(undoToast) });
   } catch (e) {
     showError(e);
   }

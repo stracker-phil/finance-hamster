@@ -31,8 +31,7 @@ async function yearInView(): Promise<TaxYear | undefined> {
 
 export async function reopen(year: number) {
   const text = t().year.menu;
-  const confirmed = await confirm({ title: text.reopenTitle(year), text: text.reopenText, action: text.reopenAction });
-  if (confirmed) api.yearReopen(year).then(undoToast).catch(showError);
+  await confirm({ title: text.reopenTitle(year), text: text.reopenText, action: text.reopenAction, run: () => api.yearReopen(year).then(undoToast) });
 }
 
 export const exportYear = (year: number) => useStore.getState().setYearSheet({ kind: "export", year });

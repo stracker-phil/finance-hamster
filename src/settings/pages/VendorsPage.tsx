@@ -45,8 +45,13 @@ function VendorSheet({ vendor, others, items, onClose }: VendorSheetProps) {
     const target = others.find((o) => o.id === into);
     if (!target) return;
     const words = t().settings.vendors;
-    const confirmed = await confirm({ title: words.mergeTitle(vendor.name, target.name), text: words.mergeText(vendor.name, target.name), action: words.mergeAction });
-    if (confirmed) run({ kind: "mergeInto", into });
+    const merged = await confirm({
+      title: words.mergeTitle(vendor.name, target.name),
+      text: words.mergeText(vendor.name, target.name),
+      action: words.mergeAction,
+      run: () => api.vendorChange(vendor.id, { kind: "mergeInto", into }).then((label) => label && undoToast(label)),
+    });
+    if (merged) onClose();
   };
   return (
     <Modal labelledBy={id} className="sheet--narrow" onClose={onClose}>

@@ -33,8 +33,7 @@ export function changePlan(detail: SubscriptionDetail, source?: ReviewLine) {
 /** Ends the subscription today after asking; nothing is deleted. */
 export async function endSubscription(id: string, name: string) {
   const text = t().subscriptions.flow;
-  const confirmed = await confirm({ title: text.endTitle(name), text: text.endText, action: text.endAction });
-  if (confirmed) api.subscriptionSetEnded(id, true).then(undoToast).catch(showError);
+  await confirm({ title: text.endTitle(name), text: text.endText, action: text.endAction, run: () => api.subscriptionSetEnded(id, true).then(undoToast) });
 }
 
 export function resumeSubscription(id: string) {
@@ -44,13 +43,5 @@ export function resumeSubscription(id: string) {
 /** Deletes the subscription after asking; its charges go back to Review. */
 export async function deleteSubscription(id: string, name: string) {
   const text = t().subscriptions.flow;
-  const confirmed = await confirm({ title: text.deleteTitle(name), text: text.deleteText, action: text.deleteAction });
-  if (!confirmed) return false;
-  try {
-    undoToast(await api.subscriptionDelete(id));
-    return true;
-  } catch (e) {
-    showError(e);
-    return false;
-  }
+  return confirm({ title: text.deleteTitle(name), text: text.deleteText, action: text.deleteAction, run: () => api.subscriptionDelete(id).then(undoToast) });
 }

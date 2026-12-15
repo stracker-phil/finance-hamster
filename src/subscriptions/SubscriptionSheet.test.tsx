@@ -545,7 +545,7 @@ describe("SubscriptionSheet", () => {
       expect(onClose).not.toHaveBeenCalled();
     });
 
-    it("keeps the sheet and shows the error when the deletion fails", async () => {
+    it("keeps the sheet and shows the error in the open question when the deletion fails", async () => {
       mocked.subscriptionDelete.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       const onClose = vi.fn();
       edit(onClose);
@@ -554,7 +554,8 @@ describe("SubscriptionSheet", () => {
       await waitFor(() => expect(openQuestion()).not.toBeNull());
       answerQuestion(true);
 
-      await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
+      expect(await within(screen.getByRole("alertdialog")).findByText("Disk full")).toBeTruthy();
+      expect(shownToasts().filter((t) => t.kind === "error")).toEqual([]);
       expect(onClose).not.toHaveBeenCalled();
     });
   });

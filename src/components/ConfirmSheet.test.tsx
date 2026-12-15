@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,11 @@ function ask() {
   return answer;
 }
 
-const scrimOf = () => screen.getByRole("alertdialog").parentElement!;
+/** A call Rust rejects: with an `AppError` object, not an `Error`. */
+// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+const rejected = (error: unknown) => Promise.reject<never>(error);
+
+const scrimOf =() => screen.getByRole("alertdialog").parentElement!;
 
 describe("ConfirmHost", () => {
   it("shows nothing while no question is asked", () => {
@@ -82,6 +86,67 @@ describe("ConfirmHost", () => {
 
     expect(screen.getByRole("alertdialog", { name: "Delete subscription?" })).toBeTruthy();
     expect(settled).not.toHaveBeenCalled();
+  });
+
+  describe("with a run action", () => {
+    const askWith = (run: () => Promise<unknown>) => {
+      let answer!: Promise<boolean>;
+      act(() => {
+        answer = confirm({ title: "Delete subscription?", text: "It can be undone.", action: "Delete", run });
+      });
+      return answer;
+    };
+
+    it("runs the action on confirm, closes and resolves true once it succeeded", async () => {
+      const run = vi.fn().mockResolvedValue("done");
+      render(<ConfirmHost />);
+      const answer = askWith(run);
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+      expect(await answer).toBe(true);
+      expect(run).toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    });
+
+    it("stays open while the action is still running", async () => {
+      let finish!: () => void;
+      const answer = askWith(() => new Promise<void>((resolve) => (finish = resolve)));
+      const settled = vi.fn();
+      void answer.then(settled);
+      render(<ConfirmHost />);
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+      expect(screen.getByRole("alertdialog", { name: "Delete subscription?" })).toBeTruthy();
+      expect(settled).not.toHaveBeenCalled();
+      finish();
+      expect(await answer).toBe(true);
+    });
+
+    it("shows Rust's message and stays open, unresolved, when the action is refused", async () => {
+      render(<ConfirmHost />);
+      const answer = askWith(() => rejected({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null }));
+      const settled = vi.fn();
+      void answer.then(settled);
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+      expect(await within(screen.getByRole("alertdialog")).findByText("Tax year 2026 is closed")).toBeTruthy();
+      expect(settled).not.toHaveBeenCalled();
+    });
+
+    it("resolves false on Cancel after a refused action", async () => {
+      render(<ConfirmHost />);
+      const answer = askWith(() => rejected({ kind: "io", message: "Disk full", code: null }));
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await screen.findByText("Disk full");
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(await answer).toBe(false);
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
   });
 
   it("labels Cancel in German", () => {

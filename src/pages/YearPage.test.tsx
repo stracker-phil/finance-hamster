@@ -1050,7 +1050,7 @@ describe("YearPage", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Copy 1228,40 for KZ 720" }));
 
-      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Clipboard unavailable"]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Couldn't copy"]));
     });
 
     it("offers neither Delete, Attach PDF nor an add button on its rows", async () => {
@@ -1618,6 +1618,19 @@ describe("YearPage", () => {
         await vi.waitFor(() => expect(toastMessages()).toEqual(["Reopen Tax Year 2026"]));
         expect(mocked.yearReopen).toHaveBeenCalledWith(2026);
         expect(shownToasts()[0].action?.label).toBe("Undo");
+      });
+
+      it("keeps the confirmation open with Rust's message and no toast when reopening is refused", async () => {
+        mocked.yearReopen.mockRejectedValue({ kind: "invalid_input", message: "Year 2027 is already started", code: null });
+        await showClosed();
+        mountConfirmHost();
+
+        await userEvent.click(screen.getByRole("menuitem", { name: "Reopen Year…" }));
+        await vi.waitFor(() => expect(openQuestion()).not.toBeNull());
+        answerQuestion(true);
+
+        expect(await within(screen.getByRole("alertdialog")).findByText("Year 2027 is already started")).toBeTruthy();
+        expect(toastMessages()).toEqual([]);
       });
 
       it("reopens nothing when the confirmation is cancelled", async () => {

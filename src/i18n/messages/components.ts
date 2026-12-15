@@ -19,6 +19,7 @@ export const components = both(
     redid: (label: string) => `Redid ${label}`,
     nothingToUndo: "Nothing to undo",
     nothingToRedo: "Nothing to redo",
+    copyFailed: "Couldn't copy",
   },
   {
     cancel: "Abbrechen",
@@ -38,5 +39,6 @@ export const components = both(
     redid: (label: string) => `Wiederholt: ${label}`,
     nothingToUndo: "Nichts zu widerrufen",
     nothingToRedo: "Nichts zu wiederholen",
+    copyFailed: "Konnte nicht kopiert werden",
   },
 );

@@ -250,6 +250,20 @@ describe("VendorsPage", () => {
       expect(screen.queryByRole("dialog", { name: "Edit Vendor" })).toBeNull();
     });
 
+    it("keeps the confirmation and the vendor sheet open with Rust's message when the merge is refused", async () => {
+      mocked.vendorChange.mockRejectedValue({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null });
+      renderPage();
+      await openSheet();
+      await choose(userEvent, "Merge into", "Example Market");
+      await userEvent.click(screen.getByRole("button", { name: "Merge…" }));
+
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Merge" }));
+
+      expect(await within(screen.getByRole("alertdialog")).findByText("Tax year 2026 is closed")).toBeTruthy();
+      expect(toasts()).toEqual([]);
+      expect(screen.getByRole("dialog", { name: "Edit Vendor" })).toBeTruthy();
+    });
+
     it("merges nothing when the confirmation is cancelled", async () => {
       renderPage();
       await openSheet();

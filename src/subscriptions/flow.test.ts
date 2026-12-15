@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { shownToasts } from "@burrow/ui";
-import { waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -157,12 +157,18 @@ describe("endSubscription", () => {
     expect(toasts()).toEqual([]);
   });
 
-  it("shows an error toast when ending fails", async () => {
+  it("keeps the question open with Rust's message and no toast when ending is refused", async () => {
     mocked.subscriptionSetEnded.mockRejectedValue({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null });
+    const done = endSubscription("sub-1", "Lumen AI");
+    await question();
 
-    await answer(true);
+    answerQuestion(true);
 
-    await vi.waitFor(() => expect(toasts()).toEqual([["error", "Tax year 2026 is closed"]]));
+    expect(await screen.findByText("Tax year 2026 is closed")).toBeTruthy();
+    expect(openQuestion()).not.toBeNull();
+    expect(toasts()).toEqual([]);
+    answerQuestion(false);
+    await done;
   });
 });
 
@@ -226,13 +232,16 @@ describe("deleteSubscription", () => {
     expect(toasts()).toEqual([]);
   });
 
-  it("returns false with an error toast when deleting fails", async () => {
+  it("keeps the question open with Rust's message and no toast when deleting is refused, and returns false on Cancel", async () => {
     mocked.subscriptionDelete.mockRejectedValue({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null });
     const { result, answer } = ask();
 
     await answer(true);
 
+    expect(await screen.findByText("Tax year 2026 is closed")).toBeTruthy();
+    expect(openQuestion()).not.toBeNull();
+    expect(toasts()).toEqual([]);
+    answerQuestion(false);
     expect(await result).toBe(false);
-    expect(toasts()).toEqual([["error", "Tax year 2026 is closed"]]);
   });
 });

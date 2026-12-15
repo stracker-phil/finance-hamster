@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { shownToasts } from "@burrow/ui";
-import { waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -61,6 +61,20 @@ describe("unlock", () => {
     expect(mocked.documentStep).not.toHaveBeenCalled();
     expect(toasts()).toEqual([]);
   });
+
+  it("keeps the question open with Rust's message and no toast when unlocking is refused", async () => {
+    mocked.documentStep.mockRejectedValue({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null });
+    const done = unlock("doc-1");
+
+    await question();
+    answerQuestion(true);
+
+    expect(await screen.findByText("Tax year 2026 is closed")).toBeTruthy();
+    expect(openQuestion()).not.toBeNull();
+    expect(toasts()).toEqual([]);
+    answerQuestion(false);
+    await done;
+  });
 });
 
 describe("continueNextYear", () => {
@@ -99,16 +113,19 @@ describe("continueNextYear", () => {
     expect(useStore.getState().route).toEqual(before);
   });
 
-  it("toasts the error and stays put when continuing fails", async () => {
+  it("keeps the question open with Rust's message, without a toast or navigation, when continuing fails", async () => {
     mocked.documentContinue.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
     const before = useStore.getState().route;
     const done = continueNextYear("doc-1", 2027);
 
     await question();
     answerQuestion(true);
-    await done;
 
-    expect(toasts()).toEqual([["error", "Disk full"]]);
+    expect(await screen.findByText("Disk full")).toBeTruthy();
+    expect(openQuestion()).not.toBeNull();
+    expect(toasts()).toEqual([]);
     expect(useStore.getState().route).toEqual(before);
+    answerQuestion(false);
+    await done;
   });
 });

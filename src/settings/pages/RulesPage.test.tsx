@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -209,14 +209,15 @@ describe("RulesPage", () => {
       expect(messages()).toEqual([]);
     });
 
-    it("toasts the error when the re-run fails", async () => {
+    it("keeps the question open with Rust's message and no toast when the re-run fails", async () => {
       mocked.rulesRerun.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       renderPage();
       await userEvent.click(await screen.findByRole("button", { name: "Re-run…" }));
 
       await userEvent.click(screen.getByRole("button", { name: "Re-run" }));
 
-      await vi.waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Disk full"]]));
+      expect(await within(screen.getByRole("alertdialog")).findByText("Disk full")).toBeTruthy();
+      expect(messages()).toEqual([]);
     });
   });
 });

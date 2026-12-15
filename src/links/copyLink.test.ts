@@ -49,6 +49,6 @@ describe("the edit:copy-link command", () => {
 
     runPageCommand("edit:copy-link");
 
-    await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Clipboard denied" }]));
+    await vi.waitFor(() => expect(toasts()).toEqual([{ kind: "error", message: "Couldn't copy" }]));
   });
 });

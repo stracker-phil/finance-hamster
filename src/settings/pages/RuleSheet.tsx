@@ -47,8 +47,8 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
   const remove = async () => {
     if (!rule) return;
     const text = t().settings;
-    const confirmed = await confirm({ title: text.ruleSheet.deleteTitle, text: text.ruleSheet.deleteText, action: text.common.delete });
-    if (confirmed) run(api.ruleDelete(rule.id));
+    const deleted = await confirm({ title: text.ruleSheet.deleteTitle, text: text.ruleSheet.deleteText, action: text.common.delete, run: () => api.ruleDelete(rule.id).then(undoToast) });
+    if (deleted) onClose();
   };
 
   const fieldError = (key: string): string | undefined => errors[`rule.${key}`];

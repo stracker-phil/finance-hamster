@@ -4,17 +4,11 @@ import { t, useT } from "../../i18n";
 import { useLineRules } from "../../queries/lineRules";
 import { Group, matching, Row, SettingsFilter, toast } from "@burrow/ui";
 import { RuleSheet } from "./RuleSheet";
-import { showError } from "../../lib/undoToast";
 import { confirm } from "../../components/ConfirmSheet";
 
 const rerun = async () => {
   const text = t().settings.rules;
-  if (!(await confirm({ title: text.rerunTitle, text: text.rerunText, action: text.rerunAction }))) return;
-  try {
-    toast("success", await api.rulesRerun());
-  } catch (e) {
-    showError(e);
-  }
+  await confirm({ title: text.rerunTitle, text: text.rerunText, action: text.rerunAction, run: () => api.rulesRerun().then((done) => toast("success", done)) });
 };
 
 export function RulesPage() {

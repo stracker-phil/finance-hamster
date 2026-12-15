@@ -208,14 +208,15 @@ describe("SubscriptionPanel", () => {
       expect(mocked.subscriptionSetEnded).not.toHaveBeenCalled();
     });
 
-    it("shows the error when ending fails", async () => {
+    it("shows the error in the open question and no toast when ending fails", async () => {
       mocked.subscriptionSetEnded.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       render();
       await userEvent.click(await screen.findByRole("button", { name: "End Subscription…" }));
 
       await answer(true);
 
-      await waitFor(() => expect(shownToasts().at(-1)).toMatchObject({ kind: "error", message: "Disk full" }));
+      expect(await within(screen.getByRole("alertdialog")).findByText("Disk full")).toBeTruthy();
+      expect(shownToasts().filter((t) => t.kind === "error")).toEqual([]);
     });
 
     it("offers no Resume", async () => {
