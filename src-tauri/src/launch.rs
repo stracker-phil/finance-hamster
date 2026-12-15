@@ -51,6 +51,11 @@ pub fn queue(handle: &AppHandle, message: IpcMessage) {
     }
 }
 
+/// Shows the owner `message` as an error in the window once the page listens.
+pub fn tell(handle: &AppHandle, message: String) {
+    send(handle, IpcMessage::Error { message });
+}
+
 /// Hands the page what the message asks without touching the window.
 pub fn send(handle: &AppHandle, message: IpcMessage) {
     if let Some(event) = LaunchEvent::from_message(message) {

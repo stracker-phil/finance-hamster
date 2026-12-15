@@ -37,19 +37,26 @@ pub struct AppState {
 
 impl AppState {
     pub fn open(config_dir: &Path, profile_dir: &Path) -> AppResult<Self> {
-        Ok(Self {
+        Self::open_reported(config_dir, profile_dir).map(|(state, _)| state)
+    }
+
+    /// [`open`](Self::open), and whether a broken settings file was moved aside.
+    pub fn open_reported(config_dir: &Path, profile_dir: &Path) -> AppResult<(Self, bool)> {
+        let (settings, settings_moved_aside) = SettingsStore::open_reported(
+            JsonFile::new(config_dir.join(settings::FILE_NAME)),
+            JsonFile::new(profile_dir.join(settings::FILE_NAME)),
+        );
+        let state = Self {
             launches: LaunchQueue::default(),
-            settings: SettingsStore::open(
-                JsonFile::new(config_dir.join(settings::FILE_NAME)),
-                JsonFile::new(profile_dir.join(settings::FILE_NAME)),
-            ),
+            settings,
             db: RwLock::new(Arc::new(Db::open(profile_dir)?)),
             notifier: Notifier::default(),
             imports: ImportQueue::default(),
             adds: AddQueue::default(),
             evidence: EvidenceQueue::default(),
             notices: Default::default(),
-        })
+        };
+        Ok((state, settings_moved_aside))
     }
 
     /// The open profile's database; a command takes it once and uses it and its `dir` together, so a switch
@@ -59,8 +66,10 @@ impl AppState {
     }
 
     /// Makes `db` the open profile: its settings, its notices, and nothing waiting from the profile before.
-    pub fn open_profile(&self, db: Db, notices: Vec<String>) {
-        self.settings
+    /// True when the profile's settings file was broken and moved aside.
+    pub fn open_profile(&self, db: Db, notices: Vec<String>) -> bool {
+        let settings_moved_aside = self
+            .settings
             .open_profile(JsonFile::new(db.dir().join(settings::FILE_NAME)));
         *self.notices.lock_unpoisoned() = notices;
         // The database first, so a file queued after the clear is refused by `queue_import` and `queue_add`.
@@ -68,6 +77,7 @@ impl AppState {
         self.imports.clear();
         self.adds.clear();
         self.evidence.clear();
+        settings_moved_aside
     }
 
     /// Keeps a statement file read with `db` under a token, refused when another profile opened meanwhile.
@@ -171,6 +181,21 @@ mod tests {
 
         assert_eq!(state.db().dir(), first);
         assert_eq!(state.profile_id(), "first");
+    }
+
+    #[test]
+    fn opening_reports_a_broken_settings_file_and_nothing_for_a_good_one() {
+        let root = temp_config_dir();
+        let first = profile_folder(root.path(), "first");
+
+        assert!(!AppState::open_reported(root.path(), &first).unwrap().1);
+
+        write_settings(&first, "{ not json");
+        let (state, moved_aside) = AppState::open_reported(root.path(), &first).unwrap();
+        assert!(moved_aside);
+        assert_eq!(state.settings.get(), settings::Settings::default());
+
+        assert!(!AppState::open_reported(root.path(), &first).unwrap().1);
     }
 
     #[test]

@@ -96,6 +96,31 @@ fn an_unreadable_file_counts_as_no_overrides_and_is_moved_aside() {
 }
 
 #[test]
+fn opening_reports_a_broken_file_and_applies_the_defaults() {
+    let dir = temp_config_dir();
+    std::fs::write(dir.path().join(FILE_NAME), "{ not json").unwrap();
+
+    let keys = keys(dir.path());
+
+    assert!(keys.moved_aside());
+    assert!(keys.overrides().is_empty());
+    assert_eq!(
+        keys.effective("go:today").as_deref(),
+        defaults().of("go:today")
+    );
+}
+
+#[test]
+fn opening_reports_nothing_for_a_good_or_missing_file() {
+    let missing = temp_config_dir();
+    assert!(!keys(missing.path()).moved_aside());
+
+    let good = temp_config_dir();
+    write_file(good.path(), json!({ "go:today": "CmdOrCtrl+Alt+T" }));
+    assert!(!keys(good.path()).moved_aside());
+}
+
+#[test]
 fn changing_a_shortcut_works_after_an_unreadable_file_was_moved_aside() {
     let dir = temp_config_dir();
     std::fs::write(dir.path().join(FILE_NAME), "{ not json").unwrap();

@@ -12,7 +12,7 @@ use ts_rs::TS;
 
 use crate::error::AppResult;
 use crate::subscriptions::store::Reminder;
-use burrow_core::json_file::JsonFile;
+use burrow_core::json_file::{JsonFile, Loaded};
 use burrow_core::lock::MutexExt;
 
 pub const FILE_NAME: &str = "settings.json";
@@ -294,9 +294,10 @@ const APP_WIDE: [&str; 3] = ["language", "appearance", "accent"];
 
 type Fields = serde_json::Map<String, Value>;
 
-/// The language in the app folder's settings, before a profile is open.
+/// The language in the app folder's settings, before a profile is open. Read only: it runs before logging,
+/// so a broken file is left for `SettingsStore::open_reported` to move aside and report.
 pub fn app_language(config_dir: &Path) -> Language {
-    JsonFile::new(config_dir.join(FILE_NAME))
+    JsonFile::read_only(config_dir.join(FILE_NAME))
         .load::<Fields>()
         .remove("language")
         .and_then(|value| serde_json::from_value(value).ok())
@@ -343,33 +344,49 @@ pub struct SettingsStore {
     current: Mutex<Settings>,
 }
 
-/// The app-wide fields from `app`, every other one from `profile`.
-fn merged(app: &JsonFile, profile: &JsonFile) -> Settings {
-    let mut fields = profile.load::<Fields>();
+/// The app-wide fields from `app`, every other one from `profile`; true when either file was broken and moved
+/// aside, so its settings start over.
+fn merged(app: &JsonFile, profile: &JsonFile) -> (Settings, bool) {
+    let (profile_fields, profile_loaded) = profile.load_reported::<Fields>();
+    let (app_fields, app_loaded) = app.load_reported::<Fields>();
+    let mut fields = profile_fields.unwrap_or_default();
     fields.retain(|key, _| !is_app_wide(key));
     fields.extend(
-        app.load::<Fields>()
+        app_fields
+            .unwrap_or_default()
             .into_iter()
             .filter(|(key, _)| is_app_wide(key)),
     );
-    settings_from(fields)
+    let moved_aside = [profile_loaded, app_loaded]
+        .iter()
+        .any(|loaded| matches!(loaded, Loaded::MovedAside { .. }));
+    (settings_from(fields), moved_aside)
 }
 
 impl SettingsStore {
     pub fn open(app: JsonFile, profile: JsonFile) -> Self {
-        let current = merged(&app, &profile);
-        Self {
+        Self::open_reported(app, profile).0
+    }
+
+    /// [`open`](Self::open), and whether a broken file was moved aside.
+    pub fn open_reported(app: JsonFile, profile: JsonFile) -> (Self, bool) {
+        let (current, moved_aside) = merged(&app, &profile);
+        let store = Self {
             app,
             profile: Mutex::new(profile),
             current: Mutex::new(current),
-        }
+        };
+        (store, moved_aside)
     }
 
     /// Reads the profile half from another profile's file; the app-wide half stays.
-    pub fn open_profile(&self, profile: JsonFile) {
+    /// True when the profile's file was broken and moved aside.
+    pub fn open_profile(&self, profile: JsonFile) -> bool {
         let mut current = self.current.lock_unpoisoned();
-        *current = merged(&self.app, &profile);
+        let (settings, moved_aside) = merged(&self.app, &profile);
+        *current = settings;
         *self.profile.lock_unpoisoned() = profile;
+        moved_aside
     }
 
     fn save(&self, settings: &Settings) -> AppResult<()> {
@@ -891,6 +908,102 @@ mod tests {
         let dir = temp_config_dir();
 
         assert_eq!(app_language(dir.path()), Language::En);
+    }
+
+    fn write_broken(file: &JsonFile) {
+        std::fs::create_dir_all(file.path().parent().unwrap()).unwrap();
+        std::fs::write(file.path(), "{ not json").unwrap();
+    }
+
+    fn open_reported_in(dir: &tempfile::TempDir) -> (Settings, bool) {
+        let (store, moved_aside) = SettingsStore::open_reported(app_file(dir), profile_file(dir));
+        (store.get(), moved_aside)
+    }
+
+    #[test]
+    fn opening_reports_a_broken_app_file_and_starts_it_at_the_defaults() {
+        let dir = temp_config_dir();
+        write_broken(&app_file(&dir));
+        write_json(&profile_file(&dir), json!({ "archiveDays": 3 }));
+
+        let (settings, moved_aside) = open_reported_in(&dir);
+
+        assert!(moved_aside);
+        assert_eq!(
+            settings,
+            Settings {
+                archive_days: 3,
+                ..Settings::default()
+            }
+        );
+    }
+
+    #[test]
+    fn opening_reports_a_broken_profile_file_and_starts_it_at_the_defaults() {
+        let dir = temp_config_dir();
+        write_json(&app_file(&dir), json!({ "language": "de" }));
+        write_broken(&profile_file(&dir));
+
+        let (settings, moved_aside) = open_reported_in(&dir);
+
+        assert!(moved_aside);
+        assert_eq!(
+            settings,
+            Settings {
+                language: Language::De,
+                ..Settings::default()
+            }
+        );
+    }
+
+    #[test]
+    fn opening_reports_nothing_for_good_or_missing_files() {
+        let missing = temp_config_dir();
+        assert_eq!(open_reported_in(&missing), (Settings::default(), false));
+
+        let good = temp_config_dir();
+        write_json(&app_file(&good), json!({ "accent": "teal" }));
+        write_json(&profile_file(&good), json!({ "archiveDays": 3 }));
+        let (settings, moved_aside) = open_reported_in(&good);
+        assert!(!moved_aside);
+        assert_eq!(settings.accent, Accent::Teal);
+        assert_eq!(settings.archive_days, 3);
+    }
+
+    #[test]
+    fn opening_another_profile_reports_whether_its_file_was_broken() {
+        let dir = temp_config_dir();
+        let store = store_in(&dir);
+        let broken = JsonFile::new(dir.path().join("broken").join(FILE_NAME));
+        write_broken(&broken);
+        let good = JsonFile::new(dir.path().join("good").join(FILE_NAME));
+        write_json(&good, json!({ "archiveDays": 3 }));
+        let missing = JsonFile::new(dir.path().join("missing").join(FILE_NAME));
+
+        assert!(store.open_profile(broken));
+        assert_eq!(store.get(), Settings::default());
+        assert!(!store.open_profile(good));
+        assert_eq!(store.get().archive_days, 3);
+        assert!(!store.open_profile(missing));
+    }
+
+    #[test]
+    fn app_language_is_english_for_a_broken_file_and_leaves_it_for_opening_to_report() {
+        let dir = temp_config_dir();
+        write_broken(&app_file(&dir));
+
+        assert_eq!(app_language(dir.path()), Language::En);
+
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join(FILE_NAME)).unwrap(),
+            "{ not json"
+        );
+        let names: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, [FILE_NAME]);
+        assert!(open_reported_in(&dir).1);
     }
 
     #[test]

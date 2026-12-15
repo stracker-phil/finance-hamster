@@ -6,6 +6,32 @@ use std::path::Path;
 
 use burrow_core::fs::{create_private_dir, write_atomic};
 
+/// A file of the owner's that was broken and moved aside, so its contents start over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MovedAside {
+    Profiles,
+    Settings,
+    Shortcuts,
+}
+
+/// What the window tells the owner about a file moved aside.
+pub fn moved_aside_notice(file: MovedAside) -> String {
+    match file {
+        MovedAside::Profiles => crate::tr!(
+            "The list of profiles couldn't be read and was set aside; the profiles were found again, under new names.",
+            "Die Liste der Profile war nicht lesbar und wurde beiseitegelegt; die Profile wurden wiedergefunden, mit neuen Namen."
+        ),
+        MovedAside::Settings => crate::tr!(
+            "The settings couldn't be read and were set aside; they are back at their defaults.",
+            "Die Einstellungen waren nicht lesbar und wurden beiseitegelegt; sie sind wieder auf ihren Standardwerten."
+        ),
+        MovedAside::Shortcuts => crate::tr!(
+            "Your shortcuts couldn't be read and were set aside; the default shortcuts apply again.",
+            "Deine Kurzbefehle waren nicht lesbar und wurden beiseitegelegt; es gelten wieder die Standard-Kurzbefehle."
+        ),
+    }
+}
+
 /// Writes `bytes` to `path` (0600) atomically, creating its folder and making it private: for the app's own
 /// folders only. A file the owner saves elsewhere goes through `write_file_atomically`.
 pub fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -37,6 +63,35 @@ mod tests {
             .collect();
         found.sort();
         found
+    }
+
+    #[test]
+    fn each_moved_aside_notice_reads_in_both_languages_and_differs_from_the_others() {
+        use crate::i18n::with_lang;
+        use crate::settings::Language;
+        let files = [
+            MovedAside::Profiles,
+            MovedAside::Settings,
+            MovedAside::Shortcuts,
+        ];
+        for language in [Language::En, Language::De] {
+            let texts: Vec<String> = files
+                .iter()
+                .map(|file| with_lang(language, || moved_aside_notice(*file)))
+                .collect();
+            for (file, text) in files.iter().zip(&texts) {
+                assert!(!text.is_empty(), "{file:?} {language:?}");
+            }
+            let mut distinct = texts.clone();
+            distinct.sort();
+            distinct.dedup();
+            assert_eq!(distinct.len(), files.len(), "{language:?}");
+        }
+        for file in files {
+            let english = with_lang(Language::En, || moved_aside_notice(file));
+            let german = with_lang(Language::De, || moved_aside_notice(file));
+            assert_ne!(english, german, "{file:?}");
+        }
     }
 
     #[test]

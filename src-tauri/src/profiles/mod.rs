@@ -16,7 +16,7 @@ use ts_rs::TS;
 use crate::error::{AppError, AppResult};
 use crate::tr;
 use burrow_core::fs::create_private_dir;
-use burrow_core::json_file::JsonFile;
+use burrow_core::json_file::{JsonFile, Loaded};
 
 pub const FILE_NAME: &str = "profiles.json";
 pub const FOLDER: &str = "profiles";
@@ -60,6 +60,8 @@ pub struct Active {
     pub dir: PathBuf,
     /// The profile made first; only that one gets the debug build's demo data.
     pub first: bool,
+    /// `profiles.json` was broken and moved aside: the list was rebuilt from the folders, without its names.
+    pub list_moved_aside: bool,
 }
 
 /// Whether `id` is the profile made first.
@@ -83,22 +85,26 @@ pub fn default_name() -> String {
 /// The list in `profiles.json`; one that is gone or lists nothing is rebuilt from the profile folders first,
 /// so no change saves a short list over the data.
 pub fn load(root: &Path) -> Profiles {
-    load_naming(root, &default_name())
+    load_naming(root, &default_name()).0
 }
 
-fn load_naming(root: &Path, first_name: &str) -> Profiles {
-    let profiles: Profiles = file(root).load();
+/// The list, and whether a broken `profiles.json` was moved aside on the way.
+fn load_naming(root: &Path, first_name: &str) -> (Profiles, bool) {
+    let (stored, loaded) = file(root).load_reported::<Profiles>();
+    let moved_aside = matches!(loaded, Loaded::MovedAside { .. });
+    let profiles = stored.unwrap_or_default();
     if !profiles.profiles.is_empty() {
-        return profiles;
+        return (profiles, moved_aside);
     }
-    match relist_folders(root, first_name) {
+    let profiles = match relist_folders(root, first_name) {
         Ok(Some(found)) => found,
         Ok(None) => profiles,
         Err(e) => {
             log::warn!("Cannot rebuild {FILE_NAME}: {:?}", e.kind());
             profiles
         }
-    }
+    };
+    (profiles, moved_aside)
 }
 
 /// The list as `profiles.json` holds it, read without moving a broken file aside or rebuilding a lost one:
@@ -112,7 +118,7 @@ pub fn peek(root: &Path) -> Profiles {
 
 /// Opens the active profile, creating its folder; an unknown active id falls back to the first profile.
 pub fn open(root: &Path, first_name: &str) -> AppResult<Active> {
-    let mut profiles = load_naming(root, first_name);
+    let (mut profiles, list_moved_aside) = load_naming(root, first_name);
     if profiles.profiles.is_empty() {
         profiles = adopt_existing_data(root, first_name)?;
     } else if !profiles.profiles.iter().any(|p| p.id == profiles.active) {
@@ -125,6 +131,7 @@ pub fn open(root: &Path, first_name: &str) -> AppResult<Active> {
         first: profiles.profiles[0].id == profiles.active,
         id: profiles.active,
         dir,
+        list_moved_aside,
     })
 }
 

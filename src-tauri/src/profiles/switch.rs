@@ -8,6 +8,7 @@ use crate::db::{Db, Source};
 use crate::error::AppResult;
 use crate::events::{PROFILE_SWITCHED, SETTINGS_CHANGED_EVENT};
 use crate::state::AppState;
+use crate::store::{MovedAside, moved_aside_notice};
 use burrow_core::fs::create_private_dir;
 
 /// What the app does to a profile it opens, before anything shows it: the demo data (debug build, only the
@@ -77,7 +78,9 @@ pub fn switch(app: &AppHandle, id: &str) -> AppResult<()> {
     if let Err(e) = crate::preview::commands::hide(app) {
         log::warn!("Couldn't close the PDF preview: {:?}", e.kind());
     }
-    state.open_profile(db, notices);
+    if state.open_profile(db, notices) {
+        crate::launch::tell(app, moved_aside_notice(MovedAside::Settings));
+    }
     app.state::<crate::integrity::LastCheck>().clear();
     log::info!("Switched to another profile");
     for event in [PROFILE_SWITCHED, SETTINGS_CHANGED_EVENT] {

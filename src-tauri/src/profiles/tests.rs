@@ -283,6 +283,28 @@ fn a_missing_profiles_file_is_rebuilt_from_the_folders_that_hold_a_database() {
 }
 
 #[test]
+fn a_broken_profiles_file_is_reported_and_the_list_rebuilt_from_the_folders() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    std::fs::write(root.join(FILE_NAME), "{ not json").unwrap();
+    profile_folder(root, "only", true);
+
+    let active = open(root, "Demo").unwrap();
+
+    assert!(active.list_moved_aside);
+    assert_eq!(active.id, "only");
+    assert_eq!(names(root), ["Demo"]);
+}
+
+#[test]
+fn a_good_or_missing_profiles_file_is_not_reported() {
+    let dir = temp_config_dir();
+    let root = dir.path();
+    assert!(!open(root, "Demo").unwrap().list_moved_aside);
+    assert!(!open(root, "Demo").unwrap().list_moved_aside);
+}
+
+#[test]
 fn a_profiles_file_without_profiles_is_rebuilt_from_the_folders_too() {
     let dir = temp_config_dir();
     let root = dir.path();

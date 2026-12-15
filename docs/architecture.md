@@ -137,8 +137,8 @@ The first launch with profiles moves the data above from the config dir into the
   whether that is the built-in version or the owner's: a year starts from its built-in rules once the calendar
   reaches it, an open built-in year takes on a newer built-in version at launch (checked, journaled), a value changed in Settings → Tax Rules makes it the owner's version, and closing the year freezes
   that text.
-- **JSON stores** (`burrow_core::json_file::JsonFile`: atomic, 0600, defaults for missing files, unparsable files moved aside) hold
-  settings, keybindings and UI state. Burrow's `SaveError` becomes an `AppError` in both UI languages
+- **JSON stores** (`burrow_core::json_file::JsonFile`: atomic, 0600, defaults for missing files, unparsable files moved aside, and told in the window where
+  the owner set them up: `store::moved_aside_notice`) hold settings, keybindings and UI state. Burrow's `SaveError` becomes an `AppError` in both UI languages
   (`error.rs`).
 
 ## Repository map

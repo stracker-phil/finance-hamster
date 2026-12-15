@@ -10,6 +10,7 @@ use crate::events::{DAY_CHANGED_EVENT, DROP_HOVER_EVENT};
 use crate::handlers::handlers;
 use crate::ipc::IpcMessage;
 use crate::state::AppState;
+use crate::store::{MovedAside, moved_aside_notice};
 use crate::{ipc, launch, remote, window};
 use burrow_core::instance::InstanceLock;
 use burrow_core::lock::MutexExt;
@@ -85,6 +86,9 @@ pub fn start(
         .setup(move |app| {
             log::info!("Hamster {} started", env!("CARGO_PKG_VERSION"));
             crate::menu::show_first(app.handle());
+            if crate::commands::keys::keybindings().moved_aside() {
+                launch::tell(app.handle(), moved_aside_notice(MovedAside::Shortcuts));
+            }
             crate::rates::load(&crate::config_dir());
             crate::integrity::check_in_background(app.handle().clone());
             start_reminders(app.handle().clone());
@@ -151,11 +155,17 @@ fn open_profile(app: &AppHandle) {
     let config_dir = crate::config_dir();
     let active = crate::profiles::open(&config_dir, &crate::profiles::default_name())
         .unwrap_or_else(|e| crate::fail(&format!("Hamster can't open its profile: {e}")));
-    let state = AppState::open(&config_dir, &active.dir)
+    let (state, settings_moved_aside) = AppState::open_reported(&config_dir, &active.dir)
         .unwrap_or_else(|e| crate::fail(&format!("Hamster can't open its data: {e}")));
     let notices = crate::profiles::switch::prepare(&config_dir, &state.db());
     state.notices.lock_unpoisoned().extend(notices);
     app.manage(state);
+    if active.list_moved_aside {
+        launch::tell(app, moved_aside_notice(MovedAside::Profiles));
+    }
+    if settings_moved_aside {
+        launch::tell(app, moved_aside_notice(MovedAside::Settings));
+    }
 }
 
 /// How long a failed or empty fetch of the ECB rates waits before the next try.
