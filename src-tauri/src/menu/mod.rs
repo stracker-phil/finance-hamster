@@ -22,6 +22,34 @@ fn keyed(id: &'static str, key: &str) -> Entry {
     Item::new(label(id), id).key(key).into()
 }
 
+/// The text of an item macOS implements itself, in the app's language.
+pub fn native_label(native: Native) -> String {
+    let name = crate::APP_NAME;
+    match native {
+        Native::About => tr!("About {name}", "Über {name}"),
+        Native::Services => tr!("Services", "Dienste"),
+        Native::Hide => tr!("Hide {name}", "{name} ausblenden"),
+        Native::HideOthers => tr!("Hide Others", "Andere ausblenden"),
+        Native::ShowAll => tr!("Show All", "Alle einblenden"),
+        Native::Quit => tr!("Quit {name}", "{name} beenden"),
+        Native::Undo => tr!("Undo", "Widerrufen"),
+        Native::Redo => tr!("Redo", "Wiederholen"),
+        Native::Cut => tr!("Cut", "Ausschneiden"),
+        Native::Copy => tr!("Copy", "Kopieren"),
+        Native::Paste => tr!("Paste", "Einsetzen"),
+        Native::SelectAll => tr!("Select All", "Alles auswählen"),
+        Native::Minimize => tr!("Minimize", "Im Dock ablegen"),
+        Native::Maximize => tr!("Zoom", "Zoomen"),
+        Native::Fullscreen => tr!("Enter Full Screen", "Vollbildmodus aktivieren"),
+        Native::BringAllToFront => tr!("Bring All to Front", "Alle nach vorne bringen"),
+        Native::CloseWindow => tr!("Close Window", "Fenster schließen"),
+    }
+}
+
+fn native(native: Native) -> Entry {
+    native.with_text(native_label(native))
+}
+
 /// The menu bar in the Mac order: Hamster, File, Edit, View, Go, Tax Year, Window, Help. View holds the window's
 /// appearance only; what the page shows lives in Edit, Go and Tax Year.
 pub fn menus() -> Vec<MenuSpec> {
@@ -30,15 +58,15 @@ pub fn menus() -> Vec<MenuSpec> {
         MenuSpec::grouped(
             name,
             [
-                vec![Native::About.with_text(tr!("About {name}", "Über {name}"))],
+                vec![native(Native::About)],
                 vec![keyed("app:settings", "Mod+,")],
-                vec![Native::Services.with_text(tr!("Services", "Dienste"))],
+                vec![native(Native::Services)],
                 vec![
-                    Native::Hide.with_text(tr!("Hide {name}", "{name} ausblenden")),
-                    Native::HideOthers.with_text(tr!("Hide Others", "Andere ausblenden")),
-                    Native::ShowAll.with_text(tr!("Show All", "Alle einblenden")),
+                    native(Native::Hide),
+                    native(Native::HideOthers),
+                    native(Native::ShowAll),
                 ],
-                vec![Native::Quit.with_text(tr!("Quit {name}", "{name} beenden"))],
+                vec![native(Native::Quit)],
             ],
         ),
         MenuSpec::grouped(
@@ -51,7 +79,7 @@ pub fn menus() -> Vec<MenuSpec> {
                     item("other:add"),
                     keyed("subscription:new", "Mod+N"),
                 ],
-                vec![Native::CloseWindow.with_text(tr!("Close Window", "Fenster schließen"))],
+                vec![native(Native::CloseWindow)],
             ],
         ),
         MenuSpec::grouped(
@@ -62,10 +90,10 @@ pub fn menus() -> Vec<MenuSpec> {
                     keyed("edit:redo", "Mod+Shift+Z"),
                 ],
                 vec![
-                    Native::Cut.with_text(tr!("Cut", "Ausschneiden")),
-                    Native::Copy.with_text(tr!("Copy", "Kopieren")),
-                    Native::Paste.with_text(tr!("Paste", "Einsetzen")),
-                    Native::SelectAll.with_text(tr!("Select All", "Alles auswählen")),
+                    native(Native::Cut),
+                    native(Native::Copy),
+                    native(Native::Paste),
+                    native(Native::SelectAll),
                 ],
                 vec![keyed("filter:focus", "Mod+F")],
                 vec![keyed("edit:copy-link", "Mod+Alt+C")],
@@ -73,10 +101,7 @@ pub fn menus() -> Vec<MenuSpec> {
         ),
         MenuSpec::grouped(
             tr!("View", "Darstellung"),
-            [vec![Native::Fullscreen.with_text(tr!(
-                "Enter Full Screen",
-                "Vollbildmodus aktivieren"
-            ))]],
+            [vec![native(Native::Fullscreen)]],
         ),
         MenuSpec::grouped(
             tr!("Go", "Gehe zu"),
@@ -116,10 +141,7 @@ pub fn menus() -> Vec<MenuSpec> {
         MenuSpec::grouped(
             tr!("Window", "Fenster"),
             [
-                vec![
-                    Native::Minimize.with_text(tr!("Minimize", "Im Dock ablegen")),
-                    Native::Maximize.with_text(tr!("Zoom", "Zoomen")),
-                ],
+                vec![native(Native::Minimize), native(Native::Maximize)],
                 vec![
                     Native::BringAllToFront
                         .with_text(tr!("Bring All to Front", "Alle nach vorne bringen")),

@@ -1533,7 +1533,7 @@ describe("YearPage", () => {
       expect(screen.queryByRole("menu")).toBeNull();
     });
 
-    const itemNames = () => screen.getAllByRole("menuitem").map((i) => i.textContent?.replace(/\d+$/, ""));
+    const itemNames = () => screen.getAllByRole("menuitem").map((i) => i.textContent?.replace(/\s*\d+$/, ""));
     const toastMessages = () => shownToasts().map((t) => t.message);
 
     describe("of an open year", () => {

@@ -162,6 +162,11 @@ impl From<burrow_tauri::menu::KeyRefusal> for AppError {
                 "{} passt nicht in ein Menü: Es braucht ⌘ oder ⌃ und eine Taste, die das Menü zeigen kann",
                 burrow_core::keys::binding_label(&binding)
             )),
+            KeyRefusal::Reserved(native) => AppError::InvalidInput(crate::tr!(
+                "macOS keeps this key for {}",
+                "macOS behält diese Taste für {}",
+                crate::menu::native_label(native)
+            )),
         }
     }
 }
@@ -451,6 +456,20 @@ mod tests {
                     ErrorKind::InvalidInput,
                     "⇧⌘K passt nicht in ein Menü: Es braucht ⌘ oder ⌃ und eine Taste, die das Menü zeigen kann"
                         .to_string()
+                ),
+            ]
+        );
+        let name = crate::APP_NAME;
+        assert_eq!(
+            in_both_languages(|| KeyRefusal::Reserved(burrow_tauri::menu::Native::Hide).into()),
+            [
+                (
+                    ErrorKind::InvalidInput,
+                    format!("macOS keeps this key for Hide {name}")
+                ),
+                (
+                    ErrorKind::InvalidInput,
+                    format!("macOS behält diese Taste für {name} ausblenden")
                 ),
             ]
         );

@@ -220,7 +220,7 @@ Frontend (`src/`):
 
 ## Burrow modules
 
-Shared code comes from Burrow, pinned by tag `v0.9.1` (`src-tauri/Cargo.toml`: `burrow-core`, `burrow-tauri`;
+Shared code comes from Burrow, pinned by tag `v0.12.0` (`src-tauri/Cargo.toml`: `burrow-core`, `burrow-tauri`;
 `package.json`: `@burrow/ui`), never copied. Hamster keeps a module of its own only where it adds texts in both
 languages, Hamster's rules or Hamster's data on top.
 

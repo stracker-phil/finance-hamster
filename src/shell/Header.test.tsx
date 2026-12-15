@@ -153,7 +153,7 @@ describe("Header New menu", () => {
     await openNew();
 
     const menu = screen.getByRole("menu", { name: "New" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Import Statement…⌘I", "Add Invoice PDF…⌥⌘O", "Add Payslip…⌥⌘P", "Add Other Document…", "New Subscription"]);
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Import Statement… ⌘I", "Add Invoice PDF… ⌥⌘O", "Add Payslip… ⌥⌘P", "Add Other Document…", "New Subscription"]);
     expect(newButton().getAttribute("aria-expanded")).toBe("true");
   });
 

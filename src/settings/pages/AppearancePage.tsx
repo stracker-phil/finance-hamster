@@ -1,5 +1,5 @@
 import { AccentRow, AppearanceRow, Group, SegmentedRow, Switch } from "@burrow/ui";
-import type { Accent, Language } from "../../api";
+import type { Language } from "../../api";
 import { useT } from "../../i18n";
 import { useSettings, useUpdateSettings } from "../../queries/settings";
 
@@ -27,7 +27,7 @@ export function AppearancePage() {
           description={text.accentDescription}
           names={text.accents}
           value={settings?.accent ?? null}
-          onChange={(accent) => mutate({ accent: accent as Accent })}
+          onChange={(accent) => mutate({ accent })}
           texts={text}
         />
       </Group>

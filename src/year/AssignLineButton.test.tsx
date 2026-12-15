@@ -44,7 +44,7 @@ describe("AssignLineButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "Assign Example Hosting" }));
 
     const rows = (await screen.findAllByRole("menuitem")).map((row) => row.textContent);
-    expect(rows).toEqual(["Attach PDF…", "Demo Cloud LtdDraft · €121.23", "Edit Bank Line…", "Show Bank Line"]);
+    expect(rows).toEqual(["Attach PDF…", "Demo Cloud Ltd Draft · €121.23", "Edit Bank Line…", "Show Bank Line"]);
     expect(screen.getByText("Give to an open document")).toBeTruthy();
   });
 

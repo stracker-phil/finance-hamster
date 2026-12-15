@@ -751,7 +751,7 @@ describe("New menu", () => {
 
     const menu = screen.getByRole("menu", { name: "New" });
     const items = within(menu).getAllByRole("menuitem").map((i) => i.textContent);
-    expect(items).toEqual(["Import Statement…⌘I", "Add Invoice PDF…⌥⌘O", "Add Payslip…", "Add Other Document…", "New Subscription"]);
+    expect(items).toEqual(["Import Statement… ⌘I", "Add Invoice PDF… ⌥⌘O", "Add Payslip…", "Add Other Document…", "New Subscription"]);
   });
 
   it("lets clicks on the PDF preview through while open and sends the uncovered state once closed", async () => {
