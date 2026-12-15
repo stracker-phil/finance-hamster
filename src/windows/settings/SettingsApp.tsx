@@ -5,7 +5,7 @@ import { UserRound } from "lucide-react";
 import { api } from "../../api";
 import { ConfirmHost } from "../../components/ConfirmSheet";
 import { Toasts } from "../../components/Toasts";
-import { resolveSettingsTarget, SettingsWindow, TooltipHost, type SettingsReveal } from "@burrow/ui";
+import { resolveSettingsTarget, SettingsWindow, TooltipHost, useRecordedOverlays, type SettingsReveal } from "@burrow/ui";
 import { useT } from "../../i18n";
 import { useProfiles } from "../../queries/profiles";
 import { queryClient as defaultClient } from "../../queries/queryClient";
@@ -40,6 +40,7 @@ function ProfileRow({ name }: { name: string }) {
 }
 
 function SettingsRoot() {
+  useRecordedOverlays();
   const [shown, setShown] = useState(initialShown);
   const open = useCallback((id: string) => setShown(shownAt(id)), []);
   const { data: profiles } = useProfiles();

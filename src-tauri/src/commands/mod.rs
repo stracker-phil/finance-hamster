@@ -152,6 +152,11 @@ fn registrations() -> Vec<Registration> {
             handlers::open_log_folder,
         ),
         in_rust(
+            "app:usage-log",
+            Text::new("Show Usage Log", "Nutzungsprotokoll anzeigen"),
+            crate::usage::show_folder,
+        ),
+        in_rust(
             "app:data",
             Text::new("Show Data Folder", "Datenordner anzeigen"),
             handlers::show_data_folder,

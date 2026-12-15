@@ -38,7 +38,7 @@ function OpenPalette() {
     close();
     const match = matches.find((_, at) => matchId(at) === row.id);
     if (match) useStore.getState().navigate(routeOf(match.target));
-    else api.runCommand(row.id).catch(showError);
+    else api.runCommand(row.id, "palette").catch(showError);
   };
 
   return (

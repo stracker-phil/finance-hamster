@@ -5,6 +5,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::CommandInfo;
 use super::keys::{Keybindings, keybindings};
 use crate::error::{AppError, AppResult};
+use crate::usage::Via;
 
 /// The commands for the palette and the Shortcuts page; the first call reads the keybindings file.
 #[tauri::command]
@@ -13,7 +14,8 @@ pub async fn list_commands() -> Vec<CommandInfo> {
 }
 
 #[tauri::command]
-pub async fn run_command(app: AppHandle, id: String) -> AppResult<()> {
+pub async fn run_command(app: AppHandle, id: String, via: Via) -> AppResult<()> {
+    crate::usage::record_command(&app, &id, via);
     super::run(app, &id).await
 }
 

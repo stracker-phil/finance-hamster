@@ -110,6 +110,8 @@ pub struct Settings {
     pub tax_number: String,
     /// The SV-Nummer beside the Steuernummer; empty leaves it off.
     pub sv_number: String,
+    /// The usage log records what the owner does (ADR 0123).
+    pub record_usage: bool,
 }
 
 impl Default for Settings {
@@ -134,6 +136,7 @@ impl Default for Settings {
             report_name: String::new(),
             tax_number: String::new(),
             sv_number: String::new(),
+            record_usage: true,
         }
     }
 }
@@ -162,6 +165,7 @@ pub struct SettingsPatch {
     pub report_name: Option<String>,
     pub tax_number: Option<String>,
     pub sv_number: Option<String>,
+    pub record_usage: Option<bool>,
 }
 
 impl Settings {
@@ -222,6 +226,9 @@ impl Settings {
         }
         if let Some(number) = patch.sv_number {
             self.sv_number = number.trim().to_string();
+        }
+        if let Some(on) = patch.record_usage {
+            self.record_usage = on;
         }
     }
 
@@ -463,9 +470,46 @@ mod tests {
                 "payslipPanel": false,
                 "reportName": "",
                 "taxNumber": "",
-                "svNumber": ""
+                "svNumber": "",
+                "recordUsage": true
             })
         );
+    }
+
+    #[test]
+    fn the_usage_log_records_by_default_and_when_the_file_lacks_the_field() {
+        assert!(Settings::default().record_usage);
+
+        let dir = temp_config_dir();
+        write_json(&profile_file(&dir), json!({ "archiveDays": 3 }));
+        assert!(store_in(&dir).get().record_usage);
+    }
+
+    #[test]
+    fn the_usage_log_can_be_switched_off_and_the_store_keeps_it() {
+        let dir = temp_config_dir();
+        let updated = store_in(&dir)
+            .update(SettingsPatch {
+                record_usage: Some(false),
+                ..SettingsPatch::default()
+            })
+            .unwrap();
+        assert!(!updated.record_usage);
+        assert!(!store_in(&dir).get().record_usage);
+
+        let kept = store_in(&dir)
+            .update(SettingsPatch {
+                archive_days: Some(10),
+                ..SettingsPatch::default()
+            })
+            .unwrap();
+        assert!(!kept.record_usage);
+    }
+
+    #[test]
+    fn a_patch_reads_record_usage_in_camel_case() {
+        let patch: SettingsPatch = serde_json::from_value(json!({ "recordUsage": false })).unwrap();
+        assert_eq!(patch.record_usage, Some(false));
     }
 
     #[test]
@@ -857,7 +901,8 @@ mod tests {
                 "payslipPanel": false,
                 "reportName": "",
                 "taxNumber": "",
-                "svNumber": ""
+                "svNumber": "",
+                "recordUsage": true
             })
         );
     }

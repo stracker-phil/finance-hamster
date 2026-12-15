@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
+import { setLanguage } from "../../i18n";
 import { deletionView } from "../../test/documents";
 import { fileCheck, fileProblem, lastFileCheck } from "../../test/integrity";
 import { renderWithQuery } from "../../test/renderWithQuery";
@@ -20,6 +21,7 @@ describe("PrivacyPage", () => {
     vi.clearAllMocks();
     mocked.dataFolder.mockResolvedValue("/Users/demo/Library/Application Support/com.example.hamster/");
     mocked.showDataFolder.mockResolvedValue(undefined);
+    mocked.runCommand.mockResolvedValue(undefined);
     mocked.getSettings.mockResolvedValue(settings());
     mocked.updateSettings.mockResolvedValue(settings());
     mocked.deletionLog.mockResolvedValue([]);
@@ -208,6 +210,65 @@ describe("PrivacyPage", () => {
       expect(await screen.findByText(label)).toBeTruthy();
       expect(screen.getByText("Time Machine")).toBeTruthy();
       expect(screen.getByText(description)).toBeTruthy();
+    });
+  });
+
+  describe("usage log", () => {
+    const recordSwitch = () => screen.findByRole("switch", { name: "Record usage" });
+
+    it("records usage by default", async () => {
+      renderPage();
+
+      expect(await recordSwitch()).toBeChecked();
+    });
+
+    it("shows the switch off once the settings say usage is not recorded", async () => {
+      mocked.getSettings.mockResolvedValue(settings({ recordUsage: false }));
+      renderPage();
+
+      await waitFor(async () => expect(await recordSwitch()).not.toBeChecked());
+    });
+
+    it.each([
+      [true, false],
+      [false, true],
+    ])("saves recordUsage as %s switched to %s", async (current, next) => {
+      mocked.getSettings.mockResolvedValue(settings({ recordUsage: current }));
+      renderPage();
+      await waitFor(async () => {
+        const toggle = await recordSwitch();
+        if (current) expect(toggle).toBeChecked();
+        else expect(toggle).not.toBeChecked();
+      });
+
+      await userEvent.click(await recordSwitch());
+
+      await waitFor(() => expect(mocked.updateSettings).toHaveBeenCalledWith({ recordUsage: next }));
+    });
+
+    it("asks Rust to show the usage log when Show Usage Log is clicked", async () => {
+      renderPage();
+
+      await userEvent.click(screen.getByRole("button", { name: "Show Usage Log" }));
+
+      expect(mocked.runCommand).toHaveBeenCalledWith("app:usage-log");
+    });
+
+    it("shows the error as a toast when the usage log cannot be shown", async () => {
+      mocked.runCommand.mockRejectedValue({ kind: "not_found", message: "No usage log yet", code: null });
+      renderPage();
+
+      await userEvent.click(screen.getByRole("button", { name: "Show Usage Log" }));
+
+      await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["No usage log yet"]));
+    });
+
+    it("writes the switch and the button in German", async () => {
+      setLanguage("de");
+      renderPage();
+
+      expect(await screen.findByRole("switch", { name: "Nutzung aufzeichnen" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Nutzungsprotokoll anzeigen" })).toBeTruthy();
     });
   });
 

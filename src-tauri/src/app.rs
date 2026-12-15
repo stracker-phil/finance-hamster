@@ -11,6 +11,7 @@ use crate::handlers::handlers;
 use crate::ipc::IpcMessage;
 use crate::state::AppState;
 use crate::store::{MovedAside, moved_aside_notice};
+use crate::usage::{self, LaunchHow, UsageEvent, WindowAction};
 use crate::{ipc, launch, remote, window};
 use burrow_core::instance::InstanceLock;
 use burrow_core::lock::MutexExt;
@@ -44,6 +45,8 @@ pub fn start(
         .plugin(burrow_tauri::log::init_logging(log_level.into()))
         .plugin(burrow_tauri::log::after_logging(|app| {
             open_profile(app);
+            let recording = app.state::<AppState>().settings.get().record_usage;
+            usage::manage(app, recording);
             Ok(())
         }))
         .plugin(tauri_plugin_opener::init())
@@ -79,12 +82,15 @@ pub fn start(
             },
             // The owner may come back from changing the notifications in System Settings.
             WindowEvent::Focused(true) => {
+                usage::record_window(window.app_handle(), window.label(), WindowAction::Focus);
                 crate::notify::commands::refresh_later(window.app_handle())
             }
             _ => {}
         })
         .setup(move |app| {
             log::info!("Hamster {} started", env!("CARGO_PKG_VERSION"));
+            let how = launch_how(&initial, hidden);
+            usage::record(app.handle(), UsageEvent::Launch { how });
             crate::menu::show_first(app.handle());
             if crate::commands::keys::keybindings().moved_aside() {
                 launch::tell(app.handle(), moved_aside_notice(MovedAside::Shortcuts));
@@ -111,6 +117,10 @@ pub fn start(
                 code: None, api, ..
             } => api.prevent_exit(),
             RunEvent::Reopen { .. } => window::show_main(app),
+            RunEvent::Exit => {
+                usage::record(app, UsageEvent::Quit);
+                usage::close(app);
+            }
             // macOS hands over a clicked link (ADR 0087); off the main thread, as a profile switch opens and
             // migrates a database.
             RunEvent::Opened { urls } => {
@@ -130,6 +140,15 @@ pub fn start(
             }
             _ => {}
         });
+}
+
+/// A request from the command line started the app, or a login item without its window, or the owner.
+fn launch_how(initial: &IpcMessage, hidden: bool) -> LaunchHow {
+    match initial {
+        IpcMessage::Activate { .. } if hidden => LaunchHow::Login,
+        IpcMessage::Activate { .. } | IpcMessage::Error { .. } => LaunchHow::Dock,
+        _ => LaunchHow::Cli,
+    }
 }
 
 /// A launch for the page waits for it; a request that started the app (`hamster show`) runs now, and its

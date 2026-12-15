@@ -24,6 +24,7 @@ export function createApiMock(): Api {
     appInfo: async () => ({ name: "Hamster (Debug)", version: "0.1.0" }),
     listCommands: async () => [],
     runCommand: async () => undefined,
+    usageRecord: async () => undefined,
     keybindingSet: async () => undefined,
     keybindingReset: async () => undefined,
     keybindingCheck: async () => undefined,

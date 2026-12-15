@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openMenu, runPageCommand, shownToasts } from "@burrow/ui";
+import { openMenu, runPageCommand, runVia, setUsageRecorder, shownToasts, type UsageEvent } from "@burrow/ui";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { createElement, Fragment, type ReactNode } from "react";
 
@@ -72,6 +72,36 @@ describe("the page commands", () => {
     runPageCommand("go:documents");
 
     expect(useStore.getState().route).toEqual({ page: "documents", tab: "payslips" });
+  });
+
+  describe("in the usage log", () => {
+    const recorded: UsageEvent[] = [];
+
+    beforeEach(() => {
+      recorded.length = 0;
+      setUsageRecorder((event) => void recorded.push(event));
+    });
+
+    afterEach(() => setUsageRecorder(null));
+
+    it("records a command run directly as pressed by its key", () => {
+      runPageCommand("go:review");
+
+      expect(recorded).toEqual([{ event: "command", id: "go:review", via: "key" }]);
+    });
+
+    it("records a command run from a button with that origin", () => {
+      runVia("button", () => runPageCommand("go:review"));
+
+      expect(recorded).toEqual([{ event: "command", id: "go:review", via: "button" }]);
+    });
+
+    it("records nothing for a command Rust sends, since Rust recorded it", async () => {
+      await send("go:review");
+
+      expect(useStore.getState().route).toEqual({ page: "review" });
+      expect(recorded).toEqual([]);
+    });
   });
 
   describe("a command without a page handler", () => {

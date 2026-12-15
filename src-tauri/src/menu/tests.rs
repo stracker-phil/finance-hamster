@@ -152,7 +152,10 @@ fn the_file_menu_lists_the_importers_and_adders_in_order() {
 
 #[test]
 fn the_help_menu_offers_the_log_and_data_folders() {
-    assert_eq!(groups("Help"), [vec!["app:logs", "app:data"]]);
+    assert_eq!(
+        groups("Help"),
+        [vec!["app:logs", "app:usage-log", "app:data"]]
+    );
 }
 
 fn items(language: Language) -> Vec<Item> {

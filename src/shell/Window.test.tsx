@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { shownToasts } from "@burrow/ui";
+import { setUsageRecorder, shownToasts, type UsageEvent } from "@burrow/ui";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -103,6 +103,35 @@ describe("settings button", () => {
     await userEvent.click(settingsButton());
 
     expect((await screen.findByRole("alert")).textContent).toContain("No window available");
+  });
+});
+
+describe("usage log", () => {
+  const recorded: UsageEvent[] = [];
+  const views = () => recorded.filter((e) => e.event === "view");
+
+  beforeEach(() => {
+    recorded.length = 0;
+    setUsageRecorder((event) => void recorded.push(event));
+  });
+
+  afterEach(() => setUsageRecorder(null));
+
+  it("records the page shown when the window opens", () => {
+    render(<Window />);
+
+    expect(views()).toEqual([{ event: "view", route: "today" }]);
+  });
+
+  it("records the page again when the route changes", async () => {
+    render(<Window />);
+
+    await userEvent.click(row("Subscriptions"));
+
+    expect(views()).toEqual([
+      { event: "view", route: "today" },
+      { event: "view", route: "subscriptions" },
+    ]);
   });
 });
 

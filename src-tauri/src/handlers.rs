@@ -13,6 +13,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         crate::commands::handlers::menu_keys_pause,
         crate::commands::handlers::keybinding_reassign,
         crate::commands::handlers::run_command,
+        crate::usage::usage_record,
         crate::settings::commands::get_settings,
         crate::settings::commands::update_settings,
         show_data_folder,

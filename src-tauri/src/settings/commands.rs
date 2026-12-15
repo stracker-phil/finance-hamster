@@ -27,7 +27,11 @@ pub async fn update_settings(
         )));
     }
     let before = state.settings.get().language;
+    let recording = patch.record_usage;
     let settings = state.settings.update(patch)?;
+    if recording.is_some() {
+        crate::usage::set_enabled(&app, settings.record_usage);
+    }
     if settings.language != before {
         crate::i18n::set(settings.language);
         crate::menu::refresh(&app);

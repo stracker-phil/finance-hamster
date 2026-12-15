@@ -31,7 +31,7 @@ import { useCommandHandlers } from "../commands/pageCommands";
 import { titleFor } from "./titles";
 import { useT } from "../i18n";
 import { LineFilterBar } from "../statements/filter/LineFilterBar";
-import { toast, TooltipHost } from "@burrow/ui";
+import { toast, TooltipHost, useRecordedOverlays, useRecordedView } from "@burrow/ui";
 
 /** The page's own controls beside the title. */
 function headerControls(route: Route) {
@@ -51,6 +51,8 @@ function headerTrailing(route: Route) {
  *  account exists. */
 export function Window() {
   const route = useStore((s) => s.route);
+  useRecordedView(route.page);
+  useRecordedOverlays();
   const { data: accounts } = useAccounts();
   const { data: settings } = useSettings();
   const { data: years = [] } = useTaxYears();

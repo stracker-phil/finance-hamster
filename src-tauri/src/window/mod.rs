@@ -20,6 +20,9 @@ pub fn show_main(app: &AppHandle) {
 /// Shows the main window without bringing the app to the front.
 pub fn show_main_in_background(app: &AppHandle) {
     crate::app::check_day(app);
+    if !main_visible(app) {
+        crate::usage::record_window(app, MAIN, crate::usage::WindowAction::Open);
+    }
     MAIN_WINDOW.show_in_background(app);
 }
 
@@ -33,6 +36,7 @@ pub use burrow_tauri::window::hide;
 pub fn close_requested(app: &AppHandle, label: &str) -> bool {
     let ours = label == MAIN || label == SETTINGS;
     if ours {
+        crate::usage::record_window(app, label, crate::usage::WindowAction::Close);
         hide(app, label);
     }
     ours

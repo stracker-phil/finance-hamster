@@ -114,6 +114,17 @@ describe("SETTINGS_PAGES", () => {
     expect(found(query)).toContain(hit);
   });
 
+  it.each([
+    ["Record usage", "privacy/record-usage"],
+    ["Show Usage Log", "privacy/usage-log"],
+    ["usage", "privacy/record-usage"],
+    ["log", "privacy/usage-log"],
+    ["nutzung", "privacy/record-usage"],
+    ["protokoll", "privacy/usage-log"],
+  ])("finds the usage log row for %s", (query, hit) => {
+    expect(found(query)).toContain(hit);
+  });
+
   it.each(["homeoffice", "home office", "telearbeit", "telework", "angaben", "questions"])("finds the Tax Rules questions row for %s", (query) => {
     expect(found(query)).toContain("taxrules/questions");
   });

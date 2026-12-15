@@ -44,6 +44,7 @@ pub mod taxyears;
 pub mod test_support;
 pub mod tile;
 pub mod today;
+pub mod usage;
 pub mod window;
 pub mod year;
 

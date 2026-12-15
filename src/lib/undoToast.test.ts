@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { shownToasts } from "@burrow/ui";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setUsageRecorder, shownToasts, type UsageEvent } from "@burrow/ui";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -45,6 +45,25 @@ describe("showError", () => {
 
     expect(mocked.logFrontendError).toHaveBeenCalledWith("Error toast (io)");
     expect(mocked.logFrontendError).not.toHaveBeenCalledWith(expect.stringContaining("Disk full"));
+  });
+
+  describe("in the usage log", () => {
+    const recorded: UsageEvent[] = [];
+
+    beforeEach(() => {
+      recorded.length = 0;
+      setUsageRecorder((event) => void recorded.push(event));
+    });
+
+    afterEach(() => setUsageRecorder(null));
+
+    it("records the error's kind and never its message", () => {
+      showError({ kind: "io", message: "Disk full", code: null }, "Could not save");
+
+      expect(recorded).toEqual([{ event: "error", kind: "io" }]);
+      expect(JSON.stringify(recorded)).not.toContain("Disk full");
+      expect(JSON.stringify(recorded)).not.toContain("Could not save");
+    });
   });
 
   it("still shows the toast when writing the log fails", () => {

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "../api";
 import { Icon, type IconName } from "../components/icons";
 import { useT } from "../i18n";
-import { runPageCommand, Sidebar as BurrowSidebar } from "@burrow/ui";
+import { runPageCommand, runVia, Sidebar as BurrowSidebar } from "@burrow/ui";
 import { SIDEBAR_PAGES, sidebarKey, type Route } from "../state/route";
 import { startAddDocument } from "../documents/addFlow";
 import { useSettings } from "../queries/settings";
@@ -104,7 +104,7 @@ export function Sidebar({ years }: { years: SidebarYear[] }) {
     >
       <nav className="sidebar__nav">
         {nav.map((row) => (
-          <button key={row.label} className="nav-row" aria-current={isCurrent(SIDEBAR_PAGES[row.label]) ? "page" : undefined} onClick={() => runPageCommand(`go:${row.label}`)}>
+          <button key={row.label} className="nav-row" aria-current={isCurrent(SIDEBAR_PAGES[row.label]) ? "page" : undefined} onClick={() => runVia("button", () => runPageCommand(`go:${row.label}`))}>
             <Icon name={row.icon} />
             <span className="nav-row__label">{titles[row.label]}</span>
             {row.label === "statements" && toReview > 0 && (

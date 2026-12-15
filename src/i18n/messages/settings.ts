@@ -231,6 +231,10 @@ export const settings = both(
       internet: "Internet access",
       internetDescription: "Once a day the ECB's reference rates, from data-api.ecb.europa.eu; the request carries only a date. Invoice text is read on this Mac.",
       ecbOnly: "ECB rates only",
+      usage: "Usage log",
+      recordUsage: "Record usage",
+      recordUsageDescription: "Which commands, pages and sheets you use, by id and kind only, never what they show. It stays in Hamster's log folder.",
+      showUsageLog: "Show Usage Log",
     },
     appearance: {
       label: "Appearance",
@@ -550,6 +554,10 @@ export const settings = both(
       internet: "Internetzugang",
       internetDescription: "Einmal täglich die EZB-Referenzkurse von data-api.ecb.europa.eu; die Anfrage enthält nur ein Datum. Rechnungstext wird auf diesem Mac gelesen.",
       ecbOnly: "Nur EZB-Kurse",
+      usage: "Nutzungsprotokoll",
+      recordUsage: "Nutzung aufzeichnen",
+      recordUsageDescription: "Welche Befehle, Seiten und Blätter du nutzt, nur nach ID und Art, nie was sie zeigen. Es bleibt im Log-Ordner von Hamster.",
+      showUsageLog: "Nutzungsprotokoll anzeigen",
     },
     appearance: {
       label: "Darstellung",

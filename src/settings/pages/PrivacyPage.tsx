@@ -1,18 +1,44 @@
 import { useState } from "react";
-import { Group, NumberField, Row } from "@burrow/ui";
+import { Group, NumberField, Row, Switch } from "@burrow/ui";
 import { api } from "../../api";
 import { Icon } from "../../components/icons";
 import { useT } from "../../i18n";
 import { useBackupIncluded } from "../../queries/app";
 import { useDeletions } from "../../queries/documents";
 import { useLastFileCheck } from "../../queries/integrity";
-import { useDataFolder, useSettings } from "../../queries/settings";
+import { useDataFolder, useSettings, useUpdateSettings } from "../../queries/settings";
 import { refusalOf } from "../../lib/fieldSave";
 import { showError } from "../../lib/undoToast";
 
 const showDataFolder = () => {
   api.showDataFolder().catch(showError);
 };
+
+const showUsageLog = () => {
+  api.runCommand("app:usage-log").catch(showError);
+};
+
+/** The usage log (ADR 0123): on by default, off records nothing. */
+function UsageLog({ recording }: { recording: boolean }) {
+  const text = useT().settings.privacy;
+  const { mutate } = useUpdateSettings();
+  return (
+    <Group title={text.usage} anchor="usage">
+      <Switch
+        label={text.recordUsage}
+        description={text.recordUsageDescription}
+        anchor="record-usage"
+        checked={recording}
+        onChange={(recordUsage) => mutate({ recordUsage })}
+      />
+      <Row label={text.showUsageLog} anchor="usage-log">
+        <button className="btn btn--small" onClick={showUsageLog}>
+          {text.showUsageLog}
+        </button>
+      </Row>
+    </Group>
+  );
+}
 
 /** Verify files: compares every stored PDF with its checksum; the last run shows under it. */
 function VerifyFiles() {
@@ -90,6 +116,7 @@ export function PrivacyPage() {
           </span>
         </Row>
       </Group>
+      <UsageLog recording={settings?.recordUsage ?? true} />
       <Group title={text.network} anchor="network">
         <Row label={text.internet} description={text.internetDescription}>
           <span className="settings-value settings-value--ok">

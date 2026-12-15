@@ -1,4 +1,4 @@
-import { runPageCommand } from "@burrow/ui";
+import { runPageCommand, setUsageRecorder, type UsageEvent } from "@burrow/ui";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -80,6 +80,22 @@ describe("Sidebar", () => {
     runPageCommand(`go:${route.page}`);
     expect(clicked).toEqual(route);
     expect(useStore.getState().route).toEqual(clicked);
+  });
+
+  it.each([
+    ["Today", "go:today"],
+    ["Subscriptions", "go:subscriptions"],
+    ["Accounts", "go:statements"],
+    ["Documents", "go:documents"],
+  ])("records a click on the %s row as its command run from a button", async (name, id) => {
+    const recorded: UsageEvent[] = [];
+    setUsageRecorder((event) => void recorded.push(event));
+    render(<Sidebar years={[]} />);
+
+    await userEvent.click(await screen.findByRole("button", { name }));
+
+    setUsageRecorder(null);
+    expect(recorded).toEqual([{ event: "command", id, via: "button" }]);
   });
 
   it("opens a tax year when its row is clicked", async () => {

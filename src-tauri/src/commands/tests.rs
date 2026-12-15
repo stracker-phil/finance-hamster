@@ -275,12 +275,20 @@ fn the_folder_commands_are_listed_without_a_shortcut() {
     let listed = listed_in(Language::En);
     for (id, title) in [
         ("app:logs", "Open Log Folder"),
+        ("app:usage-log", "Show Usage Log"),
         ("app:data", "Show Data Folder"),
     ] {
         let command = listed.iter().find(|c| c.id == id).unwrap();
         assert_eq!(command.title, title, "{id}");
         assert_eq!(command.shortcut, None, "{id}");
     }
+}
+
+#[test]
+fn the_usage_log_command_is_titled_in_german_too() {
+    let listed = listed_in(Language::De);
+    let command = listed.iter().find(|c| c.id == "app:usage-log").unwrap();
+    assert_eq!(command.title, "Nutzungsprotokoll anzeigen");
 }
 
 #[test]

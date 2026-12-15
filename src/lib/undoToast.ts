@@ -1,4 +1,4 @@
-import { toast } from "@burrow/ui";
+import { recordUsage, toast } from "@burrow/ui";
 import { api, toAppError } from "../api";
 import { t } from "../i18n";
 
@@ -7,6 +7,7 @@ import { t } from "../i18n";
 export function showError(e: unknown, label?: string) {
   const { kind, message } = toAppError(e);
   void api.logFrontendError(`Error toast (${kind})`).catch(() => {});
+  recordUsage({ event: "error", kind });
   toast("error", label ? `${label}: ${message}` : message);
 }
 

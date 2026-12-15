@@ -102,7 +102,7 @@ describe("CommandPalette", () => {
 
     await userEvent.keyboard("{ArrowDown}{Enter}");
 
-    expect(mocked.runCommand).toHaveBeenCalledWith("go:subscriptions");
+    expect(mocked.runCommand).toHaveBeenCalledWith("go:subscriptions", "palette");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(useStore.getState().paletteOpen).toBe(false);
   });
@@ -112,7 +112,7 @@ describe("CommandPalette", () => {
 
     await userEvent.type(search(), "settings{Enter}");
 
-    expect(mocked.runCommand).toHaveBeenCalledWith("app:settings");
+    expect(mocked.runCommand).toHaveBeenCalledWith("app:settings", "palette");
   });
 
   it("runs the highlighted command on ⌘Enter and closes", async () => {
@@ -120,7 +120,7 @@ describe("CommandPalette", () => {
 
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
 
-    expect(mocked.runCommand).toHaveBeenCalledWith("go:today");
+    expect(mocked.runCommand).toHaveBeenCalledWith("go:today", "palette");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -129,7 +129,7 @@ describe("CommandPalette", () => {
 
     await userEvent.click(screen.getByRole("option", { name: /Import Statement/ }));
 
-    expect(mocked.runCommand).toHaveBeenCalledWith("statement:import");
+    expect(mocked.runCommand).toHaveBeenCalledWith("statement:import", "palette");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(useStore.getState().paletteOpen).toBe(false);
   });
@@ -219,7 +219,7 @@ describe("CommandPalette", () => {
 
       await userEvent.keyboard("{Enter}");
 
-      expect(mocked.runCommand).toHaveBeenCalledWith("go:today");
+      expect(mocked.runCommand).toHaveBeenCalledWith("go:today", "palette");
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 

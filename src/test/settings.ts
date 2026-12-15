@@ -16,6 +16,7 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     svNumber: "",
     transactions: true,
     homeOffice: true,
+    recordUsage: true,
     ...patch,
   };
 }

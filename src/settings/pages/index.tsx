@@ -138,6 +138,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
         row("archive", (s) => s.privacy.archiveDays, ["delete", "exclude", "archive", "löschen"]),
         row("deletion-log", (s) => s.privacy.deletionLog, ["deleted", "delete", "gelöscht"]),
         row("backup", (s) => s.privacy.timeMachine, ["backup"]),
+        row("record-usage", (s) => s.privacy.recordUsage, ["usage", "log", "nutzung", "protokoll"]),
+        row("usage-log", (s) => s.privacy.showUsageLog, ["usage", "log", "nutzung", "protokoll"]),
         row("network", (s) => s.privacy.internet, ["network", "offline", "netzwerk"]),
       ],
     },

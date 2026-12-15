@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { getPageCommand, isTextInput, overlayTakesKeys, registerPageCommands, runPageCommand, type PageCommand } from "@burrow/ui";
+import { getPageCommand, isTextInput, overlayTakesKeys, recordCommand, registerPageCommands, runPageCommand, runVia, type PageCommand } from "@burrow/ui";
 import { api } from "../api";
 import { FILTER_FIELD_ID } from "../pages/pages";
 import { SIDEBAR_PAGES } from "../state/route";
@@ -69,10 +69,19 @@ const HANDLERS: Record<string, Handler> = {
 const TEXT_UNDO = { aboveOverlays: true, when: () => typing() || !overlayTakesKeys() };
 
 const pageCommands = (titles: ReadonlyMap<string, string>): PageCommand[] =>
-  Object.entries(HANDLERS).map(([id, run]) => ({ id, title: titles.get(id) ?? id, run, ...((id === "edit:undo" || id === "edit:redo") && TEXT_UNDO) }));
+  Object.entries(HANDLERS).map(([id, run]) => ({
+    id,
+    title: titles.get(id) ?? id,
+    run: () => {
+      recordCommand(id);
+      run();
+    },
+    ...((id === "edit:undo" || id === "edit:redo") && TEXT_UNDO),
+  }));
 
+/** Rust recorded the command already, with where it came from. */
 function runSent(id: string) {
-  if (getPageCommand(id)) runPageCommand(id);
+  if (getPageCommand(id)) runVia(null, () => runPageCommand(id));
   else void api.logFrontendError(`No page handler for command ${id}`).catch(() => {});
 }
 

@@ -45,6 +45,9 @@ pub fn open(app: &AppHandle, page: Option<&str>) {
     if let Err(e) = window.show() {
         log::warn!("Couldn't show Settings: {e}");
     }
+    if opening {
+        crate::usage::record_window(app, super::SETTINGS, crate::usage::WindowAction::Open);
+    }
     if opening && let Err(e) = window.emit_to(super::SETTINGS, WINDOW_OPENED_EVENT, ()) {
         log::warn!("Couldn't tell Settings it opened: {e}");
     }

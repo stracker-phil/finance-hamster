@@ -1318,12 +1318,16 @@ taxNumber: string,
 /**
  * The SV-Nummer beside the Steuernummer; empty leaves it off.
  */
-svNumber: string, };
+svNumber: string, 
+/**
+ * The usage log records what the owner does (ADR 0123).
+ */
+recordUsage: boolean, };
 
 /**
  * The fields to change; absent ones keep their value.
  */
-export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, transactions?: boolean, homeOffice?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, svNumber?: string, };
+export type SettingsPatch = { language?: Language, appearance?: Appearance, accent?: Accent, showOriginalCurrency?: boolean, hideOwnTransfers?: boolean, transactions?: boolean, homeOffice?: boolean, archiveDays?: number, defaultReminder?: Reminder, remindPriceChanges?: boolean, importAfterDays?: number, remindGaps?: boolean, remindMonth?: boolean, remindFiling?: boolean, remindQuestions?: boolean, payslipPanel?: boolean, reportName?: string, taxNumber?: string, svNumber?: string, recordUsage?: boolean, };
 
 export type SliceView = { year: number, amount: string, 
 /**

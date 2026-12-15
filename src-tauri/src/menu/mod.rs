@@ -150,7 +150,11 @@ pub fn menus() -> Vec<MenuSpec> {
         ),
         MenuSpec::grouped(
             tr!("Help", "Hilfe"),
-            [vec![item("app:logs"), item("app:data")]],
+            [vec![
+                item("app:logs"),
+                item("app:usage-log"),
+                item("app:data"),
+            ]],
         ),
     ]
 }
@@ -200,6 +204,7 @@ pub fn pause_keys(app: &AppHandle, paused: bool) {
 
 /// Runs the command a menu item names; macOS's own items never reach here.
 pub fn on_event(app: &AppHandle, event: MenuEvent) {
+    crate::usage::record_command(app, event.id().as_ref(), crate::usage::Via::Menu);
     commands::spawn(app, event.id().as_ref());
 }
 

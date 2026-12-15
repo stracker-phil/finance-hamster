@@ -72,6 +72,7 @@ pub fn markdown(title: &str, url: &str) -> String {
 /// says so and changes nothing.
 pub fn open(app: &AppHandle, text: &str) -> AppResult<()> {
     let link = url::parse(SCHEME, text)?;
+    crate::usage::record_command(app, "link:open", crate::usage::Via::Link);
     if link.profile != app.state::<AppState>().profile_id() {
         crate::profiles::switch::switch(app, &link.profile)?;
     }

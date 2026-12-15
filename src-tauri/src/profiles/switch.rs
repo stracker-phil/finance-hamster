@@ -81,6 +81,7 @@ pub fn switch(app: &AppHandle, id: &str) -> AppResult<()> {
     if state.open_profile(db, notices) {
         crate::launch::tell(app, moved_aside_notice(MovedAside::Settings));
     }
+    crate::usage::set_enabled(app, state.settings.get().record_usage);
     app.state::<crate::integrity::LastCheck>().clear();
     log::info!("Switched to another profile");
     for event in [PROFILE_SWITCHED, SETTINGS_CHANGED_EVENT] {
