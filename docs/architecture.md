@@ -183,7 +183,7 @@ Rust (`src-tauri/src/`):
 | `remote/` | `Remote`, the socket's handler: each `IpcMessage` from another process |
 | `launch.rs` | `LaunchEvent` (a link's page among them) through Burrow's `LaunchQueue`: `queue`/`send` hand it over, `launch_listen` delivers what was held, `hold` from `app.rs` `on_page_load` |
 | `links/` | links to pages (ADR 0087): `place.rs` (`Place`, every page as the window's routes name it, `Link` with the profile and filter text), `url.rs` (`to_url`, `parse`), `Here` (the page the window last reported, `link_here`), `here` (the link and `[title](url)` for `hamster link` and Copy Link), `open` (switches the profile when needed, then queues the page); the macOS open-URL event and `hamster open` call it |
-| `window/` | showing and hiding windows; `settings.rs` opens Settings at a page through Burrow's `settings_window::SettingsWindow` (`prepare`), adding `retitle` (the title follows the UI language), `WINDOW_OPENED_EVENT` when it was hidden and `bring_to_front` |
+| `window/` | showing and hiding windows: the main window is Burrow's `window::MainWindow` (`MAIN_WINDOW`), around it `show_main` checks the day first and `close_requested` hides instead of closing; `settings.rs` opens Settings at a page through Burrow's `settings_window::SettingsWindow` (`prepare`), adding `retitle` (the title follows the UI language), `WINDOW_OPENED_EVENT` when it was hidden and `bring_to_front` |
 | `error.rs`, `events.rs`, `state.rs`, `handlers.rs` | `AppError` (with `From<SaveError>` in English and German), event names, managed state, the command list (with `backup_included`, `tmutil` through `Run` with a timeout, and `data_folder` shown through `burrow_core::paths::tilde`) |
 | `store/` | `mod.rs`: `write_private_file` (0600 through `burrow_core::fs::write_atomic`, its folder made private with `create_private_dir`; every PDF the app keeps goes through it), `write_file_atomically` (the same without touching the folder, for the export into a folder of the owner's); JSON files are `burrow_core::json_file::JsonFile` (broken ones moved aside as `.corrupt`); `picked.rs`: a file the owner picks or drops, read only when it is a regular file under its cap (50 MB PDF, 1 MB rules) |
 | `dev/` | debug-only hooks beside Burrow's `burrow_tauri::dev` (window frame, background launches, `eval`, all under the `HAMSTER` prefix): painting while covered, pretended notification settings |
@@ -235,6 +235,7 @@ Rust:
 | `burrow_core::bus`, `burrow_core::keybindings`, `burrow_core::keys` | `commands/mod.rs` (`CommandBus` with `Text` titles, `KeyDefaults`), `commands/keys.rs` (`KeybindingsStore` plus Hamster's key rules); `BusError`, `KeyError` worded in `error.rs` |
 | `burrow_tauri::menu` | `menu/mod.rs` (`MenuSpec`s, `MenuBar`, `plan_with`); `KeyRefusal` worded in `error.rs` |
 | `burrow_tauri::settings_window` | `window/settings.rs` (`retitle`, `bring_to_front`) |
+| `burrow_tauri::window` | `window/mod.rs` (`MAIN_WINDOW`, `hide`), `events.rs` (`WINDOW_OPENED_EVENT`) |
 | `burrow_tauri::log`, `burrow_core::log_text` | `app.rs` registers the plugins; `after_logging` opens the profile (ADR 0119) |
 | `burrow_tauri::navigation` | `guard()`, registered in `app.rs` (ADR 0017) |
 | `burrow_tauri::dev` | `dev/` (`PREFIX`, Hamster's own hooks) |

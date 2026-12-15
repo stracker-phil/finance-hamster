@@ -8,7 +8,7 @@ use objc2::{msg_send, sel};
 use crate::notify::Permission;
 
 /// The prefix of the variables Burrow's dev hooks read (`HAMSTER_WINDOW_FRAME`, `HAMSTER_BACKGROUND`).
-pub const PREFIX: &str = "HAMSTER";
+pub const PREFIX: &str = crate::window::MAIN_WINDOW.dev_prefix;
 
 /// `HAMSTER_BACKGROUND=1` keeps the windows from taking focus.
 pub fn background() -> bool {

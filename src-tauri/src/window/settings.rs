@@ -48,5 +48,16 @@ pub fn open(app: &AppHandle, page: Option<&str>) {
     if opening && let Err(e) = window.emit_to(super::SETTINGS, WINDOW_OPENED_EVENT, ()) {
         log::warn!("Couldn't tell Settings it opened: {e}");
     }
-    super::bring_to_front(&window);
+    bring_to_front(&window);
+}
+
+/// Unminimizes and focuses Settings, unless a debug build runs in the background.
+fn bring_to_front(window: &tauri::WebviewWindow) {
+    #[cfg(debug_assertions)]
+    if crate::dev::background() {
+        return;
+    }
+    // Failing only means the window is gone; there is nothing left to bring forward.
+    let _ = window.unminimize();
+    let _ = window.set_focus();
 }
