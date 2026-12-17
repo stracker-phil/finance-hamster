@@ -79,7 +79,7 @@ describe("SubscriptionSheet", () => {
       await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
       await userEvent.type(screen.getByLabelText("Amount"), "5");
 
-      await userEvent.click(await screen.findByRole("button", { name: "Yearly" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Yearly" }));
       await choose(userEvent, "Reminder", "1 week before");
       await userEvent.type(screen.getByLabelText("Category"), "Media");
       await userEvent.clear(screen.getByLabelText("Currency"));
@@ -95,10 +95,10 @@ describe("SubscriptionSheet", () => {
       await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
       await userEvent.type(screen.getByLabelText("Amount"), "20.00");
 
-      await userEvent.click(await screen.findByRole("button", { name: "Every 2 Months" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Every 2 Months" }));
       await submit();
 
-      expect(screen.getByRole("button", { name: "Every 2 Months" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("radio", { name: "Every 2 Months" })).toBeChecked();
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "20.00", interval: "every_two_months" });
     });
 
@@ -120,13 +120,13 @@ describe("SubscriptionSheet", () => {
       await waitFor(() => expect(popUpValue("Reminder")).toBe("1 week before"));
     });
 
-    it("marks the chosen repeat interval pressed", async () => {
+    it("checks the chosen repeat interval", async () => {
       renderSheet();
 
-      await userEvent.click(await screen.findByRole("button", { name: "Quarterly" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Quarterly" }));
 
-      expect(screen.getByRole("button", { name: "Quarterly" }).getAttribute("aria-pressed")).toBe("true");
-      expect(screen.getByRole("button", { name: "Monthly" }).getAttribute("aria-pressed")).toBe("false");
+      expect(screen.getByRole("radio", { name: "Quarterly" })).toBeChecked();
+      expect(screen.getByRole("radio", { name: "Monthly" })).not.toBeChecked();
     });
 
     it("offers the intervals and reminders Rust sends, with its labels", async () => {
@@ -144,8 +144,8 @@ describe("SubscriptionSheet", () => {
       );
       renderSheet();
 
-      expect(await screen.findByRole("button", { name: "Jährlich" })).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Quarterly" })).toBeNull();
+      expect(await screen.findByRole("radio", { name: "Jährlich" })).toBeTruthy();
+      expect(screen.queryByRole("radio", { name: "Quarterly" })).toBeNull();
       await waitFor(() => expect(popUpValue("Reminder")).toBe("3 Tage vorher"));
       expect(await popUpOptions(userEvent, "Reminder")).toEqual(["Aus", "3 Tage vorher"]);
     });
@@ -171,7 +171,7 @@ describe("SubscriptionSheet", () => {
     it("cycles the tile colour through the tones Rust says exist and sends it", async () => {
       mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ tones: 4 }));
       renderSheet({ initial: subscriptionForm({ tone: 1, name: "Lumen AI" }) });
-      await screen.findByRole("button", { name: "Monthly" });
+      await screen.findByRole("radio", { name: "Monthly" });
 
       await userEvent.click(screen.getByRole("button", { name: "Change color" }));
       await submit();
@@ -182,7 +182,7 @@ describe("SubscriptionSheet", () => {
     it("goes back to the first tone after the last one", async () => {
       mocked.subscriptionsView.mockResolvedValue(subscriptionsView({ tones: 4 }));
       renderSheet({ initial: subscriptionForm({ tone: 3, name: "Lumen AI" }) });
-      await screen.findByRole("button", { name: "Monthly" });
+      await screen.findByRole("radio", { name: "Monthly" });
 
       await userEvent.click(screen.getByRole("button", { name: "Change color" }));
       await submit();
@@ -291,15 +291,15 @@ describe("SubscriptionSheet", () => {
     it("starts on Ask me with its hint", () => {
       renderSheet({ initial: subscriptionForm() });
 
-      expect(screen.getByRole("button", { name: "Ask me" }).getAttribute("aria-pressed")).toBe("true");
-      expect(screen.getByRole("button", { name: "Exact amount only" }).getAttribute("aria-pressed")).toBe("false");
+      expect(screen.getByRole("radio", { name: "Ask me" })).toBeChecked();
+      expect(screen.getByRole("radio", { name: "Exact amount only" })).not.toBeChecked();
       expect(screen.getByText(ASK_HINT)).toBeTruthy();
     });
 
     it("sends exactOnly true and shows the other hint after Exact amount only is chosen", async () => {
       renderSheet({ initial: subscriptionForm() });
 
-      await userEvent.click(screen.getByRole("button", { name: "Exact amount only" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Exact amount only" }));
       await submit();
 
       expect(screen.getByText(EXACT_HINT)).toBeTruthy();
@@ -309,9 +309,9 @@ describe("SubscriptionSheet", () => {
 
     it("shows a stored exact-only subscription on Exact amount only and sends Ask me when switched back", async () => {
       renderSheet({ initial: subscriptionForm({ exactOnly: true }) });
-      expect(screen.getByRole("button", { name: "Exact amount only" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("radio", { name: "Exact amount only" })).toBeChecked();
 
-      await userEvent.click(screen.getByRole("button", { name: "Ask me" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Ask me" }));
       await submit();
 
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, expect.objectContaining({ exactOnly: false }));

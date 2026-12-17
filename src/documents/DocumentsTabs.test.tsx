@@ -6,7 +6,7 @@ import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { DocumentsTabs, useDocumentsTab } from "./DocumentsTabs";
 
-const tabButton = (name: string) => screen.getByRole("button", { name });
+const tabButton = (name: string) => screen.getByRole("radio", { name });
 
 beforeEach(() => {
   useStore.setState({ route: HOME, back: [], forward: [], filter: "", documentsTab: "invoices" });
@@ -14,13 +14,13 @@ beforeEach(() => {
 });
 
 describe("DocumentsTabs", () => {
-  it("offers Invoices, Statements, Payslips and Other as one group with the remembered tab pressed", () => {
+  it("offers Invoices, Statements, Payslips and Other as one group with the remembered tab checked", () => {
     render(<DocumentsTabs />);
 
-    const group = screen.getByRole("group", { name: "Kind of document" });
-    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["Invoices", "Statements", "Payslips", "Other"]);
-    expect(tabButton("Invoices").getAttribute("aria-pressed")).toBe("true");
-    expect(tabButton("Other").getAttribute("aria-pressed")).toBe("false");
+    const group = screen.getByRole("radiogroup", { name: "Kind of document" });
+    expect(within(group).getAllByRole("radio").map((b) => b.textContent)).toEqual(["Invoices", "Statements", "Payslips", "Other"]);
+    expect(tabButton("Invoices")).toBeChecked();
+    expect(tabButton("Other")).not.toBeChecked();
   });
 
   it("names the key of each tab in its tooltip", () => {
@@ -29,11 +29,11 @@ describe("DocumentsTabs", () => {
     expect(["Invoices", "Statements", "Payslips", "Other"].map((name) => tabButton(name).title)).toEqual(["Invoices (⌥1)", "Statements (⌥2)", "Payslips (⌥3)", "Other (⌥4)"]);
   });
 
-  it("presses the tab the route asks for over the remembered one", () => {
+  it("checks the tab the route asks for over the remembered one", () => {
     render(<DocumentsTabs tab="other" />);
 
-    expect(tabButton("Other").getAttribute("aria-pressed")).toBe("true");
-    expect(tabButton("Invoices").getAttribute("aria-pressed")).toBe("false");
+    expect(tabButton("Other")).toBeChecked();
+    expect(tabButton("Invoices")).not.toBeChecked();
   });
 
   it.each([
@@ -79,7 +79,7 @@ describe("DocumentsTabs", () => {
     await userEvent.keyboard("{Alt>}9{/Alt}");
 
     expect(useStore.getState().route).toEqual(HOME);
-    expect(tabButton("Invoices").getAttribute("aria-pressed")).toBe("true");
+    expect(tabButton("Invoices")).toBeChecked();
   });
 });
 

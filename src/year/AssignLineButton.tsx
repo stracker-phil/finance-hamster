@@ -27,7 +27,7 @@ export function AssignLineButton({ year, lineId, title }: { year: number; lineId
   const entries: MenuEntry[] = [
     { text: text.attachPdf, run: () => void attachInvoiceTo(lineId) },
     { caption: text.toOpenDocument },
-    ...(documents.length > 0 ? documents.map((d) => ({ text: d.title, hint: d.detail, run: () => void give(d.id) })) : [{ text: text.noOpenDocuments, enabled: false }]),
+    ...(documents.length > 0 ? documents.map((d) => ({ text: d.title, hint: d.detail, run: () => void give(d.id) })) : [{ text: text.noOpenDocuments, disabled: true }]),
     "separator",
     { text: text.editLine, run: () => void showLine(true) },
     { text: text.showLine, run: () => void showLine(false) },

@@ -33,7 +33,7 @@
   display: flex; gap: 5px; height: 24px; padding: 0 10px; background: transparent; box-shadow: none;
   color: var(--text-tertiary); font-size: 12px;
 }
-.segmented__btn[aria-pressed="true"] {
+.segmented__btn[aria-checked="true"] {
   background: var(--panel-bg); color: var(--text); box-shadow: var(--control-shadow);
   /* Bold without a width change: the label keeps its size in both states (stable controls). */
   text-shadow: 0 0 0.6px currentColor;

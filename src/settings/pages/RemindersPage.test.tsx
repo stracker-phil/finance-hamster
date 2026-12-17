@@ -96,18 +96,18 @@ describe("RemindersPage", () => {
   });
 
   describe("default reminder", () => {
-    it("marks the current value pressed", async () => {
+    it("checks the current value", async () => {
       mocked.getSettings.mockResolvedValue(settings({ defaultReminder: "one_day" }));
       renderWithQuery(<RemindersPage />);
 
-      await waitFor(() => expect(screen.getByRole("button", { name: "1 day before" }).getAttribute("aria-pressed")).toBe("true"));
-      expect(screen.getByRole("button", { name: "1 week before" }).getAttribute("aria-pressed")).toBe("false");
+      await waitFor(() => expect(screen.getByRole("radio", { name: "1 day before" })).toBeChecked());
+      expect(screen.getByRole("radio", { name: "1 week before" })).not.toBeChecked();
     });
 
     it("saves the chosen value", async () => {
       renderWithQuery(<RemindersPage />);
 
-      await userEvent.click(await screen.findByRole("button", { name: "1 week before" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "1 week before" }));
 
       await waitFor(() => expect(mocked.updateSettings).toHaveBeenCalledWith({ defaultReminder: "one_week" }));
     });
@@ -123,9 +123,9 @@ describe("RemindersPage", () => {
       );
       renderWithQuery(<RemindersPage />);
 
-      expect(await screen.findByRole("button", { name: "1 Woche vorher" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Aus" })).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "1 week before" })).toBeNull();
+      expect(await screen.findByRole("radio", { name: "1 Woche vorher" })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Aus" })).toBeTruthy();
+      expect(screen.queryByRole("radio", { name: "1 week before" })).toBeNull();
     });
   });
 

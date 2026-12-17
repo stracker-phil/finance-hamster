@@ -470,7 +470,7 @@ describe("AccountPage", () => {
       mocked.reviewDecide.mockResolvedValue("Ignore: Example Market");
       render(withMenus(<AccountPage accountId="acc-1" />));
       await userEvent.click(await screen.findByRole("button", { name: "Change Example Market" }));
-      await userEvent.click(await screen.findByRole("button", { name: "Ignore" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Ignore" }));
 
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 

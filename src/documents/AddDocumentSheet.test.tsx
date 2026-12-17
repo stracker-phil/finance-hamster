@@ -283,7 +283,7 @@ describe("AddDocumentSheet", () => {
   });
 
   describe("Payslip", () => {
-    const kindButton = (name: "Invoice" | "Payslip") => screen.getByRole("button", { name });
+    const kindButton = (name: "Invoice" | "Payslip") => screen.getByRole("radio", { name });
     const addPayslip = () => screen.getByRole("button", { name: "Add Payslip" });
     const toastMessages = () => shownToasts().map((t) => t.message);
     const years = [
@@ -309,15 +309,15 @@ describe("AddDocumentSheet", () => {
     it("starts on Invoice and shows the invoice fields", () => {
       renderSheet();
 
-      expect(kindButton("Invoice").getAttribute("aria-pressed")).toBe("true");
-      expect(kindButton("Payslip").getAttribute("aria-pressed")).toBe("false");
+      expect(kindButton("Invoice")).toBeChecked();
+      expect(kindButton("Payslip")).not.toBeChecked();
       expect(vendor()).toBeTruthy();
     });
 
     it("swaps the invoice fields for the payslip fields when Payslip is chosen", async () => {
       await showPayslip(null);
 
-      expect(kindButton("Payslip").getAttribute("aria-pressed")).toBe("true");
+      expect(kindButton("Payslip")).toBeChecked();
       expect(screen.queryByRole("textbox", { name: "Vendor" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Add Document" })).toBeNull();
       expect(screen.getByRole("button", { name: "Tax year" })).toBeTruthy();
@@ -467,7 +467,7 @@ describe("AddDocumentSheet", () => {
   });
 
   describe("the kind it starts on", () => {
-    const pressed = (name: "Invoice" | "Payslip" | "Other") => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    const kind = (name: "Invoice" | "Payslip" | "Other") => screen.getByRole("radio", { name });
 
     beforeEach(() => {
       mocked.payslipGuess.mockResolvedValue(null);
@@ -478,8 +478,8 @@ describe("AddDocumentSheet", () => {
     it("is the invoice by default, with Invoice, Payslip and Other to choose from", () => {
       renderSheet();
 
-      expect(within(screen.getByRole("group", { name: "Kind" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Invoice", "Payslip", "Other"]);
-      expect(pressed("Invoice")).toBe("true");
+      expect(within(screen.getByRole("radiogroup", { name: "Kind" })).getAllByRole("radio").map((b) => b.textContent)).toEqual(["Invoice", "Payslip", "Other"]);
+      expect(kind("Invoice")).toBeChecked();
       expect(vendor()).toBeTruthy();
     });
 
@@ -488,7 +488,7 @@ describe("AddDocumentSheet", () => {
 
       renderSheet();
 
-      expect(pressed("Payslip")).toBe("true");
+      expect(kind("Payslip")).toBeChecked();
       expect(screen.getByRole("button", { name: "Add Payslip" })).toBeTruthy();
       expect(screen.queryByRole("textbox", { name: "Vendor" })).toBeNull();
       await waitFor(() => expect(mocked.payslipGuess).toHaveBeenCalledWith("add-1"));
@@ -499,8 +499,8 @@ describe("AddDocumentSheet", () => {
 
       renderSheet();
 
-      expect(pressed("Other")).toBe("true");
-      expect(pressed("Invoice")).toBe("false");
+      expect(kind("Other")).toBeChecked();
+      expect(kind("Invoice")).not.toBeChecked();
       expect(screen.queryByRole("textbox", { name: "Vendor" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Add Payslip" })).toBeNull();
       expect(addButton()).toBeEnabled();
@@ -519,9 +519,9 @@ describe("AddDocumentSheet", () => {
       useStore.setState({ addKind: "invoice" });
       renderSheet();
 
-      await userEvent.click(screen.getByRole("button", { name: "Other" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Other" }));
 
-      expect(screen.getByRole("button", { name: "Other" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("radio", { name: "Other" })).toBeChecked();
       expect(screen.queryByRole("textbox", { name: "Vendor" })).toBeNull();
       expect(addButton()).toBeEnabled();
     });

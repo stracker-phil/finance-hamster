@@ -452,16 +452,16 @@ describe("document stepper", () => {
 });
 
 describe("Documents tabs", () => {
-  const tabs = () => screen.queryByRole("group", { name: "Kind of document" });
+  const tabs = () => screen.queryByRole("radiogroup", { name: "Kind of document" });
 
-  it("sit in the header on Documents, with the remembered tab pressed", () => {
+  it("sit in the header on Documents, with the remembered tab checked", () => {
     useStore.setState({ route: { page: "documents" }, documentsTab: "statements" });
 
     render(<Window />);
 
     const header = screen.getByRole("banner");
-    expect(within(header).getByRole("group", { name: "Kind of document" })).toBeTruthy();
-    expect(within(header).getByRole("button", { name: "Statements" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(header).getByRole("radiogroup", { name: "Kind of document" })).toBeTruthy();
+    expect(within(header).getByRole("radio", { name: "Statements" })).toBeChecked();
   });
 
   it.each<[string, Route]>([
@@ -481,11 +481,11 @@ describe("Documents tabs", () => {
     mocked.othersList.mockResolvedValue([otherGroup()]);
     render(<Window />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Other" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Other" }));
 
     expect(await screen.findByRole("button", { name: /Demo Lease/ })).toBeTruthy();
     expect(useStore.getState().route).toEqual({ page: "documents", tab: "other" });
-    expect(screen.getByRole("button", { name: "Other" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Other" })).toBeChecked();
   });
 });
 

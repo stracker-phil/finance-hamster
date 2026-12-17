@@ -152,14 +152,14 @@ describe("PageBody", () => {
     renderWithQuery(<Routed />);
     await userEvent.click(await screen.findByRole("button", { name: "Show" }));
     expect(screen.getByRole("region", { name: "Union dues" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Months" }));
-    expect(screen.getByRole("button", { name: "Months" }).getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(screen.getByRole("radio", { name: "Months" }));
+    expect(screen.getByRole("radio", { name: "Months" })).toBeChecked();
 
     act(() => useStore.getState().navigate({ page: "year", year: 2025 }));
 
     expect(await screen.findByRole("button", { name: "Show" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Union dues" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Categories" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Categories" })).toBeChecked();
   });
 
   it("drops the open line sheet when another account is shown", async () => {

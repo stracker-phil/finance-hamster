@@ -63,7 +63,7 @@ const refresh = (client: QueryClient, kennzahlen: KennzahlView[]) => {
   });
 };
 
-const showView = (name: "Categories" | "Months" | "FinanzOnline") => userEvent.click(screen.getByRole("button", { name }));
+const showView = (name: "Categories" | "Months" | "FinanzOnline") => userEvent.click(screen.getByRole("radio", { name }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -138,7 +138,7 @@ describe("YearPage", () => {
     it("names the key of each view in its tooltip", async () => {
       await show();
 
-      expect((["Categories", "Months", "FinanzOnline"] as const).map((name) => screen.getByRole("button", { name }).title)).toEqual(["Categories (⌥1)", "Months (⌥2)", "FinanzOnline (⌥3)"]);
+      expect((["Categories", "Months", "FinanzOnline"] as const).map((name) => screen.getByRole("radio", { name }).title)).toEqual(["Categories (⌥1)", "Months (⌥2)", "FinanzOnline (⌥3)"]);
     });
 
     it.each([
@@ -150,7 +150,7 @@ describe("YearPage", () => {
       await userEvent.keyboard(keys);
 
       expect(screen.getByText(heading)).toBeTruthy();
-      expect(screen.getByRole("button", { name: view }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("radio", { name: view })).toBeChecked();
     });
 
     it("says there is no tax year when its page cannot be read", async () => {
@@ -423,21 +423,21 @@ describe("YearPage", () => {
   });
 
   describe("views", () => {
-    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    const view = (name: string) => screen.getByRole("radio", { name });
 
     it("starts an open year on Categories", async () => {
       await show();
 
-      expect(pressed("Categories")).toBe("true");
-      expect(pressed("Months")).toBe("false");
-      expect(pressed("FinanzOnline")).toBe("false");
+      expect(view("Categories")).toBeChecked();
+      expect(view("Months")).not.toBeChecked();
+      expect(view("FinanzOnline")).not.toBeChecked();
     });
 
     it("starts a closed year on FinanzOnline", async () => {
       await show({ state: "closed" });
 
-      expect(pressed("FinanzOnline")).toBe("true");
-      expect(pressed("Categories")).toBe("false");
+      expect(view("FinanzOnline")).toBeChecked();
+      expect(view("Categories")).not.toBeChecked();
       expect(screen.getByRole("region", { name: "KZ 720 Fachliteratur" })).toBeTruthy();
     });
 
@@ -446,17 +446,17 @@ describe("YearPage", () => {
 
       await showView("Months");
 
-      expect(pressed("Months")).toBe("true");
+      expect(view("Months")).toBeChecked();
     });
 
     it("offers Notes as the fourth view, which shows the year's notes editor", async () => {
       mocked.yearNotes.mockResolvedValue({ text: "Ask about the home office rules", closed: false, archived: false });
       await show();
 
-      await userEvent.click(screen.getByRole("button", { name: "Notes" }));
+      await userEvent.click(view("Notes"));
 
-      expect(pressed("Notes")).toBe("true");
-      expect(screen.getByRole("button", { name: "Notes" }).title).toBe("Notes (⌥4)");
+      expect(view("Notes")).toBeChecked();
+      expect(view("Notes").title).toBe("Notes (⌥4)");
       expect(await screen.findByRole("textbox", { name: "Notes on 2026" })).toBeTruthy();
       expect(await screen.findByText("Ask about the home office rules")).toBeTruthy();
     });
@@ -475,18 +475,18 @@ describe("YearPage", () => {
       await show();
       await showView("FinanzOnline");
       act(() => useStore.getState().navigate({ page: "document", documentId: "doc-1", year: 2026 }));
-      expect(screen.queryByRole("button", { name: "Months" })).toBeNull();
+      expect(screen.queryByRole("radio", { name: "Months" })).toBeNull();
 
       act(() => useStore.getState().goBack());
 
-      expect((await screen.findByRole("button", { name: "FinanzOnline" })).getAttribute("aria-pressed")).toBe("true");
-      expect(pressed("Categories")).toBe("false");
+      expect(await screen.findByRole("radio", { name: "FinanzOnline" })).toBeChecked();
+      expect(view("Categories")).not.toBeChecked();
     });
 
     it("names the key of each view in its tooltip", async () => {
       await show();
 
-      const titles = ["Categories", "Months", "FinanzOnline"].map((name) => screen.getByRole("button", { name }).title);
+      const titles = ["Categories", "Months", "FinanzOnline"].map((name) => view(name).title);
       expect(titles).toEqual(["Categories (⌥1)", "Months (⌥2)", "FinanzOnline (⌥3)"]);
     });
   });
@@ -1428,7 +1428,7 @@ describe("YearPage", () => {
 
       await byMonth();
 
-      expect(screen.getByRole("button", { name: "Months" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("radio", { name: "Months" })).toBeChecked();
       expect(screen.queryByRole("region", { name: "Work books" })).toBeNull();
       const november = within(screen.getByRole("region", { name: "November" }));
       expect(november.getAllByText("€13.49")).toHaveLength(2);

@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_support::temp_config_dir;
-use burrow_core::keybindings::KeyOverrides;
+use burrow_core::keys::KeyOverrides;
 use serde_json::{Value, json};
 
 fn keys(dir: &Path) -> Keybindings {

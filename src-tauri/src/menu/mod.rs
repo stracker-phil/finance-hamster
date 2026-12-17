@@ -3,7 +3,7 @@
 //! item carries its command's default key; the owner's own keys (`commands::keys`) win.
 
 use burrow_core::keybindings::KeyDefaults;
-use burrow_tauri::menu::{Entry, Item, MenuBar, MenuSpec, Native, PlanOptions, plan_with};
+use burrow_tauri::menu::{Entry, Item, MenuBar, MenuSpec, Native, plan_with};
 use tauri::menu::MenuEvent;
 use tauri::{AppHandle, Manager};
 
@@ -183,14 +183,11 @@ pub fn refresh(app: &AppHandle) {
     let bar = app.state::<MenuBar>();
     let turn = bar.begin();
     let overrides = commands::keys::keybindings().overrides();
-    let options = PlanOptions {
-        keys_paused: bar.keys_paused(),
-    };
     let plan = plan_with(
         &menus(),
         &commands::bus().available(app),
         &overrides,
-        options,
+        bar.options(),
     );
     bar.show(app, turn, plan);
 }

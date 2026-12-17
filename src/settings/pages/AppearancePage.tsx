@@ -25,7 +25,7 @@ export function AppearancePage() {
         <AccentRow
           anchor="accent"
           description={text.accentDescription}
-          names={text.accents}
+          labels={text.accents}
           value={settings?.accent ?? null}
           onChange={(accent) => mutate({ accent })}
           texts={text}

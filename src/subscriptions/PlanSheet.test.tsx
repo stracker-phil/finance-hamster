@@ -49,9 +49,9 @@ describe("PlanSheet", () => {
     );
     renderSheet();
 
-    expect(await screen.findByRole("button", { name: "Jährlich" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Quarterly" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Monatlich" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByRole("radio", { name: "Jährlich" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Quarterly" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Monatlich" })).toBeChecked();
   });
 
   it("starts with the given amount, currency, interval and start", async () => {
@@ -60,7 +60,7 @@ describe("PlanSheet", () => {
     expect(screen.getByLabelText<HTMLInputElement>("New plan").value).toBe("");
     expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("25.00");
     expect(screen.getByLabelText<HTMLInputElement>("Currency").value).toBe("EUR");
-    expect((await screen.findByRole("button", { name: "Monthly" })).getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByRole("radio", { name: "Monthly" })).toBeChecked();
     expect(screen.getByLabelText<HTMLInputElement>("Starts").value).toBe("2026-11-10");
   });
 
@@ -70,7 +70,7 @@ describe("PlanSheet", () => {
     await userEvent.type(screen.getByLabelText("New plan"), "Pro");
     await userEvent.clear(screen.getByLabelText("Amount"));
     await userEvent.type(screen.getByLabelText("Amount"), "29.00");
-    await userEvent.click(await screen.findByRole("button", { name: "Yearly" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Yearly" }));
     fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "2026-12-01" } });
 
     await submit();

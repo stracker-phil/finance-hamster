@@ -47,7 +47,7 @@ describe("RuleSheet", () => {
 
       expect(screen.getByRole("dialog", { name: "New Rule" })).toBeTruthy();
       expect(contains().value).toBe("");
-      expect(screen.getByRole("button", { name: "Ignore" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("radio", { name: "Ignore" })).toBeChecked();
       expect(screen.queryByLabelText("Item")).toBeNull();
       expect(screen.queryByRole("button", { name: "Delete…" })).toBeNull();
     });
@@ -78,7 +78,7 @@ describe("RuleSheet", () => {
       await userEvent.type(screen.getByLabelText("Within ±"), "0.50");
       await choose(userEvent, "Account", "Savings");
       await userEvent.click(screen.getByRole("switch", { name: "Counterparty is one of my accounts" }));
-      await userEvent.click(screen.getByRole("button", { name: "Assign item" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Assign item" }));
       await choose(userEvent, "Item", "KZ 169 · Digitale Arbeitsmittel");
 
       await userEvent.click(screen.getByRole("button", { name: "Add Rule" }));
@@ -97,10 +97,10 @@ describe("RuleSheet", () => {
     it("shows the item picker only while Assign item is chosen", async () => {
       renderSheet();
 
-      await userEvent.click(screen.getByRole("button", { name: "Assign item" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Assign item" }));
       expect(screen.getByLabelText("Item")).toBeTruthy();
 
-      await userEvent.click(screen.getByRole("button", { name: "Ignore" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Ignore" }));
       expect(screen.queryByLabelText("Item")).toBeNull();
     });
   });
@@ -119,7 +119,7 @@ describe("RuleSheet", () => {
       expect(screen.getByLabelText<HTMLInputElement>("Within ±").value).toBe("1.00");
       await waitFor(() => expect(popUpValue("Account")).toBe("Savings"));
       expect(screen.getByRole("switch", { name: "Counterparty is one of my accounts" })).toBeChecked();
-      expect(screen.getByRole("button", { name: "Assign item" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("radio", { name: "Assign item" })).toBeChecked();
       expect(popUpValue("Item")).toBe("KZ 720 · Fachliteratur");
     });
 

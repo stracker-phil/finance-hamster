@@ -40,8 +40,6 @@ pub struct Keybindings {
     store: KeybindingsStore,
     /// Held from the check for a taken key to the save, so two edits never both take one key.
     editing: Mutex<()>,
-    /// The file was broken and moved aside when the app opened it; the defaults apply.
-    moved_aside: bool,
 }
 
 static KEYBINDINGS: LazyLock<Keybindings> =
@@ -85,18 +83,15 @@ impl Keybindings {
     /// The overrides in `config_dir`, old ids carried over to their new names; a broken file is moved aside
     /// so the defaults still work.
     pub fn open(config_dir: &Path) -> Self {
-        let (store, loaded) =
-            KeybindingsStore::open_reported(config_dir.join(FILE_NAME), RENAMED, |_| true);
         Self {
-            store,
+            store: KeybindingsStore::open(config_dir.join(FILE_NAME), RENAMED),
             editing: Mutex::new(()),
-            moved_aside: matches!(loaded, Loaded::MovedAside { .. }),
         }
     }
 
     /// Whether the file was broken and moved aside when the app opened it.
     pub fn moved_aside(&self) -> bool {
-        self.moved_aside
+        matches!(self.store.loaded(), Loaded::MovedAside { .. })
     }
 
     /// The shortcut a command has now in stored form (`Mod+Shift+K`); None when it has none.

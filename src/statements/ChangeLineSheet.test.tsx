@@ -26,7 +26,7 @@ function renderSheet(patch: Parameters<typeof lineView>[0] = {}, onClose = vi.fn
   return onClose;
 }
 
-const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+const segment = (name: string) => screen.getByRole("radio", { name });
 const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
 
 beforeEach(() => {
@@ -117,26 +117,29 @@ describe("ChangeLineSheet", () => {
       ["anv", "ANV"],
       ["subscription", "Subscription"],
       ["ignore", "Ignore"],
-    ] as const)("presses the %s action the line carries", async (action, pressedName) => {
+    ] as const)("checks the %s action the line carries", async (action, checkedName) => {
       renderSheet({ action });
 
-      await waitFor(() => expect(pressed(pressedName)).toBe("true"));
-      for (const name of ["ANV", "Subscription", "Ignore"]) expect(pressed(name)).toBe(String(name === pressedName));
+      await waitFor(() => expect(segment(checkedName)).toBeChecked());
+      for (const name of ["ANV", "Subscription", "Ignore"]) {
+        if (name === checkedName) expect(segment(name)).toBeChecked();
+        else expect(segment(name)).not.toBeChecked();
+      }
     });
 
     it("takes the action from the line, not from its status", async () => {
       renderSheet({ status: "ignored", action: "anv" });
 
-      await waitFor(() => expect(pressed("ANV")).toBe("true"));
-      expect(pressed("Ignore")).toBe("false");
+      await waitFor(() => expect(segment("ANV")).toBeChecked());
+      expect(segment("Ignore")).not.toBeChecked();
     });
 
     it("names the actions as Rust's queue does", async () => {
       mocked.reviewQueue.mockResolvedValue(reviewQueue({ lines: [], actions: ACTIONS.map((a) => (a.action === "ignore" ? { ...a, label: "Ignorieren" } : a)) }));
       renderSheet({ action: "ignore" });
 
-      expect((await screen.findByRole("button", { name: "Ignorieren" })).getAttribute("aria-pressed")).toBe("true");
-      expect(screen.queryByRole("button", { name: "Ignore" })).toBeNull();
+      expect(await screen.findByRole("radio", { name: "Ignorieren" })).toBeChecked();
+      expect(screen.queryByRole("radio", { name: "Ignore" })).toBeNull();
     });
 
     it("shows the item of an ANV line", async () => {
@@ -170,21 +173,21 @@ describe("ChangeLineSheet", () => {
     ] as const)("is disabled when %s is opened unchanged", async (_name, patch) => {
       renderSheet({ ...patch, status: patch.action === "ignore" ? "ignored" : patch.action });
 
-      await screen.findByRole("button", { name: "ANV" });
+      await screen.findByRole("radio", { name: "ANV" });
       expect(save().disabled).toBe(true);
     });
 
     it("is enabled after switching to Subscription before one is chosen", async () => {
       renderSheet({ action: "anv", itemKey: "kz-169" });
 
-      await userEvent.click(await screen.findByRole("button", { name: "Subscription" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Subscription" }));
 
       expect(save().disabled).toBe(false);
     });
 
     it("is enabled after choosing another ANV item", async () => {
       renderSheet({ action: "anv", status: "anv", itemKey: "kz-169" });
-      await screen.findByRole("button", { name: "ANV" });
+      await screen.findByRole("radio", { name: "ANV" });
 
       await choose(userEvent, "Counts as", "KZ 720 · Professional literature");
 
@@ -193,7 +196,7 @@ describe("ChangeLineSheet", () => {
 
     it("is enabled after choosing another subscription", async () => {
       renderSheet({ action: "subscription", status: "subscription", subscriptionId: "sub-1" });
-      await screen.findByRole("button", { name: "ANV" });
+      await screen.findByRole("radio", { name: "ANV" });
 
       await choose(userEvent, "Choose a subscription", "Pixel Cloud");
 
@@ -202,9 +205,9 @@ describe("ChangeLineSheet", () => {
 
     it("is disabled again after switching back to the line's own action", async () => {
       renderSheet({ action: "ignore", status: "ignored" });
-      await userEvent.click(await screen.findByRole("button", { name: "Subscription" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Subscription" }));
 
-      await userEvent.click(screen.getByRole("button", { name: "Ignore" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Ignore" }));
 
       expect(save().disabled).toBe(true);
     });
@@ -213,7 +216,7 @@ describe("ChangeLineSheet", () => {
   describe("saving", () => {
     it("sends the chosen item for ANV, then closes with an Undo toast", async () => {
       const onClose = renderSheet({ id: "line-4", action: "ignore" });
-      await userEvent.click(await screen.findByRole("button", { name: "ANV" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "ANV" }));
       await choose(userEvent, "Counts as", "KZ 720 · Professional literature");
 
       await userEvent.click(save());
@@ -225,7 +228,7 @@ describe("ChangeLineSheet", () => {
 
     it("sends the chosen subscription", async () => {
       renderSheet({ id: "line-4", action: "ignore" });
-      await userEvent.click(await screen.findByRole("button", { name: "Subscription" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Subscription" }));
       await choose(userEvent, "Choose a subscription", "Lumen AI");
 
       await userEvent.click(save());
@@ -235,7 +238,7 @@ describe("ChangeLineSheet", () => {
 
     it("sends Ignore without an item or subscription even for a line that had one", async () => {
       renderSheet({ id: "line-4", action: "anv", itemKey: "kz-169" });
-      await userEvent.click(await screen.findByRole("button", { name: "Ignore" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Ignore" }));
 
       await userEvent.click(save());
 
@@ -292,7 +295,7 @@ describe("ChangeLineSheet", () => {
       await userEvent.click(save());
       await screen.findByRole("alert");
 
-      await userEvent.click(screen.getByRole("button", { name: "Ignore" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Ignore" }));
 
       expect(screen.queryByRole("alert")).toBeNull();
     });

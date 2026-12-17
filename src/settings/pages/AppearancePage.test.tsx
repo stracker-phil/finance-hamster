@@ -13,7 +13,7 @@ import { AppearancePage } from "./AppearancePage";
 
 const mocked = vi.mocked(api, true);
 
-const loaded = (name: string) => waitFor(() => expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true"));
+const loaded = (name: string) => waitFor(() => expect(screen.getByRole("radio", { name })).toBeChecked());
 
 describe("AppearancePage", () => {
   beforeEach(() => {
@@ -23,12 +23,12 @@ describe("AppearancePage", () => {
   });
 
   describe("language", () => {
-    it("presses the saved language", async () => {
+    it("checks the saved language", async () => {
       mocked.getSettings.mockResolvedValue(settings({ language: "de" }));
       renderWithQuery(<AppearancePage />);
 
       await loaded("Deutsch");
-      expect(screen.getByRole("button", { name: "English" }).getAttribute("aria-pressed")).toBe("false");
+      expect(screen.getByRole("radio", { name: "English" })).not.toBeChecked();
     });
 
     it.each([
@@ -39,7 +39,7 @@ describe("AppearancePage", () => {
       renderWithQuery(<AppearancePage />);
       await loaded(language === "de" ? "English" : "Deutsch");
 
-      await userEvent.click(screen.getByRole("button", { name }));
+      await userEvent.click(screen.getByRole("radio", { name }));
 
       expect(mocked.updateSettings).toHaveBeenCalledWith({ language });
     });
@@ -50,18 +50,18 @@ describe("AppearancePage", () => {
       renderWithQuery(<AppearancePage />);
 
       expect(screen.getByRole("heading", { name: "Sprache" })).toBeTruthy();
-      expect(screen.getByRole("group", { name: "Sprache" })).toBeTruthy();
+      expect(screen.getByRole("radiogroup", { name: "Sprache" })).toBeTruthy();
       expect(screen.queryByText("Language")).toBeNull();
     });
   });
 
   describe("mode", () => {
-    it("presses the saved mode", async () => {
+    it("checks the saved mode", async () => {
       renderWithQuery(<AppearancePage />);
 
       await loaded("Light");
-      expect(screen.getByRole("button", { name: "Dark" }).getAttribute("aria-pressed")).toBe("false");
-      expect(screen.getByRole("button", { name: "Automatic" }).getAttribute("aria-pressed")).toBe("false");
+      expect(screen.getByRole("radio", { name: "Dark" })).not.toBeChecked();
+      expect(screen.getByRole("radio", { name: "Automatic" })).not.toBeChecked();
     });
 
     it.each([
@@ -71,7 +71,7 @@ describe("AppearancePage", () => {
       renderWithQuery(<AppearancePage />);
       await loaded("Light");
 
-      await userEvent.click(screen.getByRole("button", { name }));
+      await userEvent.click(screen.getByRole("radio", { name }));
 
       expect(mocked.updateSettings).toHaveBeenCalledWith({ appearance });
     });
@@ -102,8 +102,8 @@ describe("AppearancePage", () => {
       renderWithQuery(<AppearancePage />);
       await loaded("Light");
 
-      expect(screen.queryByRole("button", { name: "1,234.56" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "1.234,56" })).toBeNull();
+      expect(screen.queryByRole("radio", { name: "1,234.56" })).toBeNull();
+      expect(screen.queryByRole("radio", { name: "1.234,56" })).toBeNull();
     });
 
     it("shows the foreign currency switch off when saved off and saves turning it on", async () => {
@@ -129,7 +129,7 @@ describe("AppearancePage", () => {
     mocked.updateSettings.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
     renderWithQuery(<AppearancePage />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
 
     await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Disk full"]));
   });
