@@ -131,7 +131,7 @@ sheets, toasts and tooltips, all in the `burrow` cascade layer. Hamster's unlaye
 `controls.css` and `overlays.css` hold only what Hamster draws differently (taller fields, bordered buttons
 and key caps, the menu rows' hover), and `base.css` sets Burrow's metric tokens to Hamster's sizes: 32px
 buttons (`--control-h`), 30px menu rows, sheets below the toolbar. `--px` keeps its default; the chrome does
-not scale with the text size. Class names are Burrow's BEM; state is an attribute (`aria-pressed`,
+not scale with the text size. Class names are Burrow's BEM; state is an attribute (`aria-checked`, `aria-pressed`,
 `data-active`).
 
 ## Motion

@@ -9,7 +9,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 Hamster follows the family catalog (the `burrow` plugin's `app-blueprint` skill) and takes its shared code
 from Burrow by tag (`v0.13.0`: `burrow-core` and `burrow-tauri` in `src-tauri/Cargo.toml`, `@burrow/ui` in
 `package.json`; [architecture: Burrow modules](architecture.md#burrow-modules), ADR 0121). Last aligned with
-the catalog: 2026-12-15. The next adoption or upgrade checks each entry of the catalog's `references/log.md`
+the catalog: 2026-12-17. The next adoption or upgrade checks each entry of the catalog's `references/log.md`
 after this date and moves the date forward when its plan is done.
 
 ## Identity
