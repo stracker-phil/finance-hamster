@@ -13,23 +13,6 @@ const sheets = Object.fromEntries(
 // "system" is left out: its colors come from the CSS `AccentColor` keyword, which only the browser resolves.
 const ACCENTS = ["orange", "gold", "red", "magenta", "purple", "indigo", "blue", "teal", "graphite"] as const;
 
-/** Splits `a, b(c, d), e` at the commas outside parentheses. */
-function splitArgs(text: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "(") depth++;
-    else if (text[i] === ")") depth--;
-    else if (text[i] === "," && depth === 0) {
-      parts.push(text.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(text.slice(start));
-  return parts.map((p) => p.trim());
-}
-
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const fromLinear = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 const clamp01 = (c: number) => Math.min(1, Math.max(0, c));
@@ -61,25 +44,15 @@ function fromOklch([L, C, h]: [number, number, number]): Rgb {
   return [r, g, bl];
 }
 
-/** Mixes in OKLCH with the shorter hue arc; `shareB` is B's portion (0..1). A hue is missing where the chroma is ~0. */
-function mixOklch(a: Rgb, b: Rgb, shareB: number): Rgb {
-  const [la, ca, ha] = toOklch(a);
-  const [lb, cb, hb] = toOklch(b);
-  const EPS = 1e-4;
-  let hue: number;
-  if (ca < EPS && cb < EPS) hue = 0;
-  else if (ca < EPS) hue = hb;
-  else if (cb < EPS) hue = ha;
-  else {
-    let delta = hb - ha;
-    if (delta > 180) delta -= 360;
-    else if (delta < -180) delta += 360;
-    hue = (ha + delta * shareB + 360) % 360;
-  }
-  return fromOklch([la + (lb - la) * shareB, ca + (cb - ca) * shareB, hue]);
+/** CSS `oklch(from hue L calc(c * p) h)`: lightness L, p times the hue's chroma, the hue's own hue. */
+function tintOklch(hue: Rgb, lightness: number, chromaFactor: number): Rgb {
+  const [, C, h] = toOklch(hue);
+  return fromOklch([lightness, C * chromaFactor, h]);
 }
 
-/** Resolves a palette token (hex, rgba(), var(--x), color-mix(in oklch, A, B P%)) to a color; a translucent color lands on `bg`. */
+const TINT = /^oklch\(from (var\(--[\w-]+\))\s+(\d*\.?\d+)\s+calc\(c \* (\d*\.?\d+)\)\s+h\)$/i;
+
+/** Resolves a palette token (hex, rgba(), var(--x), oklch(from var(--x) L calc(c * p) h)) to a color; a translucent color lands on `bg`. */
 function paletteColors(css: string) {
   function token(name: string): string {
     const m = css.match(new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m"));
@@ -93,17 +66,8 @@ function paletteColors(css: string) {
     if (variable) return resolveValue(token(variable[1]), bg);
     const rgba = value.match(/^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/);
     if (rgba) return over([+rgba[1] / 255, +rgba[2] / 255, +rgba[3] / 255], +rgba[4], bg);
-    const mix = value.match(/^color-mix\(in oklch,(.*)\)$/);
-    if (mix) {
-      const [first, second] = splitArgs(mix[1]);
-      const parse = (arg: string) => {
-        const m = arg.match(/^(.+?)(?:\s+([\d.]+)%)?$/)!;
-        return { color: resolveValue(m[1], bg), share: m[2] === undefined ? undefined : +m[2] / 100 };
-      };
-      const a = parse(first);
-      const b = parse(second);
-      return mixOklch(a.color, b.color, b.share ?? (a.share === undefined ? 0.5 : 1 - a.share));
-    }
+    const tint = value.match(TINT);
+    if (tint) return tintOklch(resolveValue(tint[1], bg), +tint[2], +tint[3]);
     throw new Error(`cannot resolve ${value}`);
   }
 
@@ -116,26 +80,24 @@ function paletteColors(css: string) {
   };
 }
 
-describe("color-mix in oklch", () => {
-  const mixed = (value: string) => {
-    const css = [":root {", "--a: #000000;", "--b: #ffffff;", "--panel-bg: #ffffff;", `--m: ${value};`, "--on-b: #000000;", "}"].join("\n");
-    return paletteColors(css)("--on-b", "--m");
+describe("oklch(from var(--x) L calc(c * p) h)", () => {
+  const tinted = (value: string) => {
+    const css = [":root {", "--hue: #ac8e68;", "--panel-bg: #ffffff;", `--t: ${value};`, "--on-t: #000000;", "}"].join("\n");
+    return paletteColors(css)("--on-t", "--t");
   };
 
-  it("is the black on white contrast when B takes 100%", () => {
-    expect(mixed("color-mix(in oklch, var(--a), var(--b) 100%)")).toBeCloseTo(21, 1);
+  it("is white against black when L is 1 and black on black when L is 0, with p 0", () => {
+    expect(tinted("oklch(from var(--hue) 1 calc(c * 0) h)")).toBeCloseTo(21, 1);
+    expect(tinted("oklch(from var(--hue) 0 calc(c * 0) h)")).toBeCloseTo(1, 1);
   });
 
-  it("is 1 when A keeps 100%", () => {
-    expect(mixed("color-mix(in oklch, var(--a), var(--b) 0%)")).toBeCloseTo(1, 1);
+  it("is the gray of lightness L when p is 0 (luminance L cubed)", () => {
+    expect(tinted("oklch(from var(--hue) 0.9467 calc(c * 0)  h)")).toBeCloseTo(17.97, 1);
   });
 
-  it("mixes black and white to the perceptual mid gray, lighter than the srgb mix", () => {
-    expect(mixed("color-mix(in oklch, var(--a), var(--b))")).toBeGreaterThan(3.2);
-  });
-
-  it("takes B's share from the remainder when only A has a percentage", () => {
-    expect(mixed("color-mix(in oklch, var(--a) 30%, var(--b))")).toBeCloseTo(mixed("color-mix(in oklch, var(--a), var(--b) 70%)"), 5);
+  it("keeps the lightness L when the hue's chroma is added", () => {
+    const gray = tinted("oklch(from var(--hue) 0.9 calc(c * 0) h)");
+    expect(tinted("oklch(from var(--hue) 0.9 calc(c * 0.5) h)")).toBeCloseTo(gray, 0);
   });
 });
 
