@@ -109,3 +109,4 @@ Why Hamster is built the way it is. One record per decision, in Nygard format, a
 | [0121](0121-burrow-components-with-texts-are-wrapped.md) | Burrow components with texts take them from Hamster's i18n | Accepted (2026-12-11) |
 | [0122](0122-the-sidebar-carries-the-brown-signature-hue.md) | The sidebar carries the brown signature hue | Accepted (2026-12-15) |
 | [0123](0123-the-usage-log-records-ids-and-kinds.md) | The usage log records ids and kinds | Accepted (2026-12-15) |
+| [0124](0124-the-ts-test-writer-names-hamsters-own-helpers.md) | The TS test writer names Hamster's own test helpers | Accepted (2026-12-17) |
