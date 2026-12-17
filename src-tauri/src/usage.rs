@@ -14,9 +14,24 @@ const SOURCE: UsageSource = UsageSource {
     build: env!("CARGO_PKG_VERSION"),
 };
 
+/// How a link is recorded: it navigates and runs no command.
+pub const LINK_OPEN: &str = "link:open";
+/// The prefix of a CLI request that names no command (`cli:<kind>`).
+pub const CLI_REQUEST: &str = "cli:";
+
 /// Starts the log, recording while `enabled` (Settings → Privacy & Data).
 pub fn manage(app: &AppHandle, enabled: bool) {
     burrow_tauri::usage::manage(app, SOURCE, enabled);
+    burrow_tauri::usage::name_commands_by(app, command_name);
+}
+
+/// A command by the id the bus registered it under; a CLI request without a command and a link keep their
+/// own id. Any other id is not recorded.
+pub fn command_name(id: &str) -> Option<String> {
+    if id == LINK_OPEN || id.starts_with(CLI_REQUEST) {
+        return Some(id.to_string());
+    }
+    crate::commands::bus().registered_id(id).map(Into::into)
 }
 
 /// Starts or stops recording at once.
@@ -70,4 +85,33 @@ pub fn show_folder(app: &AppHandle) -> AppResult<()> {
             "Der Ordner des Nutzungsprotokolls konnte nicht geöffnet werden: {e}"
         ))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_registered_command_id_is_recorded_under_its_own_name() {
+        assert_eq!(
+            command_name("go:documents"),
+            Some("go:documents".to_string())
+        );
+    }
+
+    #[test]
+    fn an_id_the_bus_does_not_know_is_not_recorded() {
+        assert_eq!(command_name("demo:unknown"), None);
+    }
+
+    #[test]
+    fn a_link_is_recorded_under_its_own_id() {
+        assert_eq!(command_name(LINK_OPEN), Some(LINK_OPEN.to_string()));
+    }
+
+    #[test]
+    fn a_cli_request_without_a_command_is_recorded_under_its_own_id() {
+        let id = format!("{CLI_REQUEST}Status");
+        assert_eq!(command_name(&id), Some(id));
+    }
 }

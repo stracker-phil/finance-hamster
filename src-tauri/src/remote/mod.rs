@@ -89,7 +89,7 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
     log::info!("Received {} from another process", message.kind());
     let used = match &message {
         IpcMessage::Run { id } => id.clone(),
-        other => format!("cli:{}", other.kind()),
+        other => format!("{}{}", crate::usage::CLI_REQUEST, other.kind()),
     };
     crate::usage::record_command(&app, &used, crate::usage::Via::Cli);
     match message {

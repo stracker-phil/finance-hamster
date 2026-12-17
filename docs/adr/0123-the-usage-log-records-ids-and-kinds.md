@@ -17,7 +17,9 @@ Burrow ships the writer (`burrow_core::usage`, `burrow_tauri::usage`) and the pa
 - Rust records the launch (`how`: dock, cli, login) and the quit, each window opening, coming to the front and
   closing, and every command it runs with where it came from: the menu bar (`menu::on_event`), the page
   (`run_command` takes a `via`: palette or button), the CLI (`remote::handle`, a request without a command as
-  `cli:<kind>`) and a link (`link:open`).
+  `cli:<kind>`) and a link (`link:open`). A command is recorded by the id the bus registered it under
+  (`usage::command_name` through Burrow's `name_commands_by`): an argument is cut off and an id the bus doesn't
+  know is not recorded.
 - The page records the page shown (`useRecordedView`), sheets and menus opening and closing
   (`useRecordedOverlays`), a page command run by its own key (`commands/pageCommands.ts`; one Rust sent was
   recorded there already) and the kind of each error toast (`showError`).
