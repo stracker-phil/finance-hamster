@@ -147,12 +147,7 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
         };
         let mut own: Vec<&Placed> = placed.iter().filter(|p| &p.item == key).collect();
         // Whole-year rows first, then by date, oldest first.
-        own.sort_by(|a, b| {
-            a.date
-                .is_some()
-                .cmp(&b.date.is_some())
-                .then(a.date.cmp(&b.date))
-        });
+        own.sort_by(|a, b| listed_on(a, &paid).cmp(&listed_on(b, &paid)));
         let rows = own
             .into_iter()
             .map(|p| report_row(p, &view.kz, &evidence, &paid, &mut receipts))
@@ -215,11 +210,11 @@ fn report_row(
     p: &Placed,
     kz: &str,
     evidence: &[(String, String)],
-    paid: &HashMap<String, Paid>,
+    paid_by_id: &HashMap<String, Paid>,
     receipts: &mut Vec<Receipt>,
 ) -> ReportRow {
     let row = &p.row;
-    let paid = paid.get(&row.id);
+    let paid = paid_by_id.get(&row.id);
     let source = match row.kind {
         RowKind::Document => Some(ReceiptSource::Document(row.id.clone())),
         RowKind::Amount | RowKind::Trip => evidence
@@ -234,7 +229,7 @@ fn report_row(
         None if row.attach => Proof::Missing,
         None => Proof::NotNeeded,
     };
-    let date = p.date.as_deref().and_then(crate::date::parse);
+    let date = listed_on(p, paid_by_id).and_then(crate::date::parse);
     ReportRow {
         date: date.map_or_else(
             || "ganzjährig".to_string(),
@@ -250,6 +245,13 @@ fn report_row(
         proof,
         payments: paid.map_or_else(Vec::new, |paid| paid.payments.clone()),
     }
+}
+
+/// A document paid through bank lines under its own date, everything else under the day it was placed on.
+fn listed_on<'a>(p: &'a Placed, paid: &'a HashMap<String, Paid>) -> Option<&'a str> {
+    paid.get(&p.row.id)
+        .and_then(|paid| paid.date.as_deref())
+        .or(p.date.as_deref())
 }
 
 fn with_notes(db: &Db, receipts: &mut [Receipt]) -> AppResult<()> {
@@ -855,6 +857,18 @@ mod tests {
         invoice: Option<(i64, &str)>,
         lines: &[(&str, &str, i64)],
     ) {
+        linked_document_dated(db, id, lines[0].1, share, invoice, lines);
+    }
+
+    /// Like `linked_document`, with the document's own `pay_date`.
+    fn linked_document_dated(
+        db: &Db,
+        id: &str,
+        pay_date: &str,
+        share: i64,
+        invoice: Option<(i64, &str)>,
+        lines: &[(&str, &str, i64)],
+    ) {
         let rows: Vec<_> = lines
             .iter()
             .map(|(line, date, cents)| debit(line, date, -cents, "Lastschrift"))
@@ -862,7 +876,7 @@ mod tests {
         add_lines(db, &rows);
         add_document(db, id, |d| {
             d.item_key = Some("books".into());
-            d.pay_date = Some(lines[0].1.into());
+            d.pay_date = Some(pay_date.into());
             d.work_share = share;
             if let Some((cents, currency)) = invoice {
                 d.invoice_cents = Some(cents);
@@ -919,6 +933,61 @@ mod tests {
                 payment("03.03.", "Zahlung", "1.234,56"),
             ]
         );
+    }
+
+    #[test]
+    fn a_document_paid_through_lines_is_listed_under_its_own_date() {
+        let (_dir, db) = open_year();
+        linked_document_dated(
+            &db,
+            "doc-a",
+            "2026-03-01",
+            100,
+            None,
+            &[("l-1", "2026-03-15", 5_000), ("l-2", "2026-04-02", 2_000)],
+        );
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        assert_eq!(row_of(&report, "doc-a").date, "01.03.2026");
+        assert_eq!(
+            payments_of(&report, "doc-a"),
+            [
+                payment("15.03.", "Zahlung", "50,00"),
+                payment("02.04.", "Zahlung", "20,00"),
+            ]
+        );
+    }
+
+    #[test]
+    fn rows_are_ordered_by_the_document_date_not_by_the_first_line() {
+        let (_dir, db) = open_year();
+        add_lines(
+            &db,
+            &[
+                debit("l-b", "2026-03-02", -1_000, "Lastschrift"),
+                debit("l-a", "2026-05-10", -1_000, "Lastschrift"),
+            ],
+        );
+        for (id, pay_date, line) in [
+            ("doc-b", "2026-03-01", "l-b"),
+            ("doc-a", "2026-02-01", "l-a"),
+        ] {
+            add_document(&db, id, |d| {
+                d.item_key = Some("books".into());
+                d.pay_date = Some(pay_date.into());
+            });
+            link(&db, id, line);
+        }
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        let titles: Vec<_> = kz(&report, "720")
+            .rows
+            .iter()
+            .map(|r| r.title.as_str())
+            .collect();
+        assert_eq!(titles, ["doc-a", "doc-b"]);
     }
 
     #[test]

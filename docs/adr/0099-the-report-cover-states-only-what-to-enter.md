@@ -35,7 +35,8 @@ what goes into FinanzOnline.
   first page and ends in a group "Weitere Dokumente": the L16 and the other documents with their code, page and
   note. There is no separate index.
 - The table stays a grid: every text of a row starts in its column, every row has one size, and the date column
-  holds only the dates of rows, so each date there starts a new one. Under a row come its sub-rows, the same
+  holds only the dates of rows, so each date there starts a new one. A document is listed under its own date
+  (the payment date set on it), even when its first bank line came later. Under a row come its sub-rows, the same
   size in gray, in the same columns: the receipt's note (from the Beschreibung column on, at most six lines),
   then one row per bank line of a document in the year, also a single one: "Zahlung am 07.01." (or
   "Rückzahlung am") in the Beschreibung column, the year implied by the report, and what left the account in

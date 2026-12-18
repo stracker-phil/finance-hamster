@@ -16,6 +16,8 @@ pub struct Paid {
     /// `Rechnung 105,60 USD · 60 % beruflich`; empty for an invoice in EUR paid in full for work.
     pub detail: String,
     pub payments: Vec<ReportPayment>,
+    /// The document's own date (`YYYY-MM-DD`); its first payment may come later.
+    pub date: Option<String>,
 }
 
 /// By document id.
@@ -57,5 +59,9 @@ fn paid(doc: &DocumentRow, lines: &[Payment]) -> Paid {
             amount: grouped(p.paid.abs()),
         })
         .collect();
-    Paid { detail, payments }
+    Paid {
+        detail,
+        payments,
+        date: doc.pay_date.clone(),
+    }
 }
