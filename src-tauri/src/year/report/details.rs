@@ -1,5 +1,5 @@
-//! The Einzelaufstellung: each Kennzahl's rows with their receipt; in a bundle also each receipt's page and the
-//! appended documents, so the table is the bundle's index too.
+//! The Einzelaufstellung: each Kennzahl's rows with their receipt and its note; in a bundle also each receipt's
+//! page and the appended documents, so the table is the bundle's index too.
 
 use std::collections::BTreeMap;
 
@@ -39,6 +39,8 @@ const BODY: f32 = 8.5;
 const DATE_X: f32 = LEFT;
 const TITLE_X: f32 = LEFT + 56.0;
 const DETAIL_X: f32 = LEFT + 230.0;
+/// Room kept free left of the amount column's right edge.
+const AMOUNT_WIDTH: f32 = 36.0;
 
 /// The right edges of the columns after the details; the page column only in a bundle.
 struct Columns {
@@ -71,15 +73,23 @@ pub(super) fn details(p: &mut Pages, report: &Report, appendix: Option<&Appendix
     p.down(24.0);
     column_heads(p, &columns);
     p.down(10.0);
+    let note_width = columns.amount - AMOUNT_WIDTH - TITLE_X - NOTE_INDENT;
     for k in report.kennzahlen.iter().filter(|k| !k.rows.is_empty()) {
         let head = kennzahl_head(k);
-        group(p, &columns, &head, Some(&k.copy), ROW);
-        for row in &k.rows {
-            if !fits(p, ROW) {
+        let notes: Vec<Vec<String>> = k
+            .rows
+            .iter()
+            .map(|row| wrapped(receipt_note(report, row), note_width))
+            .collect();
+        let first = notes.first().map_or(ROW, |note| height(note));
+        group(p, &columns, &head, Some(&k.copy), first);
+        for (row, note) in k.rows.iter().zip(&notes) {
+            // A row moves whole to the next page with its note.
+            if !fits(p, height(note)) {
                 continue_group(p, &columns, &head, Some(&k.copy));
             }
             p.down(ROW);
-            detail_row(p, &columns, row, appendix);
+            detail_row(p, &columns, row, note, appendix);
         }
         p.down(4.0);
     }
@@ -139,7 +149,30 @@ fn new_page(p: &mut Pages, columns: &Columns) {
     p.down(18.0);
 }
 
-fn detail_row(p: &mut Pages, columns: &Columns, row: &ReportRow, appendix: Option<&Appendix>) {
+/// The note of the document that proves `row`.
+fn receipt_note<'a>(report: &'a Report, row: &ReportRow) -> Option<&'a str> {
+    let Proof::Receipt(number) = row.proof else {
+        return None;
+    };
+    report
+        .receipts
+        .iter()
+        .find(|r| r.number == number)
+        .and_then(|r| r.note.as_deref())
+}
+
+/// A row's height with its note's lines under it.
+fn height(note: &[String]) -> f32 {
+    ROW + note.len() as f32 * NOTE_LINE
+}
+
+fn detail_row(
+    p: &mut Pages,
+    columns: &Columns,
+    row: &ReportRow,
+    note: &[String],
+    appendix: Option<&Appendix>,
+) {
     let title = if row.draft {
         format!("{} (Entwurf)", row.title)
     } else {
@@ -160,7 +193,7 @@ fn detail_row(p: &mut Pages, columns: &Columns, row: &ReportRow, appendix: Optio
             Font::Helvetica,
             BODY,
             &row.detail,
-            columns.amount - DETAIL_X - 36.0,
+            columns.amount - DETAIL_X - AMOUNT_WIDTH,
         ),
     );
     p.right(columns.amount, BODY, Font::Helvetica, &row.amount);
@@ -174,15 +207,25 @@ fn detail_row(p: &mut Pages, columns: &Columns, row: &ReportRow, appendix: Optio
         let page_cell = first_page.map_or_else(|| "–".to_string(), usize::to_string);
         p.right(right, BODY, Font::Helvetica, &page_cell);
     }
+    note_lines(p, note);
     p.rule(4.0, LIGHT, 0.4);
+}
+
+fn note_lines(p: &mut Pages, note: &[String]) {
+    for line in note {
+        p.down(NOTE_LINE);
+        p.text(TITLE_X + NOTE_INDENT, NOTE_SIZE, Font::Helvetica, line);
+    }
 }
 
 /// The appended documents no row names, each with its note under it.
 fn documents(p: &mut Pages, columns: &Columns, page: f32, documents: &[AppendixDocument]) {
     const HEAD: &str = "Weitere Dokumente";
     let title_width = columns.amount - TITLE_X;
-    let notes = wrapped_notes(documents, title_width - NOTE_INDENT);
-    let height = |note: &[String]| ROW + note.len() as f32 * NOTE_LINE;
+    let notes: Vec<Vec<String>> = documents
+        .iter()
+        .map(|d| wrapped(d.note.as_deref(), title_width - NOTE_INDENT))
+        .collect();
     let Some(first) = notes.first() else {
         return;
     };
@@ -207,21 +250,13 @@ fn documents(p: &mut Pages, columns: &Columns, page: f32, documents: &[AppendixD
             Font::Helvetica,
             &document.first_page.to_string(),
         );
-        for line in note {
-            p.down(NOTE_LINE);
-            p.text(TITLE_X + NOTE_INDENT, NOTE_SIZE, Font::Helvetica, line);
-        }
+        note_lines(p, note);
         p.rule(4.0, LIGHT, 0.4);
     }
 }
 
-fn wrapped_notes(documents: &[AppendixDocument], width: f32) -> Vec<Vec<String>> {
-    documents
-        .iter()
-        .map(|d| {
-            d.note.as_deref().map_or_else(Vec::new, |note| {
-                wrap(Font::Helvetica, NOTE_SIZE, note, width, NOTE_LINES)
-            })
-        })
-        .collect()
+fn wrapped(note: Option<&str>, width: f32) -> Vec<String> {
+    note.map_or_else(Vec::new, |note| {
+        wrap(Font::Helvetica, NOTE_SIZE, note, width, NOTE_LINES)
+    })
 }

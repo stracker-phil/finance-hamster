@@ -317,6 +317,16 @@ pub async fn year_export_contents(
     report::bundle::contents(&db, db.dir(), &report)
 }
 
+/// `2026-ANV-summary.pdf`, or `2026-ANV-with-documents.pdf` when documents follow the report.
+pub fn export_file_name(year: i32, parts: report::bundle::BundleParts) -> String {
+    let kind = if parts.receipts || parts.others {
+        "with-documents"
+    } else {
+        "summary"
+    };
+    format!("{year}-ANV-{kind}.pdf")
+}
+
 /// Asks where to save the year's report PDF, followed by the documents of `parts`, writes it and shows it in
 /// Finder; false when cancelled.
 #[tauri::command]
@@ -325,11 +335,6 @@ pub async fn year_export(
     year: i32,
     parts: report::bundle::BundleParts,
 ) -> AppResult<bool> {
-    let name = if parts.receipts || parts.others {
-        format!("Arbeitnehmerveranlagung {year} mit Belegen.pdf")
-    } else {
-        format!("Arbeitnehmerveranlagung {year}.pdf")
-    };
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
@@ -337,7 +342,7 @@ pub async fn year_export(
             "Export Tax Year {year}",
             "Steuerjahr {year} exportieren"
         ))
-        .set_file_name(name)
+        .set_file_name(export_file_name(year, parts))
         .add_filter("PDF", &["pdf"])
         .save_file(move |path| {
             let _ = tx.send(path);
@@ -391,6 +396,39 @@ mod tests {
             text: "Manual".into(),
             evidence,
         }
+    }
+
+    #[test]
+    fn the_export_is_named_summary_unless_documents_follow_the_report() {
+        use report::bundle::BundleParts;
+
+        for (receipts, others, notes, expected) in [
+            (false, false, false, "2026-ANV-summary.pdf"),
+            (false, false, true, "2026-ANV-summary.pdf"),
+            (true, false, false, "2026-ANV-with-documents.pdf"),
+            (false, true, false, "2026-ANV-with-documents.pdf"),
+            (true, true, false, "2026-ANV-with-documents.pdf"),
+            (true, true, true, "2026-ANV-with-documents.pdf"),
+        ] {
+            let parts = BundleParts {
+                receipts,
+                others,
+                notes,
+            };
+            assert_eq!(
+                export_file_name(2026, parts),
+                expected,
+                "receipts {receipts}, others {others}, notes {notes}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_export_name_carries_the_year() {
+        assert_eq!(
+            export_file_name(2031, report::bundle::BundleParts::default()),
+            "2031-ANV-summary.pdf"
+        );
     }
 
     #[test]

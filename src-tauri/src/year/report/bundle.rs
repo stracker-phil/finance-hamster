@@ -1,7 +1,7 @@
 //! The report with the PDFs behind it, for the tax office (ADR 0091, ADR 0099): the report, whose
 //! detail table names each document's page, then each receipt in its number's order and the year's L16, and the other documents the owner set for
 //! the year, by date; the export picks either group or both. Each document's first page is stamped with its
-//! number, an other document's also with its note; a PDF that is gone gets a page saying so.
+//! number and the document's note; a PDF that is gone gets a page saying so.
 
 use std::path::Path;
 
@@ -116,7 +116,7 @@ fn receipt_items(db: &Db, report: &Report, items: &mut Vec<Item>) -> AppResult<(
             listed: Listed::Receipt(r.number),
             stamp,
             file,
-            note: None,
+            note: r.note.clone(),
         });
     }
     if let Some(l16) = db.read(|c| payslips::annual(c, report.year))?
@@ -904,6 +904,86 @@ mod tests {
             "{:?}",
             pages[with_note[0]]
         );
+    }
+
+    /// The two documents of `year_with_two_documents`, the first (B1) carrying `note`.
+    fn year_with_noted_first_receipt(note: &str) -> (TempDir, Db) {
+        let (dir, db) = open_year();
+        for (id, item, date, cents, share, note) in [
+            ("doc-a", "books", "2026-10-14", 4_690, 100, note),
+            ("doc-b", "phone", "2026-11-02", 12_000, 60, ""),
+        ] {
+            add_document(&db, id, |d| {
+                d.item_key = Some(item.into());
+                d.pay_date = Some(date.into());
+                d.paid_cents = Some(cents);
+                d.work_share = share;
+                d.note = note.into();
+            });
+        }
+        put_documents(&dir);
+        (dir, db)
+    }
+
+    #[test]
+    fn a_receipts_note_is_taken_from_its_document_and_an_empty_note_is_none() {
+        let (_dir, db) = year_with_noted_first_receipt("Seminar\nTeilnahme");
+
+        let notes: Vec<Option<String>> = report_of(&db)
+            .receipts
+            .into_iter()
+            .map(|r| r.note)
+            .collect();
+
+        assert_eq!(notes, vec![Some("Seminar\nTeilnahme".to_string()), None]);
+    }
+
+    #[test]
+    fn a_receipts_note_is_listed_under_its_row_in_the_table() {
+        let (dir, db) = year_with_noted_first_receipt("Seminar\nTeilnahme");
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
+
+        let details = pages_of(&bytes).remove(1);
+        let lines: Vec<&str> = details.lines().collect();
+        let row = lines
+            .iter()
+            .position(|l| has_words(l, "B1"))
+            .unwrap_or_else(|| panic!("{details:?}"));
+        assert!(lines[row + 1].contains("Seminar"), "{details:?}");
+        assert!(lines[row + 2].contains("Teilnahme"), "{details:?}");
+        assert_eq!(details.matches("Seminar").count(), 1, "{details:?}");
+    }
+
+    #[test]
+    fn a_receipts_note_is_drawn_into_its_own_first_page_only() {
+        let (dir, db) = year_with_noted_first_receipt("Seminarbeleg");
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
+
+        let pages = pages_of(&bytes);
+        assert_eq!(pages.len(), 5);
+        let with_note: Vec<usize> = (2..5)
+            .filter(|i| has_words(&pages[*i], "Seminarbeleg"))
+            .collect();
+        assert_eq!(with_note, vec![2], "{pages:?}");
+        assert!(has_text(&pages[2], "Rechnung A 1"), "{:?}", pages[2]);
+    }
+
+    #[test]
+    fn a_very_long_receipt_note_is_capped_at_six_lines_in_the_table() {
+        let note = (1..=10)
+            .map(|n| format!("Zeile {n}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let (dir, db) = year_with_noted_first_receipt(&note);
+
+        let bytes = pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap();
+
+        let details = pages_of(&bytes).remove(1);
+        assert_eq!(details.matches("Zeile").count(), 6, "{details:?}");
+        assert!(details.contains("Zeile 6 …"), "{details:?}");
+        assert!(!details.contains("Zeile 7"), "{details:?}");
     }
 
     #[test]

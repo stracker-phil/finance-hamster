@@ -18,10 +18,12 @@ office should read the total without adding them up. The note field held that su
   onto a file another other document holds.
 - In the Summary and Documents bundle, the other documents follow by date, oldest first. A non-empty note is
   printed under the document's row in the appendix index and in the label on its first page, at most six lines.
-- Invoice notes stay out of the bundle: they are the owner's remarks, while an other document is set for the
-  export on purpose.
+- An invoice's note goes into the report too (changed 2026-12-18; it first stayed out as the owner's own remark):
+  under each row its receipt proves in the Einzelaufstellung, in the summary and the bundle alike, and in the
+  label on the receipt's first page, at most six lines each.
 
 ## Consequences
 
 - The folder sorts the way the documents happened, and a renamed document renames its file.
-- A note on a document set for the export reaches the tax office; it is written for them.
+- A note on a document set for the export, or on an invoice of the year, reaches the tax office; it is written for
+  them.

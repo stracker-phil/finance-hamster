@@ -30,7 +30,7 @@ mod tests {
     use chrono::NaiveDate;
 
     use super::details::{Appendix, AppendixDocument};
-    use super::model::{Proof, ReportKennzahl, ReportRow};
+    use super::model::{Proof, Receipt, ReceiptSource, ReportKennzahl, ReportRow};
     use super::*;
     use crate::platform::pdf::Pdf;
     use crate::taxyears::YearState;
@@ -575,6 +575,67 @@ mod tests {
         for expected in ["B7", "Fahrt", "fehlt", "Prüfungsgebühr (Entwurf)"] {
             assert!(pages[1].contains(expected), "{expected}: {:?}", pages[1]);
         }
+    }
+
+    #[test]
+    fn a_receipts_note_is_printed_under_every_row_it_proves_in_the_summary() {
+        let mut report = open_report();
+        report.kennzahlen[0].rows = vec![
+            ReportRow {
+                proof: Proof::Receipt(1),
+                ..row(1)
+            },
+            ReportRow {
+                proof: Proof::Receipt(1),
+                ..row(2)
+            },
+            ReportRow {
+                proof: Proof::NotNeeded,
+                ..row(3)
+            },
+        ];
+        report.receipts = vec![Receipt {
+            number: 1,
+            kz: "720".into(),
+            title: "Fachbuch 1".into(),
+            source: ReceiptSource::Document("doc-a".into()),
+            note: Some("Seminar\nTeilnahme".into()),
+        }];
+
+        let details = pages_of(&pdf(&report, None)).remove(1);
+
+        let lines: Vec<&str> = details.lines().collect();
+        for (title, next) in [("Fachbuch 1", "Seminar"), ("Fachbuch 2", "Seminar")] {
+            let at = lines
+                .iter()
+                .position(|l| l.contains(title))
+                .unwrap_or_else(|| panic!("{title}: {details:?}"));
+            assert!(lines[at + 1].contains(next), "{title}: {details:?}");
+            assert!(lines[at + 2].contains("Teilnahme"), "{title}: {details:?}");
+        }
+        assert_eq!(details.matches("Seminar").count(), 2, "{details:?}");
+    }
+
+    #[test]
+    fn a_receipts_note_in_the_summary_is_capped_at_six_lines_per_row() {
+        let mut report = open_report();
+        report.receipts = vec![Receipt {
+            number: 1,
+            kz: "720".into(),
+            title: "Fachbuch 1".into(),
+            source: ReceiptSource::Document("doc-a".into()),
+            note: Some(
+                (1..=10)
+                    .map(|n| format!("Zeile {n}"))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ),
+        }];
+
+        let details = pages_of(&pdf(&report, None)).remove(1);
+
+        assert_eq!(details.matches("Zeile").count(), 6, "{details:?}");
+        assert!(!details.contains("Zeile 7"), "{details:?}");
     }
 
     #[test]

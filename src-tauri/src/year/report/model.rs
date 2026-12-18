@@ -8,6 +8,7 @@ use super::super::form::FilingTab;
 use super::super::page::{self, RowKind, YearPage};
 use crate::date::DateOrder;
 use crate::db::Db;
+use crate::documents::store as documents;
 use crate::error::{AppError, AppResult};
 use crate::i18n::with_lang;
 use crate::money::{format_plain, parse_cents};
@@ -90,6 +91,8 @@ pub struct Receipt {
     /// The first row it proves, as the table names it.
     pub title: String,
     pub source: ReceiptSource,
+    /// The document's note, printed under its rows and on its first page.
+    pub note: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -147,6 +150,7 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
             rows,
         });
     }
+    with_notes(db, &mut receipts)?;
     let total: i64 = placed
         .iter()
         .filter(|p| ruleset.counts_of(&p.item) != Counts::TaxCredit)
@@ -225,6 +229,18 @@ fn report_row(
     }
 }
 
+fn with_notes(db: &Db, receipts: &mut [Receipt]) -> AppResult<()> {
+    for receipt in receipts {
+        if let ReceiptSource::Document(id) = &receipt.source {
+            receipt.note = db
+                .read(|c| documents::document_by_id(c, id))?
+                .map(|d| d.note)
+                .filter(|note| !note.is_empty());
+        }
+    }
+    Ok(())
+}
+
 /// The receipt's number; a PDF behind several rows keeps the number it got first.
 fn number_of(source: ReceiptSource, kz: &str, title: &str, receipts: &mut Vec<Receipt>) -> u32 {
     if let Some(known) = receipts.iter().find(|r| r.source == source) {
@@ -236,6 +252,7 @@ fn number_of(source: ReceiptSource, kz: &str, title: &str, receipts: &mut Vec<Re
         kz: kz.to_string(),
         title: title.to_string(),
         source,
+        note: None,
     });
     number
 }

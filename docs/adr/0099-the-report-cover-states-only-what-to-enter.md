@@ -33,7 +33,7 @@ what goes into FinanzOnline.
   behind several rows keeps one number. In a bundle (ADR 0091) it gets a "Seite" column with each receipt's
   first page and ends in a group "Weitere Dokumente": the L16 and the other documents with their code, page and
   note. There is no separate index.
-- The exported file is named "Arbeitnehmerveranlagung <year>.pdf" (with documents: "… mit Belegen.pdf").
+- The exported file is named "<year>-ANV-summary.pdf", with documents "<year>-ANV-with-documents.pdf".
 - No refund estimate (ADR 0065) appears in it. Every figure comes from the tax year page's own calculation, so
   the report and the app never disagree.
 
