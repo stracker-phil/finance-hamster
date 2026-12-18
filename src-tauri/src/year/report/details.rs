@@ -40,6 +40,8 @@ const TITLE_X: f32 = LEFT + 56.0;
 const DETAIL_X: f32 = LEFT + 230.0;
 /// Room kept free left of the amount column's right edge.
 const AMOUNT_WIDTH: f32 = 36.0;
+/// Payment amounts end here, right-aligned so their digits line up; room for `999.999,99`.
+const PAYMENT_RIGHT: f32 = DETAIL_X + 50.0;
 
 /// The right edges of the columns after the details; the page column only in a bundle.
 struct Columns {
@@ -220,9 +222,9 @@ fn detail_row(
 
 fn payment_line(p: &mut Pages, payment: &ReportPayment) {
     p.down(SUB_ROW);
-    p.muted(DATE_X, BODY, Font::Helvetica, &payment.date);
-    p.muted(TITLE_X, BODY, Font::Helvetica, payment.label);
-    p.muted(DETAIL_X, BODY, Font::Helvetica, &payment.amount);
+    let paid_on = format!("{} am {}", payment.label, payment.date);
+    p.muted(TITLE_X, BODY, Font::Helvetica, &paid_on);
+    p.muted_right(PAYMENT_RIGHT, BODY, Font::Helvetica, &payment.amount);
 }
 
 fn note_lines(p: &mut Pages, note: &[String]) {

@@ -48,13 +48,13 @@ fn paid(doc: &DocumentRow, lines: &[Payment]) -> Paid {
     let payments = lines
         .iter()
         .map(|p| ReportPayment {
-            date: crate::date::parse(&p.date).map_or_else(|| p.date.clone(), layout::day),
+            date: crate::date::parse(&p.date).map_or_else(|| p.date.clone(), layout::day_in_year),
             label: if p.paid < 0 {
                 "Rückzahlung"
             } else {
                 "Zahlung"
             },
-            amount: format!("{} EUR", grouped(p.paid.abs())),
+            amount: grouped(p.paid.abs()),
         })
         .collect();
     Paid { detail, payments }

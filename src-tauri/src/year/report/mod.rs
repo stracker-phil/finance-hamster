@@ -689,9 +689,10 @@ mod tests {
                 .enumerate()
         {
             let line = lines[at + 1 + offset];
-            for expected in [day, "Zahlung", amount] {
-                assert!(line.contains(expected), "{expected}: {details:?}");
-            }
+            assert!(
+                line.split_whitespace().eq(["Zahlung", "am", day, amount]),
+                "{line:?}: {details:?}"
+            );
         }
         assert!(lines[at + 4].contains("Fachbuch 2"), "{details:?}");
     }
@@ -741,7 +742,7 @@ mod tests {
     fn notes_and_payments_sit_on_the_tables_columns_in_the_body_size_in_gray() {
         let mut report = open_report();
         report.kennzahlen[0].rows = vec![ReportRow {
-            payments: payments(&[("30.03.2026", "120,00 EUR")]),
+            payments: payments(&[("30.03.", "1,99"), ("30.04.", "1.234,56")]),
             ..row(1)
         }];
         report.receipts = vec![a_note(1, "Fachbuch 1", "Seminar")];
@@ -752,24 +753,65 @@ mod tests {
         let detail = run_with(&sheets, "Überwiesen");
         let date = run_with(&sheets, "05.02.2026");
         let note = run_with(&sheets, "Seminar");
-        let pay_date = run_with(&sheets, "30.03.2026");
-        let label = run_with(&sheets, "Zahlung");
-        let amount = run_with(&sheets, "120,00 EUR");
+        let label = run_with(&sheets, "Zahlung am 30.03.");
+        let second = run_with(&sheets, "Zahlung am 30.04.");
+        let small = run_with(&sheets, "1,99");
+        let large = run_with(&sheets, "1.234,56");
         assert_eq!(note.x, title.x);
-        assert_eq!(pay_date.x, date.x);
         assert_eq!(label.x, title.x);
-        assert_eq!(amount.x, detail.x);
-        for sub in [note, pay_date, label, amount] {
+        assert_eq!(second.x, title.x);
+        let edge =
+            |r: &write::Run| r.x + crate::platform::pdf::metrics::width(r.font, r.size, &r.text);
+        assert!(
+            (edge(small) - edge(large)).abs() < 0.01,
+            "{small:?} {large:?}"
+        );
+        assert!(edge(small) > detail.x, "{small:?} {detail:?}");
+        for sub in [note, label, second, small, large] {
             assert_eq!(sub.size, title.size, "{sub:?}");
         }
         let muted: Vec<&write::Run> = sheets.iter().flat_map(|s| &s.muted).collect();
-        for sub in [note, pay_date, label, amount] {
+        for sub in [note, label, second, small, large] {
             assert!(muted.contains(&sub), "{sub:?}");
         }
         for plain in [title, detail, date] {
             assert!(!muted.contains(&plain), "{plain:?}");
         }
-        assert!(note.y > pay_date.y, "{note:?} {pay_date:?}");
+        assert!(note.y > label.y, "{note:?} {label:?}");
+    }
+
+    #[test]
+    fn only_row_dates_and_the_header_sit_in_the_date_column() {
+        let mut report = open_report();
+        report.kennzahlen[0].rows = vec![
+            ReportRow {
+                payments: payments(&[("30.03.", "1,99"), ("30.04.", "1.234,56")]),
+                ..row(1)
+            },
+            row(2),
+        ];
+        let sheets = sheets_of(&report, None, None);
+        let date_x = run_with(&sheets, "Datum").x;
+        let body_size = run_with(&sheets, "Fachbuch 1").size;
+
+        let in_column: Vec<&str> = sheets[1]
+            .runs
+            .iter()
+            .chain(&sheets[1].muted)
+            .filter(|r| r.x == date_x && r.size == body_size)
+            .map(|r| r.text.as_str())
+            .collect();
+
+        assert!(!in_column.is_empty());
+        for text in in_column {
+            let parts: Vec<&str> = text.split('.').collect();
+            let is_full_date = parts.len() == 3
+                && [2, 2, 4]
+                    .iter()
+                    .zip(&parts)
+                    .all(|(n, p)| p.len() == *n && p.chars().all(|c| c.is_ascii_digit()));
+            assert!(is_full_date || text == "Datum", "{text}");
+        }
     }
 
     #[test]
@@ -789,9 +831,9 @@ mod tests {
         let mut report = open_report();
         report.kennzahlen[0].rows = vec![ReportRow {
             payments: vec![ReportPayment {
-                date: "02.04.2026".into(),
+                date: "02.04.".into(),
                 label: "Rückzahlung",
-                amount: "20,00 EUR".into(),
+                amount: "20,00".into(),
             }],
             ..row(1)
         }];
@@ -799,9 +841,12 @@ mod tests {
         let details = pages_of(&pdf(&report, None)).remove(1);
 
         assert!(
-            details
-                .lines()
-                .any(|l| has_words(l, "02.04.2026 Rückzahlung 20,00 EUR")),
+            details.lines().any(|l| l.split_whitespace().eq([
+                "Rückzahlung",
+                "am",
+                "02.04.",
+                "20,00"
+            ])),
             "{details:?}"
         );
     }

@@ -76,6 +76,10 @@ impl Pages {
         self.sheet().muted.push(run);
     }
 
+    pub(super) fn muted_right(&mut self, right: f32, size: f32, font: Font, text: &str) {
+        self.muted(right - width(font, size, text), size, font, text);
+    }
+
     fn run(&self, x: f32, size: f32, font: Font, text: &str) -> Run {
         Run {
             x,
@@ -161,6 +165,11 @@ fn notes_head(p: &mut Pages) {
 
 pub(super) fn day(date: chrono::NaiveDate) -> String {
     date.format("%d.%m.%Y").to_string()
+}
+
+/// A day in the report's year, where the year goes without saying.
+pub(super) fn day_in_year(date: chrono::NaiveDate) -> String {
+    date.format("%d.%m.").to_string()
 }
 
 /// The year's headline: the return the Werbungskosten belong to.

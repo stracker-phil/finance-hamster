@@ -79,11 +79,11 @@ pub struct ReportRow {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReportPayment {
-    /// `30.03.2026`
+    /// `30.03.`: payments are always in the report's year.
     pub date: String,
     /// `Zahlung`, or `Rückzahlung` for money that came back.
     pub label: &'static str,
-    /// What left or came back to the account, `120,00 EUR`.
+    /// What left or came back to the account, `120,00`.
     pub amount: String,
 }
 
@@ -895,7 +895,7 @@ mod tests {
     }
 
     #[test]
-    fn a_document_paid_by_several_lines_lists_each_full_date_and_paid_amount_oldest_first() {
+    fn a_document_paid_by_several_lines_lists_each_day_and_paid_amount_oldest_first() {
         let (_dir, db) = open_year();
         linked_document(
             &db,
@@ -914,9 +914,9 @@ mod tests {
         assert_eq!(
             payments_of(&report, "doc-a"),
             [
-                payment("03.01.2026", "Zahlung", "150,00 EUR"),
-                payment("03.02.2026", "Zahlung", "150,00 EUR"),
-                payment("03.03.2026", "Zahlung", "1.234,56 EUR"),
+                payment("03.01.", "Zahlung", "150,00"),
+                payment("03.02.", "Zahlung", "150,00"),
+                payment("03.03.", "Zahlung", "1.234,56"),
             ]
         );
     }
@@ -941,8 +941,8 @@ mod tests {
         assert_eq!(
             payments_of(&report, "doc-a"),
             [
-                payment("30.12.2026", "Zahlung", "30,00 EUR"),
-                payment("31.12.2026", "Zahlung", "20,00 EUR"),
+                payment("30.12.", "Zahlung", "30,00"),
+                payment("31.12.", "Zahlung", "20,00"),
             ]
         );
     }
@@ -957,7 +957,7 @@ mod tests {
 
             assert_eq!(
                 payments_of(&report, "doc-a"),
-                [payment("03.02.2026", "Zahlung", "46,90 EUR")],
+                [payment("03.02.", "Zahlung", "46,90")],
                 "{invoice:?}"
             );
             assert_eq!(row_of(&report, "doc-a").detail, "", "{invoice:?}");
@@ -980,8 +980,8 @@ mod tests {
         assert_eq!(
             payments_of(&report, "doc-a"),
             [
-                payment("05.03.2026", "Zahlung", "50,00 EUR"),
-                payment("02.04.2026", "Rückzahlung", "20,00 EUR"),
+                payment("05.03.", "Zahlung", "50,00"),
+                payment("02.04.", "Rückzahlung", "20,00"),
             ]
         );
     }
@@ -1032,7 +1032,7 @@ mod tests {
             );
             assert_eq!(
                 payments_of(&report, "doc-a"),
-                [payment("05.03.2026", "Zahlung", "111,42 EUR")],
+                [payment("05.03.", "Zahlung", "111,42")],
                 "{share} {invoice:?}"
             );
         }
@@ -1055,8 +1055,8 @@ mod tests {
         assert_eq!(
             payments_of(&report, "doc-a"),
             [
-                payment("05.03.2026", "Zahlung", "50,00 EUR"),
-                payment("05.04.2026", "Zahlung", "61,42 EUR"),
+                payment("05.03.", "Zahlung", "50,00"),
+                payment("05.04.", "Zahlung", "61,42"),
             ]
         );
     }

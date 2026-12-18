@@ -35,14 +35,15 @@ what goes into FinanzOnline.
   first page and ends in a group "Weitere Dokumente": the L16 and the other documents with their code, page and
   note. There is no separate index.
 - The table stays a grid: every text of a row starts in its column, every row has one size, and the date column
-  holds full dates only. Under a row come its sub-rows, the same size in gray, in the same columns: the
-  receipt's note (from the Beschreibung column on, at most six lines), then one row per bank line of a document
-  in the year, also a single one: date, "Zahlung" (or "Rückzahlung"), and what left the account in the Details
-  column. The Betrag column keeps only each row's total. A document paid through bank lines shows in its
+  holds only the dates of rows, so each date there starts a new one. Under a row come its sub-rows, the same
+  size in gray, in the same columns: the receipt's note (from the Beschreibung column on, at most six lines),
+  then one row per bank line of a document in the year, also a single one: "Zahlung am 07.01." (or
+  "Rückzahlung am") in the Beschreibung column, the year implied by the report, and what left the account in
+  the Details column, right-aligned at one edge and without a currency, as every amount of the report is in EUR. The Betrag column keeps only each row's total. A document paid through bank lines shows in its
   Details only what the payments don't say: an invoice in another currency (`Rechnung 105,60 USD`) and the work
   share (`60 % beruflich`).
 - Rejected (2026-12-18): the payments as one wrapped line under the row, only for several payments or another
-  currency; and sub-rows indented under the title, smaller, or with a shorter date: they broke the columns.
+  currency; and sub-rows indented under the title, or smaller: they broke the columns; the payment date in the date column, which hid where a row starts.
 - The exported file is named "<year>-ANV-summary.pdf", with documents "<year>-ANV-with-documents.pdf".
 - No refund estimate (ADR 0065) appears in it. Every figure comes from the tax year page's own calculation, so
   the report and the app never disagree.
