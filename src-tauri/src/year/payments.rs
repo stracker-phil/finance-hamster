@@ -11,7 +11,10 @@ use crate::statements::store::TransactionRow;
 #[derive(Clone)]
 pub struct Payment {
     pub date: String,
+    /// What counts of it.
     pub cents: i64,
+    /// What left the account.
+    pub paid: i64,
     /// `2 Feb · €384.00 · 60 % for work`.
     pub detail: String,
 }
@@ -52,6 +55,7 @@ pub(super) fn of(
             Payment {
                 date: line.value_date.clone(),
                 cents,
+                paid,
                 detail,
             }
         })

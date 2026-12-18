@@ -208,7 +208,7 @@ pub(crate) fn add_statement(
     }
 }
 
-fn add_lines(db: &Db, lines: &[TransactionRow]) {
+pub(crate) fn add_lines(db: &Db, lines: &[TransactionRow]) {
     add_statement(db, "statement-1", "account-1", 1, lines);
 }
 
@@ -228,7 +228,7 @@ fn decide(db: &Db, line_id: &str, kind: Action, item: Option<&str>) {
     );
 }
 
-fn link(db: &Db, document_id: &str, line_id: &str) {
+pub(crate) fn link(db: &Db, document_id: &str, line_id: &str) {
     insert(
         db,
         documents::LINKS,

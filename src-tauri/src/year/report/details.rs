@@ -1,5 +1,5 @@
-//! The Einzelaufstellung: each Kennzahl's rows with their receipt and its note; in a bundle also each receipt's
-//! page and the appended documents, so the table is the bundle's index too.
+//! The Einzelaufstellung: each Kennzahl's rows with their receipt, its note and its payments; in a bundle also
+//! each receipt's page and the appended documents, so the table is the bundle's index too.
 
 use std::collections::BTreeMap;
 
@@ -35,6 +35,8 @@ const NOTE_LINE: f32 = 11.0;
 const NOTE_INDENT: f32 = 12.0;
 const ROW: f32 = 14.0;
 const BODY: f32 = 8.5;
+/// A row's date when the payments under it list the dates.
+const PAID_DATE_SIZE: f32 = 7.0;
 
 const DATE_X: f32 = LEFT;
 const TITLE_X: f32 = LEFT + 56.0;
@@ -76,20 +78,24 @@ pub(super) fn details(p: &mut Pages, report: &Report, appendix: Option<&Appendix
     let note_width = columns.amount - AMOUNT_WIDTH - TITLE_X - NOTE_INDENT;
     for k in report.kennzahlen.iter().filter(|k| !k.rows.is_empty()) {
         let head = kennzahl_head(k);
-        let notes: Vec<Vec<String>> = k
+        let below: Vec<Vec<String>> = k
             .rows
             .iter()
-            .map(|row| wrapped(receipt_note(report, row), note_width))
+            .map(|row| {
+                let mut lines = wrapped(receipt_note(report, row), note_width);
+                lines.extend(wrapped(row.payments.as_deref(), note_width));
+                lines
+            })
             .collect();
-        let first = notes.first().map_or(ROW, |note| height(note));
+        let first = below.first().map_or(ROW, |lines| height(lines));
         group(p, &columns, &head, Some(&k.copy), first);
-        for (row, note) in k.rows.iter().zip(&notes) {
-            // A row moves whole to the next page with its note.
-            if !fits(p, height(note)) {
+        for (row, lines) in k.rows.iter().zip(&below) {
+            // A row moves whole to the next page with the lines under it.
+            if !fits(p, height(lines)) {
                 continue_group(p, &columns, &head, Some(&k.copy));
             }
             p.down(ROW);
-            detail_row(p, &columns, row, note, appendix);
+            detail_row(p, &columns, row, lines, appendix);
         }
         p.down(4.0);
     }
@@ -161,16 +167,16 @@ fn receipt_note<'a>(report: &'a Report, row: &ReportRow) -> Option<&'a str> {
         .and_then(|r| r.note.as_deref())
 }
 
-/// A row's height with its note's lines under it.
-fn height(note: &[String]) -> f32 {
-    ROW + note.len() as f32 * NOTE_LINE
+/// A row's height with the lines under it.
+fn height(lines: &[String]) -> f32 {
+    ROW + lines.len() as f32 * NOTE_LINE
 }
 
 fn detail_row(
     p: &mut Pages,
     columns: &Columns,
     row: &ReportRow,
-    note: &[String],
+    below: &[String],
     appendix: Option<&Appendix>,
 ) {
     let title = if row.draft {
@@ -178,7 +184,12 @@ fn detail_row(
     } else {
         row.title.clone()
     };
-    p.text(DATE_X, BODY, Font::Helvetica, &row.date);
+    let date_size = if row.payments.is_some() {
+        PAID_DATE_SIZE
+    } else {
+        BODY
+    };
+    p.text(DATE_X, date_size, Font::Helvetica, &row.date);
     p.text(
         TITLE_X,
         BODY,
@@ -207,7 +218,7 @@ fn detail_row(
         let page_cell = first_page.map_or_else(|| "–".to_string(), usize::to_string);
         p.right(right, BODY, Font::Helvetica, &page_cell);
     }
-    note_lines(p, note);
+    note_lines(p, below);
     p.rule(4.0, LIGHT, 0.4);
 }
 

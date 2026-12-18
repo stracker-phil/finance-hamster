@@ -9,6 +9,8 @@ Changed 2026-11-28: the cover has no header, hints or VORLÄUFIG band (0088); on
 is, and one table lists rows and documents.
 Changed 2026-12-04: the cover lists the Kennzahlen in the form's order (ADR 0114) and only those with an amount
 (ADR 0115).
+Changed 2026-12-18: a document's payments are listed under its row when there are several or the invoice
+is in another currency.
 
 ## Context
 
@@ -33,6 +35,10 @@ what goes into FinanzOnline.
   behind several rows keeps one number. In a bundle (ADR 0091) it gets a "Seite" column with each receipt's
   first page and ends in a group "Weitere Dokumente": the L16 and the other documents with their code, page and
   note. There is no separate index.
+- Under a document's row the table lists its bank lines in the year, each with its day and what left the
+  account, when its date and amount alone don't explain the total: with several payments, or an invoice in
+  another currency, which then leads the line (`Rechnung 120,00 USD · Zahlung (EUR): 05.03. 111,42`). Such a
+  row's date is printed smaller.
 - The exported file is named "<year>-ANV-summary.pdf", with documents "<year>-ANV-with-documents.pdf".
 - No refund estimate (ADR 0065) appears in it. Every figure comes from the tax year page's own calculation, so
   the report and the app never disagree.

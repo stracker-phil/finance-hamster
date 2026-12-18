@@ -5,6 +5,7 @@ mod details;
 mod layout;
 pub mod model;
 pub mod notes_pdf;
+mod paid;
 
 pub use model::{Made, Report, build};
 
@@ -68,6 +69,7 @@ mod tests {
             amount: "20,00".into(),
             draft: false,
             proof: Proof::Receipt(n as u32),
+            payments: None,
         }
     }
 
@@ -636,6 +638,71 @@ mod tests {
 
         assert_eq!(details.matches("Zeile").count(), 6, "{details:?}");
         assert!(!details.contains("Zeile 7"), "{details:?}");
+    }
+
+    #[test]
+    fn a_rows_payments_are_printed_right_under_it() {
+        let mut report = open_report();
+        report.kennzahlen[0].rows = vec![
+            ReportRow {
+                payments: Some("Zahlung (EUR): 05.03. 111,42".into()),
+                ..row(1)
+            },
+            row(2),
+        ];
+
+        let details = pages_of(&pdf(&report, None)).remove(1);
+
+        let lines: Vec<&str> = details.lines().collect();
+        let at = lines
+            .iter()
+            .position(|l| l.contains("Fachbuch 1"))
+            .unwrap_or_else(|| panic!("{details:?}"));
+        assert!(lines[at + 1].contains("Zahlung (EUR)"), "{details:?}");
+        assert!(lines[at + 1].contains("111,42"), "{details:?}");
+        assert!(lines[at + 2].contains("Fachbuch 2"), "{details:?}");
+    }
+
+    #[test]
+    fn a_rows_payments_follow_the_receipts_note_under_it() {
+        let mut report = open_report();
+        report.kennzahlen[0].rows = vec![ReportRow {
+            payments: Some("Zahlung (EUR): 05.03. 111,42".into()),
+            ..row(1)
+        }];
+        report.receipts = vec![Receipt {
+            number: 1,
+            kz: "720".into(),
+            title: "Fachbuch 1".into(),
+            source: ReceiptSource::Document("doc-a".into()),
+            note: Some("Seminar".into()),
+        }];
+
+        let details = pages_of(&pdf(&report, None)).remove(1);
+
+        let lines: Vec<&str> = details.lines().collect();
+        let at = lines
+            .iter()
+            .position(|l| l.contains("Fachbuch 1"))
+            .unwrap_or_else(|| panic!("{details:?}"));
+        assert!(lines[at + 1].contains("Seminar"), "{details:?}");
+        assert!(lines[at + 2].contains("Zahlung (EUR)"), "{details:?}");
+    }
+
+    #[test]
+    fn a_rows_payments_in_the_summary_are_capped_at_six_lines() {
+        let mut report = open_report();
+        let list: Vec<String> = (1..=60).map(|n| format!("{n:02}.01. 10,00")).collect();
+        report.kennzahlen[0].rows = vec![ReportRow {
+            payments: Some(format!("Zahlungen (EUR): {}", list.join(" · "))),
+            ..row(1)
+        }];
+
+        let details = pages_of(&pdf(&report, None)).remove(1);
+
+        let printed = details.lines().filter(|l| l.contains("10,00")).count();
+        assert_eq!(printed, 6, "{details:?}");
+        assert!(!details.contains("60.01."), "{details:?}");
     }
 
     #[test]
