@@ -1681,7 +1681,7 @@ dependencies = [
 
 [[package]]
 name = "hamster"
-version = "1.65.0"
+version = "1.66.0"
 dependencies = [
  "block2",
  "burrow-core",
