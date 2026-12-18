@@ -28,8 +28,9 @@ pub struct Footer {
 
 /// Points per millimetre.
 const MM: f64 = 72.0 / 25.4;
-/// From the page's right and bottom edges to the mark.
-const MARGIN: f64 = 8.0 * MM;
+/// From the page's edges to the mark, on every page of an export (ADR 0110).
+pub const MARK_MARGIN: f64 = 8.0 * MM;
+const MARGIN: f64 = MARK_MARGIN;
 const SIZE: f64 = 7.5;
 /// The white kept around the mark, so the document's own marks don't crowd it.
 const CLEAR: f64 = 2.0 * MM;

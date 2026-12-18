@@ -20,7 +20,9 @@ loose couldn't be put back, and on the phone the tax office also asked for the S
   SV-Nr … · 3 von 9`, the page's number among all of the PDF's pages, the labels, the dots and `von 9` muted;
   without any owner field only the page (`settings::ReportOwner`, `platform::pdf::page_mark`).
 - The report's pages say "Arbeitnehmerveranlagung <year>" at the bottom left, the notes' pages "Notizen <year>";
-  that a report is a draft stays on its first page only.
+  that a report is a draft stays on its first page only. Their footer sits on the same baseline and edges as the
+  appended documents' mark, 8 mm from the page's edges and without a rule, so the page number stays put while
+  paging (changed 2026-12-18: it sat inside the report's margins above a rule).
 - Each page of a bundled document is drawn again into a new one-page PDF with Core Graphics, its stamp and note
   included, and the mark is drawn into it as text (`platform/pdf/footer.rs`, `footed`). AppKit measures and
   draws the pieces alike, so the mark reads as on the report's pages. A page Core Graphics can't draw goes in as

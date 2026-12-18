@@ -9,8 +9,7 @@ Changed 2026-11-28: the cover has no header, hints or VORLÄUFIG band (0088); on
 is, and one table lists rows and documents.
 Changed 2026-12-04: the cover lists the Kennzahlen in the form's order (ADR 0114) and only those with an amount
 (ADR 0115).
-Changed 2026-12-18: a document's payments are listed under its row when there are several or the invoice
-is in another currency.
+Changed 2026-12-18: notes and a document's payments are gray sub-rows on the table's columns.
 
 ## Context
 
@@ -35,10 +34,15 @@ what goes into FinanzOnline.
   behind several rows keeps one number. In a bundle (ADR 0091) it gets a "Seite" column with each receipt's
   first page and ends in a group "Weitere Dokumente": the L16 and the other documents with their code, page and
   note. There is no separate index.
-- Under a document's row the table lists its bank lines in the year, each with its day and what left the
-  account, when its date and amount alone don't explain the total: with several payments, or an invoice in
-  another currency, which then leads the line (`Rechnung 120,00 USD · Zahlung (EUR): 05.03. 111,42`). Such a
-  row's date is printed smaller.
+- The table stays a grid: every text of a row starts in its column, every row has one size, and the date column
+  holds full dates only. Under a row come its sub-rows, the same size in gray, in the same columns: the
+  receipt's note (from the Beschreibung column on, at most six lines), then one row per bank line of a document
+  in the year, also a single one: date, "Zahlung" (or "Rückzahlung"), and what left the account in the Details
+  column. The Betrag column keeps only each row's total. A document paid through bank lines shows in its
+  Details only what the payments don't say: an invoice in another currency (`Rechnung 105,60 USD`) and the work
+  share (`60 % beruflich`).
+- Rejected (2026-12-18): the payments as one wrapped line under the row, only for several payments or another
+  currency; and sub-rows indented under the title, smaller, or with a shorter date: they broke the columns.
 - The exported file is named "<year>-ANV-summary.pdf", with documents "<year>-ANV-with-documents.pdf".
 - No refund estimate (ADR 0065) appears in it. Every figure comes from the tax year page's own calculation, so
   the report and the app never disagree.

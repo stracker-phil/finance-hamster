@@ -8,7 +8,7 @@ use chrono::NaiveDate;
 use super::super::facts::{self, Placed};
 use super::super::form::FilingTab;
 use super::super::page::{self, RowKind, YearPage};
-use super::paid;
+use super::paid::{self, Paid};
 use crate::date::DateOrder;
 use crate::db::Db;
 use crate::documents::store as documents;
@@ -73,8 +73,18 @@ pub struct ReportRow {
     pub amount: String,
     pub draft: bool,
     pub proof: Proof,
-    /// The bank lines that explain a document's amount, when its date and amount alone don't.
-    pub payments: Option<String>,
+    /// A document's bank lines in the year, each a row under it.
+    pub payments: Vec<ReportPayment>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReportPayment {
+    /// `30.03.2026`
+    pub date: String,
+    /// `Zahlung`, or `Rückzahlung` for money that came back.
+    pub label: &'static str,
+    /// What left or came back to the account, `120,00 EUR`.
+    pub amount: String,
 }
 
 /// What proves a row.
@@ -119,7 +129,7 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
     let ruleset: Ruleset = serde_json::from_str(&row.rules)?;
     let gathered = facts::gather(db, year, &ruleset, FORMAT, ORDER)?;
     let placed = gathered.placed;
-    let payments = paid::lines(db, &gathered.payments)?;
+    let paid = paid::of(db, &gathered.payments)?;
     let evidence = evidence_of(db, year)?;
     let mut receipts: Vec<Receipt> = Vec::new();
     let mut kennzahlen = Vec::new();
@@ -145,7 +155,7 @@ fn build_german(db: &Db, year: i32, made: Made) -> AppResult<Report> {
         });
         let rows = own
             .into_iter()
-            .map(|p| report_row(p, &view.kz, &evidence, &payments, &mut receipts))
+            .map(|p| report_row(p, &view.kz, &evidence, &paid, &mut receipts))
             .collect();
         kennzahlen.push(ReportKennzahl {
             tab,
@@ -205,10 +215,11 @@ fn report_row(
     p: &Placed,
     kz: &str,
     evidence: &[(String, String)],
-    payments: &HashMap<String, String>,
+    paid: &HashMap<String, Paid>,
     receipts: &mut Vec<Receipt>,
 ) -> ReportRow {
     let row = &p.row;
+    let paid = paid.get(&row.id);
     let source = match row.kind {
         RowKind::Document => Some(ReceiptSource::Document(row.id.clone())),
         RowKind::Amount | RowKind::Trip => evidence
@@ -230,11 +241,14 @@ fn report_row(
             |d| d.format("%d.%m.%Y").to_string(),
         ),
         title,
-        detail: euro_after(&without_day(&row.detail, p.date.as_deref())),
+        detail: paid.map_or_else(
+            || euro_after(&without_day(&row.detail, p.date.as_deref())),
+            |paid| paid.detail.clone(),
+        ),
         amount: grouped(p.cents),
         draft: row.draft,
         proof,
-        payments: payments.get(&row.id).cloned(),
+        payments: paid.map_or_else(Vec::new, |paid| paid.payments.clone()),
     }
 }
 
@@ -860,18 +874,28 @@ mod tests {
         }
     }
 
-    fn payments_of(report: &Report, title: &str) -> Option<String> {
+    fn row_of<'a>(report: &'a Report, title: &str) -> &'a ReportRow {
         kz(report, "720")
             .rows
             .iter()
             .find(|r| r.title == title)
             .unwrap_or_else(|| panic!("no row {title}"))
-            .payments
-            .clone()
+    }
+
+    fn payments_of(report: &Report, title: &str) -> Vec<ReportPayment> {
+        row_of(report, title).payments.clone()
+    }
+
+    fn payment(date: &str, label: &'static str, amount: &str) -> ReportPayment {
+        ReportPayment {
+            date: date.into(),
+            label,
+            amount: amount.into(),
+        }
     }
 
     #[test]
-    fn a_document_paid_by_several_lines_lists_each_day_and_paid_amount_oldest_first() {
+    fn a_document_paid_by_several_lines_lists_each_full_date_and_paid_amount_oldest_first() {
         let (_dir, db) = open_year();
         linked_document(
             &db,
@@ -888,8 +912,12 @@ mod tests {
         let report = build(&db, 2026, exported()).unwrap();
 
         assert_eq!(
-            payments_of(&report, "doc-a").as_deref(),
-            Some("Zahlungen (EUR): 03.01. 150,00 · 03.02. 150,00 · 03.03. 1.234,56")
+            payments_of(&report, "doc-a"),
+            [
+                payment("03.01.2026", "Zahlung", "150,00 EUR"),
+                payment("03.02.2026", "Zahlung", "150,00 EUR"),
+                payment("03.03.2026", "Zahlung", "1.234,56 EUR"),
+            ]
         );
     }
 
@@ -911,25 +939,55 @@ mod tests {
         let report = build(&db, 2026, exported()).unwrap();
 
         assert_eq!(
-            payments_of(&report, "doc-a").as_deref(),
-            Some("Zahlungen (EUR): 30.12. 30,00 · 31.12. 20,00")
+            payments_of(&report, "doc-a"),
+            [
+                payment("30.12.2026", "Zahlung", "30,00 EUR"),
+                payment("31.12.2026", "Zahlung", "20,00 EUR"),
+            ]
         );
     }
 
     #[test]
-    fn a_document_with_one_euro_payment_has_no_payments_text() {
+    fn a_document_with_one_line_lists_that_payment_and_an_empty_detail() {
         for invoice in [None, Some((4_690, "EUR"))] {
             let (_dir, db) = open_year();
             linked_document(&db, "doc-a", 100, invoice, &[("l-1", "2026-02-03", 4_690)]);
 
             let report = build(&db, 2026, exported()).unwrap();
 
-            assert_eq!(payments_of(&report, "doc-a"), None, "{invoice:?}");
+            assert_eq!(
+                payments_of(&report, "doc-a"),
+                [payment("03.02.2026", "Zahlung", "46,90 EUR")],
+                "{invoice:?}"
+            );
+            assert_eq!(row_of(&report, "doc-a").detail, "", "{invoice:?}");
         }
     }
 
     #[test]
-    fn a_document_without_linked_lines_has_no_payments_text() {
+    fn a_line_that_gave_money_back_is_a_rueckzahlung_with_its_absolute_amount() {
+        let (_dir, db) = open_year();
+        linked_document(
+            &db,
+            "doc-a",
+            100,
+            None,
+            &[("l-1", "2026-03-05", 5_000), ("l-2", "2026-04-02", -2_000)],
+        );
+
+        let report = build(&db, 2026, exported()).unwrap();
+
+        assert_eq!(
+            payments_of(&report, "doc-a"),
+            [
+                payment("05.03.2026", "Zahlung", "50,00 EUR"),
+                payment("02.04.2026", "Rückzahlung", "20,00 EUR"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_document_without_linked_lines_has_no_payment_entries() {
         let (_dir, db) = two_documents_year();
 
         let report = build(&db, 2026, exported()).unwrap();
@@ -939,31 +997,49 @@ mod tests {
                 .kennzahlen
                 .iter()
                 .flat_map(|k| &k.rows)
-                .all(|r| r.payments.is_none())
+                .all(|r| r.payments.is_empty())
         );
     }
 
     #[test]
-    fn a_foreign_invoice_names_its_amount_and_the_euro_payment() {
-        let (_dir, db) = open_year();
-        linked_document(
-            &db,
-            "doc-a",
-            100,
-            Some((12_000, "USD")),
-            &[("l-1", "2026-03-05", 11_142)],
-        );
+    fn the_detail_of_a_document_with_lines_names_only_the_foreign_invoice_and_the_work_share() {
+        for (share, invoice, expected) in [
+            (100, None, ""),
+            (100, Some((12_000, "EUR")), ""),
+            (100, Some((12_000, "USD")), "Rechnung 120,00 USD"),
+            (60, None, "60 % beruflich"),
+            (
+                60,
+                Some((12_000, "USD")),
+                "Rechnung 120,00 USD · 60 % beruflich",
+            ),
+        ] {
+            let (_dir, db) = open_year();
+            linked_document(
+                &db,
+                "doc-a",
+                share,
+                invoice,
+                &[("l-1", "2026-03-05", 11_142)],
+            );
 
-        let report = build(&db, 2026, exported()).unwrap();
+            let report = build(&db, 2026, exported()).unwrap();
 
-        assert_eq!(
-            payments_of(&report, "doc-a").as_deref(),
-            Some("Rechnung 120,00 USD · Zahlung (EUR): 05.03. 111,42")
-        );
+            assert_eq!(
+                row_of(&report, "doc-a").detail,
+                expected,
+                "{share} {invoice:?}"
+            );
+            assert_eq!(
+                payments_of(&report, "doc-a"),
+                [payment("05.03.2026", "Zahlung", "111,42 EUR")],
+                "{share} {invoice:?}"
+            );
+        }
     }
 
     #[test]
-    fn a_foreign_invoice_paid_in_parts_names_its_amount_and_every_payment() {
+    fn a_foreign_invoice_paid_in_parts_has_the_invoice_detail_and_every_payment() {
         let (_dir, db) = open_year();
         linked_document(
             &db,
@@ -975,20 +1051,24 @@ mod tests {
 
         let report = build(&db, 2026, exported()).unwrap();
 
+        assert_eq!(row_of(&report, "doc-a").detail, "Rechnung 120,00 USD");
         assert_eq!(
-            payments_of(&report, "doc-a").as_deref(),
-            Some("Rechnung 120,00 USD · Zahlungen (EUR): 05.03. 50,00 · 05.04. 61,42")
+            payments_of(&report, "doc-a"),
+            [
+                payment("05.03.2026", "Zahlung", "50,00 EUR"),
+                payment("05.04.2026", "Zahlung", "61,42 EUR"),
+            ]
         );
     }
 
     #[test]
-    fn rows_that_are_not_documents_have_no_payments_text() {
+    fn rows_that_are_not_documents_have_no_payment_entries() {
         let (_dir, db) = rich_year();
 
         let report = build(&db, 2026, exported()).unwrap();
 
-        assert_eq!(kz(&report, "722").rows[0].payments, None);
-        assert_eq!(kz(&report, "724").rows[0].payments, None);
+        assert_eq!(kz(&report, "722").rows[0].payments, []);
+        assert_eq!(kz(&report, "724").rows[0].payments, []);
     }
 
     #[test]

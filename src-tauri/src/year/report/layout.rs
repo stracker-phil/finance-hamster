@@ -6,8 +6,8 @@ use super::details::{self, Appendix};
 use super::model::{Made, Report};
 use super::notes_pdf;
 use crate::platform::pdf::metrics::{fit, width};
-use crate::platform::pdf::page_mark;
-use crate::platform::pdf::write::{A4_HEIGHT, Fill, Font, Run, Sheet, Stroke};
+use crate::platform::pdf::write::{A4_HEIGHT, A4_WIDTH, Fill, Font, Run, Sheet, Stroke};
+use crate::platform::pdf::{MARK_MARGIN, page_mark};
 use crate::settings::ReportOwner;
 use crate::taxyears::YearState;
 
@@ -15,11 +15,16 @@ pub(super) const LEFT: f32 = 50.0;
 pub(super) const RIGHT: f32 = 545.0;
 pub(super) const TOP: f32 = A4_HEIGHT - 56.0;
 pub(super) const BOTTOM: f32 = 70.0;
-const FOOTER: f32 = 36.0;
+/// AppKit draws an appended document's mark from the bottom of its line, this far below the baseline.
+const MARK_DESCENT: f32 = 2.0;
+/// The footer sits where an appended document's mark does, so the page number stays put while paging.
+const FOOTER: f32 = MARK_MARGIN as f32 + MARK_DESCENT;
+const FOOTER_LEFT: f32 = MARK_MARGIN as f32;
+const FOOTER_RIGHT: f32 = A4_WIDTH - MARK_MARGIN as f32;
 const FOOTER_SIZE: f32 = 7.5;
 const SEPARATOR: &str = " · ";
-/// The cover's status line, above the footer.
-const STATUS: f32 = FOOTER + 22.0;
+/// The cover's status line, just under the content's bottom.
+const STATUS: f32 = BOTTOM - 12.0;
 pub(super) const LIGHT: f32 = 0.85;
 pub(super) const SHADE: f32 = 0.93;
 
@@ -62,14 +67,23 @@ impl Pages {
     }
 
     pub(super) fn text(&mut self, x: f32, size: f32, font: Font, text: &str) {
-        let y = self.y;
-        self.sheet().runs.push(Run {
+        let run = self.run(x, size, font, text);
+        self.sheet().runs.push(run);
+    }
+
+    pub(super) fn muted(&mut self, x: f32, size: f32, font: Font, text: &str) {
+        let run = self.run(x, size, font, text);
+        self.sheet().muted.push(run);
+    }
+
+    fn run(&self, x: f32, size: f32, font: Font, text: &str) -> Run {
+        Run {
             x,
-            y,
+            y: self.y,
             size,
             font,
             text: text.to_string(),
-        });
+        }
     }
 
     pub(super) fn center(&mut self, size: f32, font: Font, text: &str) {
@@ -288,13 +302,13 @@ pub(super) fn footers(
         total: sheets.len(),
     });
     for (i, sheet) in sheets.iter_mut().enumerate() {
-        sheet.muted.push(footer_run(LEFT, left));
+        sheet.muted.push(footer_run(FOOTER_LEFT, left));
         let pieces = page_mark(&fields, first + i, total);
         let wide: f32 = pieces
             .iter()
             .map(|(text, _)| width(Font::Helvetica, FOOTER_SIZE, text))
             .sum();
-        let mut x = RIGHT - wide;
+        let mut x = FOOTER_RIGHT - wide;
         for (text, muted) in pieces {
             let next = x + width(Font::Helvetica, FOOTER_SIZE, &text);
             let run = footer_run(x, &text);
@@ -305,12 +319,6 @@ pub(super) fn footers(
             }
             x = next;
         }
-        sheet.strokes.push(Stroke {
-            from: (LEFT, FOOTER + 11.0),
-            to: (RIGHT, FOOTER + 11.0),
-            width: 0.4,
-            gray: LIGHT,
-        });
     }
 }
 

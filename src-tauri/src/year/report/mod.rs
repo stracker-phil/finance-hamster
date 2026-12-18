@@ -31,7 +31,7 @@ mod tests {
     use chrono::NaiveDate;
 
     use super::details::{Appendix, AppendixDocument};
-    use super::model::{Proof, Receipt, ReceiptSource, ReportKennzahl, ReportRow};
+    use super::model::{Proof, Receipt, ReceiptSource, ReportKennzahl, ReportPayment, ReportRow};
     use super::*;
     use crate::platform::pdf::Pdf;
     use crate::taxyears::YearState;
@@ -69,7 +69,27 @@ mod tests {
             amount: "20,00".into(),
             draft: false,
             proof: Proof::Receipt(n as u32),
-            payments: None,
+            payments: Vec::new(),
+        }
+    }
+
+    fn payments(list: &[(&str, &str)]) -> Vec<ReportPayment> {
+        list.iter()
+            .map(|(date, amount)| ReportPayment {
+                date: (*date).into(),
+                label: "Zahlung",
+                amount: (*amount).into(),
+            })
+            .collect()
+    }
+
+    fn a_note(number: u32, title: &str, note: &str) -> Receipt {
+        Receipt {
+            number,
+            kz: "720".into(),
+            title: title.into(),
+            source: ReceiptSource::Document("doc-a".into()),
+            note: Some(note.into()),
         }
     }
 
@@ -373,7 +393,8 @@ mod tests {
     }
 
     #[test]
-    fn the_footer_pieces_abut_and_the_mark_ends_at_the_right_margin() {
+    fn the_footer_pieces_abut_and_the_mark_ends_at_the_page_mark_margin() {
+        use crate::platform::pdf::MARK_MARGIN;
         use crate::platform::pdf::metrics::width;
 
         for owner in [ReportOwner::default(), owner(), full_owner()] {
@@ -387,19 +408,23 @@ mod tests {
                 }
                 let last = mark.last().unwrap();
                 let end = last.x + width(last.font, last.size, &last.text);
-                assert!((end - layout::RIGHT).abs() < 0.01, "{owner:?}: {end}");
+                let margin = write::A4_WIDTH - MARK_MARGIN as f32;
+                assert!((end - margin).abs() < 0.01, "{owner:?}: {end}");
             }
         }
     }
 
     #[test]
-    fn the_footer_headline_at_the_left_is_muted_and_starts_at_the_left_margin() {
+    fn the_footer_headline_at_the_left_is_muted_and_starts_at_the_page_mark_margin() {
+        use crate::platform::pdf::MARK_MARGIN;
+
         let sheets = sheets_of(&open_report(), None, None);
 
         for sheet in &sheets {
             let left = footer_runs(sheet)[0];
             assert_eq!(left.text, "Arbeitnehmerveranlagung 2026");
-            assert_eq!(left.x, layout::LEFT);
+            assert_eq!(left.x, MARK_MARGIN as f32);
+            assert_eq!(left.y, MARK_MARGIN as f32 + 2.0);
             assert!(sheet.muted.contains(left), "{left:?}");
             assert!(!sheet.runs.contains(left), "{left:?}");
         }
@@ -641,11 +666,11 @@ mod tests {
     }
 
     #[test]
-    fn a_rows_payments_are_printed_right_under_it() {
+    fn each_payment_is_its_own_line_right_under_the_row_in_order() {
         let mut report = open_report();
         report.kennzahlen[0].rows = vec![
             ReportRow {
-                payments: Some("Zahlung (EUR): 05.03. 111,42".into()),
+                payments: payments(&[("05.03.", "50,00"), ("05.04.", "61,42"), ("05.05.", "7,00")]),
                 ..row(1)
             },
             row(2),
@@ -658,25 +683,27 @@ mod tests {
             .iter()
             .position(|l| l.contains("Fachbuch 1"))
             .unwrap_or_else(|| panic!("{details:?}"));
-        assert!(lines[at + 1].contains("Zahlung (EUR)"), "{details:?}");
-        assert!(lines[at + 1].contains("111,42"), "{details:?}");
-        assert!(lines[at + 2].contains("Fachbuch 2"), "{details:?}");
+        for (offset, (day, amount)) in
+            [("05.03.", "50,00"), ("05.04.", "61,42"), ("05.05.", "7,00")]
+                .into_iter()
+                .enumerate()
+        {
+            let line = lines[at + 1 + offset];
+            for expected in [day, "Zahlung", amount] {
+                assert!(line.contains(expected), "{expected}: {details:?}");
+            }
+        }
+        assert!(lines[at + 4].contains("Fachbuch 2"), "{details:?}");
     }
 
     #[test]
     fn a_rows_payments_follow_the_receipts_note_under_it() {
         let mut report = open_report();
         report.kennzahlen[0].rows = vec![ReportRow {
-            payments: Some("Zahlung (EUR): 05.03. 111,42".into()),
+            payments: payments(&[("05.03.", "50,00"), ("05.04.", "61,42")]),
             ..row(1)
         }];
-        report.receipts = vec![Receipt {
-            number: 1,
-            kz: "720".into(),
-            title: "Fachbuch 1".into(),
-            source: ReceiptSource::Document("doc-a".into()),
-            note: Some("Seminar".into()),
-        }];
+        report.receipts = vec![a_note(1, "Fachbuch 1", "Seminar")];
 
         let details = pages_of(&pdf(&report, None)).remove(1);
 
@@ -686,23 +713,125 @@ mod tests {
             .position(|l| l.contains("Fachbuch 1"))
             .unwrap_or_else(|| panic!("{details:?}"));
         assert!(lines[at + 1].contains("Seminar"), "{details:?}");
-        assert!(lines[at + 2].contains("Zahlung (EUR)"), "{details:?}");
+        assert!(
+            lines[at + 2].contains("Zahlung") && lines[at + 2].contains("50,00"),
+            "{details:?}"
+        );
+        assert!(
+            lines[at + 3].contains("Zahlung") && lines[at + 3].contains("61,42"),
+            "{details:?}"
+        );
+    }
+
+    fn runs_with<'a>(sheets: &'a [write::Sheet], text: &str) -> Vec<&'a write::Run> {
+        sheets
+            .iter()
+            .flat_map(|s| s.runs.iter().chain(&s.muted))
+            .filter(|r| r.text == text)
+            .collect()
+    }
+
+    fn run_with<'a>(sheets: &'a [write::Sheet], text: &str) -> &'a write::Run {
+        let runs = runs_with(sheets, text);
+        assert_eq!(runs.len(), 1, "{text}: {runs:?}");
+        runs[0]
     }
 
     #[test]
-    fn a_rows_payments_in_the_summary_are_capped_at_six_lines() {
+    fn notes_and_payments_sit_on_the_tables_columns_in_the_body_size_in_gray() {
         let mut report = open_report();
-        let list: Vec<String> = (1..=60).map(|n| format!("{n:02}.01. 10,00")).collect();
         report.kennzahlen[0].rows = vec![ReportRow {
-            payments: Some(format!("Zahlungen (EUR): {}", list.join(" · "))),
+            payments: payments(&[("30.03.2026", "120,00 EUR")]),
+            ..row(1)
+        }];
+        report.receipts = vec![a_note(1, "Fachbuch 1", "Seminar")];
+
+        let sheets = sheets_of(&report, None, None);
+
+        let title = run_with(&sheets, "Fachbuch 1");
+        let detail = run_with(&sheets, "Überwiesen");
+        let date = run_with(&sheets, "05.02.2026");
+        let note = run_with(&sheets, "Seminar");
+        let pay_date = run_with(&sheets, "30.03.2026");
+        let label = run_with(&sheets, "Zahlung");
+        let amount = run_with(&sheets, "120,00 EUR");
+        assert_eq!(note.x, title.x);
+        assert_eq!(pay_date.x, date.x);
+        assert_eq!(label.x, title.x);
+        assert_eq!(amount.x, detail.x);
+        for sub in [note, pay_date, label, amount] {
+            assert_eq!(sub.size, title.size, "{sub:?}");
+        }
+        let muted: Vec<&write::Run> = sheets.iter().flat_map(|s| &s.muted).collect();
+        for sub in [note, pay_date, label, amount] {
+            assert!(muted.contains(&sub), "{sub:?}");
+        }
+        for plain in [title, detail, date] {
+            assert!(!muted.contains(&plain), "{plain:?}");
+        }
+        assert!(note.y > pay_date.y, "{note:?} {pay_date:?}");
+    }
+
+    #[test]
+    fn a_note_under_a_further_document_starts_at_the_title_column() {
+        let appendix = appendix_of(noted_documents(1, 1));
+
+        let sheets = sheets_of(&open_report(), Some(&appendix), None);
+
+        assert_eq!(
+            run_with(&sheets, "Zeile 1").x,
+            run_with(&sheets, "Anlage 1").x
+        );
+    }
+
+    #[test]
+    fn a_payment_that_gave_money_back_is_labelled_rueckzahlung() {
+        let mut report = open_report();
+        report.kennzahlen[0].rows = vec![ReportRow {
+            payments: vec![ReportPayment {
+                date: "02.04.2026".into(),
+                label: "Rückzahlung",
+                amount: "20,00 EUR".into(),
+            }],
             ..row(1)
         }];
 
         let details = pages_of(&pdf(&report, None)).remove(1);
 
-        let printed = details.lines().filter(|l| l.contains("10,00")).count();
-        assert_eq!(printed, 6, "{details:?}");
-        assert!(!details.contains("60.01."), "{details:?}");
+        assert!(
+            details
+                .lines()
+                .any(|l| has_words(l, "02.04.2026 Rückzahlung 20,00 EUR")),
+            "{details:?}"
+        );
+    }
+
+    #[test]
+    fn a_row_without_payments_prints_no_payment_lines() {
+        let details = pages_of(&pdf(&open_report(), None)).remove(1);
+
+        assert!(!details.contains("Zahlung"), "{details:?}");
+    }
+
+    #[test]
+    fn a_row_with_many_payments_moves_whole_to_the_next_page() {
+        let list: Vec<(String, String)> = (1..=8)
+            .map(|n| (format!("{n:02}.03."), format!("{n}7,00")))
+            .collect();
+        let list: Vec<(&str, &str)> = list.iter().map(|(d, a)| (d.as_str(), a.as_str())).collect();
+        let moved = (2..=120).find_map(|count| {
+            let mut long = report(Made::Exported(date(20, 11)), YearState::Open, count);
+            long.kennzahlen[0].rows[count - 1].payments = payments(&list);
+            let pages = pages_of(&pdf(&long, None));
+            let last = format!("Fachbuch {count}");
+            let before = format!("Fachbuch {}", count - 1);
+            (pages.len() > 2 && pages[1].contains(&before) && pages[2].contains(&last))
+                .then_some(pages)
+        });
+
+        let pages = moved.expect("a row that moves to the third page");
+        assert!(!pages[1].contains("Zahlung"), "{:?}", pages[1]);
+        assert_eq!(pages[2].matches("Zahlung").count(), 8, "{:?}", pages[2]);
     }
 
     #[test]
@@ -1099,28 +1228,39 @@ mod tests {
 
     #[test]
     fn documents_with_long_notes_fill_the_table_before_it_continues() {
-        let fits = pages_with_appendix(
-            &report(Made::Exported(date(20, 11)), YearState::Open, 0),
-            &appendix_of(noted_documents(8, 6)),
-        );
-        let overflows = pages_with_appendix(
-            &report(Made::Exported(date(20, 11)), YearState::Open, 0),
-            &appendix_of(noted_documents(9, 6)),
-        );
+        let empty = report(Made::Exported(date(20, 11)), YearState::Open, 0);
+        let pages_for =
+            |count| pages_with_appendix(&empty, &appendix_of(noted_documents(count, 6)));
+        let overflow = (2..=40)
+            .find(|&count| pages_for(count).len() > 2)
+            .expect("a count of documents that overflows the table");
 
-        assert_eq!(fits.len(), 2);
-        assert_eq!(overflows.len(), 3);
+        assert_eq!(pages_for(overflow - 1).len(), 2);
+        assert_eq!(pages_for(overflow).len(), 3);
     }
 
     #[test]
     fn a_document_whose_note_does_not_fit_moves_whole_to_the_continued_group() {
         let empty = report(Made::Exported(date(20, 11)), YearState::Open, 0);
+        let pages_for =
+            |count| pages_with_appendix(&empty, &appendix_of(noted_documents(count, 2)));
+        let overflow = (2..=60)
+            .find(|&count| pages_for(count).len() > 2)
+            .expect("a count of documents that overflows the table");
 
-        let pages = pages_with_appendix(&empty, &appendix_of(noted_documents(19, 2)));
+        let pages = pages_for(overflow);
 
         assert_eq!(pages.len(), 3);
-        assert!(pages[1].contains("Anlage 18"), "{:?}", pages[1]);
-        assert!(!pages[1].contains("Anlage 19"), "{:?}", pages[1]);
+        assert!(
+            pages[1].contains(&format!("Anlage {}", overflow - 1)),
+            "{:?}",
+            pages[1]
+        );
+        assert!(
+            !pages[1].contains(&format!("Anlage {overflow}")),
+            "{:?}",
+            pages[1]
+        );
         assert!(!pages[1].contains("Fortsetzung"), "{:?}", pages[1]);
         let continued = &pages[2];
         assert!(
@@ -1130,10 +1270,11 @@ mod tests {
         for head in ["Datum", "Beschreibung", "Beleg", "Seite"] {
             assert!(has_words(continued, head), "{head}: {continued:?}");
         }
-        let title = continued.find("Anlage 19").expect("document 19");
+        let name = format!("Anlage {overflow}");
+        let title = continued.find(&name).expect("the moved document");
         let note = continued.find("Zeile 1").expect("its note");
         assert!(title < note, "{continued:?}");
-        assert_eq!(last_word(continued, "Anlage 19"), "119");
+        assert_eq!(last_word(continued, &name), (100 + overflow).to_string());
     }
 
     #[test]

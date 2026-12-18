@@ -999,30 +999,58 @@ mod tests {
 
     #[test]
     fn notes_that_push_the_table_to_a_second_page_shift_every_first_page() {
-        let (dir, db) = open_year();
-        let note = "Zeile 1\nZeile 2\nZeile 3\nZeile 4\nZeile 5\nZeile 6";
-        for n in 1..=9 {
-            let id = attach(&db, &dir, &format!("Anlage {n}"), Some(2026), n);
-            noted(&db, &id, note);
-        }
+        let pages_for = |count: i64| {
+            let (dir, db) = open_year();
+            let note = "Zeile 1\nZeile 2\nZeile 3\nZeile 4\nZeile 5\nZeile 6";
+            for n in 1..=count {
+                let id = attach(&db, &dir, &format!("Anlage {n}"), Some(2026), n);
+                noted(&db, &id, note);
+            }
+            pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap())
+        };
+        let overflow = (2..=40)
+            .find(|&count| {
+                pages_for(count)
+                    .get(2)
+                    .is_some_and(|page| page.contains("Fortsetzung"))
+            })
+            .expect("a count of documents that overflows the table");
+        let last_fit = overflow - 1;
 
-        let pages = pages_of(&pdf(&db, dir.path(), &report_of(&db), None, ALL).unwrap());
+        let pages = pages_for(overflow);
 
-        assert_eq!(pages.len(), 12);
+        assert_eq!(pages.len() as i64, 3 + overflow);
         assert!(!pages[1].contains("Fortsetzung"), "{:?}", pages[1]);
         assert!(
             has_words(&pages[2], "Weitere Dokumente (Fortsetzung)"),
             "{:?}",
             pages[2]
         );
-        assert!(pages[1].contains("Anlage 8"), "{:?}", pages[1]);
-        assert!(!pages[1].contains("Anlage 9"), "{:?}", pages[1]);
-        for (page, code, first_page) in [(1, "A1", "4"), (1, "A8", "11"), (2, "A9", "12")] {
-            assert_eq!(first_page_of(&pages[page], code), first_page, "{code}");
+        assert!(
+            pages[1].contains(&format!("Anlage {last_fit}")),
+            "{:?}",
+            pages[1]
+        );
+        assert!(
+            !pages[1].contains(&format!("Anlage {overflow}")),
+            "{:?}",
+            pages[1]
+        );
+        for (page, number) in [(1, 1), (1, last_fit), (2, overflow)] {
+            let code = format!("A{number}");
+            assert_eq!(
+                first_page_of(&pages[page], &code),
+                (3 + number).to_string(),
+                "{code}"
+            );
         }
-        for (page, expected) in [(3, "Anlage 1 1"), (10, "Anlage 8 1"), (11, "Anlage 9 1")] {
+        for (page, expected) in [
+            (3, "Anlage 1 1".to_string()),
+            (2 + last_fit as usize, format!("Anlage {last_fit} 1")),
+            (2 + overflow as usize, format!("Anlage {overflow} 1")),
+        ] {
             assert!(
-                has_text(&pages[page], expected),
+                has_text(&pages[page], &expected),
                 "{expected}: {:?}",
                 pages[page]
             );

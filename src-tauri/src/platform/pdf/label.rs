@@ -43,6 +43,8 @@ const LINE_HEIGHT: f64 = 1.25;
 /// text.
 const INSET_X: f64 = 12.0;
 const INSET_Y: f64 = 3.0;
+/// Of [`INSET_X`], what PDFKit keeps left of a free text's contents; the rest stays free on its right.
+const INSET_LEFT: f64 = 1.4;
 /// Shades of grey for the note box's frame and heading, as printed.
 const FRAME_GREY: f64 = 0.55;
 const HEADING_GREY: f64 = 0.45;
@@ -96,7 +98,7 @@ fn tag_height(size: f64) -> f64 {
     size * LINE_HEIGHT + INSET_Y
 }
 
-/// One line on white, its right edge at `right` and its top at `top`; returns where its box ends below.
+/// One line on white, its text's right edge at `right` and its top at `top`; returns where its box ends below.
 fn add_tag(
     page: &PDFPage,
     contents: &str,
@@ -106,9 +108,12 @@ fn add_tag(
     right: f64,
     top: f64,
 ) -> f64 {
-    let width = f64::from(metrics::width(font, size as f32, contents)) + INSET_X;
+    let text_width = f64::from(metrics::width(font, size as f32, contents));
+    let width = text_width + INSET_X;
     let height = tag_height(size);
-    let bounds = rect(right - width, top - height, width, height);
+    // The text, not its box, ends at `right`, in line with the note box and the page mark.
+    let left = right - text_width - INSET_LEFT;
+    let bounds = rect(left, top - height, width, height);
     add(
         page,
         &text(bounds, contents, font, size, color, &NSColor::whiteColor()),
