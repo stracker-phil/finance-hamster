@@ -160,16 +160,12 @@ pub fn run() {
         }
     };
 
+    let log_level = log_level.unwrap_or_default();
+    burrow_tauri::log::start(log_level.into());
     let hidden = matches!(message, IpcMessage::Activate { hidden: true });
     let instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
     i18n::set(settings::app_language(&config_dir));
-    app::start(
-        socket,
-        instance_lock,
-        message,
-        log_level.unwrap_or_default(),
-        hidden,
-    );
+    app::start(socket, instance_lock, message, log_level, hidden);
 }
 
 #[cfg(test)]

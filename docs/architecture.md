@@ -49,11 +49,12 @@ These rules hold everywhere in the code. Keep them when you change things.
   The socket serves at most 32 connections at once; a malformed line is logged by its kind only and answered
   with `IpcError::unknown_message`, text from
   another process or the page is capped and escaped first (`burrow_core::log_text::sanitize_log_text`).
-- Logging is Burrow's three plugins, registered first in `app::start`: `burrow_tauri::log::private_log_dir`
-  makes `~/Library/Logs/<identifier>/` 0700 and `<app name>.log` 0600 before the file opens,
-  `log_plugin` writes stdout and that file (5 MB, rotated to `<app name>.1.log` … `.3.log`, each 0600),
-  `init_logging` applies the level from Settings. Log lines carry kinds, ids and counts, never a path, a
-  title or a value (ADR 0119); the profile opens after the log plugins (`burrow_tauri::log::after_logging`,
+- Logging starts in `run` (`burrow_tauri::log::start`, which keeps early records and logs every panic) and
+  is Burrow's plugin, registered first in `app::start` (`burrow_tauri::log::plugin`): it makes
+  `~/Library/Logs/<identifier>/` 0700 and `<app name>.log` 0600 before the file opens, writes stdout and that
+  file (5 MB, rotated to `<app name>.1.log` … `.3.log`, each 0600) and applies the level from Settings. Log
+  lines carry kinds, ids and counts, never a path, a
+  title or a value (ADR 0119); the profile opens after the log plugin (`burrow_tauri::log::after_logging`,
   `app::open_profile`). Help → Open Log Folder opens the same `app_log_dir`.
 - The app works in one profile at a time (ADR 0061). `profiles::open` picks it at launch and
   `profiles::switch::prepare` readies it (demo data in debug builds, built-in rules, the current tax year).
@@ -150,7 +151,7 @@ Rust (`src-tauri/src/`):
 | `lib.rs` | identity consts (`IDENTIFIER`, `APP_NAME`), `config_dir`, `run` (CLI or app), the config-contract tests |
 | `app.rs` | the Tauri builder: plugins, window events, setup, run loop, logging |
 | `cli/` | the `hamster` command line (`parse`) and how replies print (`reply`); `link [--markdown]` and `open <url>` (ADR 0087); `commands` answers without the app; `profile` changes go to the running app, and without one (or for `list`, which only reads the file) the CLI answers from `profiles.json` (`profiles::cli`) |
-| `commands/` | the bus (ADR 0046): Burrow's `CommandBus` with `Text` titles (`bus()`, registered once from `registrations()`: colon id, title and the work: page commands go to the main window as `run_command`, Settings opens, Help's folder commands run on the blocking pool), `defaults()` (Burrow's `KeyDefaults`, from the menu items' keys), `title`, `list`/`list_with` (labels from Burrow's `binding_label`), `run` (callers that show the failure) and `spawn` (menu items; failures logged); `handlers.rs` (the bus as Tauri commands: list (each command's label, stored and default binding), run, the shortcut commands on the blocking pool (`keybinding_check` refuses a key the command can never have), `menu_keys_pause` (the menu's keys rest while Settings records, `menu::pause_keys` with Burrow's `plan_with`), Open Log Folder, Show Data Folder); `keys.rs` (`Keybindings`: the owner's shortcuts in `keybindings.json` through Burrow's `KeybindingsStore`, old dotted ids carried over, stored as `Mod+…`; Hamster's rules on top: ⌘, ⌃ or ⌥ and one key, a key that fits a menu item, a taken key refused unless reassigned through `KeyEdit::taking_from`; the menu bar is rebuilt and `commands_changed` sent). Burrow's `BusError`, `KeyError` and `KeyRefusal` become an `AppError` in both UI languages (`error.rs`) |
+| `commands/` | the bus (ADR 0046): Burrow's `CommandBus` with `Text` titles (`bus()`, registered once from `registrations()`: colon id, title and the work: page commands go to the main window as `run_command`, Settings opens, Help's folder commands run on the blocking pool), `defaults()` (Burrow's `KeyDefaults`, from the menu items' keys), `title`, `list`/`list_with` (labels from Burrow's `binding_label`), `run` (callers that show the failure) and `spawn` (menu items; failures logged); `handlers.rs` (the bus as Tauri commands: list (each command's label, stored and default binding), run, the shortcut commands on the blocking pool (`keybinding_check` refuses a key the command can never have), `keybinding_edit` (one `ShortcutEdit` from the page), `menu_keys_pause` (the menu's keys rest while Settings records, `menu::pause_keys`; a window losing the focus wakes them, `MenuBar::wake_keys_on`), Open Log Folder, Show Data Folder); `keys.rs` (`Keybindings`: the owner's shortcuts in `keybindings.json` through Burrow's `KeybindingsStore`, old dotted ids carried over, stored as `Mod+…`; Hamster's rules on top: ⌘, ⌃ or ⌥ and one key, a key that fits a menu item, a taken key refused unless reassigned through `KeyEdit::taking_from`; the menu bar is rebuilt and `commands_changed` sent). Burrow's `BusError`, `KeyError` and `KeyRefusal` become an `AppError` in both UI languages (`error.rs`) |
 | `i18n.rs` | the UI language (ADR 0050): `lang()` (set at launch and by `update_settings`, `with_lang` per thread for tests), `tr!`/`tr_plural!` with both texts at the call site, `Text` for compile-time tables |
 | `menu/` | the menu bar on Burrow's `menu` module: `menus()` writes it as `MenuSpec`s (macOS's items through `Native::with_text` in the UI language, command items titled from the bus with their default key), `default_keys()` gives `commands::defaults()`; `show_first` puts up Burrow's `MenuBar` in `setup`, `refresh` plans the table against the bus and the owner's keys and shows it (a new language or key); a menu item's id is its command |
 | `db/` | `hamster.sqlite`: `migrations.rs` (numbered, `user_version`), `change.rs` (row changes over JSON rows with inverses and field-level journal entries), `journal.rs` (the `journal` table and its `journal.jsonl` mirror: caught up from the file at launch, then each write appends after the last `seq` `Db` remembers (`append_after`, ADR 0058); `compare` finds lines edited by hand), `undo.rs`, `frozen.rs` (every change refused when its row counts in a closed tax year, ADR 0048), `Db::write`/`undo`/`redo`, `commands.rs` (`undo`, `redo`, the `data_changed` event) |
@@ -221,7 +222,7 @@ Frontend (`src/`):
 
 ## Burrow modules
 
-Shared code comes from Burrow, pinned by tag `v0.13.0` (`src-tauri/Cargo.toml`: `burrow-core`, `burrow-tauri`;
+Shared code comes from Burrow, pinned by tag `v0.14.1` (`src-tauri/Cargo.toml`: `burrow-core`, `burrow-tauri`;
 `package.json`: `@burrow/ui`), never copied. Hamster keeps a module of its own only where it adds texts in both
 languages, Hamster's rules or Hamster's data on top.
 
@@ -234,7 +235,7 @@ Rust:
 | `burrow_core::instance`, `burrow_core::ipc` | `instance.rs` (`forward_or_lock`, the profile CLI alone), `ipc/` (Hamster's `IpcMessage`, `IpcError`), `remote/` (the `Handler`), `app::start_ipc` |
 | `burrow_core::launch` | `launch.rs` (`LaunchEvent` through `LaunchQueue`) |
 | `burrow_core::bus`, `burrow_core::keybindings`, `burrow_core::keys` | `commands/mod.rs` (`CommandBus` with `Text` titles, `KeyDefaults`), `commands/keys.rs` (`KeybindingsStore` plus Hamster's key rules); `BusError`, `KeyError` worded in `error.rs` |
-| `burrow_tauri::menu` | `menu/mod.rs` (`MenuSpec`s, `MenuBar`, `plan_with`); `KeyRefusal` worded in `error.rs` |
+| `burrow_tauri::menu` | `menu/mod.rs` (`MenuSpec`s, `MenuBar::with_keys` and `plan`); `KeyRefusal` worded in `error.rs` |
 | `burrow_tauri::settings_window` | `window/settings.rs` (`retitle`, `bring_to_front`) |
 | `burrow_tauri::window` | `window/mod.rs` (`MAIN_WINDOW`, `hide`), `events.rs` (`WINDOW_OPENED_EVENT`) |
 | `burrow_tauri::log`, `burrow_core::log_text` | `app.rs` registers the plugins; `after_logging` opens the profile (ADR 0119) |

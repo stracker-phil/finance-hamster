@@ -3,7 +3,7 @@
 //! item carries its command's default key; the owner's own keys (`commands::keys`) win.
 
 use burrow_core::keybindings::KeyDefaults;
-use burrow_tauri::menu::{Entry, Item, MenuBar, MenuSpec, Native, plan_with};
+use burrow_tauri::menu::{Entry, Item, MenuBar, MenuSpec, Native};
 use tauri::menu::MenuEvent;
 use tauri::{AppHandle, Manager};
 
@@ -174,7 +174,7 @@ pub fn default_keys() -> KeyDefaults {
 
 /// Puts the menu bar up; called once from `setup`, on the main thread.
 pub fn show_first(app: &AppHandle) {
-    app.manage(MenuBar::new());
+    app.manage(MenuBar::new().with_keys(|| commands::keys::keybindings().overrides()));
     refresh(app);
 }
 
@@ -182,19 +182,24 @@ pub fn show_first(app: &AppHandle) {
 pub fn refresh(app: &AppHandle) {
     let bar = app.state::<MenuBar>();
     let turn = bar.begin();
-    let overrides = commands::keys::keybindings().overrides();
-    let plan = plan_with(
-        &menus(),
-        &commands::bus().available(app),
-        &overrides,
-        bar.options(),
-    );
+    let plan = bar.plan(&menus(), &commands::bus().available(app));
     bar.show(app, turn, plan);
 }
 
 /// Rests or wakes the menu's keys while Settings records a shortcut.
 pub fn pause_keys(app: &AppHandle, paused: bool) {
     if app.state::<MenuBar>().pause_keys(paused) {
+        refresh(app);
+    }
+}
+
+/// Wakes keys a recording left resting once its window loses the focus or goes away. Window events can
+/// arrive before `show_first` manages the bar.
+pub fn wake_keys_on(app: &AppHandle, event: &tauri::WindowEvent) {
+    if app
+        .try_state::<MenuBar>()
+        .is_some_and(|bar| bar.wake_keys_on(event))
+    {
         refresh(app);
     }
 }

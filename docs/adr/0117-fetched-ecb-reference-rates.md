@@ -20,7 +20,7 @@ rate up by hand. Rates bundled with each release would run out between releases,
 - **Nothing else goes out.** No telemetry, update check or crash upload. PDF text is read on the Mac with
   PDFKit. The webview reaches only IPC (`connect-src ipc: http://ipc.localhost`). Hamster is not sandboxed
   (ADR 0017), so the guarantee comes from having no other network code, checked by `tests/no_network.rs`
-  (which bans the other network and updater crates) and by a network monitor before release.
+  (which bans the other network and updater crates; the resolved tree holds ureq and its TLS, rustls) and by a network monitor before release.
 - **The app fetches the ECB's reference rates itself** with ureq from `data-api.ecb.europa.eu` (`rates.rs`):
   every currency since 2020 the first time (about 3 MB), then only the days after the newest it has. It tries
   at start and, while today's rates are missing, at most every three hours. The request carries only that date.

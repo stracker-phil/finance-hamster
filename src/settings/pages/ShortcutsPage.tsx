@@ -44,16 +44,6 @@ const refuse = (item: ShortcutItem, binding: string) =>
     (e: unknown) => toAppError(e).message,
   );
 
-/** Saves in one step: a key taken from other commands moves, the default is a reset, null removes it. */
-function save(item: ShortcutItem, binding: string | null, takenFrom: string[]) {
-  let call: Promise<void>;
-  if (binding === null) call = api.keybindingSet(item.id, null);
-  else if (takenFrom.length > 0) call = api.keybindingReassign(item.id, binding);
-  else if (binding === item.defaultBinding) call = api.keybindingReset(item.id);
-  else call = api.keybindingSet(item.id, binding);
-  call.catch(showError);
-}
-
 const pauseMenuKeys = (recording: boolean) => void api.menuKeysPause(recording).catch(showError);
 
 export function ShortcutsPage() {
@@ -79,7 +69,7 @@ export function ShortcutsPage() {
           groups={[{ id: "commands", title: text.everyWindow, rows: commands }]}
           holders={holders}
           refuse={refuse}
-          onChange={save}
+          onChange={(edit) => void api.keybindingEdit(edit).catch(showError)}
           onRecordingChange={pauseMenuKeys}
           filter={false}
           texts={{ ...text, noResults: text.noMatch(query) }}

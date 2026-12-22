@@ -7,16 +7,47 @@ fn keys(dir: &Path) -> Keybindings {
     Keybindings::open(dir)
 }
 
+fn edit_with(keys: &Keybindings, page_json: Value) -> AppResult<()> {
+    let edit: ShortcutEdit = serde_json::from_value(page_json).unwrap();
+    keys.edit(&edit)
+}
+
+fn set_with(keys: &Keybindings, id: &str, binding: Option<&str>) -> AppResult<()> {
+    edit_with(
+        keys,
+        match binding {
+            Some(binding) => {
+                json!({ "action": "set", "command": id, "binding": binding, "takenFrom": [] })
+            }
+            None => json!({ "action": "clear", "command": id }),
+        },
+    )
+}
+
+fn reassign_with(keys: &Keybindings, id: &str, binding: &str, from: &[&str]) -> AppResult<()> {
+    edit_with(
+        keys,
+        json!({ "action": "set", "command": id, "binding": binding, "takenFrom": from }),
+    )
+}
+
+fn reset_with(keys: &Keybindings, id: &str, from: &[&str]) -> AppResult<()> {
+    edit_with(
+        keys,
+        json!({ "action": "reset", "command": id, "takenFrom": from }),
+    )
+}
+
 fn set(dir: &Path, id: &str, binding: Option<&str>) -> AppResult<()> {
-    keys(dir).set(id, binding)
+    set_with(&keys(dir), id, binding)
 }
 
 fn reassign(dir: &Path, id: &str, binding: &str) -> AppResult<()> {
-    keys(dir).reassign(id, binding)
+    reassign_with(&keys(dir), id, binding, &["other"])
 }
 
 fn reset(dir: &Path, id: &str) -> AppResult<()> {
-    keys(dir).reset(id)
+    reset_with(&keys(dir), id, &[])
 }
 
 fn load(dir: &Path) -> KeyOverrides {
@@ -58,8 +89,8 @@ fn overrides_hold_the_set_keys_and_the_cleared_ones_as_null() {
     let keys = keys(dir.path());
     assert!(keys.overrides().is_empty());
 
-    keys.set("go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
-    keys.set("edit:undo", None).unwrap();
+    set_with(&keys, "go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    set_with(&keys, "edit:undo", None).unwrap();
 
     assert_eq!(
         serde_json::to_value(keys.overrides()).unwrap(),
@@ -388,13 +419,13 @@ fn the_list_shows_a_changed_binding_next_to_the_default_until_reset() {
     assert_eq!(fresh.binding.as_deref(), Some("Mod+1"));
     assert_eq!(fresh.binding, fresh.default_binding);
 
-    keys.set("go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+    set_with(&keys, "go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
     let changed = listed(&keys, "go:today");
     assert_eq!(changed.binding.as_deref(), Some("Mod+Alt+T"));
     assert_eq!(changed.default_binding.as_deref(), Some("Mod+1"));
     assert_eq!(changed.shortcut.as_deref(), Some("⌥⌘T"));
 
-    keys.reset("go:today").unwrap();
+    reset_with(&keys, "go:today", &[]).unwrap();
     let back = listed(&keys, "go:today");
     assert_eq!(back.binding, back.default_binding);
 }
@@ -403,7 +434,7 @@ fn the_list_shows_a_changed_binding_next_to_the_default_until_reset() {
 fn the_list_shows_no_binding_for_a_cleared_command_and_keeps_its_default() {
     let dir = temp_config_dir();
     let keys = keys(dir.path());
-    keys.set("go:today", None).unwrap();
+    set_with(&keys, "go:today", None).unwrap();
 
     let info = listed(&keys, "go:today");
 
@@ -416,7 +447,7 @@ fn the_list_shows_no_binding_for_a_cleared_command_and_keeps_its_default() {
 fn a_command_without_a_default_lists_no_default_binding() {
     let dir = temp_config_dir();
     let keys = keys(dir.path());
-    keys.set("go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
+    set_with(&keys, "go:review", Some("CmdOrCtrl+Shift+R")).unwrap();
 
     let info = listed(&keys, "go:review");
 
@@ -428,7 +459,7 @@ fn a_command_without_a_default_lists_no_default_binding() {
 fn named_keys_are_drawn_as_their_symbol_in_the_list() {
     let dir = temp_config_dir();
     let keys = keys(dir.path());
-    keys.set("go:review", Some("CmdOrCtrl+Enter")).unwrap();
+    set_with(&keys, "go:review", Some("CmdOrCtrl+Enter")).unwrap();
 
     assert_eq!(listed(&keys, "go:review").shortcut.as_deref(), Some("⌘↩"));
 }
@@ -596,4 +627,151 @@ fn an_unknown_command_is_not_found() {
         reset(dir.path(), "no.such.command"),
         Err(AppError::NotFound(_))
     ));
+    assert!(matches!(
+        set(dir.path(), "no.such.command", None),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(!dir.path().join(FILE_NAME).exists());
+}
+
+#[test]
+fn an_unknown_command_is_not_found_whatever_the_edit_takes() {
+    let dir = temp_config_dir();
+    let keys = keys(dir.path());
+    assert!(matches!(
+        reassign_with(&keys, "no.such.command", "CmdOrCtrl+Alt+Q", &["go:today"]),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(matches!(
+        reset_with(&keys, "no.such.command", &["go:today"]),
+        Err(AppError::NotFound(_))
+    ));
+}
+
+#[test]
+fn a_set_edit_from_the_page_gives_a_free_key_to_the_command() {
+    let dir = temp_config_dir();
+
+    edit_with(
+        &keys(dir.path()),
+        json!({
+            "action": "set",
+            "command": "go:review",
+            "binding": "Mod+Alt+Q",
+            "takenFrom": []
+        }),
+    )
+    .unwrap();
+
+    assert_eq!(file_of(dir.path()), json!({ "go:review": "Mod+Alt+Q" }));
+}
+
+#[test]
+fn a_set_edit_for_a_key_another_command_holds_is_refused_without_taken_from() {
+    let dir = temp_config_dir();
+
+    assert_eq!(
+        refusal(set(dir.path(), "go:review", Some("CmdOrCtrl+K"))),
+        "⌘K is already used by Command Palette…"
+    );
+
+    assert_eq!(
+        shortcut(dir.path(), "palette:open").as_deref(),
+        Some("Mod+K")
+    );
+    assert_eq!(shortcut(dir.path(), "go:review"), None);
+    assert!(!dir.path().join(FILE_NAME).exists());
+}
+
+#[test]
+fn a_set_edit_with_taken_from_moves_the_key_and_leaves_the_holder_without_one() {
+    let dir = temp_config_dir();
+
+    reassign_with(
+        &keys(dir.path()),
+        "go:review",
+        "CmdOrCtrl+K",
+        &["palette:open"],
+    )
+    .unwrap();
+
+    assert_eq!(shortcut(dir.path(), "go:review").as_deref(), Some("Mod+K"));
+    assert_eq!(shortcut(dir.path(), "palette:open"), None);
+}
+
+#[test]
+fn a_clear_edit_from_the_page_removes_the_default_shortcut() {
+    let dir = temp_config_dir();
+
+    edit_with(
+        &keys(dir.path()),
+        json!({ "action": "clear", "command": "edit:undo" }),
+    )
+    .unwrap();
+
+    assert_eq!(file_of(dir.path()), json!({ "edit:undo": null }));
+    assert_eq!(shortcut(dir.path(), "edit:undo"), None);
+}
+
+#[test]
+fn a_reset_edit_from_the_page_brings_back_the_default() {
+    let dir = temp_config_dir();
+    set(dir.path(), "go:today", Some("CmdOrCtrl+Alt+T")).unwrap();
+
+    edit_with(
+        &keys(dir.path()),
+        json!({ "action": "reset", "command": "go:today", "takenFrom": [] }),
+    )
+    .unwrap();
+
+    assert_eq!(file_of(dir.path()), json!({}));
+    assert_eq!(shortcut(dir.path(), "go:today").as_deref(), Some("Mod+1"));
+}
+
+#[test]
+fn a_reset_edit_with_taken_from_takes_the_default_from_the_command_holding_it() {
+    let dir = temp_config_dir();
+    set(dir.path(), "palette:open", None).unwrap();
+    set(dir.path(), "go:review", Some("CmdOrCtrl+K")).unwrap();
+
+    reset_with(&keys(dir.path()), "palette:open", &["go:review"]).unwrap();
+
+    assert_eq!(
+        shortcut(dir.path(), "palette:open").as_deref(),
+        Some("Mod+K")
+    );
+    assert_eq!(shortcut(dir.path(), "go:review"), None);
+}
+
+#[test]
+fn a_set_edit_with_taken_from_refuses_a_key_without_command_control_or_option() {
+    let dir = temp_config_dir();
+    for (binding, label) in [("K", "K"), ("Shift+K", "⇧K")] {
+        assert_eq!(
+            refusal(reassign_with(
+                &keys(dir.path()),
+                "go:review",
+                binding,
+                &["palette:open"]
+            )),
+            format!("{label} needs ⌘, ⌃ or ⌥ and one key"),
+            "{binding:?}"
+        );
+    }
+    assert!(!dir.path().join(FILE_NAME).exists());
+}
+
+#[test]
+fn a_set_edit_with_taken_from_refuses_a_key_a_menu_cannot_show() {
+    let dir = temp_config_dir();
+    for binding in ["Alt+R", "CmdOrCtrl+Ü"] {
+        assert!(
+            matches!(
+                reassign_with(&keys(dir.path()), "go:review", binding, &["palette:open"]),
+                Err(AppError::InvalidInput(_))
+            ),
+            "{binding}"
+        );
+    }
+    assert!(!dir.path().join(FILE_NAME).exists());
 }

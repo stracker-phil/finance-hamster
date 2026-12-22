@@ -40,9 +40,7 @@ pub fn start(
         .manage(LastDay::default())
         .manage(crate::links::Here::default())
         .manage(crate::preview::Prepared::default())
-        .plugin(burrow_tauri::log::private_log_dir())
-        .plugin(burrow_tauri::log::log_plugin())
-        .plugin(burrow_tauri::log::init_logging(log_level.into()))
+        .plugin(burrow_tauri::log::plugin(log_level.into()))
         .plugin(burrow_tauri::log::after_logging(|app| {
             open_profile(app);
             let recording = app.state::<AppState>().settings.get().record_usage;
@@ -63,29 +61,32 @@ pub fn start(
             }
         })
         .on_menu_event(crate::menu::on_event)
-        .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. }
-                if window::close_requested(window.app_handle(), window.label()) =>
-            {
-                api.prevent_close();
-            }
-            WindowEvent::DragDrop(drag) if window.label() == window::MAIN => match drag {
-                tauri::DragDropEvent::Enter { paths, .. } => {
-                    drop_hover(window.app_handle(), paths.iter().any(|p| is_pdf(p)));
+        .on_window_event(|window, event| {
+            crate::menu::wake_keys_on(window.app_handle(), event);
+            match event {
+                WindowEvent::CloseRequested { api, .. }
+                    if window::close_requested(window.app_handle(), window.label()) =>
+                {
+                    api.prevent_close();
                 }
-                tauri::DragDropEvent::Leave => drop_hover(window.app_handle(), false),
-                tauri::DragDropEvent::Drop { paths, .. } => {
-                    drop_hover(window.app_handle(), false);
-                    crate::statements::commands::dropped(window.app_handle(), paths.clone());
+                WindowEvent::DragDrop(drag) if window.label() == window::MAIN => match drag {
+                    tauri::DragDropEvent::Enter { paths, .. } => {
+                        drop_hover(window.app_handle(), paths.iter().any(|p| is_pdf(p)));
+                    }
+                    tauri::DragDropEvent::Leave => drop_hover(window.app_handle(), false),
+                    tauri::DragDropEvent::Drop { paths, .. } => {
+                        drop_hover(window.app_handle(), false);
+                        crate::statements::commands::dropped(window.app_handle(), paths.clone());
+                    }
+                    _ => {}
+                },
+                // The owner may come back from changing the notifications in System Settings.
+                WindowEvent::Focused(true) => {
+                    usage::record_window(window.app_handle(), window.label(), WindowAction::Focus);
+                    crate::notify::commands::refresh_later(window.app_handle())
                 }
                 _ => {}
-            },
-            // The owner may come back from changing the notifications in System Settings.
-            WindowEvent::Focused(true) => {
-                usage::record_window(window.app_handle(), window.label(), WindowAction::Focus);
-                crate::notify::commands::refresh_later(window.app_handle())
             }
-            _ => {}
         })
         .setup(move |app| {
             log::info!("Hamster {} started", env!("CARGO_PKG_VERSION"));

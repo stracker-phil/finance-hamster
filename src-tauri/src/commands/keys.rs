@@ -10,6 +10,7 @@ use burrow_core::json_file::Loaded;
 use burrow_core::keybindings::{KeyEdit, KeybindingsStore};
 use burrow_core::keys::{Chord, KeyOverrides, binding_label};
 use burrow_tauri::menu::{KeyRefusal, menu_accelerator};
+use serde::Deserialize;
 
 use super::{defaults, title};
 use crate::error::{AppError, AppResult};
@@ -34,6 +35,29 @@ const RENAMED: &[(&str, &str)] = &[
     ("filter.focus", "filter:focus"),
     ("settings.open", "app:settings"),
 ];
+
+/// One change from the Shortcuts page, as `@burrow/ui`'s `ShortcutEdit` sends it. `taken_from` only says the
+/// owner agreed to take the key from the commands holding it; which commands those are is read here.
+#[derive(Debug, Deserialize)]
+#[serde(
+    tag = "action",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ShortcutEdit {
+    Set {
+        command: String,
+        binding: String,
+        taken_from: Vec<String>,
+    },
+    Clear {
+        command: String,
+    },
+    Reset {
+        command: String,
+        taken_from: Vec<String>,
+    },
+}
 
 /// The owner's shortcuts, on disk and in memory.
 pub struct Keybindings {
@@ -134,8 +158,30 @@ impl Keybindings {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// Applies one change from the Shortcuts page in one save.
+    pub fn edit(&self, edit: &ShortcutEdit) -> AppResult<()> {
+        match edit {
+            ShortcutEdit::Set {
+                command,
+                binding,
+                taken_from,
+            } if taken_from.is_empty() => self.set(command, Some(binding)),
+            ShortcutEdit::Set {
+                command, binding, ..
+            } => self.reassign(command, binding),
+            ShortcutEdit::Clear { command } => self.set(command, None),
+            ShortcutEdit::Reset {
+                command,
+                taken_from,
+            } => match defaults().of(command) {
+                Some(default) if !taken_from.is_empty() => self.reassign(command, default),
+                _ => self.reset(command),
+            },
+        }
+    }
+
     /// Gives `id` its own shortcut (None: no shortcut); refuses one another command already uses.
-    pub fn set(&self, id: &str, binding: Option<&str>) -> AppResult<()> {
+    fn set(&self, id: &str, binding: Option<&str>) -> AppResult<()> {
         known(id)?;
         let _editing = self.lock();
         let edit = match binding {
@@ -156,7 +202,7 @@ impl Keybindings {
     }
 
     /// Takes `binding` from the command that holds it and gives it to `id`, in one save.
-    pub fn reassign(&self, id: &str, binding: &str) -> AppResult<()> {
+    fn reassign(&self, id: &str, binding: &str) -> AppResult<()> {
         known(id)?;
         let _editing = self.lock();
         let stored = ensure_valid(binding)?;
@@ -165,7 +211,7 @@ impl Keybindings {
     }
 
     /// Back to the default shortcut; refuses when another command now uses it.
-    pub fn reset(&self, id: &str) -> AppResult<()> {
+    fn reset(&self, id: &str) -> AppResult<()> {
         known(id)?;
         let _editing = self.lock();
         if let Some(default) = defaults().of(id) {

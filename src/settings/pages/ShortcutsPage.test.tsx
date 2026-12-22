@@ -35,9 +35,7 @@ describe("ShortcutsPage", () => {
     vi.clearAllMocks();
     mocked.listCommands.mockResolvedValue(COMMAND_LIST);
     mocked.keybindingCheck.mockResolvedValue(undefined);
-    mocked.keybindingSet.mockResolvedValue(undefined);
-    mocked.keybindingReassign.mockResolvedValue(undefined);
-    mocked.keybindingReset.mockResolvedValue(undefined);
+    mocked.keybindingEdit.mockResolvedValue(undefined);
     mocked.menuKeysPause.mockResolvedValue(undefined);
   });
 
@@ -194,7 +192,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.keyboard(keys);
 
-      await waitFor(() => expect(mocked.keybindingSet).toHaveBeenCalledWith("go:today", binding));
+      await waitFor(() => expect(mocked.keybindingEdit).toHaveBeenCalledWith({ action: "set", command: "go:today", binding, takenFrom: [] }));
       expect(mocked.keybindingCheck).toHaveBeenCalledWith("go:today", binding);
     });
 
@@ -204,7 +202,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.keyboard("{Meta>}");
 
-      expect(mocked.keybindingSet).not.toHaveBeenCalled();
+      expect(mocked.keybindingEdit).not.toHaveBeenCalled();
       expect(screen.getByRole("button", { name: "Press the new shortcut for Go to Today" })).toBeTruthy();
     });
 
@@ -214,7 +212,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.keyboard(key);
 
-      await waitFor(() => expect(mocked.keybindingSet).toHaveBeenCalledWith("go:today", null));
+      await waitFor(() => expect(mocked.keybindingEdit).toHaveBeenCalledWith({ action: "clear", command: "go:today" }));
     });
 
     it("cancels on Escape without changing anything", async () => {
@@ -223,7 +221,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.keyboard("{Escape}");
 
-      expect(mocked.keybindingSet).not.toHaveBeenCalled();
+      expect(mocked.keybindingEdit).not.toHaveBeenCalled();
       expect(recorder("Go to Today")).toBeTruthy();
     });
 
@@ -235,12 +233,11 @@ describe("ShortcutsPage", () => {
       await userEvent.keyboard("{Meta>}k{/Meta}");
 
       expect((await screen.findByRole("alert")).textContent).toBe("Shortcut needs a modifier");
-      expect(mocked.keybindingSet).not.toHaveBeenCalled();
-      expect(mocked.keybindingReassign).not.toHaveBeenCalled();
+      expect(mocked.keybindingEdit).not.toHaveBeenCalled();
     });
 
     it("shows the error as a toast when saving is rejected", async () => {
-      mocked.keybindingSet.mockRejectedValue({ kind: "io", message: "Keybindings file is read-only", code: null });
+      mocked.keybindingEdit.mockRejectedValue({ kind: "io", message: "Keybindings file is read-only", code: null });
       renderPage();
       await startRecording("Go to Today");
 
@@ -263,8 +260,7 @@ describe("ShortcutsPage", () => {
 
       expect(within(dialog).getByText(/Command Palette has this shortcut/)).toBeTruthy();
       expect(mocked.keybindingCheck).toHaveBeenCalledWith("go:today", "Mod+K");
-      expect(mocked.keybindingSet).not.toHaveBeenCalled();
-      expect(mocked.keybindingReassign).not.toHaveBeenCalled();
+      expect(mocked.keybindingEdit).not.toHaveBeenCalled();
     });
 
     it("moves the shortcut to the command when Reassign is chosen", async () => {
@@ -272,8 +268,9 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(within(dialog).getByRole("button", { name: "Reassign" }));
 
-      await waitFor(() => expect(mocked.keybindingReassign).toHaveBeenCalledWith("go:today", "Mod+K"));
-      expect(mocked.keybindingSet).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(mocked.keybindingEdit).toHaveBeenCalledWith({ action: "set", command: "go:today", binding: "Mod+K", takenFrom: ["palette:open"] }),
+      );
     });
 
     it("changes nothing when Cancel is chosen", async () => {
@@ -282,8 +279,7 @@ describe("ShortcutsPage", () => {
       await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
       expect(screen.queryByRole("alertdialog")).toBeNull();
-      expect(mocked.keybindingReassign).not.toHaveBeenCalled();
-      expect(mocked.keybindingSet).not.toHaveBeenCalled();
+      expect(mocked.keybindingEdit).not.toHaveBeenCalled();
     });
 
     it("changes nothing when Escape is pressed", async () => {
@@ -292,12 +288,11 @@ describe("ShortcutsPage", () => {
       await userEvent.keyboard("{Escape}");
 
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-      expect(mocked.keybindingReassign).not.toHaveBeenCalled();
-      expect(mocked.keybindingSet).not.toHaveBeenCalled();
+      expect(mocked.keybindingEdit).not.toHaveBeenCalled();
     });
 
     it("shows the error as a toast when the reassignment is rejected", async () => {
-      mocked.keybindingReassign.mockRejectedValue({ kind: "io", message: "Keybindings file is read-only", code: null });
+      mocked.keybindingEdit.mockRejectedValue({ kind: "io", message: "Keybindings file is read-only", code: null });
       const dialog = await recordTaken();
 
       await userEvent.click(within(dialog).getByRole("button", { name: "Reassign" }));
@@ -331,13 +326,12 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Reset Go to Today" }));
 
-      await waitFor(() => expect(mocked.keybindingReset).toHaveBeenCalledWith("go:today"));
-      expect(mocked.keybindingSet).not.toHaveBeenCalled();
+      await waitFor(() => expect(mocked.keybindingEdit).toHaveBeenCalledWith({ action: "reset", command: "go:today", takenFrom: [] }));
     });
 
     it("shows the error as a toast when the reset is rejected", async () => {
       mocked.listCommands.mockResolvedValue([changed]);
-      mocked.keybindingReset.mockRejectedValue({ kind: "io", message: "Keybindings file is read-only", code: null });
+      mocked.keybindingEdit.mockRejectedValue({ kind: "io", message: "Keybindings file is read-only", code: null });
       renderPage();
 
       await userEvent.click(await screen.findByRole("button", { name: "Reset Go to Today" }));
@@ -360,7 +354,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Remove shortcut for Go to Today" }));
 
-      await waitFor(() => expect(mocked.keybindingSet).toHaveBeenCalledWith("go:today", null));
+      await waitFor(() => expect(mocked.keybindingEdit).toHaveBeenCalledWith({ action: "clear", command: "go:today" }));
     });
   });
 });

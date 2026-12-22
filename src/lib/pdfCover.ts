@@ -20,13 +20,13 @@ function holesOf(element: Element): Hole[] {
 /** The elements cut out of the preview. */
 const cutOut = (covers: readonly Overlay[]) => covers.flatMap((c) => (c.kind !== "sheet" && c.element ? [c.element] : []));
 
-/** What the open overlays ask of the native PDF preview (ADR 0057): a sheet hides it, a popover or a float is cut
- *  out of it, and while a popover (a menu) is open, clicks on the preview go to the page, so they close it. */
+/** What the open overlays ask of the native PDF preview (ADR 0057): a sheet hides it, any other overlay is cut out
+ *  of it, and while a menu or popover is open, clicks on the preview go to the page, so they close it. */
 export function coversOf(covers: readonly Overlay[]): Covers {
   return {
     hidden: covers.some((c) => c.kind === "sheet"),
     holes: cutOut(covers).flatMap(holesOf),
-    clickThrough: covers.some((c) => c.kind === "popover"),
+    clickThrough: covers.some((c) => c.kind === "menu" || c.kind === "popover"),
   };
 }
 

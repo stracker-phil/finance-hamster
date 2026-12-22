@@ -31,6 +31,9 @@ function setSystemDark(value: boolean) {
 describe("useLook", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    delete root.dataset.scheme;
+    delete root.dataset.accent;
     systemDark = false;
     listeners = new Set();
     window.matchMedia = (() => ({
@@ -44,6 +47,7 @@ describe("useLook", () => {
 
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
+    localStorage.clear();
     delete root.dataset.scheme;
     delete root.dataset.accent;
   });
@@ -56,6 +60,16 @@ describe("useLook", () => {
 
       await waitFor(() => expect(root.dataset.accent).toBe("blue"));
       expect(root.dataset.scheme).toBe(appearance);
+    });
+
+    it("shows the remembered look while the settings are still loading", async () => {
+      localStorage.setItem("burrow.appearance", JSON.stringify({ scheme: { light: "dark", dark: "dark" }, accent: "blue" }));
+      mocked.getSettings.mockReturnValue(new Promise(() => {}));
+
+      renderWithQuery(<Probe />);
+
+      await waitFor(() => expect(root.dataset.scheme).toBe("dark"));
+      expect(root.dataset.accent).toBe("blue");
     });
 
     it("follows macOS dark mode while the appearance is Automatic", async () => {

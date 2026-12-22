@@ -3,7 +3,7 @@
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::CommandInfo;
-use super::keys::{Keybindings, keybindings};
+use super::keys::{Keybindings, ShortcutEdit, keybindings};
 use crate::error::{AppError, AppResult};
 use crate::usage::Via;
 
@@ -32,14 +32,10 @@ async fn edit_keys(
     Ok(())
 }
 
-/// Gives a command its own shortcut (null: none); the menu bar and every window follow.
+/// Applies one change from Settings → Shortcuts; the menu bar and every window follow.
 #[tauri::command]
-pub async fn keybinding_set(
-    app: AppHandle,
-    id: String,
-    accelerator: Option<String>,
-) -> AppResult<()> {
-    edit_keys(app, move |keys| keys.set(&id, accelerator.as_deref())).await
+pub async fn keybinding_edit(app: AppHandle, edit: ShortcutEdit) -> AppResult<()> {
+    edit_keys(app, move |keys| keys.edit(&edit)).await
 }
 
 /// Refuses a shortcut the command can never have (no ⌘, ⌃ or ⌥; not on a menu item).
@@ -54,18 +50,6 @@ pub async fn menu_keys_pause(app: AppHandle, paused: bool) -> AppResult<()> {
     tauri::async_runtime::spawn_blocking(move || crate::menu::pause_keys(&app, paused))
         .await
         .map_err(|e| AppError::Internal(e.to_string()))
-}
-
-/// Moves a shortcut from the command holding it to this one.
-#[tauri::command]
-pub async fn keybinding_reassign(app: AppHandle, id: String, accelerator: String) -> AppResult<()> {
-    edit_keys(app, move |keys| keys.reassign(&id, &accelerator)).await
-}
-
-/// Back to the command's default shortcut.
-#[tauri::command]
-pub async fn keybinding_reset(app: AppHandle, id: String) -> AppResult<()> {
-    edit_keys(app, move |keys| keys.reset(&id)).await
 }
 
 /// Help → Show Data Folder: the folder holding the database, the journal and every PDF, in Finder.
