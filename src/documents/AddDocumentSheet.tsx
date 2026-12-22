@@ -1,8 +1,7 @@
-import { PopUpButton, SegmentedControl } from "@burrow/ui";
+import { PopUpButton, SegmentedControl, Modal } from "@burrow/ui";
 import { useId, useState } from "react";
 import { Check, FileText, TriangleAlert } from "lucide-react";
 import { api, toAppError, type AddPreview, type LineChoice } from "../api";
-import { Modal } from "../components/Modal";
 import { useStore, type AddKind } from "../state/store";
 import { useT } from "../i18n";
 import { AddOtherFields, AddPayslipFields } from "../payslips/AddPayslipFields";

@@ -1,9 +1,8 @@
 import { useId, useState, type FormEvent } from "react";
 import { api, toAppError, type Interval, type PlanForm, type ReviewLine } from "../api";
-import { Modal } from "../components/Modal";
 import { undoToast } from "../lib/undoToast";
 import { usePlanEnds, useSubscriptions } from "../queries/subscriptions";
-import { SegmentedControl } from "@burrow/ui";
+import { SegmentedControl, Modal } from "@burrow/ui";
 import { segmentsOf } from "../lib/segments";
 import { useStore } from "../state/store";
 import { SourceLine } from "./SourceLine";

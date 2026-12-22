@@ -1,3 +1,4 @@
+import { Modal } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,7 +9,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { DOCUMENT_LINES_KEY } from "../queries/documents";
-import { Modal } from "../components/Modal";
 import { createQueryClient } from "../queries/queryClient";
 import { lineChoice } from "../test/documents";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";

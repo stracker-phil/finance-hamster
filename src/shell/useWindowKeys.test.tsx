@@ -1,13 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { openMenu } from "@burrow/ui";
+import { openMenu, Modal } from "@burrow/ui";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { MenuHost } from "../components/MenuHost";
-import { Modal } from "../components/Modal";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { renderWithQuery } from "../test/renderWithQuery";

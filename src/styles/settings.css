@@ -41,7 +41,7 @@
 .settings-recorder { height: 26px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .settings__empty { padding: 0 0 14px; }
 .settings-about { margin-bottom: 14px; }
-.settings-accent__swatch[aria-checked="true"] { outline-color: var(--text-muted); }
+.accent-swatches__swatch[aria-checked="true"] { outline-color: var(--text-muted); }
 .settings-value { min-width: auto; overflow: visible; text-overflow: clip; white-space: inherit; font-size: 13px; color: var(--text-tertiary); display: inline-flex; align-items: center; gap: 6px; user-select: none; -webkit-user-select: none; }
 .settings-value--ok svg { color: var(--positive); }
 .settings-status { font-size: 13px; font-variant-numeric: tabular-nums; }

@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { api, toAppError, type VendorChange, type VendorView } from "../../api";
-import { Group, matching, PopUpButton, Row, SettingsFilter } from "@burrow/ui";
-import { Modal } from "../../components/Modal";
+import { Group, matching, PopUpButton, Row, SettingsFilter, Modal } from "@burrow/ui";
 import { t, useT } from "../../i18n";
 import { useVendors } from "../../queries/documents";
 import { undoToast } from "../../lib/undoToast";

@@ -166,16 +166,16 @@ One host per window (Burrow's `TooltipHost`): it moves every `title` to `data-to
 binding.
 
 ## Overlays inside a window
-Burrow's overlays: `Modal`, `confirm`, `Toasts` and `ErrorBoundary` through Hamster's wrappers in
-`src/components/` that pass the texts (ADR 0121); `TooltipHost` and `Popover`, which have no texts of their own, directly. Toasts bottom right, newest on top, self-dismissing (success 2.5s,
+Burrow's overlays: `confirm`, `Toasts` and `ErrorBoundary` through Hamster's wrappers in
+`src/components/` that pass the texts (ADR 0121); `Modal`, `TooltipHost` and `Popover`, which have no texts of their own, directly. Toasts bottom right, newest on top, self-dismissing (success 2.5s,
 info 4s, error 8s, with an action such as Undo 10s; the time runs only while the window shows; the same plain
 message again counts up, ×3); a dismissed toast keeps its slot while the pointer is over the stack, and the stack closes up,
 gliding, once it leaves. Errors read "Something went wrong" with Details, which open above the message line. Every saved change that can be undone says what changed,
 with Undo; a field error waits under its field with the text kept as typed, and only an error for something
 the form doesn't show becomes a toast (`useFieldSave`, ADR 0063). Sheets over `--scrim` (Import, Add document, Edit/New
 subscription, Change Plan, confirms) take Esc first, trap Tab and return focus. A click beside a sheet
-does nothing (only the palette closes on it): the `Modal` and `confirm` wrappers pass Burrow's
-`dismissOnScrim={false}`, and the scrim over the toolbar still drags the window. A sheet
+does nothing (only the palette closes on it; Burrow's sheets default to it), and the scrim over the toolbar still
+drags the window. A sheet
 grows to the window's height; a long one keeps its head and buttons and scrolls only its body. A sheet opened
 from a bank line shows that line at its top. Review never decides on one click: A, S, I or a click picks, the
 confirm button (or Return) beside one sentence of what will happen decides, and Undo follows. Anything that loses the

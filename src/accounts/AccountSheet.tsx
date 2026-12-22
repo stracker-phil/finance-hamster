@@ -1,6 +1,6 @@
+import { Modal } from "@burrow/ui";
 import { useId } from "react";
 import type { Account } from "../api";
-import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
 import { undoToast } from "../lib/undoToast";
 import { AccountForm } from "./AccountForm";

@@ -1,9 +1,8 @@
 import { useId, useState } from "react";
 import { api, toAppError } from "../api";
-import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
 import { useOneAtATime } from "../lib/oneAtATime";
-import { toast } from "@burrow/ui";
+import { toast, Modal } from "@burrow/ui";
 
 /** Excludes a document with a reason: it leaves every total and list and shows only in its year's Archive. */
 export function ExcludeSheet({ documentId, title, onClose }: { documentId: string; title: string; onClose: () => void }) {

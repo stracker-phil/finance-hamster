@@ -1,9 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { api, toAppError, type BundleContents, type BundleParts } from "../api";
-import { Modal } from "../components/Modal";
 import { showError } from "../lib/undoToast";
 import { useT } from "../i18n";
-import { toast } from "@burrow/ui";
+import { toast, Modal } from "@burrow/ui";
 
 /** Export Tax Year: the German report, optionally followed by the receipts with the L16, the other documents set
  *  for the year and the year's notes; Other documents and Notes are offered only when the year has some. */

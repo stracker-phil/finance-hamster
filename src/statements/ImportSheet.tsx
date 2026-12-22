@@ -1,11 +1,10 @@
 import { useId, useState } from "react";
 import { Check, FileText, TriangleAlert } from "lucide-react";
 import { api, type ImportPreview } from "../api";
-import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
 import { useStore } from "../state/store";
 import { showError } from "../lib/undoToast";
-import { toast } from "@burrow/ui";
+import { toast, Modal } from "@burrow/ui";
 
 function CheckRow({ ok, title, detail, mono }: { ok: boolean; title: string; detail: string; mono?: boolean }) {
   return (

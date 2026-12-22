@@ -1,7 +1,6 @@
-import { PopUpButton, SegmentedControl } from "@burrow/ui";
+import { PopUpButton, SegmentedControl, Modal } from "@burrow/ui";
 import { useId, useState, type FormEvent } from "react";
 import { api, toAppError, type Interval, type Reminder, type ReviewLine, type SubscriptionForm } from "../api";
-import { Modal } from "../components/Modal";
 import { undoToast } from "../lib/undoToast";
 import { useMatchCount, useSubscriptions } from "../queries/subscriptions";
 import { segmentsOf } from "../lib/segments";

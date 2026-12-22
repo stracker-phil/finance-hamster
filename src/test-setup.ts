@@ -1,51 +1,16 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach, vi } from "vitest";
+import { afterEach } from "vitest";
 import { cleanup, configure } from "@testing-library/react";
-import {
-  closeMenu, resetConfirm, resetFocusFallback, resetOverlays, resetPageCommands, resetPrompt, resetToasts,
-} from "@burrow/ui";
+import { installDomStubs, resetWindowState } from "@burrow/ui/testing";
 import { setLanguage } from "./i18n";
 
 configure({ asyncUtilTimeout: 3000 });
 
+installDomStubs();
+
 afterEach(() => {
   cleanup();
   setLanguage("en");
+  resetWindowState();
+  localStorage.clear();
 });
-
-// @burrow/ui keeps the open menu, toasts, questions and overlays as its own window state.
-afterEach(() => {
-  closeMenu();
-  resetToasts();
-  resetConfirm();
-  resetPrompt();
-  resetOverlays();
-  resetPageCommands();
-  resetFocusFallback();
-});
-
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
-
-window.matchMedia ??= ((query: string) => ({
-  matches: false,
-  media: query,
-  onchange: null,
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  addListener: () => {},
-  removeListener: () => {},
-  dispatchEvent: () => false,
-})) as typeof window.matchMedia;
-
-Object.defineProperty(navigator, "clipboard", {
-  configurable: true,
-  value: { writeText: vi.fn().mockResolvedValue(undefined) },
-});
-
-// The app runs on macOS only: `Mod` is ⌘.
-Object.defineProperty(navigator, "platform", { configurable: true, value: "MacIntel" });

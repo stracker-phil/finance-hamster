@@ -1,6 +1,6 @@
+import { Modal } from "@burrow/ui";
 import { useEffect, useId, useState } from "react";
 import { api, toAppError, type CloseCheck } from "../api";
-import { Modal } from "../components/Modal";
 import { showError, undoToast } from "../lib/undoToast";
 import { useT } from "../i18n";
 

@@ -1,10 +1,9 @@
 import { useId, useState, type FormEvent } from "react";
 import { ChevronsUpDown, UserRound } from "lucide-react";
 import { api, toAppError, type Profile } from "../api";
-import { Modal } from "../components/Modal";
 import { useT } from "../i18n";
 import { useProfiles } from "../queries/profiles";
-import { openMenu } from "@burrow/ui";
+import { openMenu, Modal } from "@burrow/ui";
 import { showError } from "../lib/undoToast";
 
 type NameSheet = { kind: "new" } | { kind: "rename"; profile: Profile };

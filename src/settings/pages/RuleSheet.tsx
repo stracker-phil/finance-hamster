@@ -1,7 +1,6 @@
-import { PopUpButton, SegmentedControl } from "@burrow/ui";
+import { PopUpButton, SegmentedControl, Modal } from "@burrow/ui";
 import { useId, useState, type FormEvent } from "react";
 import { api, toAppError, type ItemOption, type RuleForm, type RuleView } from "../../api";
-import { Modal } from "../../components/Modal";
 import { t, useT } from "../../i18n";
 import { useAccounts } from "../../queries/accounts";
 import { useRulePreview } from "../../queries/lineRules";

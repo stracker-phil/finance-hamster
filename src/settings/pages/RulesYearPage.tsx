@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from "react";
-import { Group, Row, useDraft } from "@burrow/ui";
+import { Group, Row, useDraft, Modal } from "@burrow/ui";
 import { api, type JsonPreview, type RulesField } from "../../api";
-import { Modal } from "../../components/Modal";
 import { useT } from "../../i18n";
 import { commitField } from "../../lib/fieldSave";
 import { showError, undoToast } from "../../lib/undoToast";

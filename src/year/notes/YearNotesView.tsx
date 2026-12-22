@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useAutosave } from "@burrow/ui";
 import { api } from "../../api";
 import { PdfPreview } from "../../components/PdfPreview";
@@ -31,7 +31,6 @@ function useNotesSave(year: number, saved: string) {
     },
     onError: showError,
   });
-  useEffect(() => () => void flush(), [flush]);
   return { change, flush: () => void flush(), outside: saved === sent.current ? undefined : saved };
 }
 

@@ -38,8 +38,8 @@ export function AccountPage({ accountId, statementId, lineId, edit }: { accountI
     if (!row) return;
     shown.current = lineId;
     row.scrollIntoView?.({ block: "center" });
-    row.classList.add("flash");
-    row.addEventListener("animationend", () => row.classList.remove("flash"), { once: true });
+    row.setAttribute("data-flash", "");
+    row.addEventListener("animationend", () => row.removeAttribute("data-flash"), { once: true });
     const line = edit ? data.groups.flatMap((g) => g.lines).find((l) => l.id === lineId) : undefined;
     if (line) setChanging(line);
   }, [data, lineId, edit]);

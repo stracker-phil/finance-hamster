@@ -118,6 +118,18 @@ describe("YearNotesView", () => {
       expect(mocked.yearNotesSave).toHaveBeenCalledWith(2026, "Quick thought");
     });
 
+    it("saves a waiting draft when the view closes within the pause", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { unmount } = renderWithQuery(<YearNotesView year={2026} />);
+      await userEvent.click(await editor());
+      await userEvent.type(await editor(), "Unsaved thought");
+      expect(mocked.yearNotesSave).not.toHaveBeenCalled();
+
+      unmount();
+
+      await vi.waitFor(() => expect(mocked.yearNotesSave).toHaveBeenCalledWith(2026, "Unsaved thought"));
+    });
+
     it("saves nothing when the text is unchanged on blur", async () => {
       mocked.yearNotes.mockResolvedValue({ text: "Same", closed: false, archived: false });
       renderWithQuery(

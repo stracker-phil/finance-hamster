@@ -217,18 +217,18 @@ describe("AccountPage", () => {
 
       const row = await screen.findByRole("button", { name: "Change Example Cinema" });
       await waitFor(() => expect(scrolled).toEqual([{ element: row, options: { block: "center" } }]));
-      expect(row.classList.contains("flash")).toBe(true);
-      expect(screen.getByRole("button", { name: "Change Example Market" }).classList.contains("flash")).toBe(false);
+      expect(row.hasAttribute("data-flash")).toBe(true);
+      expect(screen.getByRole("button", { name: "Change Example Market" }).hasAttribute("data-flash")).toBe(false);
     });
 
     it("stops flashing when the animation ends", async () => {
       render(<AccountPage accountId="acc-1" lineId="line-2" />);
       const row = await screen.findByRole("button", { name: "Change Example Cinema" });
-      await waitFor(() => expect(row.classList.contains("flash")).toBe(true));
+      await waitFor(() => expect(row.hasAttribute("data-flash")).toBe(true));
 
       fireEvent.animationEnd(row);
 
-      expect(row.classList.contains("flash")).toBe(false);
+      expect(row.hasAttribute("data-flash")).toBe(false);
     });
 
     it("opens the change sheet for that line when asked to edit it", async () => {
@@ -251,7 +251,7 @@ describe("AccountPage", () => {
 
       const row = await screen.findByRole("button", { name: "Change Example Cinema" });
       expect(scrolled).toEqual([]);
-      expect(row.classList.contains("flash")).toBe(false);
+      expect(row.hasAttribute("data-flash")).toBe(false);
     });
 
     it("flashes and scrolls nothing when the line is not among the lines", async () => {

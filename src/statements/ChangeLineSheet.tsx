@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import type { Action, LineView } from "../api";
-import { Modal } from "../components/Modal";
-import { PopUpButton, SegmentedControl } from "@burrow/ui";
+import { PopUpButton, SegmentedControl, Modal } from "@burrow/ui";
 import { useT } from "../i18n";
 import { FieldError } from "../lib/fieldSave";
 import { undoToast } from "../lib/undoToast";

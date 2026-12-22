@@ -1,3 +1,4 @@
+import { Modal } from "@burrow/ui";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { MenuHost } from "../components/MenuHost";
-import { Modal } from "../components/Modal";
 import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { addPreview } from "../test/documents";

@@ -15,10 +15,10 @@ German window, and nothing fails: the default fills the gap.
 
 - Every Burrow component that has texts of its own gets them from `useT()` in exactly one Hamster file, and
   every other file imports that file, never the Burrow component.
-- The overlays used across the app have a wrapper in `src/components/`: `Modal`, `ConfirmSheet` (with
-  `confirm` and `ConfirmHost`), `Toasts`, `ErrorBoundary`, `MenuHost`. The wrappers also hold Hamster's
-  variations: a sheet and a confirm stay open on a press beside them (`dismissOnScrim={false}`), a crash is
-  logged. `Modal` has no texts and is wrapped for that variation alone.
+- The overlays used across the app have a wrapper in `src/components/`: `ConfirmSheet` (with `confirm` and
+  `ConfirmHost`), `Toasts`, `ErrorBoundary`, `MenuHost`. The wrappers also hold Hamster's variations: a crash
+  is logged. `Modal` has no texts and is used directly; since Burrow 0.14 a sheet stays open on a press beside
+  it by default, the variation Hamster's `Modal` wrapper existed for.
 - A component used in one place is wrapped by the Hamster file that places it, passing `texts` there:
   `Palette` in `palette/CommandPalette.tsx`, `SettingsWindow` in `windows/settings/SettingsApp.tsx`, and the
   Settings kit's default pages and rows with texts (`AboutPage`, `DataFolderRow`, `LogFolderRow`,

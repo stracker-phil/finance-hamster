@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { openMenu } from "@burrow/ui";
+import { openMenu, Modal } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -9,7 +9,6 @@ import { api } from "../api";
 import { setLanguage } from "../i18n";
 import { PdfCoversProbe } from "../test/PdfCoversProbe";
 import { MenuHost } from "./MenuHost";
-import { Modal } from "./Modal";
 
 const mocked = vi.mocked(api, true);
 

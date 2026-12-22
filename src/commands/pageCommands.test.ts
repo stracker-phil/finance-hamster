@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openMenu, runPageCommand, runVia, setUsageRecorder, shownToasts, type UsageEvent } from "@burrow/ui";
+import { openMenu, runPageCommand, runVia, setUsageRecorder, shownToasts, type UsageEvent, Modal } from "@burrow/ui";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { createElement, Fragment, type ReactNode } from "react";
 
@@ -7,7 +7,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { MenuHost } from "../components/MenuHost";
-import { Modal } from "../components/Modal";
 import { queryClient } from "../queries/queryClient";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
