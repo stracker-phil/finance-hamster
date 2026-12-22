@@ -91,6 +91,9 @@ before the filter field, so the field and + New keep their place on every page.
 - Controls keep their size: state shows by color and outline, never an added icon or text; buttons that only
   sometimes apply keep their slot, invisible.
 - Hovering never moves anything: hover changes color only, never layout, scroll position or order.
+- Push buttons show no hover. The default action is the only filled button (`.btn--primary`); a destructive
+  one is red text on the plain bezel (`.btn--danger`), in sheets too, at the regular height. Quiet and icon
+  buttons keep their hover tint.
 - Nothing jumps, things move: fade in (CSS), glide (Burrow's `useListGlide`, which moves the toast stack inside
   Burrow's `Toasts`; no Hamster list re-sorts while open, so none glides). Hamster's variation: a disclosure (Ended
   subscriptions, hidden categories, a Kennzahl's "+ Add" row, a document's More and History) opens at once and

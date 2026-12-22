@@ -130,7 +130,7 @@ export function RuleSheet({ rule, items, onClose }: { rule?: RuleView; items: It
         {error("form")}
         <div className="actions">
           {rule && !rule.builtin && (
-            <button type="button" className="btn btn--danger-text rule-form__delete" disabled={busy} onClick={() => void remove()}>
+            <button type="button" className="btn btn--danger rule-form__delete" disabled={busy} onClick={() => void remove()}>
               {s.deleteButton}
             </button>
           )}

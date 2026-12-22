@@ -91,7 +91,7 @@ function VendorSheet({ vendor, others, items, onClose }: VendorSheetProps) {
         </div>
         <div className="actions">
           {vendor.unused && (
-            <button type="button" className="btn btn--danger-text rule-form__delete" onClick={() => run({ kind: "delete" })}>
+            <button type="button" className="btn btn--danger rule-form__delete" onClick={() => run({ kind: "delete" })}>
               {common.delete}
             </button>
           )}

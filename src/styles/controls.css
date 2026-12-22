@@ -4,12 +4,10 @@
   border-radius: 8px; border: 1px solid var(--border-strong); background: var(--control); box-shadow: none;
   color: var(--text-secondary); gap: 6px; flex: none;
 }
-.btn:hover { background: var(--fill-subtle); }
 .btn--small { height: 28px; padding: 0 10px; }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); font-weight: 600; }
-.btn--primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
-.btn--danger { background: var(--danger); border-color: var(--danger); color: var(--text-on-accent); font-weight: 600; }
-.btn--danger:hover { background: color-mix(in srgb, var(--danger) 88%, var(--text)); }
+/* Push buttons show no hover (docs/ux.md); a destructive one is red text on the plain bezel. */
+.btn--danger { color: var(--danger-text); }
 
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: transparent; color: var(--text-tertiary); }
 .icon-btn:hover:not(:disabled) { background: var(--fill-hover); color: var(--text); }

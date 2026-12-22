@@ -35,7 +35,7 @@ export function ArchivePage({ year }: { year: number }) {
           <button className="btn btn--small" onClick={() => void runStep(doc.id, { kind: "restore" })}>
             {text.restore}
           </button>
-          <button className="btn btn--small btn--danger-text" disabled={!doc.deletable} onClick={() => setDeleting(doc)}>
+          <button className="btn btn--small btn--danger" disabled={!doc.deletable} onClick={() => setDeleting(doc)}>
             {text.delete}
           </button>
         </div>
