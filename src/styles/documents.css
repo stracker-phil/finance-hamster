@@ -136,7 +136,6 @@
 .detail__title { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
 .detail__actions { display: flex; gap: 16px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; }
 .detail__history { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; }
-.detail__history summary { margin-bottom: 10px; font-weight: 600; cursor: default; }
 .detail__facts { margin: 0 0 16px; }
 .detail__fact { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--row-hairline); font-size: 13px; }
 .detail__fact dt { color: var(--text-secondary); }

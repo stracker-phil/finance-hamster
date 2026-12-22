@@ -37,7 +37,6 @@
 .review__nav { display: flex; align-items: center; justify-content: space-between; margin: 14px 6px 0; }
 .review__keys { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 3px; }
 .review-done__tile { width: 44px; height: 44px; border-radius: 12px; background: var(--positive); color: var(--tile-text); display: flex; align-items: center; justify-content: center; }
-.review-done__actions { display: flex; gap: 8px; margin-top: 8px; }
 .state-chip--info { color: var(--pill-blue-text); background: var(--pill-blue-bg); }
 .line-row--muted .line-row__title, .line-row--muted .line-row__amount { color: var(--text-muted); }
 .line-row__note { font-size: 12px; color: var(--text-muted); white-space: nowrap; }

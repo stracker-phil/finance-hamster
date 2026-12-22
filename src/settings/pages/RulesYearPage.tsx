@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { Group, Row, useDraft, Modal } from "@burrow/ui";
+import { Disclosure, Group, Row, useDraft, Modal } from "@burrow/ui";
 import { api, type JsonPreview, type RulesField } from "../../api";
 import { useT } from "../../i18n";
 import { commitField } from "../../lib/fieldSave";
@@ -119,6 +119,7 @@ export function RulesYearPage({ id }: { id: string }) {
   const { data } = useRulesYear(year);
   const overview = useRulesOverview().data?.years.find((y) => y.year === year);
   const [editingJson, setEditingJson] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const text = useT().settings.taxRules;
   const useBuiltin = () => {
     api.rulesUseBuiltin(year).then(undoToast).catch(showError);
@@ -159,12 +160,13 @@ export function RulesYearPage({ id }: { id: string }) {
         </section>
       )}
       {data?.editable && (
-        <details className="rules-advanced">
-          <summary>{text.advanced}</summary>
-          <button type="button" className="btn btn--small" onClick={() => setEditingJson(true)}>
-            {text.editJson}
-          </button>
-        </details>
+        <div className="rules-advanced">
+          <Disclosure title={text.advanced} open={advancedOpen} onToggle={setAdvancedOpen}>
+            <button type="button" className="btn btn--small" onClick={() => setEditingJson(true)}>
+              {text.editJson}
+            </button>
+          </Disclosure>
+        </div>
       )}
       {editingJson && <JsonSheet year={year} onClose={() => setEditingJson(false)} />}
     </>

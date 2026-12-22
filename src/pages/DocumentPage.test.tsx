@@ -138,24 +138,26 @@ describe("DocumentPage", () => {
   });
 
   describe("history", () => {
-    const summary = () => screen.getByText("History", { selector: "summary" });
+    const toggle = () => screen.getByRole("button", { name: "History" });
 
     it("is folded away until its heading is clicked", async () => {
       mocked.documentView.mockResolvedValue(documentView());
       renderWithQuery(<DocumentPage documentId="doc-1" />);
       await screen.findByText("Every required fact is set");
 
-      expect(summary().closest("details")?.open).toBe(false);
-      await userEvent.click(summary());
+      expect(toggle().getAttribute("aria-expanded")).toBe("false");
+      expect(screen.queryByText("History lines are written once and never edited.")).toBeNull();
+      await userEvent.click(toggle());
 
-      expect(summary().closest("details")?.open).toBe(true);
+      expect(toggle().getAttribute("aria-expanded")).toBe("true");
+      expect(screen.getByText("History lines are written once and never edited.")).toBeTruthy();
     });
 
     it("lists the entries of the document with the write-once note", async () => {
       mocked.documentView.mockResolvedValue(documentView());
       mocked.documentHistory.mockResolvedValue([historyEntry({ text: "Finished", when: "13 Nov 2026, 15:00" }), historyEntry({ text: "Added", when: "12 Nov 2026, 09:10" })]);
       renderWithQuery(<DocumentPage documentId="doc-1" />);
-      await userEvent.click(await screen.findByText("History", { selector: "summary" }));
+      await userEvent.click(await screen.findByRole("button", { name: "History" }));
 
       const list = screen.getByRole("list", { name: "Changes" });
       const items = await within(list).findAllByRole("listitem");

@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +10,6 @@ import { AccountPage } from "../../pages/AccountPage";
 import { HOME } from "../../state/route";
 import { useStore } from "../../state/store";
 import { account } from "../../test/accounts";
-import { choose, popUpOptions, popUpValue, withMenus } from "../../test/popup";
 import { renderWithQuery as render } from "../../test/renderWithQuery";
 import { reviewQueue } from "../../test/review";
 import { accountLines, lineView, statementGroup } from "../../test/statements";
@@ -103,7 +103,7 @@ describe("LineFilterBar", () => {
       await openFilter();
 
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Operator", "<");
+      await choosePopUp("Operator", "<");
       await userEvent.type(screen.getByRole("textbox", { name: "Amount" }), "9");
 
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "amount", op: "below", value: "9" }] }));
@@ -115,9 +115,9 @@ describe("LineFilterBar", () => {
       await openFilter();
 
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "Date");
-      await choose(userEvent, "Operator", "in");
-      await choose(userEvent, "Choose a month", "January 2026");
+      await choosePopUp("Field", "Date");
+      await choosePopUp("Operator", "in");
+      await choosePopUp("Choose a month", "January 2026");
 
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "date", op: "inMonth", value: "2026-01" }] }));
     });
@@ -127,10 +127,10 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      await choose(userEvent, "Field", "Direction");
+      await choosePopUp("Field", "Direction");
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "direction", value: "incoming" }] }));
 
-      await choose(userEvent, "Direction", "Outgoing");
+      await choosePopUp("Direction", "Outgoing");
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "direction", value: "outgoing" }] }));
     });
 
@@ -139,9 +139,9 @@ describe("LineFilterBar", () => {
       renderList("acc-1");
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "ANV item");
+      await choosePopUp("Field", "ANV item");
 
-      await choose(userEvent, "ANV item", "Literature");
+      await choosePopUp("ANV item", "Literature");
 
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "anvItem", value: "literature" }] }));
     });
@@ -152,7 +152,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      await choose(userEvent, "Field", "ANV item");
+      await choosePopUp("Field", "ANV item");
 
       expect(popUpValue("ANV item")).toBe("All");
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "anvItem", value: "" }] }));
@@ -163,9 +163,9 @@ describe("LineFilterBar", () => {
       renderList("acc-1");
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "ANV item");
+      await choosePopUp("Field", "ANV item");
 
-      expect(await popUpOptions(userEvent, "ANV item")).toEqual(["All", "Literature"]);
+      expect(await popUpOptions("ANV item")).toEqual(["All", "Literature"]);
     });
 
     it("asks for the lines of the subscription chosen in a Belongs to subscription condition", async () => {
@@ -173,9 +173,9 @@ describe("LineFilterBar", () => {
       renderList("acc-1");
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "Belongs to subscription");
+      await choosePopUp("Field", "Belongs to subscription");
 
-      await choose(userEvent, "Belongs to subscription", "Example Streaming");
+      await choosePopUp("Belongs to subscription", "Example Streaming");
 
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field: "subscription", value: "sub-1" }] }));
     });
@@ -185,9 +185,9 @@ describe("LineFilterBar", () => {
       renderList("acc-1");
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "Belongs to subscription");
+      await choosePopUp("Field", "Belongs to subscription");
 
-      expect(await popUpOptions(userEvent, "Belongs to subscription")).toEqual(["Choose a subscription", "Example Streaming"]);
+      expect(await popUpOptions("Belongs to subscription")).toEqual(["Choose a subscription", "Example Streaming"]);
     });
 
     it.each([
@@ -198,7 +198,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      await choose(userEvent, "Field", name);
+      await choosePopUp("Field", name);
 
       await waitFor(() => expect(mocked.accountLines).toHaveBeenLastCalledWith("acc-1", "", { open: false, conditions: [{ field }] }));
       expect(screen.queryByRole("textbox")).toBeNull();
@@ -253,7 +253,7 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      expect(await popUpOptions(userEvent, "Field")).toEqual(["Account", "Amount", "Date", "Direction", "ANV item", "Belongs to subscription", "Has no receipt", "Is not ignored"]);
+      expect(await popUpOptions("Field")).toEqual(["Account", "Amount", "Date", "Direction", "ANV item", "Belongs to subscription", "Has no receipt", "Is not ignored"]);
     });
 
     it("leaves out the Account field on one account's list", async () => {
@@ -261,14 +261,14 @@ describe("LineFilterBar", () => {
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
 
-      expect(await popUpOptions(userEvent, "Field")).toEqual(["Amount", "Date", "Direction", "ANV item", "Belongs to subscription", "Has no receipt", "Is not ignored"]);
+      expect(await popUpOptions("Field")).toEqual(["Amount", "Date", "Direction", "ANV item", "Belongs to subscription", "Has no receipt", "Is not ignored"]);
     });
 
     it("asks for the lines of the accounts ticked in an Account condition", async () => {
       renderList(null);
       await openFilter();
       await userEvent.click(screen.getByRole("button", { name: "Add condition" }));
-      await choose(userEvent, "Field", "Account");
+      await choosePopUp("Field", "Account");
 
       await userEvent.click(await screen.findByRole("checkbox", { name: "Savings" }));
 

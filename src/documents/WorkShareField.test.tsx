@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { WorkShareField } from "./WorkShareField";
 
 const onSave = vi.fn();
@@ -37,7 +37,7 @@ describe("WorkShareField", () => {
       renderField(60);
       await userEvent.click(usualUse());
 
-      await choose(userEvent, "Work share", "80 %");
+      await choosePopUp("Work share", "80 %");
 
       expect(onSave).toHaveBeenCalledWith("80");
     });
@@ -46,7 +46,7 @@ describe("WorkShareField", () => {
       renderField(60);
       await userEvent.click(usualUse());
 
-      await choose(userEvent, "Work share", "60 %");
+      await choosePopUp("Work share", "60 %");
 
       expect(usualUse().checked).toBe(false);
       expect(sharePopUp()).not.toBeNull();
@@ -76,13 +76,13 @@ describe("WorkShareField", () => {
     it("run from 10 % to 100 % in steps of ten", async () => {
       renderField(80);
 
-      expect(await popUpOptions(userEvent, "Work share")).toEqual(["10 %", "20 %", "30 %", "40 %", "50 %", "60 %", "70 %", "80 %", "90 %", "100 %"]);
+      expect(await popUpOptions("Work share")).toEqual(["10 %", "20 %", "30 %", "40 %", "50 %", "60 %", "70 %", "80 %", "90 %", "100 %"]);
     });
 
     it("place a stored in-between share in order", async () => {
       renderField(75);
 
-      expect(await popUpOptions(userEvent, "Work share")).toEqual(["10 %", "20 %", "30 %", "40 %", "50 %", "60 %", "70 %", "75 %", "80 %", "90 %", "100 %"]);
+      expect(await popUpOptions("Work share")).toEqual(["10 %", "20 %", "30 %", "40 %", "50 %", "60 %", "70 %", "75 %", "80 %", "90 %", "100 %"]);
     });
   });
 

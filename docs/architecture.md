@@ -258,7 +258,7 @@ Frontend (`@burrow/ui`, `@burrow/ui/query`, `@burrow/ui/testing`, `@burrow/ui/st
 
 | Burrow module | Hamster's side |
 |---|---|
-| styles, theme | `styles/index.ts` (the `burrow` layer below Hamster's sheets), the palettes on `PALETTE_TOKENS`; `applyRememberedAppearance`, `useAppearance` (ADR 0026) |
+| styles, theme | `styles/index.ts` (the `burrow` layer below Hamster's sheets), the palettes on `PALETTE_TOKENS`; `applyRememberedAppearance`, `useLook` (ADR 0026) |
 | modal, toasts, error, menu host | the wrappers in `components/`: `ConfirmSheet` (`confirm`, `ConfirmHost`), `Toasts`, `ErrorBoundary`, `MenuHost` (ADR 0121) |
 | palette, rank | `palette/CommandPalette.tsx` on `Palette` and `ranked` (ADR 0121) |
 | settings kit | `windows/settings/SettingsApp.tsx` on `SettingsWindow`; the pages in `settings/pages/` on its blocks, fields and default pages, each passing `useT()` texts (ADR 0121) |
@@ -267,12 +267,21 @@ Frontend (`@burrow/ui`, `@burrow/ui/query`, `@burrow/ui/testing`, `@burrow/ui/st
 | commands, keys | `commands/pageCommands.ts`, `commands/pageKeys.ts`, `shell/useWindowKeys.ts` (page commands, `installPageKeys`, `keyVerdict`, `chordLabel`) |
 | launch | `state/useAppEvents.ts` (`useLaunchEvents`) |
 | query | `queries/queryClient.ts` (`createQueryClient`), `queries/useEvents.ts` (`invalidateEvent`, `catchUpOnShow`; ADR 0014) |
+| views, disclosure | `pages/EmptyPage.tsx` on `EmptyState`; the document history and Settings → Tax Rules → Advanced on `Disclosure` |
+| error reader | `api/index.ts` `toAppError` from `createErrorReader`; `AppError` is Burrow's over `ErrorKind` (`api/types.ts`) |
+| look | `queries/useLook.ts` feeds Burrow's `useLook` from the settings query and sets the language |
+| testing | `@burrow/ui/testing` in the tests: `installDomStubs`, `resetWindowState`, the pop-up helpers, the style and contrast checks |
 | testing | `test/apiMock.ts` (`mockApi`, `createEventHub`) |
 | diagnostics | `settings/pages/StatusPage.tsx` on `DiagnosticsGroups` |
 | markdown | `year/notes/NotesEditor.tsx` on `MarkdownEditor` (`@burrow/ui/markdown`), saved through `useAutosave` (ADR 0100) |
 | sidebar | `shell/Sidebar.tsx` on `Sidebar` (no strip, no scroll: the back and forward arrows are its header) |
 | toasts | `copyWithToast` for every copy (`links/copyLink.ts`, the tax year's Kennzahlen) |
 | usage | `setUsageRecorder` (`main.tsx`, `windows/settings/main.tsx`), `recordCommand`/`runVia` (`commands/pageCommands.ts`, `shell/Sidebar.tsx`), `useRecordedView`, `useRecordedOverlays`, `recordUsage` in `showError` (ADR 0123) |
+
+Kept on purpose: `lib/undoToast.ts` `showError` (most calls give no label, which `createErrorReporting`'s
+`showError` requires), the menus in `year/YearMenu.tsx` and the header (their actions are the Rust bus's
+`year:` commands, not page commands, so `itemCommands` doesn't apply), and `payslips/PayslipForm.tsx` `Field`
+(a two-column grid with the hint beside the label; `FormField` stacks them).
 
 ## Webview hardening
 

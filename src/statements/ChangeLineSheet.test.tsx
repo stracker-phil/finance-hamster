@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
+import { choosePopUp, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +9,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
-import { choose, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ACTIONS, reviewQueue } from "../test/review";
 import { lineDetails, lineView } from "../test/statements";
@@ -189,7 +189,7 @@ describe("ChangeLineSheet", () => {
       renderSheet({ action: "anv", status: "anv", itemKey: "kz-169" });
       await screen.findByRole("radio", { name: "ANV" });
 
-      await choose(userEvent, "Counts as", "KZ 720 · Professional literature");
+      await choosePopUp("Counts as", "KZ 720 · Professional literature");
 
       expect(save().disabled).toBe(false);
     });
@@ -198,7 +198,7 @@ describe("ChangeLineSheet", () => {
       renderSheet({ action: "subscription", status: "subscription", subscriptionId: "sub-1" });
       await screen.findByRole("radio", { name: "ANV" });
 
-      await choose(userEvent, "Choose a subscription", "Pixel Cloud");
+      await choosePopUp("Choose a subscription", "Pixel Cloud");
 
       expect(save().disabled).toBe(false);
     });
@@ -217,7 +217,7 @@ describe("ChangeLineSheet", () => {
     it("sends the chosen item for ANV, then closes with an Undo toast", async () => {
       const onClose = renderSheet({ id: "line-4", action: "ignore" });
       await userEvent.click(await screen.findByRole("radio", { name: "ANV" }));
-      await choose(userEvent, "Counts as", "KZ 720 · Professional literature");
+      await choosePopUp("Counts as", "KZ 720 · Professional literature");
 
       await userEvent.click(save());
 
@@ -229,7 +229,7 @@ describe("ChangeLineSheet", () => {
     it("sends the chosen subscription", async () => {
       renderSheet({ id: "line-4", action: "ignore" });
       await userEvent.click(await screen.findByRole("radio", { name: "Subscription" }));
-      await choose(userEvent, "Choose a subscription", "Lumen AI");
+      await choosePopUp("Choose a subscription", "Lumen AI");
 
       await userEvent.click(save());
 

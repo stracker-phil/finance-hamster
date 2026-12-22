@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { installPageKeys, shownToasts } from "@burrow/ui";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +12,6 @@ import { HOME, type Route } from "../state/route";
 import { useStore } from "../state/store";
 import { EMPTY_FILTER } from "../statements/filter/conditions";
 import { events } from "../test/apiMock";
-import { choose as choosePopUp, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { ACTIONS, reviewLine, reviewQueue } from "../test/review";
 import { planChanged, planForm, subscriptionDetail, subscriptionForm } from "../test/subscriptions";
@@ -199,7 +199,7 @@ describe("ReviewPage", () => {
       expect(confirmButton("Count as ANV").disabled).toBe(true);
       expect(screen.getByText("Pick an item first")).toBeTruthy();
 
-      await choosePopUp(userEvent, "Counts as", "KZ 169 · Digital work equipment");
+      await choosePopUp("Counts as", "KZ 169 · Digital work equipment");
 
       expect(confirmButton("Count as ANV").disabled).toBe(false);
       expect(screen.queryByText("Pick an item first")).toBeNull();
@@ -233,7 +233,7 @@ describe("ReviewPage", () => {
       await waitForLine();
 
       await choose("ANV (A)");
-      await choosePopUp(userEvent, "Counts as", "KZ 169 · Digital work equipment");
+      await choosePopUp("Counts as", "KZ 169 · Digital work equipment");
       expect(popUpValue("Counts as")).toBe("KZ 169 · Digital work equipment");
       expect(screen.getByText("It counts for KZ 169 · Digital work equipment in its tax year.")).toBeTruthy();
       await confirm("Count as ANV");
@@ -268,7 +268,7 @@ describe("ReviewPage", () => {
       render();
       await waitForLine();
 
-      await choosePopUp(userEvent, "Counts as", "KZ 720 · Professional literature");
+      await choosePopUp("Counts as", "KZ 720 · Professional literature");
 
       expect(screen.getByText("last used for Example Bookshop")).toBeTruthy();
       await confirm("Count as ANV");
@@ -465,7 +465,7 @@ describe("ReviewPage", () => {
   });
 
   describe("deciding Subscription", () => {
-    const pickSubscription = (name: string) => choosePopUp(userEvent, "Subscription", name);
+    const pickSubscription = (name: string) => choosePopUp("Subscription", name);
     const lumen = { id: "sub-1", name: "Lumen AI", letter: "L", tone: 1 };
 
     beforeEach(() => {
@@ -481,7 +481,7 @@ describe("ReviewPage", () => {
       await choose("Subscription (S)");
 
       expect(popUpValue("Subscription")).toBe("A new subscription…");
-      expect(await popUpOptions(userEvent, "Subscription")).toEqual(["A new subscription…", "Lumen AI"]);
+      expect(await popUpOptions("Subscription")).toEqual(["A new subscription…", "Lumen AI"]);
       expect(screen.getByText("Opens New Subscription with this line, to check before saving.")).toBeTruthy();
     });
 
@@ -578,7 +578,7 @@ describe("ReviewPage", () => {
       await pickSubscription("Lumen AI");
 
       await choose("ANV (A)");
-      await choosePopUp(userEvent, "Counts as", "KZ 169 · Digital work equipment");
+      await choosePopUp("Counts as", "KZ 169 · Digital work equipment");
       await confirm("Count as ANV");
 
       expect(mocked.reviewDecide).toHaveBeenCalledWith("line-1", "anv", "kz-169", null, false, null);
@@ -1131,7 +1131,7 @@ describe("ReviewPage", () => {
 
       await waitForLine();
       expect(popUpValue("Account")).toBe("All Accounts");
-      expect(await popUpOptions(userEvent, "Account")).toEqual(["All Accounts", "Private", "Business"]);
+      expect(await popUpOptions("Account")).toEqual(["All Accounts", "Private", "Business"]);
     });
 
     it("shows the chosen account in the selector", async () => {
@@ -1149,7 +1149,7 @@ describe("ReviewPage", () => {
       render();
       await waitForLine();
 
-      await choosePopUp(userEvent, "Account", "Business");
+      await choosePopUp("Account", "Business");
 
       await waitFor(() => expect(mocked.reviewQueue).toHaveBeenCalledWith("acc-2", "", EMPTY_FILTER));
       expect(useStore.getState().route).toMatchObject({ page: "review", accountId: "acc-2" });
@@ -1161,7 +1161,7 @@ describe("ReviewPage", () => {
       render();
       await waitForLine();
 
-      await choosePopUp(userEvent, "Account", "All Accounts");
+      await choosePopUp("Account", "All Accounts");
 
       await waitFor(() => expect(mocked.reviewQueue).toHaveBeenLastCalledWith(null, "", EMPTY_FILTER));
       await waitForLine();

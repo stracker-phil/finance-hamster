@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
+import { choosePopUp, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +10,6 @@ import { api } from "../../api";
 import { ConfirmHost } from "../../components/ConfirmSheet";
 import { account } from "../../test/accounts";
 import { ITEMS, ruleForm, ruleView } from "../../test/lineRules";
-import { choose, popUpValue, withMenus } from "../../test/popup";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { RuleSheet } from "./RuleSheet";
 
@@ -76,10 +76,10 @@ describe("RuleSheet", () => {
       await accountsLoaded();
       await userEvent.type(screen.getByLabelText("Amount"), "25.95");
       await userEvent.type(screen.getByLabelText("Within ±"), "0.50");
-      await choose(userEvent, "Account", "Savings");
+      await choosePopUp("Account", "Savings");
       await userEvent.click(screen.getByRole("switch", { name: "Counterparty is one of my accounts" }));
       await userEvent.click(screen.getByRole("radio", { name: "Assign item" }));
-      await choose(userEvent, "Item", "KZ 169 · Digitale Arbeitsmittel");
+      await choosePopUp("Item", "KZ 169 · Digitale Arbeitsmittel");
 
       await userEvent.click(screen.getByRole("button", { name: "Add Rule" }));
 
@@ -127,8 +127,8 @@ describe("RuleSheet", () => {
       renderSheet(stored);
       await waitFor(() => expect(popUpValue("Account")).toBe("Savings"));
 
-      await choose(userEvent, "Account", "Savings");
-      await choose(userEvent, "Item", "KZ 720 · Fachliteratur");
+      await choosePopUp("Account", "Savings");
+      await choosePopUp("Item", "KZ 720 · Fachliteratur");
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
       expect(mocked.ruleSave).toHaveBeenCalledWith("rule-1", expect.objectContaining({ accountId: "acc-2", itemKey: "books" }));

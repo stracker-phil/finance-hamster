@@ -1,11 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { payslipsYear } from "../test/payslips";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { AddPayslipFields } from "./AddPayslipFields";
@@ -38,7 +37,7 @@ describe("AddPayslipFields", () => {
       await show();
 
       expect(popUpValue("Tax year")).toBe("2027");
-      expect(await popUpOptions(userEvent, "Tax year")).toEqual(["2027", "2026"]);
+      expect(await popUpOptions("Tax year")).toEqual(["2027", "2026"]);
     });
 
     it("disables Add Payslip while no tax year is open", async () => {
@@ -85,7 +84,7 @@ describe("AddPayslipFields", () => {
     it("clears the note and enables Add Payslip when a free month is chosen", async () => {
       await show(payslipsYear({ filled: { 7: {} } }), [2026, 7]);
 
-      await choose(userEvent, "Month", "August");
+      await choosePopUp("Month", "August");
 
       await waitFor(() => expect(addButton().disabled).toBe(false));
       expect(screen.queryByRole("alert")).toBeNull();

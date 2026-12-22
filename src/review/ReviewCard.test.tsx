@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { ACTIONS, ITEMS, reviewLine } from "../test/review";
-import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { planChanged } from "../test/subscriptions";
 import { lineChoices, planChoices, type Runs } from "./choices";
@@ -189,13 +189,13 @@ describe("ReviewCard ANV details", () => {
     renderCard({ picked: "A", item: "kz-720" });
 
     expect(popUpValue("Counts as")).toBe("KZ 720 · Professional literature");
-    expect(await popUpOptions(userEvent, "Counts as")).toEqual(["Choose an item", "KZ 169 · Digital work equipment", "KZ 720 · Professional literature"]);
+    expect(await popUpOptions("Counts as")).toEqual(["Choose an item", "KZ 169 · Digital work equipment", "KZ 720 · Professional literature"]);
   });
 
   it("reports the key of the chosen item", async () => {
     const p = renderCard({ picked: "A" });
 
-    await choose(userEvent, "Counts as", "KZ 169 · Digital work equipment");
+    await choosePopUp("Counts as", "KZ 169 · Digital work equipment");
 
     expect(p.onItem).toHaveBeenCalledWith("kz-169");
   });
@@ -275,13 +275,13 @@ describe("ReviewCard subscription details", () => {
     renderCard({ picked: "S" });
 
     expect(popUpValue("Subscription")).toBe("A new subscription…");
-    expect(await popUpOptions(userEvent, "Subscription")).toEqual(["A new subscription…", "Lumen AI", "Stream Plus"]);
+    expect(await popUpOptions("Subscription")).toEqual(["A new subscription…", "Lumen AI", "Stream Plus"]);
   });
 
   it("reports the id of the chosen subscription", async () => {
     const p = renderCard({ picked: "S" });
 
-    await choose(userEvent, "Subscription", "Stream Plus");
+    await choosePopUp("Subscription", "Stream Plus");
 
     expect(p.onSubscription).toHaveBeenCalledWith("sub-2");
   });

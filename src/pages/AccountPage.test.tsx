@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +9,6 @@ import { api } from "../api";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { EMPTY_FILTER } from "../statements/filter/conditions";
-import { withMenus } from "../test/popup";
 import { renderWithQuery as render } from "../test/renderWithQuery";
 import { reviewQueue } from "../test/review";
 import { accountLines, lineView, statementGroup } from "../test/statements";

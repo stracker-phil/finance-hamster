@@ -270,7 +270,7 @@ describe("RulesYearPage", () => {
     const openJson = async () => {
       await renderSheet();
       await limit();
-      await userEvent.click(screen.getByText("Advanced"));
+      await userEvent.click(screen.getByRole("button", { name: "Advanced" }));
       await userEvent.click(button("Edit as JSON…"));
       const textarea = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Tax Rules 2026 as JSON" });
       await waitFor(() => expect(textarea.value).toBe("demo-json"));
@@ -279,6 +279,19 @@ describe("RulesYearPage", () => {
 
     beforeEach(() => {
       mocked.rulesJson.mockResolvedValue("demo-json");
+    });
+
+    it("keeps the Edit as JSON button folded under Advanced until its heading is clicked", async () => {
+      await renderSheet();
+      await limit();
+      const advanced = screen.getByRole("button", { name: "Advanced" });
+
+      expect(advanced.getAttribute("aria-expanded")).toBe("false");
+      expect(screen.queryByRole("button", { name: "Edit as JSON…" })).toBeNull();
+      await userEvent.click(advanced);
+
+      expect(advanced.getAttribute("aria-expanded")).toBe("true");
+      expect(button("Edit as JSON…")).toBeEnabled();
     });
 
     it("shows the year's JSON with Save disabled until it was checked", async () => {

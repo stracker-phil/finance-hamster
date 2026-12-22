@@ -1,9 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { choosePopUp, popUpValue, withMenus } from "@burrow/ui/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { depreciationView } from "../test/documents";
-import { choose, popUpValue, withMenus } from "../test/popup";
 import { DepreciationBlock } from "./DepreciationBlock";
 
 const renderBlock = (patch: Parameters<typeof depreciationView>[0] = {}, disabled = false) => {
@@ -44,7 +43,7 @@ describe("DepreciationBlock", () => {
     it("reports the chosen number of years", async () => {
       const onYears = renderBlock();
 
-      await choose(userEvent, "Useful life", "5 years");
+      await choosePopUp("Useful life", "5 years");
 
       expect(onYears).toHaveBeenCalledWith(5);
     });
@@ -52,7 +51,7 @@ describe("DepreciationBlock", () => {
     it("reports null when As the rules say is chosen after own years", async () => {
       const onYears = renderBlock({ own: true, years: 5 });
 
-      await choose(userEvent, "Useful life", "As the rules say");
+      await choosePopUp("Useful life", "As the rules say");
 
       expect(onYears).toHaveBeenCalledWith(null);
     });
@@ -60,7 +59,7 @@ describe("DepreciationBlock", () => {
     it("reports nothing when the shown choice is chosen again", async () => {
       const onYears = renderBlock({ own: true, years: 5 });
 
-      await choose(userEvent, "Useful life", "5 years");
+      await choosePopUp("Useful life", "5 years");
 
       expect(onYears).not.toHaveBeenCalled();
     });
@@ -68,7 +67,7 @@ describe("DepreciationBlock", () => {
     it("reports nothing when As the rules say is chosen again while it is shown", async () => {
       const onYears = renderBlock({ own: false });
 
-      await choose(userEvent, "Useful life", "As the rules say");
+      await choosePopUp("Useful life", "As the rules say");
 
       expect(onYears).not.toHaveBeenCalled();
     });

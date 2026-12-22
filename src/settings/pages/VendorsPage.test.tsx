@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +9,6 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 import { api } from "../../api";
 import { ConfirmHost } from "../../components/ConfirmSheet";
 import { vendorView, vendorsView } from "../../test/documents";
-import { choose, popUpOptions, popUpValue, withMenus } from "../../test/popup";
 import { renderWithQuery } from "../../test/renderWithQuery";
 import { VendorsPage } from "./VendorsPage";
 
@@ -143,7 +143,7 @@ describe("VendorsPage", () => {
 
       await userEvent.clear(screen.getByLabelText("Name"));
       await userEvent.type(screen.getByLabelText("Name"), "Demo Cloud");
-      await choose(userEvent, "Default item", ITEM_720);
+      await choosePopUp("Default item", ITEM_720);
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
       await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Vendor" })).toBeNull());
@@ -156,7 +156,7 @@ describe("VendorsPage", () => {
       renderPage();
       await openSheet();
 
-      await choose(userEvent, "Default item", "The item of its last document");
+      await choosePopUp("Default item", "The item of its last document");
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
       await vi.waitFor(() => expect(mocked.vendorChange).toHaveBeenCalledWith("ven-1", { kind: "save", name: "Demo Cloud Ltd", key: null }));
@@ -226,10 +226,10 @@ describe("VendorsPage", () => {
       await openSheet();
 
       expect(popUpValue("Merge into")).toBe("Choose a vendor");
-      expect(await popUpOptions(userEvent, "Merge into")).toEqual(["Choose a vendor", "Example Market"]);
+      expect(await popUpOptions("Merge into")).toEqual(["Choose a vendor", "Example Market"]);
       expect(screen.getByRole("button", { name: "Merge…" })).toBeDisabled();
 
-      await choose(userEvent, "Merge into", "Example Market");
+      await choosePopUp("Merge into", "Example Market");
       expect(popUpValue("Merge into")).toBe("Example Market");
       expect(screen.getByRole("button", { name: "Merge…" })).toBeEnabled();
     });
@@ -238,7 +238,7 @@ describe("VendorsPage", () => {
       mocked.vendorChange.mockResolvedValue("Merged Demo Cloud Ltd into Example Market");
       renderPage();
       await openSheet();
-      await choose(userEvent, "Merge into", "Example Market");
+      await choosePopUp("Merge into", "Example Market");
 
       await userEvent.click(screen.getByRole("button", { name: "Merge…" }));
       const confirm = await screen.findByRole("alertdialog", { name: "Merge Demo Cloud Ltd into Example Market?" });
@@ -254,7 +254,7 @@ describe("VendorsPage", () => {
       mocked.vendorChange.mockRejectedValue({ kind: "invalid_input", message: "Tax year 2026 is closed", code: null });
       renderPage();
       await openSheet();
-      await choose(userEvent, "Merge into", "Example Market");
+      await choosePopUp("Merge into", "Example Market");
       await userEvent.click(screen.getByRole("button", { name: "Merge…" }));
 
       await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Merge" }));
@@ -267,7 +267,7 @@ describe("VendorsPage", () => {
     it("merges nothing when the confirmation is cancelled", async () => {
       renderPage();
       await openSheet();
-      await choose(userEvent, "Merge into", "Example Market");
+      await choosePopUp("Merge into", "Example Market");
       await userEvent.click(screen.getByRole("button", { name: "Merge…" }));
       const confirm = await screen.findByRole("alertdialog");
 

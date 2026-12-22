@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
+import { withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +10,6 @@ import { api } from "../api";
 import { HOME } from "../state/route";
 import { useStore } from "../state/store";
 import { openDocument } from "../test/documents";
-import { withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { AssignLineButton } from "./AssignLineButton";
 

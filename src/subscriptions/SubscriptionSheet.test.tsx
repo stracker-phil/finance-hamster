@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +9,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api, type SubscriptionForm } from "../api";
 import { useStore } from "../state/store";
 import { answerQuestion, mountConfirmHost, openQuestion } from "../test/confirm";
-import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { reviewLine } from "../test/review";
 import { matchCount, subscriptionForm, subscriptionsView } from "../test/subscriptions";
@@ -80,7 +80,7 @@ describe("SubscriptionSheet", () => {
       await userEvent.type(screen.getByLabelText("Amount"), "5");
 
       await userEvent.click(await screen.findByRole("radio", { name: "Yearly" }));
-      await choose(userEvent, "Reminder", "1 week before");
+      await choosePopUp("Reminder", "1 week before");
       await userEvent.type(screen.getByLabelText("Category"), "Media");
       await userEvent.clear(screen.getByLabelText("Currency"));
       await userEvent.type(screen.getByLabelText("Currency"), "usd");
@@ -108,7 +108,7 @@ describe("SubscriptionSheet", () => {
       await userEvent.type(screen.getByLabelText("Name"), "Lumen AI");
       await userEvent.type(screen.getByLabelText("Amount"), "20.00");
 
-      await choose(userEvent, "Reminder", "3 days before");
+      await choosePopUp("Reminder", "3 days before");
       await submit();
 
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, { ...EMPTY_FORM, name: "Lumen AI", amount: "20.00" });
@@ -147,7 +147,7 @@ describe("SubscriptionSheet", () => {
       expect(await screen.findByRole("radio", { name: "Jährlich" })).toBeTruthy();
       expect(screen.queryByRole("radio", { name: "Quarterly" })).toBeNull();
       await waitFor(() => expect(popUpValue("Reminder")).toBe("3 Tage vorher"));
-      expect(await popUpOptions(userEvent, "Reminder")).toEqual(["Aus", "3 Tage vorher"]);
+      expect(await popUpOptions("Reminder")).toEqual(["Aus", "3 Tage vorher"]);
     });
 
     it("calls onClose and saves nothing with Cancel", async () => {
@@ -255,7 +255,7 @@ describe("SubscriptionSheet", () => {
       renderSheet({ initial: subscriptionForm({ itemKey: "kz-169" }) });
       await itemLoaded("KZ 169 · Digital work equipment");
 
-      await choose(userEvent, "Item", "KZ 720 · Professional literature");
+      await choosePopUp("Item", "KZ 720 · Professional literature");
       await submit();
 
       expect(popUpValue("Item")).toBe("KZ 720 · Professional literature");
@@ -266,7 +266,7 @@ describe("SubscriptionSheet", () => {
       renderSheet({ initial: subscriptionForm({ itemKey: "kz-169" }) });
       await itemLoaded("KZ 169 · Digital work equipment");
 
-      await choose(userEvent, "Item", "KZ 169 · Digital work equipment");
+      await choosePopUp("Item", "KZ 169 · Digital work equipment");
       await submit();
 
       expect(mocked.subscriptionSave).toHaveBeenCalledWith(null, expect.objectContaining({ itemKey: "kz-169" }));

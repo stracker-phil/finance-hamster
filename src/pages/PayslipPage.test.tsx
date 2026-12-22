@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { shownToasts } from "@burrow/ui";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +11,6 @@ import { api } from "../api";
 import { createQueryClient } from "../queries/queryClient";
 import { useStore } from "../state/store";
 import { MONTH_NAMES_WITH_L16, payslipField, payslipView } from "../test/payslips";
-import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { PayslipPage } from "./PayslipPage";
 
@@ -59,15 +59,15 @@ describe("PayslipPage", () => {
     it("offers the open tax years and the twelve months by name", async () => {
       await show();
 
-      expect(await popUpOptions(userEvent, "Tax year")).toEqual(["2027", "2026"]);
-      expect(await popUpOptions(userEvent, "Month")).toEqual(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]);
+      expect(await popUpOptions("Tax year")).toEqual(["2027", "2026"]);
+      expect(await popUpOptions("Month")).toEqual(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]);
     });
 
     it("offers the annual payslip after December and moves the payslip to month 13 when it is chosen", async () => {
       await show({ monthNames: MONTH_NAMES_WITH_L16 });
 
-      expect((await popUpOptions(userEvent, "Month")).slice(-2)).toEqual(["December", "Annual payslip (L16)"]);
-      await choose(userEvent, "Month", "Annual payslip (L16)");
+      expect((await popUpOptions("Month")).slice(-2)).toEqual(["December", "Annual payslip (L16)"]);
+      await choosePopUp("Month", "Annual payslip (L16)");
 
       expect(mocked.payslipEdit).toHaveBeenCalledWith("ps-7", { field: "period", year: 2026, month: 13 });
     });
@@ -82,7 +82,7 @@ describe("PayslipPage", () => {
       mocked.payslipEdit.mockResolvedValue("Move Payslip July 2026");
       await show();
 
-      await choose(userEvent, "Month", "March");
+      await choosePopUp("Month", "March");
 
       expect(mocked.payslipEdit).toHaveBeenCalledWith("ps-7", { field: "period", year: 2026, month: 3 });
       await vi.waitFor(() => expect(toastMessages()).toEqual(["Move Payslip July 2026"]));
@@ -92,7 +92,7 @@ describe("PayslipPage", () => {
     it("moves the payslip to the year chosen, within its month", async () => {
       await show();
 
-      await choose(userEvent, "Tax year", "2027");
+      await choosePopUp("Tax year", "2027");
 
       expect(mocked.payslipEdit).toHaveBeenCalledWith("ps-7", { field: "period", year: 2027, month: 7 });
     });
@@ -101,7 +101,7 @@ describe("PayslipPage", () => {
       mocked.payslipEdit.mockRejectedValue({ kind: "conflict", message: "August already has a payslip", code: null });
       await show();
 
-      await choose(userEvent, "Month", "August");
+      await choosePopUp("Month", "August");
 
       await vi.waitFor(() => expect(toastMessages()).toEqual(["August already has a payslip"]));
     });

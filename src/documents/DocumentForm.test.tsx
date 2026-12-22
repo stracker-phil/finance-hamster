@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
+import { choosePopUp, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +8,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { depreciationView, documentView, estimate, lineChoice } from "../test/documents";
-import { choose, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery } from "../test/renderWithQuery";
 import { DocumentForm } from "./DocumentForm";
 
@@ -190,7 +190,7 @@ describe("DocumentForm", () => {
     it.each([
       ["a changed vendor", async () => typeInto("Vendor", "Example Market").then(() => userEvent.tab())],
       ["an unlinked line", () => userEvent.click(screen.getByRole("button", { name: "Unlink Demo Cloud Ltd" }))],
-      ["a chosen item", () => choose(userEvent, "Item", "KZ 720 · Training")],
+      ["a chosen item", () => choosePopUp("Item", "KZ 720 · Training")],
       ["a typed note", async () => userEvent.type(screen.getByRole("textbox", { name: "Note" }), "Training").then(() => userEvent.tab())],
     ])("says what changed with Undo after %s", async (_name, act) => {
       mocked.documentEdit.mockResolvedValue("Change Demo Cloud Ltd");
@@ -373,7 +373,7 @@ describe("DocumentForm", () => {
     it("saves the chosen item", async () => {
       renderForm();
 
-      await choose(userEvent, "Item", "KZ 720 · Training");
+      await choosePopUp("Item", "KZ 720 · Training");
 
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "item", key: "kz-720" });
     });
@@ -381,7 +381,7 @@ describe("DocumentForm", () => {
     it("saves null when the empty choice is picked", async () => {
       renderForm();
 
-      await choose(userEvent, "Item", "Choose an item");
+      await choosePopUp("Item", "Choose an item");
 
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "item", key: null });
     });
@@ -389,7 +389,7 @@ describe("DocumentForm", () => {
     it("saves nothing when the current item is chosen again", async () => {
       renderForm();
 
-      await choose(userEvent, "Item", "KZ 169 · Digital work equipment");
+      await choosePopUp("Item", "KZ 169 · Digital work equipment");
 
       expect(mocked.documentEdit).not.toHaveBeenCalled();
     });
@@ -444,7 +444,7 @@ describe("DocumentForm", () => {
     it("saves a work share picked from the pop-up", async () => {
       renderForm({ workShare: 60, estimate: estimate({ defaultShare: 100 }) });
 
-      await choose(userEvent, "Work share", "80 %");
+      await choosePopUp("Work share", "80 %");
 
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "workShare", value: "80" });
     });
@@ -453,7 +453,7 @@ describe("DocumentForm", () => {
       mocked.documentEdit.mockRejectedValue({ kind: "invalid_input", message: "x", code: null, field: { path: "document.workShare", message: "A share between 0 and 100 %" } });
       renderForm({ workShare: 60, estimate: estimate({ defaultShare: 100 }) });
 
-      await choose(userEvent, "Work share", "80 %");
+      await choosePopUp("Work share", "80 %");
 
       expect((await screen.findByRole("alert")).textContent).toBe("A share between 0 and 100 %");
       expect(shownToasts()).toEqual([]);
@@ -484,7 +484,7 @@ describe("DocumentForm", () => {
     it("saves the chosen useful life", async () => {
       renderForm({ depreciation: depreciationView() });
 
-      await choose(userEvent, "Useful life", "5 years");
+      await choosePopUp("Useful life", "5 years");
 
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "usefulLife", years: 5 });
     });
@@ -492,7 +492,7 @@ describe("DocumentForm", () => {
     it("saves null when the rules' years are chosen after own years", async () => {
       renderForm({ depreciation: depreciationView({ own: true, years: 5 }) });
 
-      await choose(userEvent, "Useful life", "As the rules say");
+      await choosePopUp("Useful life", "As the rules say");
 
       expect(mocked.documentEdit).toHaveBeenCalledWith("doc-1", { field: "usefulLife", years: null });
     });
@@ -500,7 +500,7 @@ describe("DocumentForm", () => {
     it("saves nothing when the current useful life is chosen again", async () => {
       renderForm({ depreciation: depreciationView({ own: true, years: 5 }) });
 
-      await choose(userEvent, "Useful life", "5 years");
+      await choosePopUp("Useful life", "5 years");
 
       expect(mocked.documentEdit).not.toHaveBeenCalled();
     });
@@ -509,7 +509,7 @@ describe("DocumentForm", () => {
       mocked.documentEdit.mockRejectedValue({ kind: "invalid_input", message: "x", code: null, field: { path: "document.usefulLife", message: "Useful life must be 1 to 15 years" } });
       renderForm({ depreciation: depreciationView() });
 
-      await choose(userEvent, "Useful life", "5 years");
+      await choosePopUp("Useful life", "5 years");
 
       expect((await screen.findByRole("alert")).textContent).toBe("Useful life must be 1 to 15 years");
       expect(shownToasts()).toEqual([]);

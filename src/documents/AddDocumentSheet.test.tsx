@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { shownToasts } from "@burrow/ui";
+import { choosePopUp, popUpOptions, popUpValue, withMenus } from "@burrow/ui/testing";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,7 +11,6 @@ import { Toasts } from "../components/Toasts";
 import { useStore } from "../state/store";
 import { addPreview, estimate } from "../test/documents";
 import { payslipsYear } from "../test/payslips";
-import { choose, popUpOptions, popUpValue, withMenus } from "../test/popup";
 import { renderWithQuery as render } from "../test/renderWithQuery";
 import { AddDocumentSheet } from "./AddDocumentSheet";
 
@@ -35,7 +35,7 @@ const renderSheet = (shown = preview) =>
   );
 
 const vendor = () => screen.getByRole("textbox", { name: "Vendor" });
-const chooseItem = (option: string) => choose(userEvent, "Item", option);
+const chooseItem = (option: string) => choosePopUp("Item", option);
 const lineRadio = (name: string | RegExp) => screen.getByRole("radio", { name });
 const addButton = () => screen.getByRole("button", { name: "Add Document" });
 
@@ -338,13 +338,13 @@ describe("AddDocumentSheet", () => {
       await showPayslip(null);
       await waitFor(() => expect(popUpValue("Tax year")).not.toBe(""));
 
-      expect(await popUpOptions(userEvent, "Tax year")).toEqual(["2027", "2026"]);
+      expect(await popUpOptions("Tax year")).toEqual(["2027", "2026"]);
     });
 
     it("offers the twelve months and labels one that already has a payslip", async () => {
       await showPayslip([2026, 3], payslipsYear({ filled: { 5: {} } }));
 
-      const options = await popUpOptions(userEvent, "Month");
+      const options = await popUpOptions("Month");
       expect(options).toHaveLength(12);
       expect(options[4]).toBe("May · already has one");
       expect(options[5]).toBe("June");
@@ -398,10 +398,10 @@ describe("AddDocumentSheet", () => {
         await showPayslip([2026, 7], payslipsYear({ filled: { 7: {} } }));
         expect(addPayslip()).toBeDisabled();
 
-        await choose(userEvent, "Month", "August");
+        await choosePopUp("Month", "August");
         await waitFor(() => expect(addPayslip()).toBeEnabled());
 
-        await choose(userEvent, "Month", "July · already has one");
+        await choosePopUp("Month", "July · already has one");
         expect(addPayslip()).toBeDisabled();
       });
     });
@@ -422,8 +422,8 @@ describe("AddDocumentSheet", () => {
 
       it("adds for the month and year chosen by hand", async () => {
         await showPayslip(null);
-        await choose(userEvent, "Tax year", "2027");
-        await choose(userEvent, "Month", "March");
+        await choosePopUp("Tax year", "2027");
+        await choosePopUp("Month", "March");
         await waitFor(() => expect(addPayslip()).toBeEnabled());
 
         await userEvent.click(addPayslip());

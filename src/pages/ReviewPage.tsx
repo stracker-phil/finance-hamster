@@ -10,6 +10,7 @@ import { NEW_SUBSCRIPTION, ReviewCard } from "../review/ReviewCard";
 import type { ReviewBatch, Route } from "../state/route";
 import { useStore } from "../state/store";
 import { useT } from "../i18n";
+import { EmptyPage } from "./EmptyPage";
 import { changePlan, newSubscriptionFrom } from "../subscriptions/flow";
 import { undoToast } from "../lib/undoToast";
 
@@ -32,26 +33,27 @@ function AllReviewed({ decided, rules, account, batched, elsewhere }: { decided:
   const line = decided === 0 ? text.noneWaiting : text.decided(decided, rules);
   const more = elsewhere > 0;
   return (
-    <div className="empty-page">
-      <span className="review-done__tile">
-        <Check size={22} strokeWidth={2.6} />
-      </span>
-      <div className="empty-page__title">{batched ? text.allFilteredReviewed : account ? text.allReviewedIn(account) : text.allReviewed}</div>
-      <div>{line}</div>
-      <div className="review-done__actions">
-        <button className="btn" onClick={() => finish({ page: "statements" })}>
-          {text.backToStatements}
+    <EmptyPage
+      title={batched ? text.allFilteredReviewed : account ? text.allReviewedIn(account) : text.allReviewed}
+      text={line}
+      icon={
+        <span className="review-done__tile">
+          <Check size={22} strokeWidth={2.6} />
+        </span>
+      }
+    >
+      <button className="btn" onClick={() => finish({ page: "statements" })}>
+        {text.backToStatements}
+      </button>
+      <button className={more ? "btn" : "btn btn--primary"} onClick={() => finish({ page: "today" })}>
+        {text.backToToday}
+      </button>
+      {more && (
+        <button className="btn btn--primary" onClick={() => chooseAccount()}>
+          {batched ? text.reviewRest(elsewhere) : text.reviewAll(elsewhere)}
         </button>
-        <button className={more ? "btn" : "btn btn--primary"} onClick={() => finish({ page: "today" })}>
-          {text.backToToday}
-        </button>
-        {more && (
-          <button className="btn btn--primary" onClick={() => chooseAccount()}>
-            {batched ? text.reviewRest(elsewhere) : text.reviewAll(elsewhere)}
-          </button>
-        )}
-      </div>
-    </div>
+      )}
+    </EmptyPage>
   );
 }
 

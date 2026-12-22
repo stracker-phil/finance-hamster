@@ -74,11 +74,7 @@
 .new-btn { width: 92px; }
 
 .page { flex: 1; min-height: 0; position: relative; background: var(--panel-bg); }
-.empty-page {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 10px; padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;
-}
-.empty-page__title { font-size: 17px; font-weight: 700; color: var(--text); }
+.empty-page { position: absolute; inset: 0; display: flex; }
 
 /* First run: no sidebar, one card in the middle of the window. */
 .window--first-run { flex-direction: column; align-items: center; background: var(--panel-bg); }
