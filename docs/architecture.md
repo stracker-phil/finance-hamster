@@ -66,7 +66,7 @@ These rules hold everywhere in the code. Keep them when you change things.
   the file check runs again and `profile_switched` makes the page drop every query and go back to Today.
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
   only Quit ends the app.
-- Launch requests are held in Burrow's `LaunchQueue` (`launch.rs`) until the main window's page calls `launch_listen`, then pushed to it as `launch` events; `on_page_load` holds them again while that page reloads.
+- Launch requests are held in Burrow's `PageLaunches` (`launch.rs`) until the main window's page calls `launch_listen`, then pushed to it as `launch` events; `on_page_load` holds them again while that page reloads.
 - Links (ADR 0087): `finance-hamster://` (debug `finance-hamster-debug://`, `macos/links*.plist` merged into Info.plist) opens any page, its filters and its profile; a link only navigates. Other callers use the CLI.
 - At launch a supervised task checks every referenced PDF (exists, SHA-256 matches) and appends journal rows
   missing from `journal.jsonl`; findings become a banner, nothing is repaired silently.
@@ -122,7 +122,7 @@ The first launch with profiles moves the data above from the config dir into the
 (`profiles::open`).
 
 - **SQLite** through rusqlite (bundled), WAL with `synchronous = NORMAL`, files created 0600
-  (`db::restrict_to_owner`), one writer and readers on blocking threads, writes and migration steps in
+  (`burrow_core::sqlite_file::make_private`), one writer and readers on blocking threads, writes and migration steps in
   immediate transactions with a 5 s busy timeout, numbered embedded migrations
   under `PRAGMA user_version`; a newer file is refused.
 - **Write path** (ADR 0007, ADR 0015): every change is an `Op` with an inverse, applied by `Db::write` in one
@@ -154,7 +154,7 @@ Rust (`src-tauri/src/`):
 | `commands/` | the bus (ADR 0046): Burrow's `CommandBus` with `Text` titles (`bus()`, registered once from `registrations()`: colon id, title and the work: page commands go to the main window as `run_command`, Settings opens, Help's folder commands run on the blocking pool), `defaults()` (Burrow's `KeyDefaults`, from the menu items' keys), `title`, `list`/`list_with` (labels from Burrow's `binding_label`), `run` (callers that show the failure) and `spawn` (menu items; failures logged); `handlers.rs` (the bus as Tauri commands: list (each command's label, stored and default binding), run, the shortcut commands on the blocking pool (`keybinding_check` refuses a key the command can never have), `keybinding_edit` (one `ShortcutEdit` from the page), `menu_keys_pause` (the menu's keys rest while Settings records, `menu::pause_keys`; a window losing the focus wakes them, `MenuBar::wake_keys_on`), Open Log Folder, Show Data Folder); `keys.rs` (`Keybindings`: the owner's shortcuts in `keybindings.json` through Burrow's `KeybindingsStore`, old dotted ids carried over, stored as `Mod+…`; Hamster's rules on top: ⌘, ⌃ or ⌥ and one key, a key that fits a menu item, a taken key refused unless reassigned through `KeyEdit::taking_from`; the menu bar is rebuilt and `commands_changed` sent). Burrow's `BusError`, `KeyError` and `KeyRefusal` become an `AppError` in both UI languages (`error.rs`) |
 | `i18n.rs` | the UI language (ADR 0050): `lang()` (set at launch and by `update_settings`, `with_lang` per thread for tests), `tr!`/`tr_plural!` with both texts at the call site, `Text` for compile-time tables |
 | `menu/` | the menu bar on Burrow's `menu` module: `menus()` writes it as `MenuSpec`s (macOS's items through `Native::with_text` in the UI language, command items titled from the bus with their default key), `default_keys()` gives `commands::defaults()`; `show_first` puts up Burrow's `MenuBar` in `setup`, `refresh` plans the table against the bus and the owner's keys and shows it (a new language or key); a menu item's id is its command |
-| `db/` | `hamster.sqlite`: `migrations.rs` (numbered, `user_version`), `change.rs` (row changes over JSON rows with inverses and field-level journal entries), `journal.rs` (the `journal` table and its `journal.jsonl` mirror: caught up from the file at launch, then each write appends after the last `seq` `Db` remembers (`append_after`, ADR 0058); `compare` finds lines edited by hand), `undo.rs`, `frozen.rs` (every change refused when its row counts in a closed tax year, ADR 0048), `Db::write`/`undo`/`redo`, `commands.rs` (`undo`, `redo`, the `data_changed` event) |
+| `db/` | `hamster.sqlite`: `migrations.rs` (numbered, `user_version`), `change.rs` (row changes over JSON rows with inverses and field-level journal entries), `journal.rs` (the `journal` table and its `journal.jsonl` mirror: caught up from the file at launch, then each write appends after the last `seq` `Db` remembers (`append_after`, ADR 0058); `compare` finds lines edited by hand), `frozen.rs` (every change refused when its row counts in a closed tax year, ADR 0048), `Db::write`/`undo`/`redo` (history in Burrow's `UndoStack`), `commands.rs` (`undo`, `redo`, the `data_changed` event) |
 | `money.rs`, `date.rs` | cents plus currency, amount labels by the number format, the FinanzOnline copy value, typed amounts; `YYYY-MM-DD` dates and their labels: English in the region's order, German day first |
 | `rates.rs` | the ECB euro reference rates, fetched with ureq into `rates.csv` in the config folder (`refresh`, all since 2020 the first time, then the days after the newest) and read from there (`load`, `current`, `install`; `settled_through`, the last day whose rate is final); the `rates_changed` event: `Rates::ecb` (a currency's rate on a day or the last quote of the week before), `Rate::to_eur_cents` (ADR 0117) |
 | `accounts/` | bank accounts: IBAN check and mask, the name other statements print for an account (`statement_name`, since real statements often print no counterparty IBAN), the opening and closing days statements must cover (`opened_on`, `closed_on`, ADR 0075), `add`/`edit`/`list` and their commands; changing an own account or its statement name decides the lines again in the same op |
@@ -183,7 +183,7 @@ Rust (`src-tauri/src/`):
 | `settings/` | `settings.json`, split between the config dir (`APP_WIDE`) and the profile: language, appearance, accent, number format, original currency, own transfers, days in the Archive (`SettingsStore`, `get_settings`, `update_settings`) |
 | `instance.rs`, `ipc/` | single instance over `burrow_core::instance` and `burrow_core::ipc`: the lock, the messages and their error, asking the running app |
 | `remote/` | `Remote`, the socket's handler: each `IpcMessage` from another process |
-| `launch.rs` | `LaunchEvent` (a link's page among them) through Burrow's `LaunchQueue`: `queue`/`send` hand it over, `launch_listen` delivers what was held, `hold` from `app.rs` `on_page_load` |
+| `launch.rs` | `LaunchEvent` (a link's page among them) through Burrow's `PageLaunches`: `queue`/`send` hand it over, `launch_listen` delivers what was held, `hold` from `app.rs` `on_page_load` |
 | `links/` | links to pages (ADR 0087): `place.rs` (`Place`, every page as the window's routes name it, `Link` with the profile and filter text), `url.rs` (`to_url`, `parse`), `Here` (the page the window last reported, `link_here`), `here` (the link and `[title](url)` for `hamster link` and Copy Link), `open` (switches the profile when needed, then queues the page); the macOS open-URL event and `hamster open` call it |
 | `window/` | showing and hiding windows: the main window is Burrow's `window::MainWindow` (`MAIN_WINDOW`), around it `show_main` checks the day first and `close_requested` hides instead of closing; `settings.rs` opens Settings at a page through Burrow's `settings_window::SettingsWindow` (`prepare`), adding `retitle` (the title follows the UI language), `WINDOW_OPENED_EVENT` when it was hidden and `bring_to_front` |
 | `error.rs`, `events.rs`, `state.rs`, `handlers.rs` | `AppError` (with `From<SaveError>` in English and German), event names, managed state, the command list (with `backup_included`, `tmutil` through `Run` with a timeout, and `data_folder` shown through `burrow_core::paths::tilde`) |
@@ -196,7 +196,7 @@ Frontend (`src/`):
 
 | Path | Holds |
 |---|---|
-| `api/` | the `api` object (only place that imports `@tauri-apps/*`), `toAppError`, generated `types.gen.ts` |
+| `api/` | the `api` object (only place that imports `@tauri-apps/*`), `toAppError` (Burrow's `createErrorReader`), generated `types.gen.ts` |
 | `state/` | the zustand store (route and history, where each visit keeps its filter, scroll and focused row for Back and Forward; routes are resolved so each entry names what it shows, such as the Documents tab; `leave`, the one way out of a nested page for Esc, the crumb and a delete; `replaceRoute` for a choice within a page, such as the open subscription, the tax year's view or Review's line, with `top` for one that shows other content; the Documents tab, Accounts year and Subscriptions' Ended section last shown; filter; `leaveProfile` also answers an open `confirm()` and clears the toasts (Burrow `resetConfirm`, `resetToasts`); `window.hamster` in debug builds), `route.ts` (every page, `parentOf`, `sidebarKey` derived from it, `SIDEBAR_PAGES`), `useAppEvents` (Burrow's `useLaunchEvents`: launch errors, and a link's page through `links/place.ts` `openPlace`) |
 | `links/` | ADR 0087: `place.ts` (`placeOf`, `routeOf`, `openPlace`), `PlaceReporter` (tells Rust the page shown, its filter and title), `copyLink.ts` (Edit → Copy Link to This Page) |
 | `shell/` | `Window`, `FilesBanner` (red line while stored PDFs are missing or changed), `Sidebar` (pages, tax years, drop zone, lit while a PDF is dragged anywhere over the window: Rust sends `drop_hover` from the native drag events), `Header` (crumb, title, page controls, filter field with "matches elsewhere" and ⌘↩, + New), page titles, `usePageScroll` (a page's scroll and focused row for Back and Forward; the top on a new visit), `useWindowKeys` (installs Burrow's page keys; Esc and row keys as page commands, `LEAVE_KEY` and `ROW_KEYS`; Esc in a text field leaves it; `docs/ux.md` → Keys) |
@@ -232,8 +232,8 @@ Rust:
 |---|---|
 | `burrow_core::lock` | `MutexExt`/`RwLockExt` everywhere (ADR 0005) |
 | `burrow_core::fs`, `burrow_core::json_file` | `store/mod.rs` (`write_private_file`, `write_file_atomically`); `JsonFile` under `settings`, `profiles`, `reminders::sent`, `state.rs`; `SaveError` worded in `error.rs` |
-| `burrow_core::instance`, `burrow_core::ipc` | `instance.rs` (`forward_or_lock`, the profile CLI alone), `ipc/` (Hamster's `IpcMessage`, `IpcError`), `remote/` (the `Handler`), `app::start_ipc` |
-| `burrow_core::launch` | `launch.rs` (`LaunchEvent` through `LaunchQueue`) |
+| `burrow_core::instance`, `burrow_core::ipc`, `burrow_core::cli` | `instance.rs` (`forward_or_lock`, `ask` and `answer_here` on `cli::ask`/`answer`/`launch_failure`, the profile CLI alone), `ipc/` (Hamster's `IpcMessage`, `IpcError`), `remote/` (the `Handler`), `app::start_ipc` |
+| `burrow_tauri::launch` | `launch.rs` (`LaunchEvent` through `PageLaunches`) |
 | `burrow_core::bus`, `burrow_core::keybindings`, `burrow_core::keys` | `commands/mod.rs` (`CommandBus` with `Text` titles, `KeyDefaults`), `commands/keys.rs` (`KeybindingsStore` plus Hamster's key rules); `BusError`, `KeyError` worded in `error.rs` |
 | `burrow_tauri::menu` | `menu/mod.rs` (`MenuSpec`s, `MenuBar::with_keys` and `plan`); `KeyRefusal` worded in `error.rs` |
 | `burrow_tauri::settings_window` | `window/settings.rs` (`retitle`, `bring_to_front`) |
@@ -241,9 +241,18 @@ Rust:
 | `burrow_tauri::log`, `burrow_core::log_text` | `app.rs` registers the plugins; `after_logging` opens the profile (ADR 0119) |
 | `burrow_tauri::navigation` | `guard()`, registered in `app.rs` (ADR 0017) |
 | `burrow_tauri::dev` | `dev/` (`PREFIX`, Hamster's own hooks) |
+| `burrow_core::undo`, `burrow_core::sqlite_file` | `db/mod.rs` (`UndoStack<Op>`, `make_private`), `test_support/demo` (`remove`) |
+| `burrow_core::error_json` | `error.rs` serializes `AppError` through `ErrorJson`; the page's `AppError` is Burrow's over `ErrorKind` (`api/types.ts`) |
+| `burrow_core::dates` | `date.rs` (`DateOrder`; `system_order` reads the Mac's order through `DateLocale`) |
+| `burrow_tauri::folders` | `commands/handlers.rs` (`open_log_folder` on `reveal_log_folder`) |
 | `burrow_core::status` | `integrity/status.rs` (`StatusRow`, `StatusTone` in Hamster's `StatusGroup`) |
 | `burrow_core::usage`, `burrow_tauri::usage` | `usage.rs` (ADR 0123) |
 | `burrow_core::process`, `burrow_core::paths`, `burrow_core::no_network` | `platform/archive.rs`, `platform/browser.rs`, `handlers.rs` (ADR 0120); `tilde` in `handlers.rs`; `tests/no_network.rs` (ADR 0117) |
+
+Kept on purpose: `platform/notifications.rs` (Burrow's `notifications::Permission` has no TS type, and Hamster
+sends it to the page), the run-loop arms in `app.rs` (a Dock click also checks the day, `window::show_main`),
+`SettingsStore` (two files, app-wide and per profile; `JsonStore` keeps one) and Show Data Folder (selects the
+folder in its parent, where `folders::reveal` opens it).
 
 Frontend (`@burrow/ui`, `@burrow/ui/query`, `@burrow/ui/testing`, `@burrow/ui/styles.css`):
 

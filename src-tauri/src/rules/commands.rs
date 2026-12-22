@@ -3,7 +3,6 @@ use tauri::{AppHandle, State};
 use super::RuleForm;
 use super::preview::RulePreview;
 use super::view::{self, RulesView};
-use crate::date::DateOrder;
 use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::AppResult;
@@ -18,7 +17,7 @@ pub async fn rules_view(state: State<'_, AppState>) -> AppResult<RulesView> {
     view::rules(
         &state.db(),
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -74,6 +73,6 @@ pub async fn rule_preview(state: State<'_, AppState>, form: RuleForm) -> AppResu
         &state.db(),
         &form,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }

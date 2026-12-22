@@ -1,8 +1,8 @@
 import { getName, getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ShortcutEdit, UsageEvent, UsageVia } from "@burrow/ui";
-import type { CategoryChoice, Account, AccountEdit, AccountLines, LineFilter, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, Continued, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppError, AppInfo, CommandInfo, ErrorKind, EventName, EventPayloads, JsonPreview, NewAccount, AccountStatements, BundleContents, BundleParts, HereLink, Place, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, OpenDocument, Permission, Profiles, Settings, SettingsPatch, TaxYear, YearNotes, LineDetails } from "./types";
+import { createErrorReader, type ShortcutEdit, type UsageEvent, type UsageVia } from "@burrow/ui";
+import type { CategoryChoice, Account, AccountEdit, AccountLines, LineFilter, Action, Elsewhere, YearPage, NewEntry, TodayView, RulePreview, FileCheck, LastFileCheck, StatusGroup, CloseCheck, SubscriptionsView, SubscriptionDetail, SubscriptionForm, PlanForm, MatchCount, AddInput, AddPreview, ArchivedDocument, DeletionView, Continued, DocumentEdit, DocumentGroup, DocumentStep, DocumentView, HistoryEntry, VendorChange, VendorsView, Estimate, EvidenceChoice, LineChoice, Coverage, ReviewQueue, RuleForm, RulesView, Covers, Frame, ImportPreview, PdfSource, SourceKind, Target, AppInfo, CommandInfo, ErrorKind, EventName, EventPayloads, JsonPreview, NewAccount, AccountStatements, BundleContents, BundleParts, HereLink, Place, OtherEdit, OtherGroup, OtherView, StatementView, PayslipAdded, PayslipEdit, PayslipView, PayslipsYear, RulesImport, RulesOverview, RulesYearView, OpenDocument, Permission, Profiles, Settings, SettingsPatch, TaxYear, YearNotes, LineDetails } from "./types";
 
 export * from "./types";
 
@@ -212,9 +212,5 @@ const ERROR_KINDS: Record<ErrorKind, true> = {
   internal: true,
 };
 
-export function toAppError(e: unknown): AppError {
-  if (typeof e !== "object" || e === null || !("message" in e)) return { kind: "io", message: String(e) };
-  const message = String(e.message);
-  if ("kind" in e && Object.hasOwn(ERROR_KINDS, String(e.kind))) return { ...e, message } as AppError;
-  return { kind: "io", message };
-}
+/** Any thrown value as an `AppError`; one without a known kind becomes `io`. */
+export const toAppError = createErrorReader(ERROR_KINDS, "io");

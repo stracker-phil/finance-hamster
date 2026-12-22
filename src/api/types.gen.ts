@@ -119,20 +119,6 @@ export type AddReady = { preview: AddPreview | null, error: string | null, };
 
 export type AmountOp = "equals" | "above" | "below";
 
-/**
- * The JSON shape of an `AppError`.
- */
-export type AppError = { kind: ErrorKind, message: string, 
-/**
- * The form field the error is about (`InvalidField` only).
- */
-field?: AppErrorField, };
-
-/**
- * `message` is the error's message without the `` `path`: `` prefix.
- */
-export type AppErrorField = { path: string, message: string, };
-
 export type Appearance = "system" | "light" | "dark";
 
 /**

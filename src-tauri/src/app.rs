@@ -242,7 +242,7 @@ fn start_reminders(app: AppHandle) {
                 db.dir(),
                 &state.settings.get(),
                 chrono::Local::now().naive_local(),
-                crate::date::DateOrder::system(),
+                crate::date::system_order(),
                 |notification| state.notifier.deliver(&app, notification),
             );
             match told {

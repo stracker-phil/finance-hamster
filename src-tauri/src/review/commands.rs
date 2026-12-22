@@ -1,7 +1,6 @@
 use tauri::{AppHandle, State};
 
 use super::{ReviewQueue, Scope};
-use crate::date::DateOrder;
 use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::AppResult;
@@ -19,7 +18,7 @@ pub async fn review_queue(
     super::queue(
         &state.db(),
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
         &Scope {
             account: account_id,
             query,
@@ -67,6 +66,6 @@ pub async fn line_details(
         &state.db(),
         &line_id,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }

@@ -4,7 +4,6 @@ use ts_rs::TS;
 
 use super::status::{self, StatusGroup};
 use super::{FileCheck, LastCheck};
-use crate::date::DateOrder;
 use crate::error::AppResult;
 use crate::events::FILES_CHECKED;
 use crate::state::AppState;
@@ -40,7 +39,7 @@ pub struct LastFileCheck {
 #[tauri::command]
 pub fn files_last_check(last: State<'_, LastCheck>) -> Option<LastFileCheck> {
     last.get().map(|check| LastFileCheck {
-        day: status::local_day(check.at, DateOrder::system()),
+        day: status::local_day(check.at, crate::date::system_order()),
         check,
     })
 }
@@ -56,7 +55,7 @@ pub async fn status_view(
         db.dir(),
         last.get().as_ref(),
         chrono::Local::now().date_naive(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -72,6 +71,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::date::DateOrder;
     use crate::integrity::{FileProblem, FileTrouble};
 
     #[test]

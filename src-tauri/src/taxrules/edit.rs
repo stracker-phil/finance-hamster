@@ -112,7 +112,7 @@ fn parse(kind: FieldKind, input: &str) -> AppResult<(Value, i64)> {
 fn field_at(row: &TaxYearRow, path: &str, format: NumberFormat) -> AppResult<RulesField> {
     let ruleset =
         check::read(&row.rules, &Default::default()).map_err(|p| invalid(p.join("; ")))?;
-    view::year_view(row, &ruleset, format, crate::date::DateOrder::system())
+    view::year_view(row, &ruleset, format, crate::date::system_order())
         .groups
         .into_iter()
         .flat_map(|g| g.fields)

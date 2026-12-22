@@ -4,7 +4,6 @@ use tauri::{AppHandle, State};
 
 use super::edit::{self, OtherEdit};
 use super::view::{self, OtherGroup, OtherView};
-use crate::date::DateOrder;
 use crate::db::Written;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
@@ -33,7 +32,7 @@ pub fn relocate(app: &AppHandle, state: &AppState) {
 
 #[tauri::command]
 pub async fn others_list(state: State<'_, AppState>, query: String) -> AppResult<Vec<OtherGroup>> {
-    view::list(&state.db(), &query, DateOrder::system())
+    view::list(&state.db(), &query, crate::date::system_order())
 }
 
 #[tauri::command]

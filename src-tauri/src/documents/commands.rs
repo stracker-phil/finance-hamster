@@ -12,7 +12,6 @@ use super::payments::LineChoice;
 use super::standing;
 use super::vendors::{self, VendorsView};
 use super::view::{self, DocumentView};
-use crate::date::DateOrder;
 use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
@@ -36,7 +35,7 @@ pub async fn document_view(state: State<'_, AppState>, id: String) -> AppResult<
         &state.db(),
         &id,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -117,7 +116,7 @@ pub async fn document_line_options(
         &id,
         &query,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -131,7 +130,7 @@ pub async fn documents_open(
         &state.db(),
         year,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -144,7 +143,7 @@ pub async fn documents_list(
         &state.db(),
         &query,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 

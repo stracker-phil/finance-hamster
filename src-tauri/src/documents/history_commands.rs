@@ -5,7 +5,6 @@ use tauri::State;
 use super::commands::now;
 use super::history::{self, HistoryEntry};
 use super::lifecycle::{self, ArchivedDocument, DeletionView};
-use crate::date::DateOrder;
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -18,7 +17,7 @@ pub async fn document_history(
         &state.db(),
         &id,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -33,7 +32,7 @@ pub async fn year_log(
         year,
         &query,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -47,11 +46,11 @@ pub async fn archive_list(
         year,
         state.settings.get().archive_days,
         now(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
 #[tauri::command]
 pub async fn deletion_log(state: State<'_, AppState>) -> AppResult<Vec<DeletionView>> {
-    lifecycle::deletion_log(&state.db(), DateOrder::system())
+    lifecycle::deletion_log(&state.db(), crate::date::system_order())
 }

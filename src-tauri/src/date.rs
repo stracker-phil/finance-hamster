@@ -16,45 +16,22 @@ pub fn iso(date: NaiveDate) -> String {
     date.format("%Y-%m-%d").to_string()
 }
 
-/// Whether a date reads `Nov 13, 2026` or `13 Nov 2026`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DateOrder {
-    MonthFirst,
-    DayFirst,
-}
+pub use burrow_core::dates::DateOrder;
 
-impl DateOrder {
-    /// The region's order, read once per run; day first where it cannot be read (and in tests, so labels never
-    /// depend on the machine).
-    pub fn system() -> DateOrder {
-        static ORDER: std::sync::OnceLock<DateOrder> = std::sync::OnceLock::new();
-        *ORDER.get_or_init(|| read_pattern().map_or(DateOrder::DayFirst, |p| order_of(&p)))
-    }
-}
-
-/// The current locale's pattern for day, abbreviated month and year (`MMM d, y`, `d. MMM y`).
-fn read_pattern() -> Option<String> {
-    use objc2_foundation::{NSDateFormatter, NSLocale, NSString};
-    // Tests run on a fixed order, whatever the Mac's region.
-    if cfg!(any(test, feature = "test-util")) {
-        return None;
-    }
-    let locale = NSLocale::currentLocale();
-    NSDateFormatter::dateFormatFromTemplate_options_locale(
-        &NSString::from_str("yMMMd"),
-        0,
-        Some(&locale),
-    )
-    .map(|pattern| pattern.to_string())
-}
-
-/// Day first when the pattern's day comes before its month; quoted literals (`'de'`) are skipped.
-fn order_of(pattern: &str) -> DateOrder {
-    let unquoted: String = pattern.split('\'').step_by(2).collect();
-    match (unquoted.find('d'), unquoted.find(['M', 'L'])) {
-        (Some(d), Some(m)) if d < m => DateOrder::DayFirst,
-        _ => DateOrder::MonthFirst,
-    }
+/// The region's order, read once per run; day first where it cannot be read (and in tests, so labels never
+/// depend on the machine).
+pub fn system_order() -> DateOrder {
+    static ORDER: std::sync::OnceLock<DateOrder> = std::sync::OnceLock::new();
+    *ORDER.get_or_init(|| {
+        if cfg!(any(test, feature = "test-util")) {
+            return DateOrder::DayFirst;
+        }
+        burrow_core::dates::DateLocale::system()
+            .pattern("yMMMd")
+            .map_or(DateOrder::DayFirst, |pattern| {
+                DateOrder::of_pattern(&pattern)
+            })
+    })
 }
 
 const MONTHS: [&str; 12] = [
@@ -240,25 +217,8 @@ mod tests {
     }
 
     #[test]
-    fn the_pattern_decides_the_order() {
-        for (pattern, order) in [
-            ("MMM d, y", DateOrder::MonthFirst),
-            ("d. MMM y", DateOrder::DayFirst),
-            ("d MMM y", DateOrder::DayFirst),
-            ("y MMM d", DateOrder::MonthFirst),
-            ("d 'de' MMM 'de' y", DateOrder::DayFirst),
-            ("MMM 'd' d", DateOrder::MonthFirst),
-            ("d LLL y", DateOrder::DayFirst),
-            ("y", DateOrder::MonthFirst),
-            ("", DateOrder::MonthFirst),
-        ] {
-            assert_eq!(order_of(pattern), order, "{pattern:?}");
-        }
-    }
-
-    #[test]
     fn the_system_order_is_day_first_in_tests() {
-        assert_eq!(DateOrder::system(), DateOrder::DayFirst);
+        assert_eq!(system_order(), DateOrder::DayFirst);
     }
 
     #[test]

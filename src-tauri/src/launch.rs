@@ -1,8 +1,8 @@
-//! What a launch leaves for the page, held in Burrow's `LaunchQueue` until the page listens
+//! What a launch leaves for the page, held in Burrow's `PageLaunches` until the page listens
 //! (`useLaunchEvents` calls `launch_listen`); a page that loads again holds it once more.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use crate::events::LAUNCH_EVENT;
@@ -40,7 +40,12 @@ impl LaunchEvent {
     }
 }
 
-pub type LaunchQueue = burrow_core::launch::LaunchQueue<LaunchEvent>;
+pub type Launches = burrow_tauri::launch::PageLaunches<LaunchEvent>;
+
+/// The main window's launch events, as `AppState` holds them.
+pub fn launches_for_main() -> Launches {
+    Launches::new(window::MAIN, LAUNCH_EVENT)
+}
 
 /// Hands the page what the message asks and shows the window, except for a hidden activation.
 pub fn queue(handle: &AppHandle, message: IpcMessage) {
@@ -59,14 +64,14 @@ pub fn tell(handle: &AppHandle, message: String) {
 /// Hands the page what the message asks without touching the window.
 pub fn send(handle: &AppHandle, message: IpcMessage) {
     if let Some(event) = LaunchEvent::from_message(message) {
-        launches(handle).send(event, |event| deliver(handle, event));
+        launches(handle).send(handle, event);
     }
 }
 
 /// The page listens: what was held reaches it in order.
 #[tauri::command]
 pub fn launch_listen(app: AppHandle) {
-    launches(&app).listen(|event| deliver(&app, event));
+    launches(&app).listen(&app);
 }
 
 /// The main window's page is loading again: launch events wait for its next `launch_listen`. Before the
@@ -77,14 +82,8 @@ pub fn hold(handle: &AppHandle) {
     }
 }
 
-fn launches(handle: &AppHandle) -> &LaunchQueue {
+fn launches(handle: &AppHandle) -> &Launches {
     &handle.state::<AppState>().inner().launches
-}
-
-fn deliver(handle: &AppHandle, event: LaunchEvent) {
-    if let Err(e) = handle.emit_to(window::MAIN, LAUNCH_EVENT, event) {
-        log::warn!("Couldn't hand the page a launch event: {e}");
-    }
 }
 
 #[cfg(test)]
@@ -157,41 +156,6 @@ mod tests {
                 "{message:?}"
             );
         }
-    }
-
-    #[test]
-    fn events_held_before_the_page_listens_arrive_once_in_order() {
-        let queue = LaunchQueue::default();
-        let mut delivered = Vec::new();
-        for message in [
-            IpcMessage::Error {
-                message: "first".into(),
-            },
-            IpcMessage::Activate { hidden: false },
-            IpcMessage::Error {
-                message: "second".into(),
-            },
-        ] {
-            let event = LaunchEvent::from_message(message).unwrap();
-            queue.send(event, |event| delivered.push(event));
-        }
-        assert_eq!(delivered, vec![]);
-
-        queue.listen(|event| delivered.push(event));
-        queue.listen(|event| delivered.push(event));
-
-        assert_eq!(
-            delivered,
-            vec![
-                LaunchEvent::Error {
-                    message: "first".into()
-                },
-                LaunchEvent::Activate,
-                LaunchEvent::Error {
-                    message: "second".into()
-                },
-            ]
-        );
     }
 
     #[test]

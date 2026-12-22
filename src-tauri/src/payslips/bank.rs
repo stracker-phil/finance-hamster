@@ -10,7 +10,7 @@ use rusqlite::Connection;
 
 use super::check::PayslipCheck;
 use super::{PAYSLIPS, PayslipRow};
-use crate::date::{DateOrder, day_month_year};
+use crate::date::day_month_year;
 use crate::error::AppResult;
 use crate::money::format_plain;
 use crate::settings::NumberFormat;
@@ -171,7 +171,7 @@ impl Bank {
         }
         let payout = row.payout_or_default()?;
         let (start, end) = window(row)?;
-        let order = DateOrder::system();
+        let order = crate::date::system_order();
         let lines = self.in_window(row);
         if let Some(line) = lines.iter().find(|l| l.cents == payout) {
             let date = crate::date::parse(&line.value_date)

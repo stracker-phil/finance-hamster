@@ -9,7 +9,6 @@ use super::edit::{self, JsonPreview};
 use super::import::{self, RulesImport};
 use super::view::{self, RulesYearView};
 use super::{RulesOverview, check};
-use crate::date::DateOrder;
 use crate::db::Written;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
@@ -42,7 +41,7 @@ pub async fn rules_year(state: State<'_, AppState>, year: i32) -> AppResult<Rule
         &row,
         &ruleset,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     ))
 }
 

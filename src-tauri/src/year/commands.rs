@@ -8,7 +8,6 @@ use super::entries::{self, NewEntry};
 use super::evidence::EvidenceChoice;
 use super::page::{self, YearPage};
 use super::report;
-use crate::date::DateOrder;
 use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
@@ -29,7 +28,7 @@ pub async fn year_page(
         year,
         &query,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -253,7 +252,7 @@ pub async fn year_close_check(state: State<'_, AppState>, year: i32) -> AppResul
         year,
         "",
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )?;
     Ok(close::check(&page))
 }
@@ -271,7 +270,7 @@ pub async fn year_close(
         db.dir(),
         year,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
         chrono::Local::now().date_naive(),
         chrono::Utc::now().timestamp_millis(),
         Source::Ui,

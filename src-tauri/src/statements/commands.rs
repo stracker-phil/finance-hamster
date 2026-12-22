@@ -12,7 +12,6 @@ use super::import::ImportPreview;
 use super::line_filter::LineFilter;
 use super::lines::{self, AccountLines};
 use super::view::{self, Coverage};
-use crate::date::DateOrder;
 use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
@@ -42,7 +41,7 @@ fn prepare(app: &AppHandle, path: &std::path::Path) -> AppResult<ImportPreview> 
         file_name,
         &prepared,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -113,7 +112,7 @@ pub async fn statements_list(
         &state.db(),
         &query,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -126,7 +125,7 @@ pub async fn statement_view(
         &state.db(),
         &id,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -143,7 +142,7 @@ pub async fn statements_coverage(
         today,
         year.unwrap_or_else(|| chrono::Datelike::year(&today)),
         &query,
-        DateOrder::system(),
+        crate::date::system_order(),
         state.settings.get().import_after_days,
     )
 }
@@ -161,7 +160,7 @@ pub async fn account_lines(
         &query,
         &filter,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
         chrono::Local::now().date_naive(),
     )
 }

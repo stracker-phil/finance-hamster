@@ -1,6 +1,10 @@
 // Re-exports the IPC types generated from Rust (`bun run types`); everything defined below is frontend-only.
 export type * from "./types.gen";
-import type { AddReady, DataChanged, ImportReady, LaunchEvent } from "./types.gen";
+import type { AppError as BurrowAppError } from "@burrow/ui";
+import type { AddReady, DataChanged, ErrorKind, ImportReady, LaunchEvent } from "./types.gen";
+
+/** An error from Rust (`{ kind, message, field? }`, ADR 0003). */
+export type AppError = BurrowAppError<ErrorKind>;
 
 /** The app as macOS knows it (the bundle's name and version). */
 export interface AppInfo {

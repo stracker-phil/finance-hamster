@@ -1,7 +1,6 @@
 use tauri::State;
 
 use super::TodayView;
-use crate::date::DateOrder;
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -12,7 +11,7 @@ pub async fn today_view(state: State<'_, AppState>) -> AppResult<TodayView> {
         &state.db(),
         chrono::Local::now().date_naive(),
         settings.number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
         settings.import_after_days,
     )?;
     if let Some(step) = super::notifications_step(state.notifier.permission()) {

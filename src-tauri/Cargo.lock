@@ -453,6 +453,8 @@ dependencies = [
  "chrono",
  "libc",
  "log",
+ "objc2",
+ "objc2-foundation",
  "security-framework",
  "serde",
  "serde_ignored",

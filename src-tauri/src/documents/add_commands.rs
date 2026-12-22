@@ -10,7 +10,6 @@ use ts_rs::TS;
 use super::add::{self, AddInput, AddPreview};
 use super::amounts::{self, Estimate};
 use super::commands::{now, relocate};
-use crate::date::DateOrder;
 use crate::db::Source;
 use crate::db::commands::announce;
 use crate::error::{AppError, AppResult};
@@ -37,7 +36,7 @@ fn read(app: &AppHandle, path: &Path) -> AppResult<AddPreview> {
         token,
         &pending,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 
@@ -81,7 +80,7 @@ pub async fn document_add_choose(
                     &state.db(),
                     &id,
                     state.settings.get().number_format(),
-                    DateOrder::system(),
+                    crate::date::system_order(),
                 )?
             }
             None => None,

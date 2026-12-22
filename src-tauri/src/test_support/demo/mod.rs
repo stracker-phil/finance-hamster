@@ -140,16 +140,10 @@ pub fn reset(config_dir: &Path) -> AppResult<()> {
 }
 
 fn reset_folder(dir: &Path) -> AppResult<()> {
-    for name in [
-        crate::db::FILE_NAME,
-        "hamster.sqlite-wal",
-        "hamster.sqlite-shm",
-        crate::db::journal::FILE_NAME,
-    ] {
-        let path = dir.join(name);
-        if path.exists() {
-            std::fs::remove_file(path)?;
-        }
+    burrow_core::sqlite_file::remove(&dir.join(crate::db::FILE_NAME))?;
+    let journal = dir.join(crate::db::journal::FILE_NAME);
+    if journal.exists() {
+        std::fs::remove_file(journal)?;
     }
     for folder in ["docs", "statements", "snapshots"] {
         let path = dir.join(folder);

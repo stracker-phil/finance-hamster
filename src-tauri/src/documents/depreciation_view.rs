@@ -6,7 +6,6 @@ use ts_rs::TS;
 use super::amounts;
 use super::depreciation::{self, Schedule};
 use super::store::DocumentRow;
-use crate::date::DateOrder;
 use crate::db::Db;
 use crate::error::AppResult;
 use crate::money::{Money, format_money};
@@ -94,7 +93,7 @@ pub(super) fn depreciation_view(
         let setting = &ruleset.settings.half_year_from;
         let from = crate::date::parse(&format!("{year}-{setting}")).map_or_else(
             || setting.clone(),
-            |d| crate::date::day_month(d, DateOrder::system()),
+            |d| crate::date::day_month(d, crate::date::system_order()),
         );
         why.push_str(&tr!(
             "; bought from {from} on, the first and the last year count half",

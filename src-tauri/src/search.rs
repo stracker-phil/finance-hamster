@@ -227,7 +227,7 @@ pub async fn search_elsewhere(
         &state.db(),
         &query,
         state.settings.get().number_format(),
-        DateOrder::system(),
+        crate::date::system_order(),
     )
 }
 

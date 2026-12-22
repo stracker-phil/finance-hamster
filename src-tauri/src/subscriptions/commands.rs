@@ -6,7 +6,6 @@ use super::edit::{self, PlanForm, SubscriptionForm};
 use super::notes;
 use super::sheet::{self, MatchCount};
 use super::view::{self, Format, SubscriptionsView};
-use crate::date::DateOrder;
 use crate::db::commands::announce;
 use crate::db::{Source, Written};
 use crate::error::AppResult;
@@ -23,7 +22,7 @@ fn now() -> i64 {
 fn format(state: &AppState) -> Format {
     Format {
         number: state.settings.get().number_format(),
-        order: DateOrder::system(),
+        order: crate::date::system_order(),
     }
 }
 

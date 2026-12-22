@@ -1,6 +1,6 @@
 //! The bus as Tauri commands: the palette lists and runs commands.
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 use super::CommandInfo;
 use super::keys::{Keybindings, ShortcutEdit, keybindings};
@@ -64,17 +64,12 @@ pub fn show_data_folder(_app: &AppHandle) -> AppResult<()> {
 
 /// Help → Open Log Folder.
 pub fn open_log_folder(app: &AppHandle) -> AppResult<()> {
-    let dir = app.path().app_log_dir().map_err(|e| {
-        AppError::Internal(crate::tr!(
-            "Couldn't find the log folder: {e}",
-            "Der Log-Ordner wurde nicht gefunden: {e}"
-        ))
-    })?;
-    burrow_core::fs::create_private_dir(&dir)?;
-    tauri_plugin_opener::open_path(&dir, None::<&str>).map_err(|e| {
-        AppError::Internal(crate::tr!(
-            "Couldn't open the log folder: {e}",
-            "Der Log-Ordner konnte nicht geöffnet werden: {e}"
-        ))
-    })
+    burrow_tauri::folders::reveal_log_folder(app)
+        .map(drop)
+        .map_err(|e| {
+            AppError::Internal(crate::tr!(
+                "Couldn't open the log folder: {e}",
+                "Der Log-Ordner konnte nicht geöffnet werden: {e}"
+            ))
+        })
 }

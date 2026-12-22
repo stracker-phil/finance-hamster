@@ -6,7 +6,7 @@ use std::sync::{Arc, RwLock};
 use crate::db::Db;
 use crate::documents::add::{AddPending, AddQueue};
 use crate::error::{AppError, AppResult};
-use crate::launch::LaunchQueue;
+use crate::launch::{self, Launches};
 use crate::notify::Notifier;
 use crate::settings::{self, SettingsStore};
 use crate::statements::import::{ImportQueue, Prepared};
@@ -23,7 +23,7 @@ fn profile_switched() -> AppError {
 }
 
 pub struct AppState {
-    pub launches: LaunchQueue,
+    pub launches: Launches,
     pub settings: SettingsStore,
     /// The open profile's database; a switch replaces it (ADR 0061).
     db: RwLock<Arc<Db>>,
@@ -47,7 +47,7 @@ impl AppState {
             JsonFile::new(profile_dir.join(settings::FILE_NAME)),
         );
         let state = Self {
-            launches: LaunchQueue::default(),
+            launches: launch::launches_for_main(),
             settings,
             db: RwLock::new(Arc::new(Db::open(profile_dir)?)),
             notifier: Notifier::default(),

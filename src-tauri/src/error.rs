@@ -1,6 +1,7 @@
 //! The app's error type and its JSON shape across the Tauri boundary (`{ kind, message, field? }`, ADR 0003).
 //! Features add kinds as the UI needs to tell their failures apart.
 
+use burrow_core::error_json::{ErrorJson, FieldJson};
 use serde::{Deserialize, Serialize, Serializer};
 use ts_rs::TS;
 
@@ -51,33 +52,8 @@ impl AppError {
 
 impl Serialize for AppError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        ErrorJson {
-            kind: self.kind(),
-            message: self.to_string(),
-            field: self.field(),
-        }
-        .serialize(serializer)
+        ErrorJson::new(self.kind(), self.to_string(), self.field()).serialize(serializer)
     }
-}
-
-/// The JSON shape of an `AppError`.
-#[derive(Serialize, TS)]
-#[ts(export, export_to = "src/api/types.gen.ts", rename = "AppError")]
-struct ErrorJson<'a> {
-    kind: ErrorKind,
-    message: String,
-    /// The form field the error is about (`InvalidField` only).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    field: Option<FieldJson<'a>>,
-}
-
-/// `message` is the error's message without the `` `path`: `` prefix.
-#[derive(Serialize, TS, Debug, PartialEq, Eq)]
-#[ts(export, export_to = "src/api/types.gen.ts", rename = "AppErrorField")]
-pub struct FieldJson<'a> {
-    pub path: &'a str,
-    pub message: &'a str,
 }
 
 #[derive(Serialize, Deserialize, TS, Debug, Clone, Copy, PartialEq, Eq)]
